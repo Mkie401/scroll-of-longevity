@@ -1,8 +1,10 @@
 import { applyConsequence } from './breakthrough';
-import { arts, balance, byId, consequences, elements, gearRules, origins, pills, sects, skills, spoils, type Art, type Effect, type Skill } from './data';
+import { arts, balance, byId, consequences, elements, gearRules, origins, pills, relicRules, sects, skills, spoils, type Art, type Effect, type Skill } from './data';
 import { gainGear, rollGear } from './gear';
 import { clampAttribute, isFull, monthlyGain } from './life';
 import { gainPill, rollPill } from './pills';
+import { describeBoons } from './boons';
+import { claimRelic } from './relics';
 import type { Rng } from './rng';
 import { addMerit, enterSect, matchingSects, rivalsOf, sectOf, whyCannotJoin } from './sect';
 import { LAST_STAGE, realmIndex, requiredCultivation } from './stages';
@@ -175,6 +177,12 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
         const item = rollGear(life, rng, effect.slot, effect.better);
         if (item) notes.push(gainGear(life, item));
         else notes.push(...applyEffects(save, rng, [{ type: 'stones', value: gearRules.rules.spareStones }]).notes);
+        break;
+      }
+      case 'relic': {
+        const relic = claimRelic(save, rng);
+        if (relic) notes.push(`得到飾品「${relic.name}」，${describeBoons(relic.effects)}，此後每一世都帶著`);
+        else notes.push(...applyEffects(save, rng, relicRules.exhausted).notes);
         break;
       }
       case 'joinSect': {

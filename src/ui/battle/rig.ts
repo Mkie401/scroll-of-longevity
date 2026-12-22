@@ -324,6 +324,76 @@ export function drawTreasure(ctx: CanvasRenderingContext2D, shape: TreasureShape
         ctx.quadraticCurveTo(-8, -2, 0, -13);
       }, '#f6d27a');
       break;
+    case 'hourglass':
+      polygon([-7, -10], [7, -10], [1.5, 0], [7, 10], [-7, 10], [-1.5, 0]);
+      polygon([-10, -14], [10, -14], [10, -10], [-10, -10]);
+      polygon([-10, 10], [10, 10], [10, 14], [-10, 14]);
+      break;
+    case 'scale':
+      draw(() => {
+        ctx.moveTo(0, -14);
+        ctx.quadraticCurveTo(14, -8, 11, 3);
+        ctx.quadraticCurveTo(8, 11, 0, 15);
+        ctx.quadraticCurveTo(-8, 11, -11, 3);
+        ctx.quadraticCurveTo(-14, -8, 0, -14);
+      });
+      draw(() => {
+        ctx.moveTo(0, -8);
+        ctx.lineTo(0, 9);
+        ctx.moveTo(-6, -3);
+        ctx.quadraticCurveTo(-5, 4, 0, 9);
+        ctx.quadraticCurveTo(5, 4, 6, -3);
+      }, null);
+      break;
+    case 'tassel':
+      polygon([0, -17], [4, -9], [2.5, -3], [-2.5, -3], [-4, -9]);
+      draw(() => {
+        ctx.moveTo(-3, 2);
+        ctx.lineTo(-7, 16);
+        ctx.lineTo(7, 16);
+        ctx.lineTo(3, 2);
+        ctx.closePath();
+        ctx.moveTo(-1.5, 5);
+        ctx.lineTo(-2.5, 16);
+        ctx.moveTo(1.5, 5);
+        ctx.lineTo(2.5, 16);
+      });
+      circle(0, 0, 3.5, '#d8b45c');
+      break;
+    case 'slip':
+      polygon([-7, -14], [7, -14], [7, 14], [-7, 14]);
+      draw(() => {
+        ctx.moveTo(-7, -9);
+        ctx.lineTo(7, -9);
+        ctx.moveTo(-7, 9);
+        ctx.lineTo(7, 9);
+      }, null);
+      break;
+    case 'coin':
+      circle(0, 0, 12);
+      polygon([-4, -4], [4, -4], [4, 4], [-4, 4]);
+      break;
+    case 'compass':
+      circle(0, 0, 13);
+      circle(0, 0, 9, '#f4f1e4');
+      draw(() => {
+        ctx.moveTo(4, -7);
+        ctx.lineTo(2, 2);
+        ctx.lineTo(-4, 7);
+        ctx.lineTo(-2, -2);
+        ctx.closePath();
+      }, '#b8433a');
+      break;
+    case 'pouch':
+      draw(() => {
+        ctx.moveTo(-5, -5);
+        ctx.quadraticCurveTo(-16, 6, -9, 14);
+        ctx.lineTo(9, 14);
+        ctx.quadraticCurveTo(16, 6, 5, -5);
+        ctx.closePath();
+      });
+      polygon([-8, -13], [-3, -10], [0, -14], [3, -10], [8, -13], [5, -5], [-5, -5]);
+      break;
   }
   ctx.restore();
 }

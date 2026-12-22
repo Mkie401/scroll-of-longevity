@@ -4,12 +4,12 @@ import { addChronicle, addLog, clampAttribute, rootName } from './life';
 import { drawPhysiques } from './physique';
 import type { Rng } from './rng';
 import { enterSect } from './sect';
-import { perkAttribute, perkFactor, perkSum } from './perks';
+import { boonAttribute, boonFactor, boonSum, type Boons } from './boons';
 import type { AttributeId, Life, Meta } from './types';
 
-function rollRoots(rng: Rng, origin: Origin, active: string[]): string[] {
-  const quality = perkSum(active, 'rootQuality') + (origin.rootQuality ?? 0);
-  const specialFactor = perkFactor(active, 'specialRootFactor') * (origin.specialRootFactor ?? 1);
+function rollRoots(rng: Rng, origin: Origin, boons: Boons): string[] {
+  const quality = boonSum(boons, 'rootQuality') + (origin.rootQuality ?? 0);
+  const specialFactor = boonFactor(boons, 'specialRootFactor') * (origin.specialRootFactor ?? 1);
   const grade = rng.weighted(
     rootGrades,
     (g) =>
@@ -36,9 +36,9 @@ export function startingKit(
 /** 地圖、奇遇與秘境的起始狀態 */
 export function wanderingStart(
   location: string,
-): Pick<Life, 'location' | 'stones' | 'adventure' | 'adventures' | 'flags' | 'pills' | 'delve' | 'lastOpening'> {
+): Pick<Life, 'location' | 'stones' | 'adventure' | 'adventures' | 'flags' | 'pills' | 'delve' | 'realmsVisited'> {
   return {
-    location, stones: 0, adventure: null, adventures: [], flags: [], pills: [], delve: null, lastOpening: -1,
+    location, stones: 0, adventure: null, adventures: [], flags: [], pills: [], delve: null, realmsVisited: [],
   };
 }
 
@@ -62,16 +62,16 @@ function bornInSect(life: Life, meta: Meta, rng: Rng): void {
 /** 前世留下的功法與技法 */
 function grantLegacy(life: Life, rng: Rng): void {
   const origin = byId(origins, life.originId);
-  life.stones = perkSum(life.perks, 'startingStones') + (origin.stones ?? 0);
+  life.stones = boonSum(life, 'startingStones') + (origin.stones ?? 0);
   life.flags.push(...(origin.flags ?? []));
-  const artCount = perkSum(life.perks, 'startingArts') + (origin.startingArts ?? 0);
+  const artCount = boonSum(life, 'startingArts') + (origin.startingArts ?? 0);
   if (artCount > 0) {
     life.knownArts = rng.sample(arts.filter((art) => !art.secret && !art.sect), artCount).map((art) => art.id);
     life.loadout.art = life.knownArts[0] ?? null;
   }
   const slots = realms[0]?.skillSlots ?? 0;
   const pool = skills.filter((s) => s.rank !== 'true' && life.roots.includes(s.element) && !life.knownSkills.includes(s.id));
-  for (const { id } of rng.sample(pool, Math.min(pool.length, perkSum(life.perks, 'startingSkills')))) {
+  for (const { id } of rng.sample(pool, Math.min(pool.length, boonSum(life, 'startingSkills')))) {
     life.knownSkills.push(id);
     if (life.loadout.skills.length < slots) life.loadout.skills.push(id);
   }
@@ -79,10 +79,11 @@ function grantLegacy(life: Life, rng: Rng): void {
 
 export function createLife(rng: Rng, active: string[], meta: Meta): Life {
   const origin = rng.pick(origins);
-  const roots = rollRoots(rng, origin, active);
+  const boons: Boons = { perks: active, relics: meta.relics };
+  const roots = rollRoots(rng, origin, boons);
   const { min, max } = balance.attributeRoll;
   const roll = (id: AttributeId) =>
-    clampAttribute(rng.int(min, max) + (origin.attributes?.[id] ?? 0) + perkAttribute(active, id));
+    clampAttribute(rng.int(min, max) + (origin.attributes?.[id] ?? 0) + boonAttribute(boons, id));
   const attributes = { insight: roll('insight'), mood: roll('mood'), luck: roll('luck') };
   const firstRealm = realms[0];
   if (!firstRealm) throw new Error('缺少境界資料');
@@ -94,7 +95,7 @@ export function createLife(rng: Rng, active: string[], meta: Meta): Life {
     attributes,
     birthMood: attributes.mood,
     ageMonths: balance.startAgeYears * 12,
-    lifespanMonths: (firstRealm.lifespanYears + (origin.lifespanYears ?? 0) + perkSum(active, 'lifespanYears')) * 12,
+    lifespanMonths: (firstRealm.lifespanYears + (origin.lifespanYears ?? 0) + boonSum(boons, 'lifespanYears')) * 12,
     stage: 0,
     maxStage: 0,
     cultivation: 0,
@@ -108,6 +109,7 @@ export function createLife(rng: Rng, active: string[], meta: Meta): Life {
     lifespanWarned: false,
     ...startingKit(rng.pick(skills.filter((s) => s.starter && roots.includes(s.element))).id),
     perks: [...active],
+    relics: [...meta.relics],
     chronicle: [],
     log: [],
   };

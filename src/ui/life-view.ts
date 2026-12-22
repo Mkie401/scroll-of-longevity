@@ -1,7 +1,8 @@
 import { canBreakthrough, pillBonus, previewBreakthrough, settledBonus, settlingMonthsLeft } from '../core/breakthrough';
 import { boostedStats } from '../core/battle';
+import { describeBoons } from '../core/boons';
 import { choiceCost } from '../core/adventure';
-import { adventures, balance, byId, consequences, elements, enemies, map, origins, pills } from '../core/data';
+import { adventures, balance, byId, consequences, elements, enemies, map, origins, pills, relics } from '../core/data';
 import { describePassive, slotName, wornGear } from '../core/gear';
 import { describePill, pillCount, pillFor } from '../core/pills';
 import type { Action } from '../core/game';
@@ -9,7 +10,7 @@ import {
   goldenCoreOf, isAtCap, isFull, monthlyGain, remainingMonths, rootGrade, rootName,
 } from '../core/life';
 import { physiqueOf } from '../core/physique';
-import { locationOf, realmSchedule } from '../core/map';
+import { locationOf } from '../core/map';
 import { requiredCultivation, stageName } from '../core/stages';
 import type { Affliction, Encounter, Life, LivingSave } from '../core/types';
 import { ALLY, activeTalents, estimateWinRate, playerFighter } from '../core/travel';
@@ -24,6 +25,7 @@ import { createMap } from './map-view';
 import { activePerkNames, openPerkTree } from './perk-tree-view';
 import { openCodex, openPlace, openShop, realmStatus } from './place-view';
 import { describePhysique, innateText, openPhysique } from './physique-view';
+import { defeatNote, fleeNote, isFatal, openRealmEntry, realmButtons, realmScene, type Exploring } from './realm-view';
 import { themeButton } from './theme';
 
 interface ActionButton {
@@ -48,6 +50,7 @@ export class LifeView {
   private readonly character = h('section', { class: 'character', 'aria-label': '角色' });
   private readonly calendar = h('section', { class: 'calendar', 'aria-label': '時間與地點' });
   private readonly colophon = h('section', { class: 'colophon', 'aria-label': '修為' });
+  private readonly scene = h('section', { class: 'realm', 'aria-label': '秘境' });
   private readonly encounter = h('section', { class: 'encounter', 'aria-live': 'polite', 'aria-label': '遇敵' });
   private readonly log = h('ol', { class: 'log', 'aria-live': 'polite' });
   private readonly dialogue = h('section', { class: 'dialogue', 'aria-live': 'polite', 'aria-label': '奇遇' });
@@ -58,7 +61,7 @@ export class LifeView {
     this.element = h(
       'main',
       { class: 'handscroll' },
-      h('div', { class: 'painting' }, this.map.element, this.character, this.calendar, this.colophon, this.encounter),
+      h('div', { class: 'painting' }, this.map.element, this.scene, this.character, this.calendar, this.colophon, this.encounter),
       h('div', { class: 'desk' }, this.speaker, this.log, this.dialogue, this.actions),
     );
   }
@@ -68,6 +71,8 @@ export class LifeView {
     const focused = document.activeElement?.getAttribute('data-action');
     const required = requiredCultivation(life.stage);
     this.map.update(save);
+    const exploring = expeditionOf(life);
+    this.renderScene(life, exploring);
     this.renderCharacter(save);
     this.renderCalendar(save);
 
@@ -105,6 +110,17 @@ export class LifeView {
         h('span', {}, button.note),
       )));
     if (focused) this.actions.querySelector<HTMLButtonElement>(`[data-action="${focused}"]`)?.focus();
+  }
+
+  /** 秘境的畫面蓋過地圖；選擇後焦點移到新的選項，方便鍵盤操作 */
+  private renderScene(life: Life, delve: Exploring | null): void {
+    const focused = this.scene.contains(document.activeElement);
+    this.scene.hidden = !delve;
+    this.colophon.hidden = Boolean(delve);
+    this.map.element.hidden = Boolean(delve);
+    this.scene.dataset.realm = delve?.kind ?? '';
+    this.scene.replaceChildren(...(delve ? realmScene(life, delve, (action) => () => this.context.dispatch(action)) : []));
+    if (focused) this.scene.querySelector<HTMLButtonElement>('.realm-main button:not(:disabled)')?.focus();
   }
 
   private renderCharacter(save: LivingSave): void {
@@ -166,29 +182,31 @@ export class LifeView {
     if (life.encounter) {
       const { deadly, kind } = life.encounter;
       const bout = kind === 'tournament';
+      const delve = expeditionOf(life);
       return [
-        { id: 'fight', label: '迎戰', note: deadly ? '敗則此世終結' : bout ? '點到為止，敗亦無傷' : '敗則受傷損修為', primary: true, onClick: run({ type: 'fight' }) },
+        { id: 'fight', label: '迎戰', note: deadly ? '敗則此世終結' : delve ? defeatNote(delve) : bout ? '點到為止，敗亦無傷' : '敗則受傷損修為', primary: true, onClick: run({ type: 'fight' }) },
         prepare,
-        { id: 'avoid', label: deadly ? '逃離' : bout ? '認輸' : '避開', note: deadly ? `損失修為 ${percent(balance.travel.escapeDeadly.cultivationLoss)}，心神不寧` : bout ? '以目前名次結算' : '沒有損失', onClick: run({ type: 'avoid' }) },
+        { id: 'avoid', label: deadly ? '逃離' : bout ? '認輸' : '避開', note: delve ? fleeNote(delve) : deadly ? `損失修為 ${percent(balance.travel.escapeDeadly.cultivationLoss)}，心神不寧` : bout ? '以目前名次結算' : '沒有損失', onClick: run({ type: 'avoid' }) },
       ];
     }
-    if (life.delve) {
+    const exploring = expeditionOf(life);
+    if (exploring) return [...realmButtons(life, exploring, run), prepare];
+    if (life.delve?.kind === 'cave') {
       const next = map.secretRealm.floors[life.delve.floor + 1];
       return [
-        ...(next ? [{ id: 'delve', label: `深入${next.name}`, note: next.deadly ? '守關者強橫，敗則葬身' : '敗則受傷退出', primary: true, onClick: run({ type: 'delve' }) }] : []),
+        ...(next ? [{ id: 'delve', label: `深入${next.name}`, note: next.deadly ? '守關者強橫，敗則葬身' : '敗則受傷退出', primary: true, onClick: run({ type: 'explore', index: 0 }) }] : []),
         prepare,
         { id: 'leaveRealm', label: '離開秘境', note: '帶著所得離去', onClick: run({ type: 'leaveRealm' }) },
       ];
     }
     const location = locationOf(life);
-    const schedule = realmSchedule(save.worldMonths);
     const sect = sectAt(location.id);
     const explore: ActionButton = sect
       ? { id: 'sect', label: sect.name, note: sectNote(save, sect), onClick: () => openSect(this.context) }
       : location.kind === 'secretRealm'
       ? {
-        id: 'delve', label: '入秘境', note: realmStatus(save),
-        disabled: !schedule.open || life.lastOpening === schedule.opening, onClick: run({ type: 'delve' }),
+        id: 'delve', label: '入秘境', note: realmStatus(life, location),
+        disabled: life.realmsVisited.includes(location.id), onClick: () => openRealmEntry(save, this.context),
       }
       : { id: 'travel', label: '遊歷', note: '三個月', onClick: run({ type: 'travel' }) };
     const full = isFull(life);
@@ -304,6 +322,7 @@ export class LifeView {
           ...activeTalents(life).map((t): [string, string] => ['天賦', `${t.name}，${describePassive(t.passive)}`]),
           ...wornGear(life).map((item): [string, string] => [slotName(item.slot), `${item.name}，${describePassive(item.passive)}`]),
           ...pills.filter((pill) => pillCount(life, pill.id)).map((pill): [string, string] => ['丹藥', `${pill.name} ${pillCount(life, pill.id)} 枚，${describePill(pill)}`]),
+          ...life.relics.map((id) => byId(relics, id)).map((relic): [string, string] => ['飾品', `${relic.name}，${describeBoons(relic.effects)}`]),
           ...(life.perks.length ? [['輪迴樹', activePerkNames(life.perks)] as [string, string]] : []),
           ...life.afflictions.map((a): [string, string] => {
             const data = byId(consequences, a.id);
@@ -328,6 +347,9 @@ export class LifeView {
 /** 十年以上只說整年，按鈕才放得下 */
 const roughly = (months: number): string => `約${duration(months >= 120 ? Math.round(months / 12) * 12 : months)}`;
 
+/** 有自己畫面的秘境；雲夢古洞仍用地圖與遇敵卡 */
+const expeditionOf = ({ delve }: Life): Exploring | null => (delve && delve.kind !== 'cave' ? delve : null);
+
 /** 散修，或宗門與階級 */
 function standing(life: Life): string {
   if (life.sect) return `${sectOf(life)!.name} ${rankOf(life)!.name}`;
@@ -339,12 +361,14 @@ const ENCOUNTER_TITLES = { war: '宗門戰爭', tournament: '宗門大比', leav
 function encounterCard(life: Life, encounter: Encounter): Node[] {
   const enemy = byId(enemies, encounter.enemyId);
   const rate = estimateWinRate(life, encounter);
+  const delve = expeditionOf(life);
   return [
-    ...(life.delve ? [h('p', { class: 'note' }, `秘境第${['一', '二', '三'][life.delve.floor]}層，${map.secretRealm.floors[life.delve.floor]?.name}`)] : []),
+    ...(life.delve?.kind === 'cave' ? [h('p', { class: 'note' }, `秘境第${['一', '二', '三'][life.delve.floor]}層，${map.secretRealm.floors[life.delve.floor]?.name}`)] : []),
     ...(encounter.kind ? [h('p', { class: 'note' }, `${ENCOUNTER_TITLES[encounter.kind]}${life.tournament === null ? '' : `，第${['一', '二', '三'][life.tournament]}場`}`)] : []),
     h('h2', {}, enemy.name),
     h('p', {}, `${stageName(encounter.stage)}，${byId(elements, enemy.element).name}屬性`),
     h('p', { class: 'odds' }, h('span', {}, '勝算'), h('b', {}, oddsWord(rate)), h('span', {}, `約 ${percent(rate)}`)),
+    ...(delve && !encounter.deadly && isFatal(delve) ? [h('p', { class: 'warning' }, '燈火所剩無幾，戰敗會使燈火耗盡，這一世會直接結束。')] : []),
     ...(encounter.deadly
       ? [h('p', { class: 'warning' }, '這是一場死鬥，戰敗這一世會直接結束。')]
       : []),

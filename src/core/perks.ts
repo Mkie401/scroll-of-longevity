@@ -1,15 +1,11 @@
-import { byId, perks, type Perk, type PerkEffects } from './data';
-import type { CombatId, AttributeId, Life, Meta } from './types';
-
-/** 可加總的效果；倍率類另外以相乘計算 */
-type SumKey = 'lifespanYears' | 'rootQuality' | 'breakthroughBonus' | 'mediumSeverity' | 'startingStones' | 'startingArts' | 'startingSkills';
-type FactorKey = 'specialRootFactor' | 'deadlyFactor' | 'winGainFactor' | 'adventureFactor' | 'demonicFactor' | 'lootFactor';
+import { byId, perks, type Perk, type BoonEffects } from './data';
+import type { Meta } from './types';
 
 /** 節點的等級：同一個 id 在清單中出現幾次就是幾級，沒點亮為 0 */
 export const perkLevel = (ids: string[], id: string): number => ids.filter((other) => other === id).length;
 
 /** 某個節點在指定等級的完整效果 */
-export function effectsAt(perk: Perk, level: number): PerkEffects {
+export function effectsAt(perk: Perk, level: number): BoonEffects {
   const step = perk.stepEffects ?? perk.effects;
   const grow = (first: object, next: object): object => Object.fromEntries(Object.entries(first).map(([key, value]) => {
     const more = (next as Record<string, unknown>)[key];
@@ -18,30 +14,7 @@ export function effectsAt(perk: Perk, level: number): PerkEffects {
     const base = key.endsWith('Factor') ? 1 : 0;
     return [key, value + ((more as number) - base) * (level - 1)];
   }));
-  return grow(perk.effects, step) as PerkEffects;
-}
-
-const effectsOf = (ids: string[]): PerkEffects[] =>
-  [...new Set(ids)].map((id) => effectsAt(byId(perks, id), perkLevel(ids, id)));
-
-export const perkSum = (ids: string[], key: SumKey): number =>
-  effectsOf(ids).reduce((sum, effects) => sum + (effects[key] ?? 0), 0);
-
-export const perkFactor = (ids: string[], key: FactorKey): number =>
-  effectsOf(ids).reduce((product, effects) => product * (effects[key] ?? 1), 1);
-
-export const perkAttribute = (ids: string[], id: AttributeId): number =>
-  effectsOf(ids).reduce((sum, effects) => sum + (effects.attributes?.[id] ?? 0), 0);
-
-/** 出身的戰鬥倍率乘上節點加成 */
-export function perkCombat(life: Life, base: Partial<Record<CombatId, number>> = {}): Partial<Record<CombatId, number>> {
-  const factors = { ...base };
-  for (const { combat } of effectsOf(life.perks)) {
-    for (const [id, bonus] of Object.entries(combat ?? {}) as [CombatId, number][]) {
-      factors[id] = (factors[id] ?? 1) * (1 + bonus);
-    }
-  }
-  return factors;
+  return grow(perk.effects, step) as BoonEffects;
 }
 
 /** 前置節點點亮任一個即可 */

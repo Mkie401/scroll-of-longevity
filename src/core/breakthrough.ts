@@ -12,7 +12,7 @@ import {
 } from './life';
 import { isOpenTo, locationOf } from './map';
 import { pillCount, pillFor, swallow } from './pills';
-import { perkSum } from './perks';
+import { boonSum } from './boons';
 import { physiqueLifespan } from './physique';
 import type { Rng } from './rng';
 import {
@@ -86,7 +86,8 @@ function breakthroughFactors(life: Life, pill?: string): RateFactor[] {
     { label: '悟性', value: (life.attributes.insight - 5) * rules.insightPerPoint },
     { label: '沉澱', value: settledBonus(life) },
     { label: '丹藥', value: pill ? pillBonus(life, byId(pills, pill)) : 0 },
-    { label: '輪迴樹', value: perkSum(life.perks, 'breakthroughBonus') },
+    { label: '輪迴樹', value: boonSum({ perks: life.perks }, 'breakthroughBonus') },
+    { label: '飾品', value: boonSum({ relics: life.relics }, 'breakthroughBonus') },
     ...life.afflictions.map((affliction) => {
       const data = byId(consequences, affliction.id);
       return { label: data.name, value: data.breakthroughBonus ?? 0 };
@@ -104,7 +105,7 @@ export function previewBreakthrough(life: Life, pill?: string): BreakthroughPrev
 
   // 某一級沒有可觸發的後果時，機率併入較輕的一級，預覽才會與實際一致
   const severity: Record<Tier, number> = { ...kind.severity };
-  severity.medium += perkSum(life.perks, 'mediumSeverity');
+  severity.medium += boonSum(life, 'mediumSeverity');
   if (eligible(life, 'severe').length === 0) {
     severity.medium += severity.severe;
     severity.severe = 0;

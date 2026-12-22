@@ -2,7 +2,7 @@ import { adventures, balance, byId, type Adventure, type Choice, type Outcome } 
 import { addChronicle, addLog } from './life';
 import { locationOf } from './map';
 import { fitsSect } from './sect';
-import { perkFactor } from './perks';
+import { boonFactor } from './boons';
 import { applyEffects, scaleStones } from './rewards';
 import type { Rng } from './rng';
 import type { LivingSave } from './types';
@@ -33,7 +33,7 @@ export function isEligible({ life, meta }: LivingSave, adventure: Adventure): bo
 /** 抽出一段奇遇並記入跨世圖鑑，可限定類別。沒有選項的日常小奇遇當場結算。 */
 export function meetAdventure(save: LivingSave, rng: Rng, category?: string): Story | undefined {
   const { life, meta } = save;
-  const demonic = perkFactor(life.perks, 'demonicFactor');
+  const demonic = boonFactor(life, 'demonicFactor');
   const pool = adventures.filter((a) => (!category || a.category === category) && isEligible(save, a));
   if (pool.length === 0) return undefined;
   const adventure = rng.weighted(

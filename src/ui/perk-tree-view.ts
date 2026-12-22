@@ -1,10 +1,10 @@
-import { byId, perkBranches, perks, type Perk, type PerkEffects } from '../core/data';
-import { STAT_NAMES } from '../core/gear';
+import { byId, perkBranches, perks, type Perk } from '../core/data';
+import { describeBoons } from '../core/boons';
 import { activePerks, effectsAt, isReachable, nextCost, perkLevel } from '../core/perks';
-import type { CombatId, Meta } from '../core/types';
+import type { Meta } from '../core/types';
 import type { AppContext } from './app';
 import { h, svg } from './dom';
-import { chineseNumber, percent } from './format';
+import { chineseNumber } from './format';
 
 const COLUMNS = 8;
 const ROWS = 5;
@@ -28,30 +28,12 @@ function stateLabel(meta: Meta, perk: Perk, state: State): string {
   return cost === null ? `${level}，已滿` : `${level}，${cost} 點`;
 }
 
-/** 可升級節點在某一級的總效果 */
-function describeEffects(effects: PerkEffects): string {
-  const { attributes = {}, combat = {} } = effects;
-  const amounts: [string, string | number | undefined][] = [
-    ['壽元', effects.lifespanYears && `${effects.lifespanYears} 年`],
-    ['根骨', effects.rootQuality],
-    ['悟性', attributes.insight],
-    ['心境', attributes.mood],
-    ['運氣', attributes.luck],
-    ...(Object.entries(combat) as [CombatId, number][]).map(([id, value]): [string, string] => [STAT_NAMES[id], percent(value)]),
-    ['突破成功率', effects.breakthroughBonus && percent(effects.breakthroughBonus)],
-    ['領悟機率', effects.lootFactor && percent(effects.lootFactor - 1)],
-    ['奇遇機率', effects.adventureFactor && percent(effects.adventureFactor - 1)],
-    ['開局靈石', effects.startingStones],
-  ];
-  return amounts.flatMap(([name, value]) => (value ? [`${name} +${value}`] : [])).join('，');
-}
-
 /** 目前與下一級的效果；只有一級的節點看說明就夠了 */
 function progress(meta: Meta, perk: Perk): string {
   const level = perkLevel(meta.perks, perk.id);
   if (perk.costs.length === 1 || level === 0) return '';
-  const now = `目前${describeEffects(effectsAt(perk, level))}`;
-  return level === perk.costs.length ? `${now}。` : `${now}，下一級${describeEffects(effectsAt(perk, level + 1))}。`;
+  const now = `目前${describeBoons(effectsAt(perk, level))}`;
+  return level === perk.costs.length ? `${now}。` : `${now}，下一級${describeBoons(effectsAt(perk, level + 1))}。`;
 }
 
 /** 枝條：自前置節點往上彎到此節點，兩端都點亮時上色 */

@@ -1,3 +1,5 @@
+import type { MazeContent } from './data';
+
 export type AttributeId = 'insight' | 'mood' | 'luck';
 export type CombatId = 'hp' | 'qi' | 'attack' | 'defense' | 'speed' | 'spirit';
 export type Tier = 'light' | 'medium' | 'severe';
@@ -58,13 +60,66 @@ export interface Pursuit {
   huntersLeft: number;
 }
 
-/** 秘境探險的進度 */
-export interface Delve {
+/** 雲夢古洞：逐層擊敗守關者 */
+export interface CaveDelve {
+  kind: 'cave';
   /** 0 起算的樓層 */
   floor: number;
   /** 這一層的守關者已被擊敗 */
   cleared: boolean;
 }
+
+/** 高塔：每層三選一，氣力用盡便跌落 */
+export interface TowerDelve {
+  kind: 'tower';
+  /** 已經登上的層數 */
+  floor: number;
+  vigor: number;
+  /** 眼前三條路的 id */
+  options: string[];
+  /** 正在交戰的那條路 */
+  chosen: string | null;
+  /** 收進行囊的東西，離開時才到手 */
+  haul: string[];
+}
+
+export interface MazeCell {
+  kind: MazeContent;
+  /** 不是真的就是海市蜃樓 */
+  real: boolean;
+  /** 曾走到相鄰處，看得見這裡的景象 */
+  near: boolean;
+  /** 已看破是幻象 */
+  exposed: boolean;
+  visited: boolean;
+}
+
+/** 沙海迷宮：在水用盡前找到唯一一座真的宮殿 */
+export interface MazeDelve {
+  kind: 'maze';
+  cells: MazeCell[];
+  /** 相通的兩處 */
+  links: [number, number][];
+  at: number;
+  water: number;
+  /** 正在進行的戰鬥；from 是敗退後回到的地方 */
+  fight: { from: number; loot: string[]; boss: boolean } | null;
+  haul: string[];
+}
+
+/** 迷霧航程：燈火耗盡就會死 */
+export interface VoyageDelve {
+  kind: 'voyage';
+  leagues: number;
+  lamp: number;
+  /** 以修為續過幾次燈 */
+  kindled: number;
+  options: string[];
+  fight: { loot: string[]; boss: boolean } | null;
+  haul: string[];
+}
+
+export type Delve = CaveDelve | TowerDelve | MazeDelve | VoyageDelve;
 
 export interface Loadout {
   art: string | null;
@@ -121,8 +176,8 @@ export interface Life {
   /** 收著的破境丹藥，同一種可有多枚 */
   pills: string[];
   delve: Delve | null;
-  /** 最近一次進入的是秘境第幾次開啟，沒進過為 -1 */
-  lastOpening: number;
+  /** 這一世進去過的秘境（地點 id），每個只能去一次 */
+  realmsVisited: string[];
   sect: Membership | null;
   /** 離開過的宗門，這一世不再收留 */
   formerSects: string[];
@@ -139,6 +194,8 @@ export interface Life {
   overcameRealm: boolean;
   /** 這一世生效的輪迴樹節點，投胎時定下，之後開關只影響下一世 */
   perks: string[];
+  /** 帶在身上的飾品，全部同時生效 */
+  relics: string[];
   chronicle: Entry[];
   log: Entry[];
 }
@@ -179,10 +236,12 @@ export interface Meta {
   adventuresSeen: string[];
   /** 已點亮但被玩家關閉的節點 */
   perksOff: string[];
+  /** 得到過的飾品，每一世都帶著 */
+  relics: string[];
 }
 
 interface SaveBase {
-  version: 9;
+  version: 10;
   /** 亂數狀態一併存檔，重新整理也無法改變結果 */
   rng: number;
   worldMonths: number;

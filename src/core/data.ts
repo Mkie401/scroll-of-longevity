@@ -5,6 +5,7 @@ import balance from '../data/balance.json';
 import consequencesJson from '../data/consequences.json';
 import enemiesJson from '../data/enemies.json';
 import endingsJson from '../data/endings.json';
+import expeditionsJson from '../data/expeditions.json';
 import gearJson from '../data/gear.json';
 import mapJson from '../data/map.json';
 import minionsJson from '../data/minions.json';
@@ -14,6 +15,7 @@ import perksJson from '../data/perks.json';
 import physiquesJson from '../data/physiques.json';
 import pillsJson from '../data/pills.json';
 import realmsJson from '../data/realms.json';
+import relicsJson from '../data/relics.json';
 import rootsJson from '../data/roots.json';
 import sectsJson from '../data/sects.json';
 import shopJson from '../data/shop.json';
@@ -145,7 +147,8 @@ export interface School {
   name: string;
 }
 
-export interface PerkEffects {
+/** 輪迴樹節點與飾品共用的跨世加成 */
+export interface BoonEffects {
   attributes?: Partial<Record<AttributeId, number>>;
   /** 加成比例，0.1 為 +10% */
   combat?: Partial<Record<CombatId, number>>;
@@ -163,6 +166,8 @@ export interface PerkEffects {
   startingStones?: number;
   adventureFactor?: number;
   demonicFactor?: number;
+  /** 所有修為獲得量的倍率 */
+  cultivationFactor?: number;
 }
 
 /** 輪迴樹的節點。與戰鬥中的 Talent（靈根天賦）是兩回事 */
@@ -179,9 +184,9 @@ export interface Perk {
   /** 點亮後可由玩家開啟或關閉 */
   toggle?: boolean;
   /** 第一級的效果 */
-  effects: PerkEffects;
+  effects: BoonEffects;
   /** 第二級起每級增加的效果，省略時與第一級相同 */
-  stepEffects?: PerkEffects;
+  stepEffects?: BoonEffects;
 }
 
 export interface PerkBranch {
@@ -315,7 +320,9 @@ export interface Passive {
   pillPotency?: number;
 }
 
-export type TreasureShape = 'ring' | 'gourd' | 'mirror' | 'bell' | 'orb' | 'banner' | 'paper' | 'seal' | 'lamp';
+export type TreasureShape =
+  | 'ring' | 'gourd' | 'mirror' | 'bell' | 'orb' | 'banner' | 'paper' | 'seal' | 'lamp'
+  | 'hourglass' | 'scale' | 'tassel' | 'coin' | 'compass' | 'pouch' | 'slip';
 
 export interface GearItem {
   id: string;
@@ -325,6 +332,15 @@ export interface GearItem {
   tier: number;
   passive: Passive;
   look: { color: string; shape?: TreasureShape };
+  lore: string;
+}
+
+/** 飾品：秘境最深處的獎勵，得到後每一世都帶著，全部同時生效 */
+export interface Relic {
+  id: string;
+  name: string;
+  effects: BoonEffects;
+  look: { color: string; shape: TreasureShape };
   lore: string;
 }
 
@@ -403,6 +419,8 @@ export type Effect =
   | { type: 'merit'; value: number }
   /** 隨機一件合乎境界的裝備；better 較容易得到高一階的 */
   | { type: 'gear'; slot?: GearSlot; better?: boolean }
+  /** 一件從未得到過的飾品，跨世保留 */
+  | { type: 'relic' }
   /** match 為靈根相合的宗門 */
   | { type: 'joinSect'; sect: string }
   /** enemyId 可用 @own 或 @rival 指同門或敵宗弟子 */
@@ -458,6 +476,8 @@ export interface Location {
   id: string;
   name: string;
   kind: 'village' | 'market' | 'wild' | 'secretRealm' | 'sect';
+  /** 秘境的探索方式 */
+  realm?: RealmKind;
   region: string;
   minStage: number;
   /** 在地圖上的百分比位置 */
@@ -471,6 +491,103 @@ export interface Location {
   /** 遊歷所遇敵人的境界上下限；宗門與秘境沒有固定範圍 */
   foes?: [number, number];
   description: string;
+}
+
+/** 古洞逐層戰鬥、高塔三選一、沙海迷宮、燈火有限的航程 */
+export type RealmKind = 'cave' | 'tower' | 'maze' | 'voyage';
+
+export interface Foe {
+  /** 比玩家高或低幾個小階段 */
+  offset: number;
+  strength: number;
+}
+
+/** 高塔每層的一條路：交戰、考驗，或沒有風險的所得 */
+export interface TowerRoom {
+  id: string;
+  name: string;
+  text: string;
+  floors?: [number, number];
+  weight?: number;
+  fight?: Foe;
+  trial?: { attribute: AttributeId; base: number };
+  /** 通過後登上的層數，省略為一層 */
+  climb?: number;
+  /** 恢復的氣力 */
+  vigor?: number;
+  loot: string[];
+}
+
+export type MazeContent = 'sand' | 'oasis' | 'chest' | 'stele' | 'camp' | 'palace';
+
+export interface VoyageEvent {
+  weight: number;
+  text: string;
+  /** 航程與燈火的增減 */
+  leagues?: number;
+  lamp?: number;
+  /** 有 fight 時得勝才拿得到 */
+  loot?: string[];
+  fight?: Foe;
+}
+
+/** 海上的一個方向：只看得到線索，不知道會遇上哪一件事 */
+export interface Heading {
+  id: string;
+  name: string;
+  text: string;
+  weight: number;
+  leagues: number;
+  lamp: number;
+  events: VoyageEvent[];
+}
+
+interface WeightedLoot { id: string; weight: number }
+
+export interface Expeditions {
+  /** 每趟花去的月數，古洞除外 */
+  months: number;
+  /** 收進行囊的東西，離開秘境時才套用效果 */
+  loot: { id: string; name: string; effects: Effect[] }[];
+  tower: {
+    texts: Record<'leave' | 'leap' | 'fall' | 'triumph', string>;
+    floors: number;
+    /** 每隔幾層有一處平臺 */
+    landing: number;
+    vigor: number;
+    fightCost: number; fleeCost: number; trialCost: number;
+    attributePerPoint: number;
+    rooms: TowerRoom[];
+    guardians: TowerRoom[];
+  };
+  maze: {
+    columns: number; rows: number;
+    /** 除了必通的路，另外多開的條數 */
+    extraLinks: number;
+    water: number; oasis: number; falseCost: number; defeatCost: number; fleeCost: number;
+    seeThrough: { base: number; perInsight: number };
+    /** 宮殿的數量，只有一座是真的；距離起點至少幾步 */
+    palaces: number; palaceDistance: number;
+    contents: { kind: MazeContent; real: number; false: number }[];
+    chestLoot: WeightedLoot[];
+    campLoot: WeightedLoot[];
+    camp: Foe; ambush: Foe;
+    boss: Foe & { loot: string[] };
+    texts: Record<'sand' | 'oasis' | 'falseOasis' | 'chest' | 'falseChest' | 'camp' | 'stele' | 'falsePalace' | 'palace' | 'leave' | 'thirst' | 'triumph', string>;
+  };
+  voyage: {
+    texts: Record<'arrive' | 'kindle' | 'leave' | 'triumph', string>;
+    distance: number;
+    lamp: number;
+    /** 燈火低於此數時示警 */
+    low: number;
+    oil: { lamp: number; max: number; price: number };
+    /** 以修為續燈：恢復的燈火、耗去一階修為的比例、每趟次數 */
+    kindle: { lamp: number; ratio: number; max: number };
+    defeatCost: number; fleeCost: number; returnPerLeague: number;
+    boss: Foe & { loot: string[] };
+    headings: Heading[];
+  };
 }
 
 export interface RealmFloor {
@@ -620,6 +737,13 @@ export const gearRules = gearJson as unknown as {
   items: GearItem[];
 };
 export const gearItems = gearRules.items;
+export const expeditions = expeditionsJson as unknown as Expeditions;
+export const relicRules = relicsJson as unknown as {
+  /** 每一件都得到過之後改給的獎勵 */
+  exhausted: Effect[];
+  relics: Relic[];
+};
+export const { relics } = relicRules;
 export const pillRules: { minorId: string; pills: Pill[] } = pillsJson;
 export const { pills } = pillRules;
 export const realms: Realm[] = realmsJson;
@@ -647,7 +771,7 @@ export const map = mapJson as unknown as {
   roads: [string, string, number?][];
   /** 宗門飛舟：接送修為還到不了山門的弟子 */
   ferry: { from: string; months: number };
-  secretRealm: { periodMonths: number; openMonths: number; floors: RealmFloor[] };
+  secretRealm: { floors: RealmFloor[] };
 };
 export const { locations } = map;
 export const physiques = physiquesJson.physiques as Physique[];

@@ -1,0 +1,130 @@
+import { byId, expeditions, map, texts } from './data';
+import { meetEnemy } from './foes';
+import { leaveWith } from './haul';
+import { addChronicle, addLog } from './life';
+import { locationOf } from './map';
+import { crossMaze, enterMaze, retreatInMaze, winInMaze } from './maze';
+import { applyEffects } from './rewards';
+import type { Rng } from './rng';
+import { advanceMonth } from './time';
+import { climbTower, enterTower, isLanding, retreatInTower, winInTower } from './tower';
+import type { CaveDelve, LivingSave } from './types';
+import { embark, kindle, retreatAtSea, sail, sailHome, winAtSea } from './voyage';
+
+const caveFloor = ({ floor }: CaveDelve) => map.secretRealm.floors[floor]!;
+
+function meetWarden({ life }: LivingSave, rng: Rng, delve: CaveDelve): void {
+  const floor = caveFloor(delve);
+  const enemy = meetEnemy(life, rng, floor.offset, floor.strength, floor.deadly);
+  addLog(life, `${locationOf(life).name}，${floor.name}。${enemy.name}守在路中央。`, floor.deadly ? 'bad' : 'normal');
+}
+
+/** 進入所在地的秘境，每個秘境一世只能進去一次，中途離開也算。回傳壽元是否在途中耗盡 */
+export function enterRealm(save: LivingSave, rng: Rng, oil = 0): boolean {
+  const { life } = save;
+  const { realm, name, id } = locationOf(life);
+  if (life.delve) throw new Error('已經身在秘境');
+  if (!realm) throw new Error('這裡沒有秘境');
+  if (life.realmsVisited.includes(id)) throw new Error('這一世已經進去過了');
+  if (realm === 'cave') life.delve = { kind: 'cave', floor: 0, cleared: false };
+  else if (realm === 'tower') life.delve = enterTower(rng);
+  else if (realm === 'maze') life.delve = enterMaze(life, rng);
+  else life.delve = embark(life, rng, oil);
+  life.realmsVisited.push(id);
+  if (life.delve.kind === 'cave') {
+    meetWarden(save, rng, life.delve);
+    return false;
+  }
+  addLog(life, `你踏入${name}。`);
+  for (let i = 0; i < expeditions.months; i++) {
+    if (advanceMonth(save, rng, 'travel')) return true;
+  }
+  return false;
+}
+
+/** 在秘境中往前一步：古洞深入一層，其餘依各自的選項。回傳是否身死 */
+export function explore(save: LivingSave, rng: Rng, index: number): boolean {
+  const { delve } = save.life;
+  switch (delve?.kind) {
+    case 'cave':
+      if (!delve.cleared || delve.floor + 1 >= map.secretRealm.floors.length) throw new Error('不能再往深處走');
+      Object.assign(delve, { floor: delve.floor + 1, cleared: false });
+      meetWarden(save, rng, delve);
+      return false;
+    case 'tower':
+      climbTower(save, rng, delve, index);
+      return false;
+    case 'maze':
+      crossMaze(save, rng, delve, index);
+      return false;
+    case 'voyage':
+      return sail(save, rng, delve, index);
+    default:
+      throw new Error('不在秘境之中');
+  }
+}
+
+export function kindleLamp({ life }: LivingSave): void {
+  if (life.delve?.kind !== 'voyage') throw new Error('這裡用不著燈');
+  kindle(life, life.delve);
+}
+
+export function leaveRealm(save: LivingSave, rng: Rng): void {
+  const { life } = save;
+  const { delve } = life;
+  switch (delve?.kind) {
+    case 'cave':
+      if (!delve.cleared) throw new Error('現在不能離開秘境');
+      life.delve = null;
+      addLog(life, texts.realmLeave);
+      return;
+    case 'tower':
+      leaveWith(save, rng, isLanding(delve)
+        ? { text: expeditions.tower.texts.leave }
+        : { text: expeditions.tower.texts.leap, half: true });
+      return;
+    case 'maze':
+      leaveWith(save, rng, { text: expeditions.maze.texts.leave });
+      return;
+    case 'voyage':
+      sailHome(save, rng, delve);
+      return;
+    default:
+      throw new Error('不在秘境之中');
+  }
+}
+
+/** 在秘境中得勝後的收穫 */
+export function winInRealm(save: LivingSave, rng: Rng): string[] {
+  const { life } = save;
+  const { delve } = life;
+  switch (delve?.kind) {
+    case 'cave': {
+      const { notes } = applyEffects(save, rng, caveFloor(delve).rewards);
+      delve.cleared = true;
+      if (delve.floor === map.secretRealm.floors.length - 1) {
+        life.delve = null;
+        addChronicle(life, `走到${byId(map.locations, life.location).name}最深處，全身而退。`, 'milestone');
+      }
+      return notes;
+    }
+    case 'tower': return winInTower(save, rng, delve);
+    case 'maze': return winInMaze(save, rng, delve);
+    case 'voyage': return winAtSea(save, rng, delve);
+    default: return [];
+  }
+}
+
+/** 在秘境中戰敗或避開後的代價。古洞會直接退出，另外照一般的敗戰處理，因此回傳 null */
+export function retreatInRealm(save: LivingSave, rng: Rng, fled: boolean): { notes: string[]; died: boolean } | null {
+  const { life } = save;
+  const { delve } = life;
+  switch (delve?.kind) {
+    case 'tower': return { notes: retreatInTower(save, rng, delve, fled), died: false };
+    case 'maze': return { notes: retreatInMaze(save, rng, delve, fled), died: false };
+    case 'voyage': return retreatAtSea(save, delve, fled);
+    default:
+      life.delve = null;
+      return null;
+  }
+}

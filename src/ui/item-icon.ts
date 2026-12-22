@@ -1,4 +1,4 @@
-import type { Art, GearItem, Pill, Skill } from '../core/data';
+import type { Art, GearItem, Pill, Relic, Skill, TreasureShape } from '../core/data';
 import { drawTreasure } from './battle/rig';
 import { h, svg } from './dom';
 
@@ -72,10 +72,14 @@ const pill = (color: string): Paint => (ctx) => {
   ball(22, 22, 4, 'rgb(255 255 255 / 0.55)');
 };
 
+const treasure = (shape: TreasureShape, color: string): Paint => (ctx) => drawTreasure(ctx, shape, color, { x: 28, y: 28 }, 1.35, 0);
+
+export const relicIcon = ({ look }: Relic): Element => canvasIcon(treasure(look.shape, look.color));
+
 export function gearIcon({ slot, look }: GearItem): Element {
   if (slot === 'sword') return canvasIcon(sword(look.color));
   if (slot === 'robe') return canvasIcon(robe(look.color));
-  return canvasIcon((ctx) => drawTreasure(ctx, look.shape!, look.color, { x: 28, y: 28 }, 1.35, 0));
+  return canvasIcon(treasure(look.shape!, look.color));
 }
 
 export const pillIcon = ({ color }: Pill): Element => canvasIcon(pill(color));

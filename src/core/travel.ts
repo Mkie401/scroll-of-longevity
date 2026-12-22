@@ -1,15 +1,17 @@
 import { simulateBattle, type BattleReport, type Fighter } from './battle';
 import { meetAdventure, type Story } from './adventure';
 import { activeArts, canStudySecond, canUseSkill, describeArt } from './arts';
-import { arts, balance, byId, enemies, gearRules, goods, innateSkills, map, sects, skills, talents, texts, type Art, type Enemy, type Passive, type Skill, type Talent } from './data';
+import { arts, balance, byId, enemies, gearRules, goods, innateSkills, sects, skills, talents, texts, type Art, type Passive, type Skill, type Talent } from './data';
 import { describePassive, wornGear, wornItem } from './gear';
 import { addChronicle, addLog, combatStats, rootGrade, stageStats } from './life';
-import { foeStage, locationOf, realmSchedule, travelMonths } from './map';
+import { retreatInRealm, winInRealm } from './expedition';
+import { meetEnemy } from './foes';
+import { locationOf, travelMonths } from './map';
 import { enemyMastery, ownSkill, practise, refineSkill, masteryLevel } from './mastery';
 import { scalePassive } from './passive';
 import { physiqueOf, physiquePassive } from './physique';
 import { takePill } from './pills';
-import { perkFactor } from './perks';
+import { boonFactor } from './boons';
 import {
   applyEffects, gainCultivation, inflict, learnArt, learnSkill, learnableArts, learnableSkills, priceOf, spoilEffects, whyUseless,
 } from './rewards';
@@ -143,7 +145,7 @@ export function travel(save: LivingSave, rng: Rng): TravelResult {
     return { died: false };
   }
   // 運氣越高，機緣越多，也越兇險
-  if (rng.chance(rules.adventureChance * luckFactor(life) * perkFactor(life.perks, 'adventureFactor'))) {
+  if (rng.chance(rules.adventureChance * luckFactor(life) * boonFactor(life, 'adventureFactor'))) {
     return { died: false, story: meetAdventure(save, rng) };
   }
   if (!rng.chance(location.enemyChance)) {
@@ -153,7 +155,7 @@ export function travel(save: LivingSave, rng: Rng): TravelResult {
     return { died: false };
   }
   const deadly = rng.chance(
-    rules.deadlyChance * luckFactor(life) * location.dangerFactor * perkFactor(life.perks, 'deadlyFactor'),
+    rules.deadlyChance * luckFactor(life) * location.dangerFactor * boonFactor(life, 'deadlyFactor'),
   );
   const offset = rng.pick(rules.stageOffsets[deadly ? 'deadly' : 'normal']);
   const [weakest, strongest] = rules.enemyStrength[deadly ? 'deadly' : 'normal'];
@@ -161,14 +163,6 @@ export function travel(save: LivingSave, rng: Rng): TravelResult {
   life.encounter!.gearChance = find.win[deadly ? 'deadly' : 'normal'];
   addLog(life, enemy.intro, deadly ? 'bad' : 'normal');
   return { died: false };
-}
-
-function meetEnemy(life: Life, rng: Rng, offset: number, strength: number, deadly: boolean): Enemy {
-  const stage = foeStage(life, locationOf(life), offset);
-  const pool = locationOf(life).enemies.map((id) => byId(enemies, id));
-  const enemy = rng.weighted(pool.filter((e) => e.minRealm <= realmIndex(stage)), (e) => e.weight);
-  life.encounter = { enemyId: enemy.id, stage, strength, deadly };
-  return enemy;
 }
 
 /** 沿路前往另一個地點，每段路一個月，回傳壽元是否在途中耗盡 */
@@ -182,32 +176,6 @@ export function moveTo(save: LivingSave, rng: Rng, to: string): boolean {
   life.location = to;
   addLog(life, `你來到${locationOf(life).name}。${locationOf(life).description}`);
   return false;
-}
-
-/** 進入秘境，或在清空一層後往更深處走 */
-export function delve(save: LivingSave, rng: Rng): void {
-  const { life, worldMonths } = save;
-  const { floors } = map.secretRealm;
-  if (life.delve) {
-    if (!life.delve.cleared || life.delve.floor + 1 >= floors.length) throw new Error('不能再往深處走');
-    life.delve = { floor: life.delve.floor + 1, cleared: false };
-  } else {
-    const schedule = realmSchedule(worldMonths);
-    if (locationOf(life).kind !== 'secretRealm') throw new Error('這裡沒有秘境');
-    if (!schedule.open) throw new Error('秘境尚未開啟');
-    if (life.lastOpening === schedule.opening) throw new Error('這次開啟已經進去過了');
-    life.lastOpening = schedule.opening;
-    life.delve = { floor: 0, cleared: false };
-  }
-  const floor = floors[life.delve.floor]!;
-  const enemy = meetEnemy(life, rng, floor.offset, floor.strength, floor.deadly);
-  addLog(life, `${byId(map.locations, life.location).name}，${floor.name}。${enemy.name}守在路中央。`, floor.deadly ? 'bad' : 'normal');
-}
-
-export function leaveRealm(life: Life): void {
-  if (!life.delve?.cleared) throw new Error('現在不能離開秘境');
-  life.delve = null;
-  addLog(life, texts.realmLeave);
 }
 
 export function buy(save: LivingSave, rng: Rng, id: string): void {
@@ -247,23 +215,29 @@ function requireEncounter(life: Life): Encounter {
   return life.encounter;
 }
 
-export function avoidEncounter(save: LivingSave, rng: Rng): void {
+/** 避開眼前的敵人；回傳是否因此喪命（海上燈火耗盡） */
+export function avoidEncounter(save: LivingSave, rng: Rng): boolean {
   const { life } = save;
   const { deadly, kind } = requireEncounter(life);
   life.encounter = null;
-  life.delve = null;
+  const cost = life.delve && retreatInRealm(save, rng, true);
+  if (cost) {
+    addLog(life, `${texts.travelAvoid}${cost.notes.join('，')}。`);
+    return cost.died;
+  }
   if (kind === 'tournament') {
     addLog(life, `你向對手抱拳認輸。${finishBout(save, rng, false).join('，')}。`);
-    return;
+    return false;
   }
   if (!deadly) {
     addLog(life, texts.travelAvoid);
-    return;
+    return false;
   }
   life.cultivation *= 1 - balance.travel.escapeDeadly.cultivationLoss;
   addLog(life, texts.travelEscape, 'bad');
   const injury = inflict(save, rng, 'unsettled');
   if (injury) addLog(life, `${injury}。`, 'bad');
+  return false;
 }
 
 function learnSomething(life: Life, rng: Rng, innerWeight: number): string | undefined {
@@ -304,11 +278,11 @@ export function fightEncounter(save: LivingSave, rng: Rng): BattleResult {
   if (report.winner === 'player') {
     const reward = balance.travel.win[deadly ? 'deadly' : 'normal'];
     const worth = gapReward(life, encounter.stage);
-    const gained = gainCultivation(life, reward.gainMonths * worth * perkFactor(life.perks, 'winGainFactor'));
+    const gained = gainCultivation(life, reward.gainMonths * worth * boonFactor(life, 'winGainFactor'));
     if (gained >= 0.05) notes.push(`修為增加 ${gained.toFixed(1)}`);
     const [fewest, most] = balance.stones.win[deadly ? 'deadly' : 'normal'];
     notes.push(...applyEffects(save, rng, [{ type: 'stones', value: rng.int(fewest!, most!) * worth }]).notes);
-    if (rng.chance(reward.lootChance * worth * luckFactor(life) * perkFactor(life.perks, 'lootFactor'))) {
+    if (rng.chance(reward.lootChance * worth * luckFactor(life) * boonFactor(life, 'lootFactor'))) {
       const learned = learnSomething(life, rng, reward.innerWeight);
       if (learned) {
         notes.push(learned);
@@ -336,20 +310,21 @@ export function fightEncounter(save: LivingSave, rng: Rng): BattleResult {
       }
     }
     if (encounter.kind === 'tournament') notes.push(...finishBout(save, rng, true));
-    if (life.delve) {
-      const floor = map.secretRealm.floors[life.delve.floor]!;
-      notes.push(...applyEffects(save, rng, floor.rewards).notes);
-      life.delve.cleared = true;
-      if (life.delve.floor === map.secretRealm.floors.length - 1) {
-        life.delve = null;
-        addChronicle(life, `走到${locationOf(life).name}最深處，全身而退。`, 'milestone');
-      }
-    }
+    notes.push(...winInRealm(save, rng));
     addLog(life, `${rng.pick(texts.travelWin)}${notes.length ? `${notes.join('，')}。` : ''}`, 'good');
     return result;
   }
 
   const inRealm = life.delve !== null;
+  if (inRealm && !deadly) {
+    const cost = retreatInRealm(save, rng, false);
+    if (cost) {
+      notes.push(...cost.notes);
+      addLog(life, `${rng.pick(texts.travelLose)}${notes.length ? `${notes.join('，')}。` : ''}`, 'bad');
+      if (cost.died) result.slainBy = 'secretRealm';
+      return result;
+    }
+  }
   life.delve = null;
   if (deadly && !inRealm && life.flags.includes(ALLY)) {
     // 救過的道友趕來相助，人情只能用一次

@@ -1,6 +1,6 @@
 import { sectlessStart, startingKit, wanderingStart } from './birth';
 import {
-  adventures, arts, balance, byId, consequences, elements, endings, enemies, gearItems, gearRules, locations, map, origins, perks, physiques, pills, ranks, sectRules, sects, skills, spoils,
+  adventures, arts, balance, byId, consequences, elements, endings, enemies, expeditions, gearItems, gearRules, locations, map, origins, perks, physiques, pills, ranks, relics, sectRules, sects, skills, spoils,
 } from './data';
 import { bareHands } from './gear';
 import { newSave } from './game';
@@ -172,6 +172,25 @@ function upgradeFromV8(save: Json): void {
   save.version = 9;
 }
 
+/** 第 10 版加入飾品，秘境改為每一世只能去一次；正在探的算這一世的一次，以前開啟時去過的不計 */
+function upgradeFromV9(save: Json): void {
+  requireObject(save.meta, 'meta').relics = [];
+  if (save.phase === 'life') {
+    const life = requireObject(save.life, 'life');
+    Object.assign(life, { relics: [], realmsVisited: life.delve ? [life.location] : [] });
+    if (life.delve) requireObject(life.delve, 'delve').kind = 'cave';
+    delete life.lastOpening;
+  }
+  save.version = 10;
+}
+
+function checkRelics(value: Json): void {
+  requireArrays(value, ['relics']);
+  const held = value.relics as string[];
+  held.forEach((id) => byId(relics, id));
+  if (new Set(held).size !== held.length) throw new Error('存檔欄位有誤：relics');
+}
+
 function checkPhysique(life: Json): void {
   if (life.physique !== null) byId(physiques, String(life.physique));
   if (life.physiqueDraw === null) return;
@@ -218,15 +237,46 @@ function checkSect(life: Json): void {
 
 function checkWandering(life: Json): void {
   byId(locations, String(life.location));
-  requireNumbers(life, ['stones', 'lastOpening']);
-  requireArrays(life, ['adventures', 'flags', 'pills']);
+  requireNumbers(life, ['stones']);
+  requireArrays(life, ['adventures', 'flags', 'pills', 'realmsVisited']);
+  (life.realmsVisited as string[]).forEach((id) => byId(locations, id));
   (life.adventures as string[]).forEach((id) => byId(adventures, id));
   (life.pills as string[]).forEach((id) => byId(pills, id));
   if (life.adventure !== null) byId(adventures, String(life.adventure));
-  if (life.delve !== null) {
-    const { floor } = requireObject(life.delve, 'delve');
-    if (!map.secretRealm.floors[floor as number]) throw new Error('存檔欄位有誤：delve');
+  if (life.delve !== null) checkDelve(requireObject(life.delve, 'delve'));
+}
+
+function checkDelve(delve: Json): void {
+  const { tower, maze, voyage, loot } = expeditions;
+  const wrong = () => new Error('存檔欄位有誤：delve');
+  if (delve.kind === 'cave') {
+    if (!map.secretRealm.floors[delve.floor as number]) throw wrong();
+    return;
   }
+  requireArrays(delve, ['haul']);
+  (delve.haul as string[]).forEach((id) => byId(loot, id));
+  const fight = delve.fight ? requireObject(delve.fight, 'delve') : null;
+  if (fight) {
+    requireArrays(fight, ['loot']);
+    (fight.loot as string[]).forEach((id) => byId(loot, id));
+  }
+  if (delve.kind === 'tower') {
+    requireNumbers(delve, ['floor', 'vigor']);
+    requireArrays(delve, ['options']);
+    const rooms = [...tower.rooms, ...tower.guardians];
+    [...(delve.options as string[]), ...(delve.chosen ? [String(delve.chosen)] : [])].forEach((id) => byId(rooms, id));
+  } else if (delve.kind === 'maze') {
+    requireNumbers(delve, ['at', 'water']);
+    requireArrays(delve, ['cells', 'links']);
+    const cells = delve.cells as unknown[];
+    if (cells.length !== maze.columns * maze.rows || !cells[delve.at as number]) throw wrong();
+    cells.forEach((cell) => requireObject(cell, 'delve'));
+    if (!(delve.links as unknown[]).every((link) => Array.isArray(link) && link.every((cell) => cells[cell as number]))) throw wrong();
+  } else if (delve.kind === 'voyage') {
+    requireNumbers(delve, ['leagues', 'lamp', 'kindled']);
+    requireArrays(delve, ['options']);
+    (delve.options as string[]).forEach((id) => byId(voyage.headings, id));
+  } else throw wrong();
 }
 
 function checkPerks(value: Json, keys: string[]): void {
@@ -254,7 +304,8 @@ export function parseSave(text: string): Save {
   if (save.version === 6) upgradeFromV6(save);
   if (save.version === 7) upgradeFromV7(save);
   if (save.version === 8) upgradeFromV8(save);
-  if (save.version !== 9) throw new Error('不支援這個存檔版本');
+  if (save.version === 9) upgradeFromV9(save);
+  if (save.version !== 10) throw new Error('不支援這個存檔版本');
   requireNumbers(save, ['rng', 'worldMonths']);
 
   const meta = requireObject(save.meta, 'meta');
@@ -262,6 +313,7 @@ export function parseSave(text: string): Save {
   requireArrays(meta, ['achievements', 'rootRealms', 'endingsSeen', 'severeSeen']);
   requireObject(meta.originCounts, 'originCounts');
   checkPerks(meta, ['perks', 'perksOff']);
+  checkRelics(meta);
   requireArrays(meta, ['adventuresSeen', 'sectsJoined']);
   (meta.sectsJoined as string[]).forEach((id) => byId(sects, id));
   (meta.adventuresSeen as string[]).forEach((id) => byId(adventures, id));
@@ -280,6 +332,7 @@ export function parseSave(text: string): Save {
     checkSect(life);
     checkGear(life);
     checkPhysique(life);
+    checkRelics(life);
     for (const affliction of life.afflictions as unknown[]) {
       byId(consequences, String(requireObject(affliction, 'affliction').id));
     }

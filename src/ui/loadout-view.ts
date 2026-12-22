@@ -1,7 +1,8 @@
 import { canStudySecond, canUseSkill, describeArt } from '../core/arts';
 import { boostedStats } from '../core/battle';
+import { describeBoons } from '../core/boons';
 import {
-  arts, balance, byId, elements, gearItems, gearRules, pills, realms, skills, texts, type Art, type GearItem, type Pill, type Skill,
+  arts, balance, byId, elements, gearItems, gearRules, pills, realms, relics, skills, texts, type Art, type GearItem, type Pill, type Relic, type Skill,
 } from '../core/data';
 import { STAT_NAMES, describePassive, slotName } from '../core/gear';
 import { masteryLevel, masteryName, masteryPoints, nextNeed, ownSkill, refineSkill } from '../core/mastery';
@@ -14,7 +15,7 @@ import { playerLook } from './battle/look';
 import { POSES, drawFigure } from './battle/rig';
 import { h } from './dom';
 import { chineseNumber, percent } from './format';
-import { artIcon, gearIcon, pillIcon, skillIcon } from './item-icon';
+import { artIcon, gearIcon, pillIcon, relicIcon, skillIcon } from './item-icon';
 import { describeSkill, skillLabel } from './skill-text';
 import { themeButton } from './theme';
 
@@ -53,10 +54,10 @@ interface Slot {
 const RANK_GRADES: Record<Skill['rank'], number> = { outer: 0, inner: 1, true: 2, wander: 3 };
 const gradeOfArt = (art: Art): number => (art.secret ? 3 : art.sect ? 2 : 0);
 const gradeOfPill = ({ target }: Pill): number => Math.max(0, realms.findIndex(({ id }) => id === target));
-const gradeNames = (tab: Tab): string[] => (tab === 'gear' ? gearRules.tiers : texts.grades);
+const gradeNames = (tab: Tab): string[] => (tab === 'gear' ? [...gearRules.tiers, '輪迴'] : texts.grades);
 
 const TYPES: Record<Tab, { id: string; name: string }[]> = {
-  gear: [...gearRules.slots, { id: 'pill', name: '丹藥' }],
+  gear: [...gearRules.slots, { id: 'pill', name: '丹藥' }, { id: 'relic', name: '飾品' }],
   arts: [{ id: 'skill', name: '技法' }, { id: 'art', name: '功法' }],
 };
 
@@ -65,7 +66,7 @@ const relations = elements
   .flatMap((e) => (e.overcomes ? [`${e.name}剋${byId(elements, e.overcomes).name}`] : []))
   .join('，');
 const NOTES: Record<Tab, string> = {
-  gear: '裝備只在戰鬥中生效，這一世結束後不會留下。',
+  gear: '裝備只在戰鬥中生效，這一世結束後不會留下。飾品不佔欄位，全部同時生效，每一世都帶著。',
   arts: `輪到你出手時，依格位由上而下施放第一門能用的技法。${relations}，相剋時傷害提高。`,
 };
 
@@ -75,6 +76,9 @@ const gearEntry = (life: Life, item: GearItem): Item => ({
 const pillEntry = (life: Life, pill: Pill): Item => ({
   id: pill.id, name: pill.name, grade: gradeOfPill(pill), type: 'pill', icon: () => pillIcon(pill), mark: String(pillCount(life, pill.id)), worn: false,
 });
+const relicEntry = (relic: Relic): Item => ({
+  id: relic.id, name: relic.name, grade: gearRules.tiers.length, type: 'relic', icon: () => relicIcon(relic), worn: true,
+});
 const skillEntry = (life: Life, skill: Skill): Item => ({
   id: skill.id, name: skill.name, grade: RANK_GRADES[skill.rank], type: 'skill', icon: () => skillIcon(skill),
   mark: masteryName(masteryLevel(life, skill.id)), worn: life.loadout.skills.includes(skill.id),
@@ -83,7 +87,7 @@ const artEntry = (life: Life, art: Art): Item => ({
   id: art.id, name: art.name, grade: gradeOfArt(art), type: 'art', icon: () => artIcon(art), worn: [life.loadout.art, life.loadout.second].includes(art.id),
 });
 
-/** 這一世擁有的東西，品階高的在前 */
+/** 這一世擁有的東西，品階高的在前；飾品不必整備，排在最後 */
 function itemsOf(life: Life, tab: Tab): Item[] {
   const items = tab === 'gear'
     ? [
@@ -94,7 +98,8 @@ function itemsOf(life: Life, tab: Tab): Item[] {
       ...life.knownSkills.map((id) => skillEntry(life, byId(skills, id))),
       ...life.knownArts.map((id) => artEntry(life, byId(arts, id))),
     ];
-  return items.sort((a, b) => b.grade - a.grade);
+  items.sort((a, b) => b.grade - a.grade);
+  return tab === 'gear' ? [...items, ...relics.filter(({ id }) => life.relics.includes(id)).map(relicEntry)] : items;
 }
 
 function slotsOf(life: Life, tab: Tab): Slot[] {
@@ -239,7 +244,8 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
     const { title, lines, controls } = item.type === 'skill' ? skillDetail(life, byId(skills, item.id))
       : item.type === 'art' ? artDetail(life, byId(arts, item.id))
         : item.type === 'pill' ? pillDetail(byId(pills, item.id))
-          : gearDetail(life, byId(gearItems, item.id));
+          : item.type === 'relic' ? relicDetail(byId(relics, item.id))
+            : gearDetail(life, byId(gearItems, item.id));
     return h('div', { class: 'item-detail' },
       h('div', { 'aria-live': 'polite' },
         h('b', { 'data-grade': item.grade }, title), h('span', { class: 'note' }, gradeNames(tab)[item.grade]),
@@ -263,6 +269,8 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
   }
 
   const pillDetail = (pill: Pill): Detail => ({ title: pill.name, lines: [describePill(pill), pill.lore], controls: [] });
+
+  const relicDetail = (relic: Relic): Detail => ({ title: relic.name, lines: [describeBoons(relic.effects), relic.lore], controls: [] });
 
   function skillDetail(life: Life, skill: Skill): Detail {
     const { id } = skill;

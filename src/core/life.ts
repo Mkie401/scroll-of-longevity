@@ -1,5 +1,5 @@
 import { balance, byId, consequences, elements, locations, origins, ranks, rootGrades, sects, type RootGrade } from './data';
-import { perkCombat } from './perks';
+import { boonCombat, boonFactor } from './boons';
 import { LAST_STAGE, realmIndex, realmOf, requiredCultivation, subMultiplier } from './stages';
 import type { CombatId, EntryKind, Life } from './types';
 
@@ -28,7 +28,7 @@ export const goldenCoreOf = (life: Life) =>
   life.goldenCore ? byId(balance.goldenCore.grades, life.goldenCore) : null;
 
 export function combatStats(life: Life): Record<CombatId, number> {
-  return stageStats(life.stage, perkCombat(life, byId(origins, life.originId).combat), goldenCoreOf(life)?.combat);
+  return stageStats(life.stage, boonCombat(life, byId(origins, life.originId).combat), goldenCoreOf(life)?.combat);
 }
 
 /** 某階段的基礎戰鬥屬性，乘上各項倍率 */
@@ -55,7 +55,8 @@ export function cultivationMultiplier(life: Life): number {
   const base =
     (goldenCoreOf(life)?.cultivation ?? 1) *
     rootGrade(life.roots).multiplier *
-    (1 + (life.attributes.insight - 5) * balance.cultivation.insightPerPoint);
+    (1 + (life.attributes.insight - 5) * balance.cultivation.insightPerPoint) *
+    boonFactor(life, 'cultivationFactor');
   return life.afflictions.reduce(
     (total, affliction) =>
       total * (byId(consequences, affliction.id).cultivationMultiplier ?? 1),

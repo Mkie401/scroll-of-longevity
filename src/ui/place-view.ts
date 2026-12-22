@@ -1,12 +1,13 @@
-import { adventureCategories, adventures, byId, enemies, goods, locations, map, type Location } from '../core/data';
-import { ferryHome, foesMet, isOpenTo, locationOf, realmSchedule, threatOf, travelMonths } from '../core/map';
+import { adventureCategories, adventures, byId, enemies, goods, locations, map, relics, type Location } from '../core/data';
+import { ferryHome, foesMet, isOpenTo, locationOf, threatOf, travelMonths } from '../core/map';
 import { priceOf } from '../core/rewards';
 import { sectAt } from '../core/sect';
 import { stageName, stageRange } from '../core/stages';
 import { whyCannotBuy } from '../core/travel';
-import type { LivingSave } from '../core/types';
+import type { Life, LivingSave } from '../core/types';
 import type { Story } from '../core/adventure';
 import { sectFacts } from './sect-view';
+import { relicList } from './relic-view';
 import type { AppContext } from './app';
 import { openDialog } from './dialog';
 import { h } from './dom';
@@ -15,11 +16,9 @@ import { duration, THREATS } from './format';
 const level = (value: number, steps: [number, string][], top: string) =>
   steps.find(([limit]) => value < limit)?.[1] ?? top;
 
-export function realmStatus({ life, worldMonths }: LivingSave): string {
-  const { open, months, opening } = realmSchedule(worldMonths);
-  if (!open) return `${duration(months)}後開啟`;
-  return life.lastOpening === opening ? '這次已探過' : `${duration(months)}後關閉`;
-}
+/** 每個秘境一世只能去一次 */
+export const realmStatus = (life: Life, location: Location): string =>
+  (life.realmsVisited.includes(location.id) ? '這一世已去過' : '一世只能去一次');
 
 /** 點選地圖上的地點：看說明，並決定是否前往 */
 export function openPlace(location: Location, save: LivingSave, { dispatch }: AppContext): void {
@@ -30,7 +29,7 @@ export function openPlace(location: Location, save: LivingSave, { dispatch }: Ap
   const rows: [string, string][] = [];
   const sect = sectAt(location.id);
   if (sect) rows.push(...sectFacts(sect));
-  else if (location.kind === 'secretRealm') rows.push(['秘境', realmStatus(save)]);
+  else if (location.kind === 'secretRealm') rows.push(['秘境', realmStatus(life, location)]);
   else {
     rows.push(
       ['靈氣', `打坐倍率 ${location.aura}`],
@@ -104,14 +103,17 @@ export function openShop({ currentSave, dispatch }: AppContext): void {
   openDialog({ title: locationOf(save.life).name, className: 'loadout', body: [body], choices: [{ label: '離開', primary: true }] });
 }
 
-/** 奇遇圖鑑：跨世保留，沒遇過的只留空位 */
+/** 圖鑑：跨世保留的飾品與奇遇，沒遇過的只留空位 */
 export function openCodex({ meta }: LivingSave): void {
   const seen = (id: string) => meta.adventuresSeen.includes(id);
   openDialog({
-    title: '奇遇圖鑑',
+    title: '圖鑑',
     className: 'loadout codex',
     body: [
-      h('p', { class: 'note' }, `跨世保留，已見 ${meta.adventuresSeen.length} / ${adventures.length}`),
+      h('p', { class: 'note' }, `跨世保留，奇遇已見 ${meta.adventuresSeen.length} / ${adventures.length}`),
+      h('h3', {}, `飾品（${meta.relics.length} / ${relics.length}）`),
+      h('p', { class: 'note' }, '秘境最深處的獎勵，每一件只會得到一次。得到後生生世世帶在身上，全部同時生效。'),
+      relicList(meta),
       ...adventureCategories.flatMap(({ id, name }) => {
         const group = adventures.filter((a) => a.category === id);
         const known = group.filter((a) => seen(a.id));

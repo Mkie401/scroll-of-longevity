@@ -1,0 +1,21 @@
+{
+  "exhausted": [{ "type": "cultivation", "months": 12 }, { "type": "stones", "value": 80 }],
+  "relics": [
+    {"id": "auraRing", "name": "聚靈環", "effects": {"cultivationFactor": 1.04}, "look": {"color": "#8fc7a4", "shape": "ring"}, "lore": "戴著它打坐，靈氣像認得路。"},
+    {"id": "rivulet", "name": "納元珠", "effects": {"cultivationFactor": 1.03}, "look": {"color": "#7fb2cf", "shape": "orb"}, "lore": "珠子裡有一條很小的河，一直在流。"},
+    {"id": "starSand", "name": "星砂漏", "effects": {"cultivationFactor": 1.03}, "look": {"color": "#d9b45f", "shape": "hourglass"}, "lore": "無論正放倒放，砂都往上走。"},
+    {"id": "everWick", "name": "長明燈芯", "effects": {"lifespanYears": 10}, "look": {"color": "#b98a55", "shape": "lamp"}, "lore": "燒了幾輩子，只短了一截指甲的長度。"},
+    {"id": "heartScale", "name": "護心鱗", "effects": {"combat": {"hp": 0.03}}, "look": {"color": "#5f9a92", "shape": "scale"}, "lore": "貼在胸口，會跟著心跳一起發熱。"},
+    {"id": "stillSeal", "name": "鎮魂小印", "effects": {"combat": {"defense": 0.03}}, "look": {"color": "#a79a86", "shape": "seal"}, "lore": "印文磨平了，只剩下一個「定」字的上半邊。"},
+    {"id": "brokenTassel", "name": "斷鋒墜", "effects": {"combat": {"attack": 0.03}}, "look": {"color": "#b8433a", "shape": "tassel"}, "lore": "繫著一小片劍尖。那柄劍還在等它回去。"},
+    {"id": "windChime", "name": "逐風鈴", "effects": {"combat": {"speed": 0.03}}, "look": {"color": "#c7cfd2", "shape": "bell"}, "lore": "風還沒到，它先響。"},
+    {"id": "askingMirror", "name": "問心鏡", "effects": {"breakthroughBonus": 0.02}, "look": {"color": "#c9a35a", "shape": "mirror"}, "lore": "鏡裡的你總比你先開口。"},
+    {"id": "oldCoin", "name": "前塵銅錢", "effects": {"attributes": {"luck": 1}}, "look": {"color": "#b9833f", "shape": "coin"}, "lore": "你記得自己某一世花掉過它。"},
+    {"id": "wayfinder", "name": "引路羅盤", "effects": {"adventureFactor": 1.05}, "look": {"color": "#8a5a3a", "shape": "compass"}, "lore": "指針不指南北，指的是有故事的地方。"},
+    {"id": "patchPurse", "name": "百納錢袋", "effects": {"startingStones": 30}, "look": {"color": "#8d6aa0", "shape": "pouch"}, "lore": "每一世投胎時，袋底總還剩下幾枚。"},
+    {"id": "blankSlip", "name": "無字玉簡", "effects": {"lootFactor": 1.06}, "look": {"color": "#9fb9a0", "shape": "slip"}, "lore": "一個字也沒有，卻總覺得每次看都不一樣。"},
+    {"id": "seaSand", "name": "定海砂", "effects": {"combat": {"spirit": 0.03}}, "look": {"color": "#4f86a0", "shape": "orb"}, "lore": "握緊它，心裡的浪就靜了。"},
+    {"id": "cicada", "name": "含靈玉蟬", "effects": {"combat": {"qi": 0.05}}, "look": {"color": "#a8c98f", "shape": "scale"}, "lore": "原本是放在死人口中的。你也算死過。"},
+    {"id": "returnLamp", "name": "歸舟燈", "effects": {"deadlyFactor": 0.95}, "look": {"color": "#6b7f96", "shape": "lamp"}, "lore": "它只照得見回家的路。"}
+  ]
+}

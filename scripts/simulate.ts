@@ -1,10 +1,13 @@
 /** 以固定策略自動玩大量輪迴，檢查數值平衡：npm run simulate */
 import { choiceCost } from '../src/core/adventure';
-import { adventures, byId, gearItems, locations, missions, perks, physiqueGrades, physiques, rootGrades, sects, skills, type Location } from '../src/core/data';
+import { adventures, byId, expeditions, gearItems, locations, missions, perks, physiqueGrades, physiques, rootGrades, sects, skills, type Location } from '../src/core/data';
 import { wornItem } from '../src/core/gear';
 import { act, newSave, type Action } from '../src/core/game';
 import { isAtCap, isFull, rootGrade } from '../src/core/life';
-import { locationOf, realmSchedule, threatOf, travelMonths } from '../src/core/map';
+import { locationOf, threatOf, travelMonths } from '../src/core/map';
+import { reachable } from '../src/core/maze';
+import { isLanding, towerRoom, trialChance } from '../src/core/tower';
+import { hasArrived, heading, kindleCost, lampRisk, oilPrice, returnCost } from '../src/core/voyage';
 import { redrawCost } from '../src/core/physique';
 import { pillFor } from '../src/core/pills';
 import { isReachable, nextCost } from '../src/core/perks';
@@ -13,7 +16,7 @@ import { canUseSkill } from '../src/core/arts';
 import { canPromote, sectOf, whyCannotJoin } from '../src/core/sect';
 import { offersFor, tournamentSchedule } from '../src/core/sect-hall';
 import { estimateWinRate, skillSlots, whyCannotBuy } from '../src/core/travel';
-import type { Life, LivingSave, Save } from '../src/core/types';
+import type { Delve, Life, LivingSave, Save } from '../src/core/types';
 
 
 interface Row {
@@ -36,16 +39,19 @@ function hunt(life: Life): string {
   return closest[life.ageMonths % closest.length]!.id;
 }
 
-/** 靈石夠就去坊市補給，秘境開了就去探，平時待在境界容許的好地方 */
+/** 靈石夠就去坊市補給，築基中期去探秘境，平時待在境界容許的好地方 */
 function roaming(save: LivingSave): Action | undefined {
   const { life } = save;
-  const schedule = realmSchedule(save.worldMonths);
   const wanted = 'gather';
   const canBuy = (id: string) => whyCannotBuy(life, id) === null;
   if (locationOf(life).kind === 'market' && canBuy(wanted)) return { type: 'buy', id: wanted };
   const go = (to: string): Action | undefined => (life.location === to || travelMonths(life, to) === null ? undefined : { type: 'move', to });
-  if (life.stage >= 2 && schedule.open && schedule.months > 4 && life.lastOpening !== schedule.opening) {
-    return go('secretRealm') ?? { type: 'delve' };
+  // 一世只有一次，等到大境界的中期再去，才打得過高一階的守關者
+  const unexplored = locations.find(({ id, realm, minStage }) =>
+    realm && life.stage >= Math.max(4, minStage + 1) && !life.realmsVisited.includes(id) && travelMonths(life, id) !== null);
+  if (unexplored) {
+    const oil = unexplored.realm === 'voyage' ? Math.min(expeditions.voyage.oil.max, Math.floor(life.stones / oilPrice(life))) : 0;
+    return go(unexplored.id) ?? { type: 'delve', oil };
   }
   const own = sectOf(life);
   if (life.stage < 3 && !own) return life.stones >= 120 ? go('market') : go(hunt(life));
@@ -83,6 +89,38 @@ function advance(life: Life): Action {
   return life.pills.includes(id) ? { type: 'breakthrough', pill: id } : { type: 'breakthrough' };
 }
 
+/** 謹慎但不膽小的走法：挑勝算高的路，資源見底就撤 */
+function inRealm(life: Life, delve: Delve): Action {
+  const best = (scores: number[]): Action => ({ type: 'explore', index: scores.indexOf(Math.max(...scores)) });
+  switch (delve.kind) {
+    case 'cave': return delve.cleared ? { type: 'explore', index: 0 } : { type: 'leaveRealm' };
+    case 'tower': {
+      if (delve.vigor <= 2 && isLanding(delve) && delve.floor) return { type: 'leaveRealm' };
+      return best(delve.options.map(towerRoom).map((room) => (room.fight ? 0.75 - room.fight.offset * 0.2 + (1 - room.fight.strength) : trialChance(life, room)) + room.loot.length * 0.1 + (room.climb ?? 0) * 0.1));
+    }
+    case 'maze': {
+      if (delve.water <= 2) return { type: 'leaveRealm' };
+      const open = [...reachable(delve)].filter(([, { steps }]) => steps < delve.water);
+      if (!open.length) return { type: 'leaveRealm' };
+      const worth: Record<string, number> = { palace: 4, chest: 3, stele: 3, oasis: delve.water < 9 ? 5 : 1, camp: 2, sand: 1.5 };
+      const [index] = open.reduce((a, b) => {
+        const score = ([cell, { steps }]: typeof a) => (delve.cells[cell]!.exposed ? 1 : worth[delve.cells[cell]!.kind]!) - steps * 0.8;
+        return score(b) > score(a) ? b : a;
+      });
+      return { type: 'explore', index };
+    }
+    case 'voyage': {
+      const safe = delve.options.map(heading).map((way) => ({ way, left: delve.lamp - lampRisk(way).worst }));
+      if (Math.max(...safe.map(({ left }) => left), hasArrived(delve) ? delve.lamp - 1 : -9) <= 0 || (hasArrived(delve) && delve.lamp <= returnCost(delve) + 1)) {
+        if (kindleCost(life, delve) !== null) return { type: 'kindle' };
+        if (returnCost(delve) <= delve.lamp) return { type: 'leaveRealm' };
+      }
+      if (hasArrived(delve)) return { type: 'explore', index: 0 };
+      return best(safe.map(({ way, left }) => way.leagues / (way.lamp + 0.5) + (left > 0 ? 1 : 0)));
+    }
+  }
+}
+
 /** 只打坐的保守玩法，與能遊歷就遊歷、看勝算決定迎戰的玩法 */
 function choose(save: LivingSave, wander: boolean): Action {
   const { life } = save;
@@ -102,7 +140,7 @@ function choose(save: LivingSave, wander: boolean): Action {
     return { type: estimateWinRate(life, life.encounter, 10) >= threshold ? 'fight' : 'avoid' };
   }
   if (locationOf(life).kind === 'sect' && isFull(life) && wander && life.stage % 3 !== 2) return advance(life);
-  if (life.delve) return { type: life.delve.cleared && life.delve.floor < 1 ? 'delve' : 'leaveRealm' };
+  if (life.delve) return inRealm(life, life.delve);
   // 每個欄位都換上階級最高的一件
   for (const id of life.gear.owned) {
     const item = byId(gearItems, id);

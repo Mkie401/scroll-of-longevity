@@ -5,7 +5,7 @@ import { act } from '../src/core/game';
 import { stageName, stageRange } from '../src/core/stages';
 import { gapReward } from '../src/core/travel';
 import { monthlyGain } from '../src/core/life';
-import { foesMet, realmSchedule, threatOf, travelMonths } from '../src/core/map';
+import { foesMet, threatOf, travelMonths } from '../src/core/map';
 import type { Life, LivingSave } from '../src/core/types';
 import { born, living, run, search } from './helpers';
 
@@ -198,25 +198,18 @@ describe('奇遇', () => {
 
 describe('秘境', () => {
   const entered = (seed = 1, change: Partial<Life> = {}) => {
-    const save = at('secretRealm', { stage: 2, ...change }, seed);
-    save.worldMonths = 120;
-    return living(run(save, { type: 'delve' }));
+    return living(run(at('secretRealm', { stage: 2, ...change }, seed), { type: 'delve' }));
   };
   const win = (save: LivingSave) => {
     save.life.encounter!.strength = 0.05;
     return living(run(save, { type: 'fight' }));
   };
 
-  it('每十年開兩年，每次開啟只能進去一回', () => {
-    expect(realmSchedule(0)).toEqual({ opening: 0, open: true, months: 24 });
-    expect(realmSchedule(24)).toEqual({ opening: 0, open: false, months: 96 });
-    const closed = at('secretRealm', { stage: 2 });
-    closed.worldMonths = 60;
-    expect(() => act(closed, { type: 'delve' })).toThrow('秘境尚未開啟');
+  it('每一世只能進去一次，中途離開也算，下一世可以再去', () => {
     const left = living(run(win(entered()), { type: 'leaveRealm' }));
-    expect(() => act(left, { type: 'delve' })).toThrow('已經進去過');
-    left.worldMonths = 240;
-    expect(living(run(left, { type: 'delve' })).life.delve).toEqual({ floor: 0, cleared: false });
+    expect(() => act(left, { type: 'delve' })).toThrow('這一世已經進去過');
+    const next = living(run(left, { type: 'retire' }, { type: 'nextLife' }, { type: 'reincarnate' }));
+    expect(next.life.realmsVisited).toEqual([]);
   });
 
   it('逐層深入，打通三層取得雲夢心經', () => {
@@ -224,8 +217,8 @@ describe('秘境', () => {
     expect(save.life).toMatchObject({ delve: { floor: 0, cleared: true } });
     expect(save.life.stones).toBeGreaterThanOrEqual(20);
     expect(() => act(save, { type: 'travel' })).toThrow('身在秘境');
-    save = win(living(run(save, { type: 'delve' })));
-    save = living(run(save, { type: 'delve' }));
+    save = win(living(run(save, { type: 'explore', index: 0 })));
+    save = living(run(save, { type: 'explore', index: 0 }));
     expect(save.life.encounter?.deadly).toBe(true);
     save = win(save);
     expect(save.life.delve).toBeNull();
@@ -239,8 +232,8 @@ describe('秘境', () => {
     };
     expect(living(lose(entered())).life.delve).toBeNull();
     let save = win(entered(1, { flags: ['ally'] }));
-    save = win(living(run(save, { type: 'delve' })));
-    const dead = lose(living(run(save, { type: 'delve' })));
+    save = win(living(run(save, { type: 'explore', index: 0 })));
+    const dead = lose(living(run(save, { type: 'explore', index: 0 })));
     expect(dead.phase === 'settlement' && dead.settlement.endingId).toBe('realmSlain');
   });
 

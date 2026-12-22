@@ -3,7 +3,8 @@ import { previewBreakthrough } from '../src/core/breakthrough';
 import { byId, perks } from '../src/core/data';
 import { act, newSave } from '../src/core/game';
 import { combatStats, rootGrade } from '../src/core/life';
-import { activePerks, effectsAt, nextCost, perkFactor } from '../src/core/perks';
+import { activePerks, effectsAt, nextCost } from '../src/core/perks';
+import { boonFactor } from '../src/core/boons';
 import { parseSave } from '../src/core/save';
 import type { Save } from '../src/core/types';
 import { living, run } from './helpers';
@@ -65,8 +66,8 @@ describe('輪迴樹', () => {
     expect(strong.attributes.mood).toBe(Math.min(10, plain.attributes.mood + 3));
     expect(strong.lifespanMonths).toBe(plain.lifespanMonths + 25 * 12);
     expect(effectsAt(byId(perks, 'body1'), 5).combat!.hp).toBeCloseTo(0.22);
-    expect(perkFactor(ids('comprehend', 3), 'lootFactor')).toBeCloseTo(1.5);
-    expect(perkFactor(['seclusion', 'daring'], 'deadlyFactor')).toBe(1);
+    expect(boonFactor({ perks: ids('comprehend', 3) }, 'lootFactor')).toBeCloseTo(1.5);
+    expect(boonFactor({ perks: ['seclusion', 'daring'] }, 'deadlyFactor')).toBe(1);
   });
 
   it('舊存檔已點亮的節點視為第一級，超過上限的等級會被拒絕', () => {

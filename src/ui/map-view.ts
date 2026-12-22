@@ -1,6 +1,6 @@
 import { byId, locations, map, type Location } from '../core/data';
 import { sectOf } from '../core/sect';
-import { foesMet, isOpenTo, realmSchedule, threatOf } from '../core/map';
+import { foesMet, isOpenTo, threatOf } from '../core/map';
 import { Rng } from '../core/rng';
 import { stageName, stageRange } from '../core/stages';
 import type { LivingSave } from '../core/types';
@@ -169,6 +169,9 @@ const ICONS: Record<string, string> = {
   caves: 'M3 34V7L15 2L33 4L45 10V34ZM9 17V12Q12 8 15 12V17ZM21 17V11Q24 7 27 11V17ZM33 18V13Q36 9 39 13V18ZM9 29V24Q12 20 15 24V29ZM21 29V23Q24 19 27 23V29ZM33 29V24Q36 20 39 24V29Z',
   fireHills: 'M2 34L15 16L23 26L33 12L46 34ZM15 16C9 11 14 8 14 3C20 7 21 12 15 16ZM33 12C26 7 31 4 32 -2C39 3 40 8 33 12Z',
   sunkenCity: 'M9 26V12H19V24M7 12H21L14 5ZM26 25V6H37V27M23 6H40L31 -1ZM29 12H34M12 17H16M2 28Q13 20 25 27T46 25M5 34Q17 27 29 33T44 32',
+  tower: 'M15 34L18 6H30L33 34ZM11 34H37M12 26H36M13 18H35M15 10H33M18 6L24 0L30 6M21 34V29H27V34',
+  mazeSands: 'M7 20V13H4L11 7L18 13H15V20M20 16V8H16L24 0L32 8H28V16M33 20V13H30L37 7L44 13H41V20M2 26Q10 21 18 26T34 26T46 25M6 33Q14 28 22 33T38 33',
+  lamplessSea: 'M7 22H41L34 32H14ZM24 22V4M24 5L37 18H24M14 22V15M11 15H17V9H11ZM2 36Q10 31 18 36T34 36T46 35',
   secretRealm: 'M4 33C4 12 14 4 24 4S44 12 44 33ZM15 33C15 20 19 14 24 14S33 20 33 33ZM24 14V33',
 };
 
@@ -190,7 +193,7 @@ export function createMap(onSelect: (location: Location) => void): MapView {
   let lastLocation = '';
 
   function update(save: LivingSave): void {
-    const { life, worldMonths } = save;
+    const { life } = save;
     if (life.location !== lastLocation) {
       lastLocation = life.location;
       shown = byId(locations, life.location).region;
@@ -209,11 +212,11 @@ export function createMap(onSelect: (location: Location) => void): MapView {
     nodes.replaceChildren(...locations.filter((l) => l.region === shown).map((location) => {
       const here = life.location === location.id;
       const open = isOpenTo(life, location);
-      const awake = location.kind === 'secretRealm' && realmSchedule(worldMonths).open;
+      const awake = location.kind === 'secretRealm' && !life.realmsVisited.includes(location.id);
       const mine = location.id === home;
       const status = here ? '所在地' : open ? '' : `${stageName(location.minStage)}可往`;
       // 標了敵人境界的地點，前往的門檻留給點開後的說明
-      const tag = !open ? (location.foes ? '' : status) : awake ? '秘境開啟' : mine ? '師門' : '';
+      const tag = !open ? (location.foes ? '' : status) : awake ? '秘境可探' : location.kind === 'secretRealm' ? '已去過' : mine ? '師門' : '';
       // 有固定範圍的標當地的境界，秘境隨來者而變，標現在會遇到的
       const range = location.foes ?? foesMet(life, location);
       const threat = threatOf(life, location);
@@ -221,7 +224,7 @@ export function createMap(onSelect: (location: Location) => void): MapView {
       const node = h('button', {
         type: 'button', 'data-location': location.id,
         class: `place${here ? ' here' : ''}${open ? '' : ' sealed'}${awake ? ' awake' : ''}`,
-        'aria-label': [location.name, status, awake && '秘境開啟中', mine && '師門', foes && `敵人${foes}`, threat && THREATS[threat].text].filter(Boolean).join('，'),
+        'aria-label': [location.name, status, awake && '這一世還沒去過', mine && '師門', foes && `敵人${foes}`, threat && THREATS[threat].text].filter(Boolean).join('，'),
         onClick: () => onSelect(location),
       },
       svg('svg', { viewBox: '0 0 48 36', class: 'place-icon', 'aria-hidden': 'true' }, svg('path', { d: ICONS[location.id] ?? ICONS.ridge })),

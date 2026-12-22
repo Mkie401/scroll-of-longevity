@@ -1,0 +1,123 @@
+{
+  "months": 6,
+  "loot": [
+    {"id": "stones", "name": "一袋靈石", "effects": [{"type": "stones", "value": 15}]},
+    {"id": "hoard", "name": "一匣靈石", "effects": [{"type": "stones", "value": 40}]},
+    {"id": "qiStone", "name": "聚氣石", "effects": [{"type": "cultivation", "months": 8}]},
+    {"id": "marrow", "name": "地脈靈髓", "effects": [{"type": "cultivation", "months": 16}]},
+    {"id": "pill", "name": "封蠟丹瓶", "effects": [{"type": "pill"}]},
+    {"id": "greatPill", "name": "金紋丹匣", "effects": [{"type": "pill", "major": true}]},
+    {"id": "slip", "name": "殘缺玉簡", "effects": [{"type": "skill", "rank": "inner"}]},
+    {"id": "gear", "name": "古修遺物", "effects": [{"type": "gear", "better": true}]},
+    {"id": "peach", "name": "延壽果", "effects": [{"type": "lifespan", "years": 5}]}
+  ],
+  "tower": {
+    "texts": {
+      "leave": "你在平臺上望了一眼來路，轉身下塔。",
+      "leap": "半途無階可下，你只能縱身躍出塔外。",
+      "fall": "你力竭鬆手，從塔上跌了下來。",
+      "triumph": "塔頂沒有門，只有一片很近的天。"
+    },
+    "floors": 9, "landing": 3, "vigor": 5,
+    "fightCost": 2, "fleeCost": 1, "trialCost": 1, "attributePerPoint": 0.07,
+    "rooms": [
+      {"id": "puppet", "name": "石門傀儡", "text": "一具缺了半邊臉的傀儡坐在門前，膝上橫著鐵尺。", "floors": [1, 4], "weight": 10, "fight": {"offset": -1, "strength": 1}, "loot": ["qiStone"]},
+      {"id": "stairGuard", "name": "守階人", "text": "有人背對著你掃階，掃到第三遍時停下了手。", "floors": [1, 8], "weight": 10, "fight": {"offset": 0, "strength": 0.95}, "loot": ["marrow"]},
+      {"id": "armory", "name": "藏兵閣", "text": "滿牆兵刃微微發顫，像是許久沒見過活人。", "floors": [3, 8], "weight": 8, "fight": {"offset": 0, "strength": 1}, "loot": ["gear"]},
+      {"id": "twins", "name": "鏡中客", "text": "鏡子裡的人先你一步抬起了手。", "floors": [4, 8], "weight": 8, "fight": {"offset": 0, "strength": 1.06}, "loot": ["pill", "stones"]},
+      {"id": "wraith", "name": "塔影", "text": "燈在你身後，影子卻落在你前面，而且站著沒動。", "floors": [5, 8], "weight": 8, "fight": {"offset": 1, "strength": 0.92}, "loot": ["greatPill"]},
+      {"id": "chest", "name": "鎖鏈寶匣", "text": "九道鎖鏈，只有一道是真的鎖住。", "floors": [1, 8], "weight": 9, "trial": {"attribute": "luck", "base": 0.6}, "loot": ["hoard"]},
+      {"id": "blankWall", "name": "無字壁", "text": "牆上什麼也沒有。看久了，又好像什麼都寫過。", "floors": [2, 8], "weight": 8, "trial": {"attribute": "insight", "base": 0.55}, "loot": ["slip"]},
+      {"id": "heartStair", "name": "問心階", "text": "每上一階，就有一個聲音問你為什麼要上來。", "floors": [1, 8], "weight": 9, "trial": {"attribute": "mood", "base": 0.6}, "loot": ["marrow"]},
+      {"id": "bonsai", "name": "盆中桃", "text": "巴掌大的桃樹結著一顆果子，枝下盤著一條睡著的小蛇。", "floors": [4, 8], "weight": 6, "trial": {"attribute": "mood", "base": 0.5}, "loot": ["peach"]},
+      {"id": "brokenStair", "name": "斷梯", "text": "樓梯斷了一截，躍過去便能省下一層。", "floors": [2, 7], "weight": 7, "trial": {"attribute": "luck", "base": 0.5}, "climb": 2, "loot": []},
+      {"id": "spring", "name": "簷下清泉", "text": "簷角接著一碗水，不知滿了多少年。", "floors": [2, 8], "weight": 7, "vigor": 1, "loot": []},
+      {"id": "cabinet", "name": "塵封藥櫃", "text": "抽屜大多空了，只剩幾格還貼著封條。", "floors": [1, 8], "weight": 8, "loot": ["stones"]}
+    ],
+    "guardians": [
+      {"id": "strongest", "name": "持岳者", "text": "它托著塔頂，站了不知多少年，只空出一隻手來對付你。", "fight": {"offset": 0, "strength": 1.15}, "loot": ["gear"]},
+      {"id": "eldest", "name": "守夜人", "text": "他提著燈問你：外面，天亮了沒有？", "fight": {"offset": 1, "strength": 0.95}, "loot": ["greatPill"]},
+      {"id": "quietest", "name": "抄經人", "text": "他沒有抬頭，只把寫滿的那一頁翻了過去。", "fight": {"offset": 1, "strength": 0.92}, "loot": ["marrow"]}
+    ]
+  },
+  "maze": {
+    "columns": 6, "rows": 5, "extraLinks": 7,
+    "water": 16, "oasis": 5, "falseCost": 2, "defeatCost": 3, "fleeCost": 1,
+    "seeThrough": {"base": 0.3, "perInsight": 0.07},
+    "palaces": 3, "palaceDistance": 4,
+    "contents": [
+      {"kind": "oasis", "real": 3, "false": 2},
+      {"kind": "chest", "real": 4, "false": 2},
+      {"kind": "stele", "real": 2, "false": 0},
+      {"kind": "camp", "real": 4, "false": 0}
+    ],
+    "chestLoot": [{"id": "hoard", "weight": 4}, {"id": "marrow", "weight": 4}, {"id": "gear", "weight": 3}, {"id": "slip", "weight": 2}, {"id": "peach", "weight": 1}],
+    "campLoot": [{"id": "marrow", "weight": 4}, {"id": "pill", "weight": 3}, {"id": "gear", "weight": 2}],
+    "camp": {"offset": 0, "strength": 1},
+    "ambush": {"offset": 0, "strength": 0.95},
+    "boss": {"offset": 1, "strength": 0.95, "loot": ["greatPill"]},
+    "texts": {
+      "sand": "只有沙，和你自己的腳印。",
+      "oasis": "水是涼的。你把水囊灌得滿滿的。",
+      "falseOasis": "你跪下去，捧起來的是一把熱沙。",
+      "chest": "半截箱子埋在沙裡，裡頭的東西還在。",
+      "falseChest": "寶光一閃就滅了。沙底下有什麼翻了個身。",
+      "camp": "營火還燃著，圍著火的東西轉過頭來。",
+      "stele": "殘碑上刻著前人的話：有影子的，才是真的。",
+      "falsePalace": "你推開宮門，門後是同一片沙漠。",
+      "palace": "這座宮殿投下了影子。殿門自己開了。",
+      "leave": "你循著自己的腳印，走出了這片沙海。",
+      "thirst": "最後一滴水也沒有了。你醒來時，躺在一支商隊的駱駝背上。",
+      "triumph": "宮殿在你身後散成一陣風，路就在腳下。"
+    }
+  },
+  "voyage": {
+    "texts": {
+      "arrive": "海的盡頭立著一座燈臺，燈是滅的。",
+      "kindle": "你逼出一縷真元餵給燈芯。",
+      "leave": "你掉轉船頭，循著來時的路回到岸邊。",
+      "triumph": "你點亮了燈臺。霧退開一條水路，直通岸邊。"
+    },
+    "distance": 12, "lamp": 10, "low": 4,
+    "oil": {"lamp": 2, "max": 3, "price": 25},
+    "kindle": {"lamp": 2, "ratio": 0.1, "max": 3},
+    "defeatCost": 3, "fleeCost": 1, "returnPerLeague": 0.5,
+    "boss": {"offset": 1, "strength": 0.95, "loot": ["greatPill", "peach"]},
+    "headings": [
+      {"id": "lights", "name": "遠處有燈火", "text": "霧裡一點昏黃，忽遠忽近。", "weight": 10, "leagues": 1, "lamp": 1, "events": [
+        {"weight": 4, "text": "是一艘擱淺的燈船。船上無人，油槽卻還是滿的。", "lamp": 3},
+        {"weight": 3, "text": "行腳的海商與你換了些東西，臨走時囑咐你別回頭。", "loot": ["hoard"]},
+        {"weight": 3, "text": "那盞燈長在一條魚的額頭上。", "fight": {"offset": 0, "strength": 1}, "loot": ["pill"]}]},
+      {"id": "birds", "name": "海鳥成群", "text": "鳥往同一處落下，叫聲很急。", "weight": 9, "leagues": 1, "lamp": 1, "events": [
+        {"weight": 5, "text": "鳥群底下是一座小島，礁石間卡著前人的行囊。", "loot": ["gear"]},
+        {"weight": 3, "text": "什麼也沒有。鳥只是在等船沉。"},
+        {"weight": 2, "text": "一頭擱淺的老鯨。你取了些油，向牠行了一禮。", "lamp": 2}]},
+      {"id": "song", "name": "有人在唱歌", "text": "調子很老，詞聽不清。", "weight": 8, "leagues": 1, "lamp": 1, "events": [
+        {"weight": 4, "text": "唱歌的鮫人把一枚果子放在船舷上，沉了下去。", "loot": ["peach"]},
+        {"weight": 3, "text": "你聽得入神。回過神來，燈已經矮了一截。", "lamp": -2},
+        {"weight": 3, "text": "歌停了。水面下有很多雙眼睛。", "fight": {"offset": 0, "strength": 1}, "loot": ["slip"]}]},
+      {"id": "calm", "name": "風平浪靜", "text": "水面像一塊擦過的銅鏡。", "weight": 9, "leagues": 1, "lamp": 1, "events": [
+        {"weight": 6, "text": "一路無事。你在船頭坐了很久。"},
+        {"weight": 4, "text": "成群的螢蟲落在燈罩上，火光亮了幾分。", "lamp": 2}]},
+      {"id": "storm", "name": "雷雲壓頂", "text": "穿過去最快，也最費燈。", "weight": 8, "leagues": 3, "lamp": 2, "events": [
+        {"weight": 5, "text": "你貼著浪谷穿了過去。雲在身後合攏。"},
+        {"weight": 4, "text": "一道浪蓋過船頭，燈火幾乎滅了。", "lamp": -1},
+        {"weight": 2, "text": "雷聲裡有什麼展開了翅膀。", "fight": {"offset": 0, "strength": 1.05}, "loot": ["marrow"]}]},
+      {"id": "current", "name": "水色發黑", "text": "底下有暗流，推得船身微微發顫。", "weight": 9, "leagues": 2, "lamp": 1, "events": [
+        {"weight": 5, "text": "暗流順著你的方向，船走得又快又穩。"},
+        {"weight": 3, "text": "船在原處打了兩個轉，倒退了一程。", "leagues": -2},
+        {"weight": 2, "text": "船底擦過暗礁，你騰出手去堵漏，燈油灑了些。", "lamp": -1}]},
+      {"id": "wreck", "name": "半沉的桅杆", "text": "帆還掛著，繡著一個沒聽過的宗門。", "weight": 8, "leagues": 1, "lamp": 1, "events": [
+        {"weight": 3, "text": "艙底的油罈還封著口。", "lamp": 3},
+        {"weight": 3, "text": "船長室裡，一枚玉簡壓在航海圖上。", "loot": ["slip"]},
+        {"weight": 4, "text": "船員們都還在，正等著換班。", "fight": {"offset": 0, "strength": 1}, "loot": ["gear"]}]},
+      {"id": "bell", "name": "霧中鐘聲", "text": "每隔一陣響一聲，不像是有人在敲。", "weight": 8, "leagues": 2, "lamp": 1, "events": [
+        {"weight": 5, "text": "是一座浮標。你順著它指的方向走。"},
+        {"weight": 3, "text": "守浮標的老人替你添了油，沒有問你要去哪裡。", "lamp": 2},
+        {"weight": 3, "text": "鐘是綁在牠脖子上的。", "fight": {"offset": 0, "strength": 1.05}, "loot": ["marrow"]}]},
+      {"id": "shadow", "name": "水下有巨影", "text": "比船大得多，與你並行。", "weight": 7, "leagues": 2, "lamp": 1, "events": [
+        {"weight": 4, "text": "巨影托著船底，送了你一程。", "leagues": 2},
+        {"weight": 5, "text": "巨影浮了上來。", "fight": {"offset": 1, "strength": 0.92}, "loot": ["greatPill"]}]}
+    ]
+  }
+}

@@ -218,6 +218,75 @@ button:disabled { cursor: not-allowed; }
 .place.awake span:not(.foes) { background: var(--primary); color: var(--on-accent); }
 .traveler { position: absolute; top: -20px; width: 22px; height: 28px; fill: var(--cinnabar); stroke: var(--paper); stroke-width: 1.5; }
 
+/* 秘境：左側是資源與行囊，右側是眼前的選擇 */
+.realm { position: absolute; inset: 0; background: linear-gradient(#cfdcd8, var(--silk) 70%); }
+.realm[data-realm='maze'] { background: linear-gradient(#ecc98a, var(--silk) 75%); }
+.realm[data-realm='voyage'] { background: linear-gradient(#9fb9bd, #c9d3c6 65%, var(--silk)); }
+:root[data-theme='dark'] .realm[data-realm] { background: var(--silk); }
+.realm[hidden], .map[hidden], .colophon[hidden] { display: none; }
+.realm-side { position: absolute; left: 28px; bottom: 16px; width: 310px; display: flex; flex-direction: column; gap: 10px; }
+.realm-side > div { padding: 8px 14px; border: 1px solid var(--line); background: var(--paper-veil); line-height: 1.5; }
+.realm-side span { color: var(--ink-soft); font-size: 0.85rem; }
+.supply p { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.supply b { white-space: nowrap; }
+.beads { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 2px; }
+.beads i { width: 13px; height: 13px; border: 1px solid var(--ink-soft); border-radius: 50%; }
+.beads .on { background: var(--qi); }
+.tower .beads .on { background: var(--malachite); }
+.voyage .beads .on { background: var(--hp-lost); }
+.supply.low b, .supply.low span { color: var(--cinnabar); }
+.supply.low .beads .on { background: var(--hp); }
+.haul { display: grid; grid-template-columns: auto 1fr; gap: 10px; }
+.realm-main { position: absolute; left: 372px; right: 28px; top: 112px; bottom: 16px; display: flex; gap: 20px; }
+.tower:is(svg) { flex: none; height: 100%; max-width: 190px; stroke: var(--ink); stroke-width: 1.4; stroke-linejoin: round; }
+.tower :is(.storey, .eave) { fill: var(--paper); }
+.tower .eave { fill: var(--silk-deep); }
+.tower .door { fill: var(--ink); opacity: 0.35; }
+.tower .climbed .storey { fill: var(--malachite); }
+.tower .next .storey { fill: var(--primary); }
+.tower .next .door { fill: var(--hp-lost); opacity: 1; }
+.tower .landing { fill: none; stroke-width: 2.4; }
+.choices { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.choices h2 { font-size: 1.35rem; font-weight: normal; line-height: 1.4; }
+.realm-main > * > :is(.note, .warning) { align-self: flex-start; padding: 0 8px; background: var(--paper-veil);  font-size: 0.92rem; line-height: 1.5; }
+.ways { flex: 1; min-height: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; margin-top: 4px; }
+.way { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; max-width: 420px; padding: 12px 16px; border: 1px solid var(--ink-soft); border-radius: 2px; background: var(--paper-veil); line-height: 1.5; text-align: left; overflow-y: auto; }
+.way:hover { background: var(--paper-hover); border-color: var(--ink); }
+.way b { font-size: 1.2rem; font-weight: normal; }
+.way p { flex: 1; font-size: 0.95rem; }
+.way span { font-size: 0.86rem; color: var(--ink-soft); }
+.way .foes i { padding: 1px 8px; }
+.chart { flex: none; width: 100%; max-height: 92px; stroke: var(--ink); stroke-width: 1.6; stroke-linejoin: round; fill: var(--paper); }
+.chart .course { stroke-dasharray: 3 9; stroke-linecap: round; }
+.chart .sailed { stroke: var(--cinnabar); stroke-width: 3; }
+.chart .beacon { fill: var(--silk-deep); }
+.maze-page { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.maze { position: relative; flex: 1; min-height: 0; }
+.maze > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.maze > svg path { stroke: var(--ink-soft); stroke-width: 5; stroke-dasharray: 2 8; stroke-linecap: round; opacity: 0.7; vector-effect: non-scaling-stroke; }
+.maze > svg .walked { stroke: var(--cinnabar); stroke-dasharray: none; opacity: 0.45; }
+.spot { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 13%; min-width: 74px; height: 17%; min-height: 46px; padding: 0; transform: translate(-50%, -50%); border: 1px solid var(--ink-soft); border-radius: 4px; background: var(--paper); color: var(--ink); line-height: 1.15; }
+.spot svg { width: 26px; height: 26px; margin-bottom: -1px; fill: none; stroke: currentcolor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.spot span { font-size: 0.8rem; white-space: nowrap; }
+.spot i { position: absolute; right: -8px; top: -9px; padding: 0 5px; background: var(--selected); color: var(--on-accent); font-size: 0.72rem; font-style: normal; line-height: 1.5; }
+.spot:not(:disabled):hover { background: var(--paper-light); outline: 2px solid var(--ink); }
+.spot:disabled { cursor: default; border-style: dashed; opacity: 0.85; }
+.spot.visited:not(.here) { width: 14px; min-width: 0; height: 14px; min-height: 0; border: 0; border-radius: 50%; background: var(--cinnabar); opacity: 0.6; }
+.spot.unseen { border-color: transparent; background: var(--line); opacity: 0.35; }
+.spot.here { border: 1px solid var(--primary); background: var(--primary); color: var(--on-accent); opacity: 1; }
+.spot.here svg { fill: currentcolor; stroke: none; }
+.spot.false { color: var(--ink-soft); background: transparent; }
+.spot.false svg { opacity: 0.45; stroke-dasharray: 2 4; }
+@media (max-width: 1100px) { .tower:is(svg) { display: none; } }
+@media (max-width: 1240px), (max-height: 760px) {
+  .realm-main { left: 330px; right: 16px; top: 104px; bottom: 10px; gap: 10px; }
+  .realm-side { left: 14px; width: 300px; bottom: 10px; gap: 6px; }
+  .realm-side > div { padding: 4px 10px; }
+  .way { padding: 8px 10px; gap: 2px; }
+  .way p { font-size: 0.86rem; line-height: 1.4; }
+  .chart { max-height: 58px; }
+}
+
 .character, .calendar { position: absolute; top: 20px; }
 .character { left: 28px; width: 310px; }
 .identity { display: flex; align-items: baseline; gap: 12px; }
@@ -391,6 +460,7 @@ button:disabled { cursor: not-allowed; }
 [data-grade='1'] { --grade: var(--grade-1); }
 [data-grade='2'] { --grade: var(--grade-2); }
 [data-grade='3'] { --grade: var(--grade-3); }
+[data-grade='4'] { --grade: var(--grade-chaos); }
 .icon text { font-family: var(--kai); fill: #f8ecd2; }
 .icon path { stroke: #241f18; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; fill: none; }
 .slip-icon .body { fill: var(--element, #6b6456); }
@@ -572,6 +642,11 @@ button:disabled { cursor: not-allowed; }
 
 /* 輪迴樹：由下往上生長 */
 .perk-summary { display: flex; flex-direction: column; gap: 10px; }
+.relics { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px 16px; margin: 0; padding: 0; list-style: none; text-align: left; }
+.relics li { display: flex; align-items: center; gap: 10px; padding: 0; border: 0; }
+.relics .icon { flex: none; width: 36px; height: 36px; }
+.relics div { display: flex; flex-direction: column; }
+.relics span { color: var(--ink-soft); font-size: 0.9rem; }
 .perk-summary .balance { font-size: 1.05rem; }
 .slip.perks { width: min(1120px, 100% - 32px); max-width: none; padding: 20px 28px; }
 .perks header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; }
