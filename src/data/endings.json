@@ -8,6 +8,12 @@
   { "id": "deviationDeath", "name": "走火入魔而亡", "cause": "daoDeath", "points": 0,
     "hint": "突破失敗，身死道消",
     "text": "後來的人在石室裡找到半卷筆記，最後一行寫著：只差一步。" },
+  { "id": "beastSlain", "name": "妖獸口中", "cause": "beast", "points": 0,
+    "hint": "遊歷時死於妖獸",
+    "text": "山裡多了一處沒有名字的骨堆。來年春天，那裡的草長得特別高。" },
+  { "id": "humanSlain", "name": "死於仇殺", "cause": "human", "points": 0,
+    "hint": "死鬥中敗於他人之手",
+    "text": "對方收劍離去，沒有回頭。你最後看見的，是一片很乾淨的天空。" },
   { "id": "mortal", "name": "棄道從凡", "cause": "retire", "points": 0,
     "hint": "放棄修仙，回歸凡人生活",
     "text": "你把玉簡埋在樹下，下山娶妻、開店、養了一條狗。有時半夜醒來，仍會不自覺地調息。" }

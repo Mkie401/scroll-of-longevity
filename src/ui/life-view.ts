@@ -1,15 +1,17 @@
 import { canBreakthrough, previewBreakthrough } from '../core/breakthrough';
-import { balance, byId, consequences, origins } from '../core/data';
+import { balance, byId, consequences, elements, enemies, origins } from '../core/data';
 import type { Action } from '../core/game';
 import {
   combatStats, isAtCap, isFull, monthlyGain, remainingMonths, rootGrade, rootName,
 } from '../core/life';
 import { realmOf, requiredCultivation, stageName } from '../core/stages';
-import type { Affliction, Life, LivingSave } from '../core/types';
+import type { Affliction, Encounter, Life, LivingSave } from '../core/types';
+import { activeTalents, estimateWinRate } from '../core/travel';
 import type { AppContext } from './app';
 import { openDialog } from './dialog';
 import { h } from './dom';
 import { ageYears, duration, percent, signedPercent, worldDate } from './format';
+import { openLoadout } from './loadout-view';
 import { createLandscape } from './landscape';
 
 interface ActionButton {
@@ -31,6 +33,7 @@ export class LifeView {
   private readonly character = h('section', { class: 'character', 'aria-label': '角色' });
   private readonly calendar = h('section', { class: 'calendar', 'aria-label': '時間與地點' });
   private readonly colophon = h('section', { class: 'colophon', 'aria-label': '修為' });
+  private readonly encounter = h('section', { class: 'encounter', 'aria-live': 'polite', 'aria-label': '遇敵' });
   private readonly log = h('ol', { class: 'log', 'aria-live': 'polite' });
   private readonly speaker = h('div', { class: 'speaker' });
   private readonly actions = h('div', { class: 'actions' });
@@ -39,7 +42,7 @@ export class LifeView {
     this.element = h(
       'main',
       { class: 'handscroll' },
-      h('div', { class: 'painting' }, this.landscape.element, this.character, this.calendar, this.colophon),
+      h('div', { class: 'painting' }, this.landscape.element, this.character, this.calendar, this.colophon, this.encounter),
       h('div', { class: 'desk' }, this.speaker, this.log, this.actions),
     );
   }
@@ -64,6 +67,10 @@ export class LifeView {
     );
     this.log.scrollTop = this.log.scrollHeight;
 
+    this.encounter.hidden = !life.encounter;
+    this.encounter.replaceChildren(...(life.encounter ? encounterCard(life, life.encounter) : []));
+
+    this.actions.classList.toggle('facing', life.encounter !== null);
     this.actions.replaceChildren(...this.actionButtons(life).map((button) =>
       h(
         'button',
@@ -113,12 +120,25 @@ export class LifeView {
 
   private actionButtons(life: Life): ActionButton[] {
     const run = (action: Action) => () => this.context.dispatch(action);
+    const prepare: ActionButton = {
+      id: 'loadout', label: '整備', note: '配置功法技法', onClick: () => openLoadout(this.context),
+    };
+    if (life.encounter) {
+      const { deadly } = life.encounter;
+      return [
+        { id: 'fight', label: '迎戰', note: deadly ? '敗則此世終結' : '敗則受傷損修為', primary: true, onClick: run({ type: 'fight' }) },
+        prepare,
+        { id: 'avoid', label: deadly ? '逃離' : '避開', note: deadly ? `損失修為 ${percent(balance.travel.escapeDeadly.cultivationLoss)}，心神不寧` : '沒有損失', onClick: run({ type: 'avoid' }) },
+      ];
+    }
     const full = isFull(life);
     const buttons: ActionButton[] = [
       { id: 'sit1', label: '打坐', note: '一個月', disabled: full, onClick: run({ type: 'sit', months: 1 }) },
       { id: 'sit12', label: '久坐', note: '一年', disabled: full, onClick: run({ type: 'sit', months: 12 }) },
       { id: 'sitFull', label: '坐至瓶頸', note: full ? '修為已滿' : `約${duration(Math.ceil((requiredCultivation(life.stage) - life.cultivation) / monthlyGain(life)))}`, disabled: full, onClick: run({ type: 'sitUntilFull' }) },
       { id: 'rest', label: '靜養', note: '半年，養心療傷', onClick: run({ type: 'rest' }) },
+      { id: 'travel', label: '遊歷', note: '三個月，或遇敵', onClick: run({ type: 'travel' }) },
+      prepare,
     ];
     if (isAtCap(life)) {
       buttons.push({ id: 'end', label: '閉門終老', note: '靜候壽元耗盡', primary: true, onClick: run({ type: 'awaitEnd' }) });
@@ -181,14 +201,14 @@ export class LifeView {
           ['靈根', `${rootName(life.roots)}，倍率 ${rootGrade(life.roots).multiplier}`],
           ['悟性', `${life.attributes.insight}，影響修練速度與突破`],
           ['心境', `${life.attributes.mood}，影響突破，靜養最多回復到 ${Math.min(balance.attributeMax, life.birthMood + balance.rest.moodCapAboveBirth)}`],
-          ['運氣', `${life.attributes.luck}，影響每月修為的起伏`],
+          ['運氣', `${life.attributes.luck}，影響修為起伏、戰鬥發揮與遊歷際遇`],
           ['戰鬥', `攻擊 ${stats.attack}，防禦 ${stats.defense}，速度 ${stats.speed}，神識 ${stats.spirit}`],
+          ...activeTalents(life).map((t): [string, string] => ['天賦', `${t.name}，${t.description}`]),
           ...life.afflictions.map((a): [string, string] => {
             const data = byId(consequences, a.id);
             return [data.name, data.effect];
           }),
         ]),
-        h('p', { class: 'note' }, '戰鬥屬性會在加入自動戰鬥後生效。'),
       ],
       choices: [{ label: '關閉', primary: true }],
     });
@@ -202,6 +222,27 @@ export class LifeView {
       choices: [{ label: '關閉', primary: true }],
     });
   }
+}
+
+function encounterCard(life: Life, encounter: Encounter): Node[] {
+  const enemy = byId(enemies, encounter.enemyId);
+  const rate = estimateWinRate(life, encounter);
+  return [
+    h('h2', {}, enemy.name),
+    h('p', {}, `${stageName(encounter.stage)}，${byId(elements, enemy.element).name}屬性`),
+    h('p', { class: 'odds' }, h('span', {}, '勝算'), h('b', {}, oddsWord(rate)), h('span', {}, `約 ${percent(rate)}`)),
+    ...(encounter.deadly
+      ? [h('p', { class: 'warning' }, '這是一場死鬥，戰敗這一世會直接結束。')]
+      : []),
+  ];
+}
+
+function oddsWord(rate: number): string {
+  if (rate >= 0.9) return '勝券在握';
+  if (rate >= 0.65) return '略占上風';
+  if (rate >= 0.4) return '難分高下';
+  if (rate >= 0.15) return '凶多吉少';
+  return '九死一生';
 }
 
 function describeAffliction(affliction: Affliction): string {

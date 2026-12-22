@@ -1,50 +1,89 @@
 /** 以固定策略自動玩大量輪迴，檢查數值平衡：npm run simulate */
-import { rootGrades } from '../src/core/data';
-import { act, newSave } from '../src/core/game';
+import { byId, rootGrades, skills } from '../src/core/data';
+import { act, newSave, type Action } from '../src/core/game';
 import { isAtCap, isFull, rootGrade } from '../src/core/life';
+import { estimateWinRate, skillSlots } from '../src/core/travel';
 import type { Life, Save } from '../src/core/types';
 
-const LIVES = 4000;
 
-interface Row { lives: number; foundation: number; cap: number; daoDeath: number; ageAtFoundation: number; points: number; clicks: number }
-const rows = new Map<string, Row>();
-
-for (let seed = 0; seed < LIVES; seed++) {
-  let save: Save = act(newSave(seed * 7919), { type: 'reincarnate', levels: {} }).save;
-  if (save.phase !== 'life') throw new Error('投胎失敗');
-  const grade = rootGrade(save.life.roots).id;
-  const row = rows.get(grade) ?? { lives: 0, foundation: 0, cap: 0, daoDeath: 0, ageAtFoundation: 0, points: 0, clicks: 0 };
-  rows.set(grade, row);
-  row.lives += 1;
-  let reached = false;
-  let capped = false;
-  while (save.phase === 'life') {
-    const life: Life = save.life;
-    if (!reached && life.stage >= 3) {
-      reached = true;
-      row.foundation += 1;
-      row.ageAtFoundation += life.ageMonths / 12;
-    }
-    if (!capped && isAtCap(life)) { capped = true; row.cap += 1; }
-    const hurt = life.afflictions.some((a) => a.id === 'meridian');
-    save = act(save, isAtCap(life) ? { type: 'awaitEnd' }
-      : hurt || (isFull(life) && life.attributes.mood < Math.min(10, life.birthMood + 3)) ? { type: 'rest' }
-      : isFull(life) ? { type: 'breakthrough' }
-      : { type: 'sitUntilFull' }).save;
-    row.clicks += 1;
-  }
-  if (save.phase === 'settlement') {
-    row.points += save.settlement.total;
-    if (save.settlement.endingId === 'deviationDeath') row.daoDeath += 1;
-  }
+interface Row {
+  lives: number; foundation: number; cap: number; daoDeath: number; slain: number;
+  ageAtFoundation: number; points: number; fights: number; wins: number; skills: number;
 }
 
-const percent = (n: number, d: number) => `${((n / d) * 100).toFixed(0)}%`;
-console.table(rootGrades.flatMap(({ id, name }) => {
-  const r = rows.get(id);
-  return r ? [{
-    靈根: name, 世數: r.lives, 築基: percent(r.foundation, r.lives), 圓滿: percent(r.cap, r.lives),
-    身死道消: percent(r.daoDeath, r.lives), 築基年齡: (r.ageAtFoundation / r.foundation).toFixed(0),
-    平均點數: (r.points / r.lives).toFixed(0), 平均操作: (r.clicks / r.lives).toFixed(0),
-  }] : [];
-}));
+/** 只打坐的保守玩法，與能遊歷就遊歷、看勝算決定迎戰的玩法 */
+function choose(life: Life, wander: boolean): Action {
+  if (life.encounter) {
+    const threshold = life.encounter.deadly ? 0.75 : 0.5;
+    return { type: estimateWinRate(life, life.encounter, 10) >= threshold ? 'fight' : 'avoid' };
+  }
+  const spare = life.knownSkills.find(
+    (id) => !life.loadout.skills.includes(id) && byId(skills, id).effects.some((e) => e.type === 'damage'),
+  );
+  if (spare && life.loadout.skills.length < skillSlots(life)) {
+    return { type: 'equip', loadout: { ...life.loadout, skills: [...life.loadout.skills, spare] } };
+  }
+  if (isAtCap(life)) return { type: 'awaitEnd' };
+  const hurt = life.afflictions.some((a) => a.id === 'meridian');
+  const canCalm = life.attributes.mood < Math.min(10, life.birthMood + 3);
+  if (hurt || (isFull(life) && canCalm)) return { type: 'rest' };
+  if (isFull(life)) return { type: 'breakthrough' };
+  return wander ? { type: 'travel' } : { type: 'sitUntilFull' };
+}
+
+function simulate(wander: boolean, total: number): void {
+  const rows = new Map<string, Row>();
+  for (let seed = 0; seed < total; seed++) {
+    let save: Save = act(newSave(seed * 7919), { type: 'reincarnate', levels: {} }).save;
+    if (save.phase !== 'life') throw new Error('投胎失敗');
+    const grade = rootGrade(save.life.roots).id;
+    const row = rows.get(grade) ?? {
+      lives: 0, foundation: 0, cap: 0, daoDeath: 0, slain: 0,
+      ageAtFoundation: 0, points: 0, fights: 0, wins: 0, skills: 0,
+    };
+    rows.set(grade, row);
+    row.lives += 1;
+    let reached = false;
+    let capped = false;
+    let known = 0;
+    while (save.phase === 'life') {
+      const life: Life = save.life;
+      known = life.knownSkills.length + life.knownArts.length;
+      if (!reached && life.stage >= 3) {
+        reached = true;
+        row.foundation += 1;
+        row.ageAtFoundation += life.ageMonths / 12;
+      }
+      if (!capped && isAtCap(life)) {
+        capped = true;
+        row.cap += 1;
+      }
+      const result = act(save, choose(life, wander));
+      save = result.save;
+      if (result.battle) {
+        row.fights += 1;
+        if (result.battle.report.winner === 'player') row.wins += 1;
+      }
+    }
+    row.skills += known;
+    if (save.phase !== 'settlement') continue;
+    row.points += save.settlement.total;
+    if (save.settlement.endingId === 'deviationDeath') row.daoDeath += 1;
+    if (save.settlement.endingId.endsWith('Slain')) row.slain += 1;
+  }
+
+  const percent = (n: number, d: number) => (d ? `${((n / d) * 100).toFixed(0)}%` : '-');
+  console.log(wander ? '\n遊歷為主' : '\n只打坐');
+  console.table(rootGrades.flatMap(({ id, name }) => {
+    const r = rows.get(id);
+    return r ? [{
+      靈根: name, 世數: r.lives, 築基: percent(r.foundation, r.lives), 圓滿: percent(r.cap, r.lives),
+      身死道消: percent(r.daoDeath, r.lives), 死鬥身亡: percent(r.slain, r.lives),
+      築基年齡: (r.ageAtFoundation / r.foundation).toFixed(0), 平均點數: (r.points / r.lives).toFixed(0),
+      每世戰鬥: (r.fights / r.lives).toFixed(0), 勝率: percent(r.wins, r.fights), 所學: (r.skills / r.lives).toFixed(1),
+    }] : [];
+  }));
+}
+
+simulate(false, 1500);
+simulate(true, 150);

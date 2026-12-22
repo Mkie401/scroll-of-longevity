@@ -1,14 +1,18 @@
 import achievementsJson from '../data/achievements.json';
+import artsJson from '../data/arts.json';
 import balance from '../data/balance.json';
 import consequencesJson from '../data/consequences.json';
+import enemiesJson from '../data/enemies.json';
 import endingsJson from '../data/endings.json';
 import names from '../data/names.json';
 import originsJson from '../data/origins.json';
 import realmsJson from '../data/realms.json';
 import rootsJson from '../data/roots.json';
+import skillsJson from '../data/skills.json';
+import talentsJson from '../data/talents.json';
 import texts from '../data/texts.json';
 import upgradesJson from '../data/upgrades.json';
-import type { AttributeId, CombatId, DeathCause, Tier, UpgradeId } from './types';
+import type { AttributeId, CombatId, DeathCause, EnemyKind, Tier, UpgradeId } from './types';
 
 export interface Realm {
   id: string;
@@ -17,6 +21,7 @@ export interface Realm {
   cultivationBase: number;
   sitGain: number;
   passiveGain: number;
+  skillSlots: number;
   /** 突破「進入」該小階段的基礎成功率，起始階段為 null */
   breakthroughRates: (number | null)[];
   location: string;
@@ -40,6 +45,8 @@ export interface RootElement {
   id: string;
   name: string;
   special: boolean;
+  /** 五行相剋：此靈根所剋的靈根 */
+  overcomes?: string;
 }
 
 export interface RootGrade {
@@ -80,7 +87,9 @@ export interface Ending {
 export type AchievementCondition =
   | { type: 'realm'; realm: string }
   | { type: 'lives'; count: number }
-  | { type: 'sameOrigin'; count: number };
+  | { type: 'sameOrigin'; count: number }
+  | { type: 'overcomeRealm' }
+  | { type: 'slain'; count: number };
 
 export interface Achievement {
   id: string;
@@ -98,6 +107,64 @@ export interface Upgrade {
   max: number;
 }
 
+export type SkillEffect =
+  | { type: 'damage'; power: number; hits: number }
+  | { type: 'heal'; ratio: number }
+  | { type: 'dot'; status: 'burn' | 'chill'; power: number; rounds: number }
+  | { type: 'poison'; stacks: number }
+  | { type: 'modifier'; target: 'self' | 'enemy'; stat: CombatId; value: number; rounds: number }
+  | { type: 'control'; status: 'stun' | 'petrify' | 'freeze'; chance: number; rounds: number }
+  | { type: 'seal'; rounds: number }
+  | { type: 'initiative' };
+
+export interface Skill {
+  id: string;
+  name: string;
+  element: string;
+  /** 對應宗門的外門、內門技法，宗門開放後沿用 */
+  rank: 'outer' | 'inner';
+  /** 投胎時可能自帶的入門技法 */
+  starter?: boolean;
+  cooldown: number;
+  /** 佔最大靈力的比例 */
+  qiCost: number;
+  effects: SkillEffect[];
+}
+
+export interface Passive {
+  stats?: Partial<Record<CombatId, number>>;
+  /** 每回合回復的最大氣血比例 */
+  regen?: number;
+  attackPoison?: number;
+  attackSlow?: { value: number; rounds: number };
+  poisonImmune?: boolean;
+  elementDamage?: Record<string, number>;
+}
+
+export interface Art {
+  id: string;
+  name: string;
+  description: string;
+  passive: Passive;
+}
+
+export interface Talent extends Art {
+  root: string;
+}
+
+export interface Enemy {
+  id: string;
+  name: string;
+  kind: EnemyKind;
+  element: string;
+  weight: number;
+  minRealm: number;
+  attackName: string;
+  skills: string[];
+  stats: Partial<Record<CombatId, number>>;
+  intro: string;
+}
+
 export { balance, names, texts };
 export const realms: Realm[] = realmsJson;
 export const origins: Origin[] = originsJson;
@@ -106,6 +173,10 @@ export const rootGrades: RootGrade[] = rootsJson.grades;
 export const consequences = consequencesJson as Consequence[];
 export const endings = endingsJson as Ending[];
 export const achievements = achievementsJson as Achievement[];
+export const skills = skillsJson as Skill[];
+export const arts: Art[] = artsJson;
+export const talents = talentsJson as Talent[];
+export const enemies = enemiesJson as Enemy[];
 export const upgrades = upgradesJson as Upgrade[];
 
 export function byId<T extends { id: string }>(items: readonly T[], id: string): T {

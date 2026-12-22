@@ -30,6 +30,31 @@
       "severity": { "light": 0.45, "medium": 0.2, "severe": 0.08 }
     }
   },
+  "travel": {
+    "months": 3,
+    "encounterChance": 0.7,
+    "deadlyChance": 0.1,
+    "luckPerPoint": 0.05,
+    "stageOffsets": { "normal": [-1, 0, 0], "deadly": [0, 0, 1] },
+    "enemyStrength": { "normal": [0.82, 1.08], "deadly": [0.95, 1.12] },
+    "calmGainMonths": 3,
+    "win": { "normal": { "gainMonths": 7, "lootChance": 0.3, "innerWeight": 1 }, "deadly": { "gainMonths": 18, "lootChance": 1, "innerWeight": 4 } },
+    "outerWeight": 3,
+    "artWeight": 1.5,
+    "defeat": { "cultivationLoss": 0.05, "injuryChance": 0.4 },
+    "escapeDeadly": { "cultivationLoss": 0.15 }
+  },
+  "battle": {
+    "maxRounds": 30,
+    "variance": 0.15,
+    "formVariance": 0.12,
+    "criticalChance": 0.1,
+    "criticalMultiplier": 1.6,
+    "advantage": 0.25,
+    "disadvantage": -0.2,
+    "realmSuppression": 0.15,
+    "poisonPerStack": 0.04
+  },
   "points": {
     "perMajorRealm": 10,
     "minimum": 5,

@@ -6,6 +6,7 @@
     "cultivationBase": 100,
     "sitGain": 0.6,
     "passiveGain": 0,
+    "skillSlots": 2,
     "breakthroughRates": [null, 0.8, 0.7],
     "location": "青石村外．草廬"
   },
@@ -16,6 +17,7 @@
     "cultivationBase": 300,
     "sitGain": 0.8,
     "passiveGain": 0.2,
+    "skillSlots": 2,
     "breakthroughRates": [0.45, 0.65, 0.55],
     "location": "棲霞山．石室"
   }

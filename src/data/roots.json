@@ -1,10 +1,10 @@
 {
   "elements": [
-    { "id": "metal", "name": "金", "special": false },
-    { "id": "wood", "name": "木", "special": false },
-    { "id": "water", "name": "水", "special": false },
-    { "id": "fire", "name": "火", "special": false },
-    { "id": "earth", "name": "土", "special": false },
+    { "id": "metal", "name": "金", "special": false, "overcomes": "wood" },
+    { "id": "wood", "name": "木", "special": false, "overcomes": "earth" },
+    { "id": "water", "name": "水", "special": false, "overcomes": "fire" },
+    { "id": "fire", "name": "火", "special": false, "overcomes": "metal" },
+    { "id": "earth", "name": "土", "special": false, "overcomes": "water" },
     { "id": "thunder", "name": "雷", "special": true },
     { "id": "ice", "name": "冰", "special": true },
     { "id": "poison", "name": "毒", "special": true },

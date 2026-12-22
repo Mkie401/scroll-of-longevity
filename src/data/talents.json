@@ -1,0 +1,6 @@
+[
+  { "id": "thunderRoot", "name": "雷行", "root": "thunder", "description": "雷靈根，速度 +15%", "passive": { "stats": { "speed": 0.15 } } },
+  { "id": "iceRoot", "name": "霜息", "root": "ice", "description": "冰靈根，普通攻擊使對方速度 -10%，持續 2 回合", "passive": { "attackSlow": { "value": -0.1, "rounds": 2 } } },
+  { "id": "poisonRoot", "name": "萬毒不侵", "root": "poison", "description": "毒靈根，免疫中毒，普通攻擊疊加 1 層毒", "passive": { "poisonImmune": true, "attackPoison": 1 } },
+  { "id": "swordRoot", "name": "劍骨", "root": "sword", "description": "劍靈根，劍修技法傷害 +15%", "passive": { "elementDamage": { "sword": 0.15 } } }
+]

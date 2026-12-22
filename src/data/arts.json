@@ -1,0 +1,5 @@
+[
+  { "id": "wandererNotes", "name": "散修雜記", "description": "全屬性 +5%", "passive": { "stats": { "hp": 0.05, "qi": 0.05, "attack": 0.05, "defense": 0.05, "speed": 0.05, "spirit": 0.05 } } },
+  { "id": "breathFragment", "name": "吐納殘篇", "description": "每回合回復 2% 氣血", "passive": { "regen": 0.02 } },
+  { "id": "galeStep", "name": "疾風步訣", "description": "速度 +15%，攻擊 +5%", "passive": { "stats": { "speed": 0.15, "attack": 0.05 } } }
+]

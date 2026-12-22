@@ -1,4 +1,5 @@
-import { byId, consequences, elements, endings, origins } from './data';
+import { startingKit } from './birth';
+import { arts, byId, consequences, elements, endings, enemies, origins, skills } from './data';
 import { newSave } from './game';
 import { rootGrade } from './life';
 import { LAST_STAGE } from './stages';
@@ -58,7 +59,44 @@ function checkStage(stage: unknown): void {
   }
 }
 
-/** 驗證外來存檔的結構。日後改版時在這裡依 version 轉換舊存檔。 */
+function checkCombat(life: Json): void {
+  requireArrays(life, ['knownArts', 'knownSkills']);
+  const knownArts = life.knownArts as string[];
+  const knownSkills = life.knownSkills as string[];
+  knownArts.forEach((id) => byId(arts, id));
+  knownSkills.forEach((id) => byId(skills, id));
+  const loadout = requireObject(life.loadout, 'loadout');
+  requireArrays(loadout, ['skills']);
+  if (!(loadout.skills as string[]).every((id) => knownSkills.includes(id))) {
+    throw new Error('存檔欄位有誤：loadout');
+  }
+  if (loadout.art !== null && !knownArts.includes(loadout.art as string)) {
+    throw new Error('存檔欄位有誤：loadout');
+  }
+  if (life.encounter !== null) {
+    const encounter = requireObject(life.encounter, 'encounter');
+    byId(enemies, String(encounter.enemyId));
+    checkStage(encounter.stage);
+    requireNumbers(encounter, ['strength']);
+  }
+}
+
+/** 第 1 版沒有戰鬥：補上累計次數，進行中的一世依第一個靈根給予入門技法 */
+function upgradeFromV1(save: Json): void {
+  const meta = requireObject(save.meta, 'meta');
+  meta.timesSlain = 0;
+  if (save.phase === 'life') {
+    const life = requireObject(save.life, 'life');
+    requireArrays(life, ['roots']);
+    const root = (life.roots as string[])[0];
+    const starter = skills.find((skill) => skill.starter && skill.element === root);
+    if (!starter) throw new Error('存檔欄位有誤：roots');
+    Object.assign(life, startingKit(starter.id));
+  }
+  save.version = 2;
+}
+
+/** 驗證外來存檔的結構，並把舊版本轉換成目前版本。 */
 export function parseSave(text: string): Save {
   let data: unknown;
   try {
@@ -67,11 +105,12 @@ export function parseSave(text: string): Save {
     throw new Error('這不是有效的存檔檔案');
   }
   const save = requireObject(data, 'save');
-  if (save.version !== 1) throw new Error('不支援這個存檔版本');
+  if (save.version === 1) upgradeFromV1(save);
+  if (save.version !== 2) throw new Error('不支援這個存檔版本');
   requireNumbers(save, ['rng', 'worldMonths']);
 
   const meta = requireObject(save.meta, 'meta');
-  requireNumbers(meta, ['points', 'lives']);
+  requireNumbers(meta, ['points', 'lives', 'timesSlain']);
   requireArrays(meta, ['achievements', 'rootRealms', 'endingsSeen', 'severeSeen']);
   requireObject(meta.originCounts, 'originCounts');
 
@@ -83,6 +122,7 @@ export function parseSave(text: string): Save {
     requireNumbers(requireObject(life.attributes, 'attributes'), ['insight', 'mood', 'luck']);
     requireArrays(life, ['afflictions', 'log']);
     checkEntries(life.log);
+    checkCombat(life);
     for (const affliction of life.afflictions as unknown[]) {
       byId(consequences, String(requireObject(affliction, 'affliction').id));
     }

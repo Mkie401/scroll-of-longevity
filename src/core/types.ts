@@ -2,7 +2,8 @@ export type AttributeId = 'insight' | 'mood' | 'luck';
 export type CombatId = 'hp' | 'qi' | 'attack' | 'defense' | 'speed' | 'spirit';
 export type Tier = 'light' | 'medium' | 'severe';
 export type UpgradeId = 'rootQuality' | 'luck' | 'insight' | 'mood';
-export type DeathCause = 'lifespan' | 'daoDeath' | 'retire';
+export type EnemyKind = 'beast' | 'human';
+export type DeathCause = 'lifespan' | 'daoDeath' | 'retire' | EnemyKind;
 export type EntryKind = 'normal' | 'good' | 'bad' | 'milestone';
 
 export interface Entry {
@@ -22,6 +23,22 @@ export interface Affliction {
   untilStage?: number;
 }
 
+/** 遊歷遇上、尚未決定迎戰或避開的敵人 */
+export interface Encounter {
+  enemyId: string;
+  stage: number;
+  /** 個體強弱，乘在全屬性上 */
+  strength: number;
+  /** 死鬥：落敗則這一世直接結束 */
+  deadly: boolean;
+}
+
+export interface Loadout {
+  art: string | null;
+  /** 依施放優先順序排列 */
+  skills: string[];
+}
+
 export interface Life {
   name: string;
   originId: string;
@@ -36,6 +53,12 @@ export interface Life {
   cultivation: number;
   afflictions: Affliction[];
   lifespanWarned: boolean;
+  knownArts: string[];
+  knownSkills: string[];
+  loadout: Loadout;
+  encounter: Encounter | null;
+  /** 這一世曾擊敗高一個大境界的敵人 */
+  overcameRealm: boolean;
   chronicle: Entry[];
   log: Entry[];
 }
@@ -66,10 +89,12 @@ export interface Meta {
   originCounts: Record<string, number>;
   endingsSeen: string[];
   severeSeen: string[];
+  /** 累計死於死鬥的次數 */
+  timesSlain: number;
 }
 
 interface SaveBase {
-  version: 1;
+  version: 2;
   /** 亂數狀態一併存檔，重新整理也無法改變結果 */
   rng: number;
   worldMonths: number;

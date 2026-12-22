@@ -4,9 +4,10 @@ import { balance, texts } from './data';
 import { addChronicle, addLog, clampAttribute, isAtCap, isFull } from './life';
 import { Rng } from './rng';
 import { settle } from './settlement';
+import { avoidEncounter, equip, fightEncounter, travel, type BattleResult } from './travel';
 import { realmOf } from './stages';
 import { advanceMonth } from './time';
-import type { DeathCause, Life, LivingSave, Save } from './types';
+import type { DeathCause, Life, LivingSave, Loadout, Save } from './types';
 
 export type Action =
   | { type: 'reincarnate'; levels: UpgradeLevels }
@@ -15,6 +16,10 @@ export type Action =
   | { type: 'sitUntilFull' }
   | { type: 'rest' }
   | { type: 'breakthrough' }
+  | { type: 'travel' }
+  | { type: 'fight' }
+  | { type: 'avoid' }
+  | { type: 'equip'; loadout: Loadout }
   | { type: 'awaitEnd' }
   | { type: 'retire' }
   | { type: 'nextLife' };
@@ -22,13 +27,14 @@ export type Action =
 export interface ActionResult {
   save: Save;
   outcome?: BreakthroughOutcome;
+  battle?: BattleResult;
 }
 
 export const NAME_MAX = 8;
 
 export function newSave(seed: number): Save {
   return {
-    version: 1,
+    version: 2,
     rng: seed | 0,
     worldMonths: 0,
     phase: 'birth',
@@ -40,6 +46,7 @@ export function newSave(seed: number): Save {
       originCounts: {},
       endingsSeen: [],
       severeSeen: [],
+      timesSlain: 0,
     },
   };
 }
@@ -72,7 +79,29 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
   if (save.phase !== 'life') throw new Error('目前沒有進行中的一世');
 
   const { life } = save;
+  if (life.encounter && !['fight', 'avoid', 'equip', 'rename'].includes(action.type)) {
+    throw new Error('敵人當前，須先決定迎戰或避開');
+  }
   switch (action.type) {
+    case 'equip':
+      equip(life, action.loadout);
+      return { save };
+    case 'travel': {
+      const wasFull = isFull(life);
+      if (travel(save, rng)) return end(save, 'lifespan');
+      if (!wasFull) announceFull(life);
+      return { save };
+    }
+    case 'avoid':
+      avoidEncounter(save, rng);
+      return { save };
+    case 'fight': {
+      const wasFull = isFull(life);
+      const battle = fightEncounter(save, rng);
+      if (battle.slainBy) return { ...end(save, battle.slainBy), battle };
+      if (!wasFull) announceFull(life);
+      return { save, battle };
+    }
     case 'rename': {
       const name = action.name.trim().slice(0, NAME_MAX);
       if (name) life.name = name;

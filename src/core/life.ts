@@ -21,10 +21,18 @@ export function rootName(roots: string[]): string {
 }
 
 export function combatStats(life: Life): Record<CombatId, number> {
-  const origin = byId(origins, life.originId);
-  const growth = balance.combatRealmGrowth ** realmIndex(life.stage) * subMultiplier(life.stage);
+  return stageStats(life.stage, byId(origins, life.originId).combat);
+}
+
+/** 某階段的基礎戰鬥屬性，乘上各項倍率 */
+export function stageStats(
+  stage: number,
+  factors: Partial<Record<CombatId, number>> = {},
+  overall = 1,
+): Record<CombatId, number> {
+  const growth = balance.combatRealmGrowth ** realmIndex(stage) * subMultiplier(stage) * overall;
   const stat = (id: CombatId) =>
-    Math.round(balance.combatBase[id] * growth * (origin.combat?.[id] ?? 1));
+    Math.round(balance.combatBase[id] * growth * (factors[id] ?? 1));
   return {
     hp: stat('hp'),
     qi: stat('qi'),

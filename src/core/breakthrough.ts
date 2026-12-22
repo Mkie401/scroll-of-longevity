@@ -118,7 +118,7 @@ function rollConsequence(life: Life, rng: Rng, severity: Record<Tier, number>): 
   return undefined;
 }
 
-function applyConsequence(life: Life, meta: Meta, rng: Rng, consequence: Consequence): void {
+export function applyConsequence(life: Life, meta: Meta, rng: Rng, consequence: Consequence): void {
   if (consequence.tier === 'severe' && !meta.severeSeen.includes(consequence.id)) {
     meta.severeSeen.push(consequence.id);
   }

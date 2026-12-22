@@ -1,6 +1,7 @@
 import { act, type Action } from '../core/game';
 import { SAVE_KEY, createSave, loadSave, parseSave, storeSave } from '../core/save';
 import type { Save } from '../core/types';
+import { showBattle } from './battle-view';
 import { birthView, destinyView } from './birth-view';
 import { openDialog } from './dialog';
 import { h } from './dom';
@@ -11,6 +12,7 @@ import { settlementView } from './settlement-view';
 export interface AppContext {
   dispatch: (action: Action) => void;
   openSaveMenu: () => void;
+  currentSave: () => Save;
 }
 
 export function startApp(root: HTMLElement): void {
@@ -19,7 +21,7 @@ export function startApp(root: HTMLElement): void {
   /** 剛投胎時先展示命格，再進入主畫面 */
   let revealing = false;
 
-  const context: AppContext = { dispatch, openSaveMenu };
+  const context: AppContext = { dispatch, openSaveMenu, currentSave: () => save };
 
   function persist(): void {
     try {
@@ -38,7 +40,8 @@ export function startApp(root: HTMLElement): void {
     save = result.save;
     revealing = action.type === 'reincarnate' || (revealing && action.type === 'rename');
     persist();
-    if (result.outcome) showOutcome(result.outcome, render);
+    if (result.battle) showBattle(result.battle, render);
+    else if (result.outcome) showOutcome(result.outcome, render);
     else render();
   }
 

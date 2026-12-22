@@ -1,4 +1,4 @@
-import { balance, byId, elements, names, origins, realms, rootGrades, upgrades, type Origin } from './data';
+import { balance, byId, elements, names, origins, realms, rootGrades, skills, upgrades, type Origin } from './data';
 import { addChronicle, addLog, clampAttribute, rootName } from './life';
 import type { Rng } from './rng';
 import type { AttributeId, Life, UpgradeId } from './types';
@@ -30,6 +30,18 @@ function rollRoots(rng: Rng, origin: Origin, qualityUpgrade: number): string[] {
   return elements.filter((element) => chosen.has(element.id)).map((element) => element.id);
 }
 
+export function startingKit(
+  skillId: string,
+): Pick<Life, 'knownArts' | 'knownSkills' | 'loadout' | 'encounter' | 'overcameRealm'> {
+  return {
+    knownArts: [],
+    knownSkills: [skillId],
+    loadout: { art: null, skills: [skillId] },
+    encounter: null,
+    overcameRealm: false,
+  };
+}
+
 export function createLife(rng: Rng, levels: UpgradeLevels): Life {
   const origin = rng.pick(origins);
   const roots = rollRoots(rng, origin, levels.rootQuality ?? 0);
@@ -53,6 +65,7 @@ export function createLife(rng: Rng, levels: UpgradeLevels): Life {
     cultivation: 0,
     afflictions: [],
     lifespanWarned: false,
+    ...startingKit(rng.pick(skills.filter((s) => s.starter && roots.includes(s.element))).id),
     chronicle: [],
     log: [],
   };

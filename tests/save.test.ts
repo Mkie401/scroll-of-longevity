@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { newSave } from '../src/core/game';
 import { parseSave } from '../src/core/save';
+import type { Save } from '../src/core/types';
 import { chineseNumber, duration, worldDate } from '../src/ui/format';
 import { born, run } from './helpers';
 
@@ -26,6 +27,35 @@ describe('存檔', () => {
     ];
     for (const data of broken) expect(() => parseSave(JSON.stringify(data))).toThrow();
     expect(() => parseSave('不是 JSON')).toThrow('這不是有效的存檔檔案');
+  });
+});
+
+describe('舊版存檔', () => {
+  const toV1 = (save: Save) => {
+    const old = JSON.parse(JSON.stringify(save));
+    old.version = 1;
+    delete old.meta.timesSlain;
+    if (old.life) {
+      for (const key of ['knownArts', 'knownSkills', 'loadout', 'encounter', 'overcameRealm']) delete old.life[key];
+    }
+    return JSON.stringify(old);
+  };
+
+  it('第 1 版進行中的一世會補上入門技法，其他進度不變', () => {
+    const save = born(1, { roots: ['wood', 'fire'], cultivation: 42 });
+    save.meta.points = 77;
+    const upgraded = parseSave(toV1(save));
+    expect(upgraded).toMatchObject({
+      version: 2,
+      meta: { points: 77, timesSlain: 0 },
+      life: { cultivation: 42, knownSkills: ['rejuvenate'], loadout: { art: null, skills: ['rejuvenate'] }, encounter: null },
+    });
+    expect(run(upgraded, { type: 'travel' }).phase).toBe('life');
+  });
+
+  it('第 1 版的投胎與結算階段也能讀取', () => {
+    expect(parseSave(toV1(newSave(1))).version).toBe(2);
+    expect(parseSave(toV1(run(born(1), { type: 'retire' }))).phase).toBe('settlement');
   });
 });
 

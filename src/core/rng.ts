@@ -22,6 +22,16 @@ export class Rng {
     return this.next() < probability;
   }
 
+  /**
+   * 1 上下浮動 spread 的倍率。bias 為正時較常取高值、為負時較常取低值，不會放大範圍。
+   */
+  vary(spread: number, bias = 0): number {
+    const roll = this.range(-spread, spread);
+    if (!this.chance(Math.abs(bias))) return 1 + roll;
+    const other = this.range(-spread, spread);
+    return 1 + (bias > 0 ? Math.max(roll, other) : Math.min(roll, other));
+  }
+
   pick<T>(items: readonly T[]): T {
     const item = items[Math.floor(this.next() * items.length)];
     if (item === undefined) throw new Error('不能從空清單抽取');

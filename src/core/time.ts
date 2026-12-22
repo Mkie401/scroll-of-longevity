@@ -4,17 +4,7 @@ import type { Rng } from './rng';
 import { realmOf, requiredCultivation } from './stages';
 import type { LivingSave } from './types';
 
-export type Activity = 'sit' | 'rest' | 'seclusion';
-
-/** 上下浮動的隨機倍率；運氣高於 5 較常取高值，低於 5 較常取低值。 */
-function variance(rng: Rng, luck: number): number {
-  const { variance: spread, luckPerPoint } = balance.cultivation;
-  const roll = rng.range(-spread, spread);
-  const bias = (luck - 5) * luckPerPoint;
-  if (!rng.chance(Math.abs(bias))) return 1 + roll;
-  const other = rng.range(-spread, spread);
-  return 1 + (bias > 0 ? Math.max(roll, other) : Math.min(roll, other));
-}
+export type Activity = 'sit' | 'rest' | 'seclusion' | 'travel';
 
 /** 推進一個月。所有會花時間的行動都經過這裡，回傳壽元是否已盡。 */
 export function advanceMonth(save: LivingSave, rng: Rng, activity: Activity): boolean {
@@ -23,10 +13,11 @@ export function advanceMonth(save: LivingSave, rng: Rng, activity: Activity): bo
     activity === 'sit'
       ? monthlyGain(life)
       : realmOf(life.stage).passiveGain * cultivationMultiplier(life);
+  const { variance: spread, luckPerPoint } = balance.cultivation;
   if (gain > 0) {
     life.cultivation = Math.min(
       requiredCultivation(life.stage),
-      life.cultivation + gain * variance(rng, life.attributes.luck),
+      life.cultivation + gain * rng.vary(spread, (life.attributes.luck - 5) * luckPerPoint),
     );
   }
 

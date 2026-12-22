@@ -1,0 +1,22 @@
+[
+  { "id": "fox", "name": "赤尾狐", "kind": "beast", "element": "fire", "weight": 10, "minRealm": 0, "attackName": "撕咬", "skills": ["fireball"], "stats": { "speed": 1.15, "hp": 0.9 },
+    "intro": "林間火光一閃，一隻赤尾狐伏低身子，尾尖燃著細小的焰。" },
+  { "id": "bear", "name": "鐵背熊", "kind": "beast", "element": "earth", "weight": 10, "minRealm": 0, "attackName": "拍擊", "skills": ["earthSpike"], "stats": { "hp": 1.2, "speed": 0.75 },
+    "intro": "地面微微發顫。你抬頭，才發現那塊擋路的岩石正在呼吸。" },
+  { "id": "python", "name": "青鱗蟒", "kind": "beast", "element": "wood", "weight": 10, "minRealm": 0, "attackName": "絞纏", "skills": ["vineBind"], "stats": { "hp": 1.1, "speed": 0.9 },
+    "intro": "藤蔓無風自動，其中一條睜開了眼。" },
+  { "id": "ape", "name": "寒潭水猿", "kind": "beast", "element": "water", "weight": 10, "minRealm": 0, "attackName": "投石", "skills": ["waterArrows"], "stats": {},
+    "intro": "你俯身取水，潭底有一張長毛的臉正看著你。" },
+  { "id": "eagle", "name": "金睛鵰", "kind": "beast", "element": "metal", "weight": 8, "minRealm": 0, "attackName": "俯衝", "skills": ["goldSlash"], "stats": { "speed": 1.3, "hp": 0.85 },
+    "intro": "一道金影掠過頭頂，隨後才傳來破風之聲。" },
+  { "id": "spider", "name": "碧眼毒蛛", "kind": "beast", "element": "poison", "weight": 6, "minRealm": 0, "attackName": "蛛牙", "skills": ["boneVenom"], "stats": { "hp": 0.85, "attack": 0.9 },
+    "intro": "你撥開蛛網，八點碧綠的光在暗處一齊亮起。" },
+  { "id": "rogue", "name": "落單散修", "kind": "human", "element": "wood", "weight": 8, "minRealm": 0, "attackName": "揮掌", "skills": ["vineBind", "rejuvenate"], "stats": { "attack": 0.95 },
+    "intro": "狹路相逢，對方打量了你許久，伸手道：道友，切磋一場如何？" },
+  { "id": "bandit", "name": "劫修", "kind": "human", "element": "fire", "weight": 7, "minRealm": 0, "attackName": "刀劈", "skills": ["blazingBody", "fireball"], "stats": { "attack": 1.05, "defense": 0.85 },
+    "intro": "幾張符紙封住了去路，一個蒙面人笑著從樹後走出來。" },
+  { "id": "swordsman", "name": "負劍客", "kind": "human", "element": "sword", "weight": 5, "minRealm": 1, "attackName": "刺劍", "skills": ["swordQi"], "stats": { "attack": 1.05, "defense": 0.85, "hp": 0.85 },
+    "intro": "他背著一柄無鞘的劍，說自己只想看看，你接得住幾招。" },
+  { "id": "iceCultivator", "name": "霜衣修士", "kind": "human", "element": "ice", "weight": 5, "minRealm": 1, "attackName": "寒掌", "skills": ["iceSpike", "iceSeal"], "stats": { "attack": 0.95, "spirit": 1.1 },
+    "intro": "六月的山道結了薄冰。有人站在冰的盡頭，等你。" }
+]

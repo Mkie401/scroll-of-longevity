@@ -31,6 +31,10 @@ function isAchieved({ condition }: Achievement, life: Life, meta: Meta): boolean
       return meta.lives >= condition.count;
     case 'sameOrigin':
       return Object.values(meta.originCounts).some((count) => count >= condition.count);
+    case 'overcomeRealm':
+      return life.overcameRealm;
+    case 'slain':
+      return meta.timesSlain >= condition.count;
   }
 }
 
@@ -62,6 +66,7 @@ export function settle(life: Life, meta: Meta, cause: DeathCause): Settlement {
   addChronicle(life, `${ending.name}。`, 'milestone');
 
   meta.lives += 1;
+  if (cause === 'beast' || cause === 'human') meta.timesSlain += 1;
   meta.originCounts[life.originId] = (meta.originCounts[life.originId] ?? 0) + 1;
   if (!meta.endingsSeen.includes(ending.id)) meta.endingsSeen.push(ending.id);
 
