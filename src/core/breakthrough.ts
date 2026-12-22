@@ -1,4 +1,5 @@
-import { balance, byId, consequences, elements, map, origins, pills, rootGrades, texts, type Consequence } from './data';
+import { balance, byId, consequences, elements, map, origins, pills, rootGrades, texts, type Consequence, type Pill } from './data';
+import { activeArts } from './arts';
 import {
   PILL,
   addChronicle,
@@ -72,6 +73,10 @@ const maxRateFor = (targetStage: number): number => balance.breakthrough.maxRate
 
 const rawRate = (factors: RateFactor[]): number => factors.reduce((sum, factor) => sum + factor.value, 0);
 
+/** 服下丹藥提高的成功率，丹鼎心法另有加成 */
+export const pillBonus = (life: Life, pill: Pill): number =>
+  pill.bonus * (1 + activeArts(life).reduce((sum, { passive }) => sum + (passive.pillPotency ?? 0), 0));
+
 function breakthroughFactors(life: Life, pill?: string): RateFactor[] {
   const rules = balance.breakthrough;
   return [
@@ -80,7 +85,7 @@ function breakthroughFactors(life: Life, pill?: string): RateFactor[] {
     { label: '心境', value: (life.attributes.mood - 5) * rules.moodPerPoint },
     { label: '悟性', value: (life.attributes.insight - 5) * rules.insightPerPoint },
     { label: '沉澱', value: settledBonus(life) },
-    { label: '丹藥', value: pill ? byId(pills, pill).bonus : 0 },
+    { label: '丹藥', value: pill ? pillBonus(life, byId(pills, pill)) : 0 },
     { label: '輪迴樹', value: perkSum(life.perks, 'breakthroughBonus') },
     ...life.afflictions.map((affliction) => {
       const data = byId(consequences, affliction.id);

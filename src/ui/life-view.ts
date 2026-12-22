@@ -1,4 +1,4 @@
-import { canBreakthrough, previewBreakthrough, settledBonus, settlingMonthsLeft } from '../core/breakthrough';
+import { canBreakthrough, pillBonus, previewBreakthrough, settledBonus, settlingMonthsLeft } from '../core/breakthrough';
 import { boostedStats } from '../core/battle';
 import { choiceCost } from '../core/adventure';
 import { adventures, balance, byId, consequences, elements, enemies, map, origins, pills } from '../core/data';
@@ -241,7 +241,7 @@ export class LifeView {
             render();
             body.querySelector<HTMLButtonElement>('.dose button')?.focus();
           } }, taking ? `已備妥${pill.name}` : `服用${pill.name}`),
-          h('span', { class: 'note' }, `成功率 +${percent(pill.bonus)}，現有 ${held} 枚，不論成敗都會用掉`),
+          h('span', { class: 'note' }, `成功率 +${percent(pillBonus(life, pill))}，現有 ${held} 枚，不論成敗都會用掉`),
         ])));
     render();
     openDialog({

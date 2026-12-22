@@ -1,6 +1,6 @@
 {
   "start": "village",
-  "regions": [{ "id": "home", "name": "落霞郡" }, { "id": "central", "name": "中洲" }],
+  "regions": [{ "id": "home", "name": "落霞郡" }, { "id": "central", "name": "中洲" }, { "id": "north", "name": "朔北" }, { "id": "south", "name": "南荒" }],
   "locations": [
     { "id": "village", "name": "青石村", "kind": "village", "region": "home", "minStage": 0, "at": [15, 74], "aura": 1, "enemyChance": 0.2, "dangerFactor": 0, "enemies": ["fox", "rogue"], "description": "你長大的地方。村口的青石被幾代人坐得發亮，靈氣稀薄，卻最安穩。" },
     { "id": "market", "name": "落霞坊市", "kind": "market", "region": "home", "minStage": 0, "at": [36, 62], "aura": 0.95, "enemyChance": 0.25, "dangerFactor": 0.5, "enemies": ["rogue", "bandit"], "description": "散修聚集的集市。丹藥、殘卷與消息都有價錢，真假自負。" },
@@ -12,7 +12,7 @@
     { "id": "cliff", "name": "斷劍崖", "kind": "wild", "region": "home", "minStage": 3, "at": [56, 15], "aura": 1.05, "enemyChance": 0.55, "dangerFactor": 1.5, "enemies": ["swordsman", "eagle", "bandit"], "description": "崖壁上插滿斷劍，每一柄都曾有名字。風聲聽久了像是劍鳴。" },
     { "id": "marsh", "name": "迷霧澤", "kind": "wild", "region": "home", "minStage": 3, "at": [86, 86], "aura": 1.05, "enemyChance": 0.55, "dangerFactor": 1.4, "enemies": ["spider", "python", "iceCultivator"], "description": "霧從不散去。進去的人說裡面有路，出來的人說沒有。" },
     { "id": "secretRealm", "name": "雲夢古洞", "kind": "secretRealm", "region": "home", "minStage": 2, "at": [74, 43], "aura": 1, "enemyChance": 0, "dangerFactor": 1, "enemies": ["bear", "spider", "ape", "swordsman", "iceCultivator"], "description": "每十年現世一次的秘境，洞門只開兩年。內有三層，最深處無人說得清。" },
-    {"id": "city", "name": "天衍城", "kind": "market", "region": "central", "minStage": 3, "at": [47, 58], "aura": 1, "enemyChance": 0.25, "dangerFactor": 0.5, "enemies": ["rogue", "bandit", "swordsman"], "description": "中洲最大的城。七宗的旗號都插在城頭，誰也不肯比誰矮上半寸。"},
+    {"id": "city", "name": "天衍城", "kind": "market", "region": "central", "minStage": 3, "at": [47, 58], "aura": 1, "enemyChance": 0.25, "dangerFactor": 0.5, "enemies": ["rogue", "bandit", "swordsman"], "description": "中洲最大的城。正道各宗的旗號都插在城頭，誰也不肯比誰矮上半寸。"},
     {"id": "gengjin", "name": "庚金宗", "kind": "sect", "region": "central", "minStage": 3, "at": [45, 21], "aura": 1.15, "enemyChance": 0, "dangerFactor": 0, "enemies": ["bear", "eagle"], "description": "山體半是礦脈，日出時整座宗門都泛著金光。"},
     {"id": "changqing", "name": "長青門", "kind": "sect", "region": "central", "minStage": 3, "at": [17, 72], "aura": 1.15, "enemyChance": 0, "dangerFactor": 0, "enemies": ["python", "fox"], "description": "千年古木之間以藤橋相連，四季不見落葉。"},
     {"id": "canglan", "name": "滄瀾宗", "kind": "sect", "region": "central", "minStage": 3, "at": [33, 87], "aura": 1.15, "enemyChance": 0, "dangerFactor": 0, "enemies": ["ape", "spider"], "description": "殿宇沿著瀑布層層而下，說話得比水聲大。"},
@@ -22,13 +22,32 @@
     {"id": "wuxiang", "name": "無相魔宗", "kind": "sect", "region": "central", "minStage": 3, "at": [86, 86], "aura": 1.15, "enemyChance": 0, "dangerFactor": 0, "enemies": ["spider", "bandit"], "description": "沒有山門，也沒有牌匾。等你發現霧裡都是面具時，已經到了。"},
     {"id": "beasts", "name": "萬獸山脈", "kind": "wild", "region": "central", "minStage": 6, "at": [35, 62], "aura": 1.2, "enemyChance": 0.55, "dangerFactor": 1.2, "enemies": ["phoenix", "mammoth", "python"], "description": "連綿千里不見人煙。夜裡的吼聲，連中洲的城牆都聽得見。"},
     {"id": "sea", "name": "沉星海", "kind": "wild", "region": "central", "minStage": 6, "at": [57, 87], "aura": 1.25, "enemyChance": 0.5, "dangerFactor": 1.1, "enemies": ["flood", "ape", "poisonElder"], "description": "傳說有星辰墜入其中，海底至今仍有光。漁人從不在夜裡撒網。"},
-    {"id": "plain", "name": "葬仙古原", "kind": "wild", "region": "central", "minStage": 9, "at": [73, 66], "aura": 1.35, "enemyChance": 0.55, "dangerFactor": 1.4, "enemies": ["swordSpirit", "ancientGuard", "poisonElder"], "description": "一望無際的荒原，風裡有金鐵之聲。這裡葬著誰，已沒有人說得清。"}
+    {"id": "plain", "name": "葬仙古原", "kind": "wild", "region": "central", "minStage": 9, "at": [73, 66], "aura": 1.35, "enemyChance": 0.55, "dangerFactor": 1.4, "enemies": ["swordSpirit", "ancientGuard", "poisonElder"], "description": "一望無際的荒原，風裡有金鐵之聲。這裡葬著誰，已沒有人說得清。"},
+    {"id": "jiuxiao", "name": "九霄雷宮", "kind": "sect", "region": "north", "minStage": 3, "at": [56, 15], "aura": 1.15, "enemyChance": 0, "dangerFactor": 0, "enemies": ["thunderRoc", "eagle"], "description": "宮殿建在終年不散的雷雲裡，飯鐘用不著敲。"},
+    {"id": "lingshuang", "name": "凌霜閣", "kind": "sect", "region": "north", "minStage": 3, "at": [44, 24], "aura": 1.15, "enemyChance": 0, "dangerFactor": 0, "enemies": ["snowWolf", "ape"], "description": "樓閣以萬年寒冰為基，弟子們說話時總帶著一口白氣。"},
+    {"id": "jingang", "name": "金剛寺", "kind": "sect", "region": "north", "minStage": 3, "at": [29, 64], "aura": 1.15, "enemyChance": 0, "dangerFactor": 0, "enemies": ["bear", "snowWolf"], "description": "晨鐘未響，練功場上已是一片拳聲。寺裡的木樁每年要換三回。"},
+    {"id": "danding", "name": "丹鼎閣", "kind": "sect", "region": "north", "minStage": 3, "at": [63, 82], "aura": 1.15, "enemyChance": 0, "dangerFactor": 0, "enemies": ["ape", "fox"], "description": "滿山都是藥香。據說夜裡站在風口，能省下半顆辟穀丹。"},
+    {"id": "taiqing", "name": "太清神宮", "kind": "sect", "region": "north", "minStage": 3, "at": [72, 38], "aura": 1.15, "enemyChance": 0, "dangerFactor": 0, "enemies": ["thunderRoc", "ape"], "description": "宮中靜得落針可聞。弟子們並非不說話，只是不用嘴。"},
+    {"id": "qiangu", "name": "千蠱門", "kind": "sect", "region": "south", "minStage": 3, "at": [35, 63], "aura": 1.15, "enemyChance": 0, "dangerFactor": 0, "enemies": ["centipede", "spider"], "description": "竹樓下養著成千上萬的蟲。牠們替整個南荒治病，也替整個南荒守夜。"},
+    {"id": "canjian", "name": "殘劍谷", "kind": "sect", "region": "south", "minStage": 3, "at": [57, 22], "aura": 1.15, "enemyChance": 0, "dangerFactor": 0, "enemies": ["swordsman", "bandit"], "description": "谷中沒有一柄完整的劍。被正道除名的劍修，多半葬在這裡，或住在這裡。"},
+    {"id": "wanhun", "name": "萬魂殿", "kind": "sect", "region": "south", "minStage": 3, "at": [76, 74], "aura": 1.15, "enemyChance": 0, "dangerFactor": 0, "enemies": ["nightSoul", "spider"], "description": "殿中懸著萬盞魂燈，無風自動。數一數，總會多出一盞。"},
+    {"id": "xuesha", "name": "血煞宗", "kind": "sect", "region": "south", "minStage": 3, "at": [70, 48], "aura": 1.15, "enemyChance": 0, "dangerFactor": 0, "enemies": ["centipede", "bandit"], "description": "山石皆是暗紅。當地人說那是礦，說的時候卻不看你的眼睛。"},
+    {"id": "hehuan", "name": "合歡宗", "kind": "sect", "region": "south", "minStage": 3, "at": [44, 20], "aura": 1.15, "enemyChance": 0, "dangerFactor": 0, "enemies": ["fox", "centipede"], "description": "滿谷桃花，四季不謝。來過的人都記得花香，卻說不清自己住了幾天。"},
+    {"id": "shiyin", "name": "屍陰宗", "kind": "sect", "region": "south", "minStage": 3, "at": [64, 84], "aura": 1.15, "enemyChance": 0, "dangerFactor": 0, "enemies": ["ghoul", "spider"], "description": "地底的宗門，棺木排得比屋舍整齊。夜裡巡山的，一半不用領月俸。"},
+    {"id": "coldPass", "name": "寒關城", "kind": "market", "region": "north", "minStage": 3, "at": [48, 56], "aura": 1, "enemyChance": 0.25, "dangerFactor": 0.5, "enemies": ["rogue", "swordsman", "iceCultivator"], "description": "朔北唯一的大城。城牆上結的冰比磚還厚，酒卻是滾燙的。"},
+    {"id": "snowfield", "name": "萬里雪原", "kind": "wild", "region": "north", "minStage": 3, "at": [43, 86], "aura": 1.15, "enemyChance": 0.5, "dangerFactor": 1, "enemies": ["snowWolf", "iceCultivator", "bear"], "description": "天與地都是白的。走久了會分不清，是自己在走，還是雪在退。"},
+    {"id": "thunderMarsh", "name": "雷殛古戰場", "kind": "wild", "region": "north", "minStage": 6, "at": [76, 74], "aura": 1.25, "enemyChance": 0.55, "dangerFactor": 1.2, "enemies": ["thunderRoc", "mammoth", "snowWolf"], "description": "焦土之上寸草不生。雷每年落在同一個地方，像在找什麼人。"},
+    {"id": "miasma", "name": "瘴市", "kind": "market", "region": "south", "minStage": 3, "at": [48, 50], "aura": 1, "enemyChance": 0.3, "dangerFactor": 0.7, "enemies": ["rogue", "bandit", "centipede"], "description": "南荒的集市只在起霧時開張。買賣的人都蒙著臉，誰也不問貨從哪來。"},
+    {"id": "guForest", "name": "蠱林", "kind": "wild", "region": "south", "minStage": 3, "at": [40, 87], "aura": 1.15, "enemyChance": 0.5, "dangerFactor": 1.1, "enemies": ["centipede", "spider", "python"], "description": "每片葉子底下都有東西在動。當地人進林前，會先跟樹打招呼。"},
+    {"id": "graves", "name": "亂葬嶺", "kind": "wild", "region": "south", "minStage": 6, "at": [53, 72], "aura": 1.25, "enemyChance": 0.55, "dangerFactor": 1.3, "enemies": ["ghoul", "nightSoul", "poisonElder"], "description": "埋在這裡的人沒有碑。到了夜裡，倒是有許多盞燈。"}
   ],
   "roads": [
     ["village", "market"], ["village", "bamboo"], ["bamboo", "pool"], ["market", "pool"], ["market", "temple"], ["market", "ridge"],
     ["ridge", "cliff"], ["ridge", "qixia"], ["pool", "qixia"], ["ridge", "secretRealm"], ["qixia", "secretRealm"], ["qixia", "marsh"],
     ["qixia", "city", 3], ["city", "gengjin"], ["city", "beasts"], ["beasts", "changqing"], ["city", "changqing", 2], ["city", "canglan"], ["city", "sea"], ["city", "zhenyue"], ["zhenyue", "taibai"],
-    ["zhenyue", "lieyang"], ["city", "plain"], ["city", "lieyang", 2], ["plain", "wuxiang"], ["city", "wuxiang", 2]
+    ["zhenyue", "lieyang"], ["city", "plain"], ["city", "lieyang", 2], ["plain", "wuxiang"], ["city", "wuxiang", 2],
+    ["city", "coldPass", 3], ["coldPass", "lingshuang"], ["coldPass", "taiqing"], ["taiqing", "jiuxiao"], ["lingshuang", "jiuxiao"], ["coldPass", "jingang"], ["coldPass", "danding"], ["coldPass", "snowfield"], ["taiqing", "thunderMarsh"], ["danding", "thunderMarsh"],
+    ["city", "miasma", 3], ["miasma", "qiangu"], ["miasma", "hehuan"], ["miasma", "canjian"], ["miasma", "xuesha"], ["miasma", "graves"], ["qiangu", "guForest"], ["graves", "shiyin"], ["graves", "guForest"], ["xuesha", "wanhun"], ["shiyin", "wanhun"]
   ],
   "ferry": { "from": "market", "months": 2 },
   "secretRealm": {

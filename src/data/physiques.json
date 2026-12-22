@@ -7,10 +7,10 @@
     {"id": "chaos", "name": "混沌", "weight": 1}
   ],
   "routes": [
-    {"id": "sword", "name": "劍修", "elements": ["sword"], "sects": ["taibai"]},
-    {"id": "body", "name": "體修", "elements": ["metal", "earth"], "sects": ["gengjin", "zhenyue"]},
-    {"id": "spell", "name": "法修", "elements": ["wood", "water", "fire", "thunder", "ice"], "sects": ["changqing", "canglan", "lieyang"]},
-    {"id": "dark", "name": "詭道", "elements": ["poison", "formless"], "sects": ["wuxiang"]}
+    {"id": "sword", "name": "劍修", "elements": ["sword"], "sects": ["taibai", "canjian"]},
+    {"id": "body", "name": "體修", "elements": ["metal", "earth", "body"], "sects": ["gengjin", "zhenyue", "jingang"]},
+    {"id": "spell", "name": "法修", "elements": ["wood", "water", "fire", "thunder", "ice", "mind", "alchemy"], "sects": ["changqing", "canglan", "lieyang", "jiuxiao", "lingshuang", "taiqing", "danding"]},
+    {"id": "dark", "name": "詭道", "elements": ["poison", "formless", "soul", "blood", "charm", "corpse"], "sects": ["wuxiang", "qiangu", "wanhun", "xuesha", "hehuan", "shiyin"]}
   ],
   "physiques": [
     {"id": "stoneBone", "name": "石骨體", "grade": "spirit", "route": "body", "lore": "小時候從樹上摔下來，壞的是地。", "passive": {"stats": {"hp": 0.08, "defense": 0.08}}, "innate": {"id": "stoneBoneInnate", "name": "磐石", "when": "desperate", "element": "none", "effects": [{"type": "modifier", "target": "self", "stat": "defense", "value": 0.5, "rounds": 3}]}},

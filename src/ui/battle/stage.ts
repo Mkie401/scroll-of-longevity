@@ -10,13 +10,15 @@ const FONT = '"LXGW WenKai TC", "DFKai-SB", BiauKai, KaiTi, serif';
 
 interface Point { x: number; y: number }
 
-export type EffectStyle = 'fire' | 'water' | 'ice' | 'poison' | 'bolt' | 'spike' | 'vine' | 'slash' | 'spark' | 'heal';
+export type EffectStyle = 'fire' | 'water' | 'ice' | 'poison' | 'bolt' | 'spike' | 'vine' | 'slash' | 'spark' | 'heal'
+  | 'mind' | 'soul' | 'blood' | 'charm' | 'corpse';
 
 export const EFFECT_COLORS: Record<EffectStyle, [string, string]> = {
   fire: ['#e2562a', '#f8c24e'], water: ['#2b7ba6', '#bfe4ef'], ice: ['#4583a3', '#f2fbff'],
   poison: ['#5c8a3a', '#b7df6a'], bolt: ['#7a5fc4', '#fdf6c8'], spike: ['#7b5a34', '#c9a368'],
   vine: ['#2f6b45', '#8cbf6a'], slash: ['#b98a2b', '#fff6d6'], spark: ['#a5321f', '#fbe3b0'],
-  heal: ['#3f8f5f', '#d5f0c0'],
+  heal: ['#3f8f5f', '#d5f0c0'], mind: ['#5f5aa8', '#e9e4fb'], soul: ['#3f7f7a', '#cdeee4'],
+  blood: ['#8f1d20', '#e8786a'], charm: ['#b8527a', '#fbd3df'], corpse: ['#5d6142', '#b9c48a'],
 };
 
 interface Particle { x: number; y: number; vx: number; vy: number; gravity: number; age: number; life: number; size: number; color: string }
@@ -53,6 +55,8 @@ export class Stage {
   private frame = 0;
   private slow = 1;
   private shaking = 0;
+  /** 雙方場上的召喚物 */
+  private minions: Record<Side, { id: string; ratio: number }[]> = { player: [], enemy: [] };
   private particles: Particle[] = [];
   private drawings: Drawing[] = [];
   private tweens: Tween[] = [];
@@ -67,6 +71,17 @@ export class Stage {
       chest: { x: HOME[side], y: 270 }, hand: { x: HOME[side], y: 270 },
     });
     this.actors = { player: actor('player'), enemy: actor('enemy') };
+  }
+
+  /** 更新場上的召喚物 */
+  muster(minions: Record<Side, { id: string; ratio: number }[]>): void {
+    this.minions = minions;
+  }
+
+  /** 召喚物站在主人身後，前後交錯 */
+  minionAt(side: Side, index: number): Point {
+    const { home, facing } = this.actors[side];
+    return { x: home - facing * (118 + index * 46), y: STAGE.ground - 54 - (index % 2) * 10 };
   }
 
   start(): void {
@@ -184,6 +199,10 @@ export class Stage {
   }
 
   damage(actor: Actor, amount: number, critical: boolean): void {
+    if (amount === 0) {
+      this.text(beside(actor), '擋下', 36, '#f3e6c8', '#3d3524', 850);
+      return;
+    }
     this.text(beside(actor), `-${amount}`, critical ? 60 : 42, critical ? '#f5b63a' : '#f3e6c8', '#7e1f12', 850);
   }
 
@@ -376,6 +395,7 @@ export class Stage {
       ctx.translate(this.rng.range(-1, 1) * this.shaking, this.rng.range(-1, 1) * this.shaking * 0.6);
     }
     this.renderGround();
+    this.renderMinions();
     // 出招的一方畫在前面
     const { player, enemy } = this.actors;
     const order = player.breathing ? [player, enemy] : [enemy, player];
@@ -403,6 +423,63 @@ export class Stage {
       d.draw(ctx, d.age / d.life, d.age);
       ctx.restore();
     }
+  }
+
+  private renderMinions(): void {
+    const { ctx } = this;
+    for (const side of ['player', 'enemy'] as const) {
+      this.minions[side].forEach(({ id, ratio }, index) => {
+        const { x, y } = this.minionAt(side, index);
+        const { facing } = this.actors[side];
+        const sway = Math.sin(this.time / 240 + index * 1.7);
+        if (id === 'corpse') {
+          const look = { robe: '#5d6142', trim: '#b9c48a', skin: '#93a08a', feature: 'masked', scale: 0.5, bulk: 1.05 } as const;
+          const pose: Pose = { ...(POSES.charge as Pose), lean: 6 + sway * 3 };
+          drawFigure(ctx, { look, x, lift: 0, facing, pose, flash: 0, opacity: 1, weapon: undefined }, STAGE.ground - (index % 2) * 10, this.time);
+        } else {
+          this.renderSpirit(x, y - 18 + sway * 7, id === 'wraith' ? 'soul' : 'fire', facing);
+        }
+        if (id === 'wraith') return;
+        ctx.fillStyle = '#241f18';
+        ctx.fillRect(x - 17, STAGE.ground + 14, 34, 6);
+        ctx.fillStyle = '#b3402c';
+        ctx.fillRect(x - 16, STAGE.ground + 15, 32 * ratio, 4);
+      });
+    }
+  }
+
+  /** 丹靈是一團有眼睛的火，怨魂則拖著長尾 */
+  private renderSpirit(x: number, y: number, style: EffectStyle, facing: 1 | -1): void {
+    const { ctx } = this;
+    const [dark, light] = EFFECT_COLORS[style];
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(facing, 1);
+    ctx.globalAlpha = style === 'soul' ? 0.8 : 1;
+    ctx.beginPath();
+    if (style === 'soul') {
+      ctx.moveTo(20, 0);
+      ctx.bezierCurveTo(20, -34, -22, -34, -22, 0);
+      ctx.bezierCurveTo(-24, 24, -34, 34, -46, 40);
+      ctx.bezierCurveTo(-18, 44, 14, 34, 20, 0);
+    } else {
+      ctx.moveTo(-4, -40);
+      ctx.bezierCurveTo(10, -24, 26, -10, 22, 8);
+      ctx.bezierCurveTo(18, 28, -18, 28, -22, 8);
+      ctx.bezierCurveTo(-24, -8, -10, -18, -4, -40);
+    }
+    ctx.fillStyle = light;
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = dark;
+    ctx.stroke();
+    ctx.fillStyle = '#241f18';
+    for (const eye of [2, 12]) {
+      ctx.beginPath();
+      ctx.arc(eye, 0, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   private renderGround(): void {

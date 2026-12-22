@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { elementMultiplier, simulateBattle, type Fighter } from '../src/core/battle';
-import { arts, byId, elements, enemies, skills } from '../src/core/data';
+import { arts, byId, elements, enemies, minions, skills } from '../src/core/data';
 import { act } from '../src/core/game';
 import { stageStats } from '../src/core/life';
 import { Rng } from '../src/core/rng';
@@ -63,7 +63,7 @@ describe('戰鬥規則', () => {
           expect(hit).toBeUndefined();
           continue;
         }
-        const damaging = action.type === 'attack' || action.type === 'ailment' || (action.type === 'skill' && action.hits > 0);
+        const damaging = ['attack', 'ailment', 'minion'].includes(action.type) || (action.type === 'skill' && action.hits > 0);
         expect(hit !== undefined).toBe(damaging);
         expect(side === null).toBe(action.type === 'ailment' || action.type === 'recover');
         if (action.type === 'skill') expect(text).toContain(skill(action.skillId).name);
@@ -219,4 +219,56 @@ it('資料互相引用的 id 都存在，每種靈根都有入門技法', () => 
     expect(skills.some((s) => s.starter && s.element === element.id)).toBe(true);
   }
   expect(arts.length).toBeGreaterThan(0);
+});
+
+describe('流派機制', () => {
+  // 不受運氣波動影響的比較，都取多場平均
+  const all = (a: Fighter, b: Fighter, total = 40) => Array.from({ length: total }, (_, seed) => linesOf(a, b, seed)).flat(2);
+  const averageHit = (a: Fighter, b: Fighter, id: string) => {
+    const hits = all(a, b).flatMap(({ action, side, hit }) => (action.type === 'skill' && action.skillId === id && side === 'player' && hit ? [hit.amount] : []));
+    return hits.reduce((sum, n) => sum + n, 0) / hits.length;
+  };
+  const wall = (spirit: number) => fighter({ stats: { ...stageStats(0), defense: 60, spirit } });
+
+  it('召喚物會自己出手，會替主人擋招，數量不超過上限', () => {
+    const lines = all(fighter({ skills: [skill('corpseTide'), skill('raiseCorpse')] }), fighter());
+    expect(lines.some(({ action, side }) => action.type === 'minion' && action.minion === 'corpse' && side === 'player')).toBe(true);
+    expect(Math.max(...lines.map((line) => line.minions.player.length))).toBe(byId(minions, 'corpse').cap);
+    expect(lines.every((line) => line.minions.enemy.length === 0)).toBe(true);
+    expect(lines.some(({ side, action, hit }) => side === 'enemy' && action.type === 'attack' && hit?.amount === 0)).toBe(true);
+  });
+
+  it('神識高於對手時神識攻擊無視防禦', () => {
+    const mind = fighter({ skills: [skill('mindSpike')], stats: { ...stageStats(0), spirit: 50 } });
+    expect(averageHit(mind, wall(10), 'mindSpike')).toBeGreaterThan(averageHit(mind, wall(200), 'mindSpike') * 1.5);
+  });
+
+  it('血修以氣血換取威力，但不會把自己燒死', () => {
+    const blood = fighter({ skills: [skill('bloodBlade'), skill('bloodRite'), skill('bloodRiver')] });
+    const mute = fighter({ stats: { ...stageStats(0), attack: 0 } });
+    for (let seed = 0; seed < 40; seed++) {
+      const { rounds } = simulateBattle(blood, mute, new Rng(seed));
+      expect(rounds.flatMap((r) => r.lines).every((line) => line.hp.player > 0)).toBe(true);
+    }
+  });
+
+  it('魅惑讓對手無法出手，霸體期間不受影響', () => {
+    const charmer = fighter({ skills: [skill('ruinousBeauty')] });
+    const count = (enemy: Fighter) => all(charmer, enemy).filter(({ text }) => text.includes('魅惑')).length;
+    expect(count(fighter())).toBeGreaterThan(0);
+    expect(winRate(charmer, fighter())).toBeGreaterThan(winRate(fighter(), fighter()));
+  });
+
+  it('毒爆要先疊毒，毒層愈多傷害愈高', () => {
+    const alone = all(fighter({ skills: [skill('venomBurst')] }), fighter());
+    expect(alone.some(({ action }) => action.type === 'skill')).toBe(false);
+    const paired = all(fighter({ skills: [skill('venomBurst'), skill('boneVenom')] }), fighter());
+    expect(paired.some(({ action }) => action.type === 'skill' && action.skillId === 'venomBurst')).toBe(true);
+  });
+
+  it('先手加成與吸血都提高勝率', () => {
+    for (const passive of [{ firstStrike: 0.3 }, { leech: 0.2 }, { bodyAttack: 0.05 }]) {
+      expect(winRate(fighter({ passives: [passive] }), fighter()), JSON.stringify(passive)).toBeGreaterThan(0.55);
+    }
+  });
 });

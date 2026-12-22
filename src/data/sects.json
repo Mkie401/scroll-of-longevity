@@ -24,6 +24,7 @@
   "pursuit": { "chance": 0.12, "hunters": 3, "strength": 1 },
   "enemyChance": { "righteous": 0.15, "demonic": 0.35 },
   "noticedMerit": 30,
+  "heirWeights": { "matched": 4, "other": 1 },
   "sects": [
     { "id": "gengjin", "name": "庚金宗", "faction": "righteous", "element": "metal", "location": "gengjin", "art": "gengjinArt", "skills": ["goldenBell", "goldSlash", "goldRend"], "disciple": "gengjinDisciple",
       "style": "防禦厚重，單發極強", "joinText": "執事遞給你一塊沉甸甸的鐵牌：本宗弟子，先學站穩，再學出手。" },
@@ -38,6 +39,17 @@
     { "id": "taibai", "name": "太白劍宮", "faction": "righteous", "element": "sword", "location": "taibai", "art": "taibaiArt", "skills": ["swordQi", "myriadSwords", "oneSword"], "disciple": "taibaiDisciple",
       "style": "捨守為攻，御劍追擊", "joinText": "殿中懸著上千柄劍。其中一柄自己飛到你面前，宮主說：看來不必我替你挑了。" },
     { "id": "wuxiang", "name": "無相魔宗", "faction": "demonic", "element": null, "location": "wuxiang", "art": "wuxiangArt", "skills": ["fiveElements", "heavenlyForm", "formlessArt"], "disciple": "wuxiangDisciple",
-      "style": "不拘靈根，五行皆可用", "joinText": "沒有拜師禮，也沒有問你的來歷。戴面具的人只說：進來容易，出去就難了。" }
+      "style": "不拘靈根，五行皆可用", "joinText": "沒有拜師禮，也沒有問你的來歷。戴面具的人只說：進來容易，出去就難了。" },
+    {"id": "jiuxiao", "name": "九霄雷宮", "faction": "righteous", "element": "thunder", "location": "jiuxiao", "art": "jiuxiaoArt", "skills": ["palmThunder", "thunderStep", "ninthThunder"], "disciple": "jiuxiaoDisciple", "style": "出手極快，傷害極高", "joinText": "長老領你站上雷臺。第一道雷落在你腳邊三寸，他說：沒躲，很好，躲也來不及。"},
+    {"id": "lingshuang", "name": "凌霜閣", "faction": "righteous", "element": "ice", "location": "lingshuang", "art": "lingshuangArt", "skills": ["iceSpike", "iceSeal", "frozenWorld"], "disciple": "lingshuangDisciple", "style": "減速凍結，步步為營", "joinText": "閣主遞來一杯熱茶。你還沒接穩，茶已結成了冰。她說：慢慢喝，不急。"},
+    {"id": "jingang", "name": "金剛寺", "faction": "righteous", "element": null, "location": "jingang", "art": "jingangArt", "skills": ["crushingFist", "ironWall", "tyrantBody"], "disciple": "jingangDisciple", "style": "氣血渾厚，以身為器", "joinText": "方丈沒有剃你的頭，只讓你挑水。挑到第三個月，他敲了敲你的肩膀：嗯，響了。"},
+    {"id": "danding", "name": "丹鼎閣", "faction": "righteous", "element": null, "location": "danding", "art": "dandingArt", "skills": ["callPillSpirit", "temperedFlame", "spiritBurst"], "disciple": "dandingDisciple", "style": "丹靈代戰，破境丹藥更有效", "joinText": "掌爐師兄塞給你一把蒲扇：先搧三天火。第四天，爐裡有個聲音向你道了早安。"},
+    {"id": "taiqing", "name": "太清神宮", "faction": "righteous", "element": null, "location": "taiqing", "art": "taiqingArt", "skills": ["mindSpike", "soulSeize", "thoughtStorm"], "disciple": "taiqingDisciple", "style": "神識傷人，無視防禦", "joinText": "沒有人開口，你卻聽見滿殿的問候。宮主的聲音最後響起：別緊張，也別在心裡罵人。"},
+    {"id": "qiangu", "name": "千蠱門", "faction": "righteous", "element": "poison", "location": "qiangu", "art": "qianguArt", "skills": ["boneVenom", "venomSwarm", "venomBurst"], "disciple": "qianguDisciple", "style": "疊毒纏身，越拖越強", "joinText": "師姐讓一隻小蟲爬過你的手背。蟲子沒有咬，她鬆了口氣：牠喜歡你，不然就麻煩了。"},
+    {"id": "canjian", "name": "殘劍谷", "faction": "demonic", "element": null, "location": "canjian", "art": "canjianArt", "skills": ["brokenSlash", "soulChaser", "heavenBreaker"], "disciple": "canjianDisciple", "style": "以傷換傷，絕境反撲", "joinText": "谷主把一柄斷劍丟在你腳下：完整的劍，人人會用。去吧，先讓它認得你的血。"},
+    {"id": "wanhun", "name": "萬魂殿", "faction": "demonic", "element": null, "location": "wanhun", "art": "wanhunArt", "skills": ["soulBite", "soulLock", "soulBanner"], "disciple": "wanhunDisciple", "style": "蝕人神識，削弱對手", "joinText": "殿上點著一盞燈，燈下沒有影子。有人在你耳後輕聲說：名字留下，人可以進來。"},
+    {"id": "xuesha", "name": "血煞宗", "faction": "demonic", "element": null, "location": "xuesha", "art": "xueshaArt", "skills": ["bloodBlade", "bloodRite", "bloodRiver"], "disciple": "xueshaDisciple", "style": "燃血傷敵，以血養身", "joinText": "血池裡的人朝你舉了舉杯：不必怕，都是自願的。至少一開始都是。"},
+    {"id": "hehuan", "name": "合歡宗", "faction": "demonic", "element": null, "location": "hehuan", "art": "hehuanArt", "skills": ["beguile", "heartChaos", "ruinousBeauty"], "disciple": "hehuanDisciple", "style": "魅惑人心，令人停手", "joinText": "花樹下的人問你叫什麼名字。你答完才想起，自己本來打算報假名。"},
+    {"id": "shiyin", "name": "屍陰宗", "faction": "demonic", "element": null, "location": "shiyin", "art": "shiyinArt", "skills": ["raiseCorpse", "corpseBlast", "corpseTide"], "disciple": "shiyinDisciple", "style": "驅使屍傀，以多欺少", "joinText": "引路人自始至終沒有說話。到了大殿你才知道，他已經死了三十年，只是還沒被遣散。"}
   ]
 }

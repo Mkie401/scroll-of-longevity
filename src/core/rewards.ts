@@ -1,5 +1,5 @@
 import { applyConsequence } from './breakthrough';
-import { arts, balance, byId, consequences, gearRules, origins, pills, sects, skills, spoils, type Art, type Effect, type Skill } from './data';
+import { arts, balance, byId, consequences, elements, gearRules, origins, pills, sects, skills, spoils, type Art, type Effect, type Skill } from './data';
 import { gainGear, rollGear } from './gear';
 import { clampAttribute, isFull, monthlyGain } from './life';
 import { gainPill, rollPill } from './pills';
@@ -36,22 +36,18 @@ export function inflict(save: LivingSave, rng: Rng, id: string): string | undefi
 }
 
 /**
- * 在宗門之外能學到的技法。七大宗門的內門與真傳技法只在門內傳授，
- * 外門技法與尚未開放的宗門（雷、冰、毒）則流傳在外。
+ * 在宗門之外能學到的技法。內門與真傳技法只在門內傳授，屬於靈根的外門技法則流傳在外；
+ * 體修、神識等流派的技法須拜入宗門才學得到。
  */
 export function learnableSkills(life: Life): Skill[] {
   const everything = life.knownArts.some((id) => byId(arts, id).layers?.some((layer) => layer.passive.anyElement));
   return skills.filter((s) =>
     !life.knownSkills.includes(s.id) &&
-    (s.rank === 'outer' || (s.rank === 'inner' && !sects.some((sect) => sect.skills.includes(s.id)))) &&
-    (life.roots.includes(s.element) || (everything && s.element !== 'formless')));
+    s.rank === 'outer' && elements.some(({ id }) => id === s.element) && (everything || life.roots.includes(s.element)));
 }
 
-/** 奇遇與秘境才有的機緣：內門技法，或不拘靈根的罕見技法 */
-const rareSkills = (life: Life): Skill[] => [
-  ...learnableSkills(life).filter((s) => s.rank === 'inner'),
-  ...skills.filter((s) => s.rank === 'wander' && !life.knownSkills.includes(s.id)),
-];
+/** 奇遇與秘境才有的機緣：不拘靈根的罕見技法 */
+const rareSkills = (life: Life): Skill[] => skills.filter((s) => s.rank === 'wander' && !life.knownSkills.includes(s.id));
 
 /** 秘境專屬與宗門的鎮派功法不會在其他地方出現 */
 export const learnableArts = (life: Life): Art[] =>

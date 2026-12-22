@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { isEligible } from '../src/core/adventure';
 import { activeArts, artLayer, canUseSkill } from '../src/core/arts';
 import { simulateBattle, type Fighter } from '../src/core/battle';
-import { adventures, arts, byId, enemies, goods, locations, map, ranks, sectRules, sects, skills } from '../src/core/data';
+import { adventures, arts, byId, enemies, goods, locations, map, pills, ranks, sectRules, sects, skills } from '../src/core/data';
+import { pillBonus } from '../src/core/breakthrough';
 import { act, newSave } from '../src/core/game';
 import { combatStats, monthlyGain } from '../src/core/life';
 import { travelMonths } from '../src/core/map';
@@ -29,8 +30,9 @@ const lose = (save: LivingSave) => {
 };
 
 describe('宗門資料', () => {
-  it('七個宗門各有地點、三層功法、三門技法與弟子', () => {
-    expect(sects.map((s) => s.name)).toEqual(['庚金宗', '長青門', '滄瀾宗', '烈陽谷', '鎮嶽門', '太白劍宮', '無相魔宗']);
+  it('十八個宗門各有地點、三層功法、三門技法與弟子', () => {
+    expect(sects.map((s) => s.name)).toEqual(['庚金宗', '長青門', '滄瀾宗', '烈陽谷', '鎮嶽門', '太白劍宮', '無相魔宗',
+      '九霄雷宮', '凌霜閣', '金剛寺', '丹鼎閣', '太清神宮', '千蠱門', '殘劍谷', '萬魂殿', '血煞宗', '合歡宗', '屍陰宗']);
     for (const sect of sects) {
       expect(byId(locations, sect.location).kind).toBe('sect');
       expect(byId(arts, sect.art)).toMatchObject({ sect: sect.id });
@@ -170,7 +172,8 @@ describe('差事、大比與戰爭', () => {
 
   it('在宗門戰爭中落敗，結局為宗門戰死', () => {
     const war = living(act(inSect({ adventure: 'sectWar' }), { type: 'choose', index: 0 }).save);
-    expect(war.life.encounter).toMatchObject({ kind: 'war', deadly: true, enemyId: 'wuxiangDisciple' });
+    expect(war.life.encounter).toMatchObject({ kind: 'war', deadly: true });
+    expect(byId(sects, byId(enemies, war.life.encounter!.enemyId).sect!).faction).toBe('demonic');
     const dead = lose(war);
     expect(dead.phase === 'settlement' && dead.settlement.endingId).toBe('warSlain');
   });
@@ -221,7 +224,7 @@ describe('宗門奇遇', () => {
   it('招收只找靈根相合的散修，宗門事只找弟子', () => {
     const can = (save: LivingSave, id: string) => isEligible(save, byId(adventures, id));
     expect(can(at('market', { stage: 2 }), 'sectEnvoy')).toBe(true);
-    expect(can(at('market', { stage: 2, roots: ['ice'] }), 'sectEnvoy')).toBe(false);
+    expect(can(at('market', { stage: 2, flags: ['demon'] }), 'sectEnvoy')).toBe(false);
     expect(can(at('market', { stage: 3 }), 'sectEnvoy')).toBe(false);
     expect(can(at('city', { flags: ['sectNoticed'] }), 'sectRecruit')).toBe(true);
     expect(can(inSect(), 'masterFound')).toBe(false);
@@ -238,10 +241,10 @@ describe('宗門奇遇', () => {
 });
 
 describe('功法與技法', () => {
-  it('七大宗門的內門與真傳技法不再流落在外，其他靈根不受影響', () => {
+  it('內門與真傳技法不流落在外，流派技法只在宗門傳授', () => {
     const ids = (life: Life) => learnableSkills(life).map((s) => s.id);
     expect(ids(at('city', { roots: ['fire', 'water'], knownSkills: ['fireball'] }).life)).toEqual(['waterArrows']);
-    expect(ids(at('city', { roots: ['ice'], knownSkills: ['iceSpike'] }).life)).toEqual(['iceSeal']);
+    expect(ids(at('city', { roots: ['ice'], knownSkills: [] }).life)).toEqual(['iceSpike']);
     expect(learnableArts(at('city').life).some((art) => art.sect)).toBe(false);
   });
 
@@ -360,5 +363,39 @@ describe('金丹與元嬰', () => {
   it('買過丹藥就算不上不假外物', () => {
     const { life } = living(run(at('city', { stones: 500 }), { type: 'buy', id: 'gather' }));
     expect(life.flags).toContain('pill');
+  });
+});
+
+describe('第二批宗門', () => {
+  it('每一宗都有三階技法、五階功法、專屬奇遇，且走得到', () => {
+    for (const sect of sects) {
+      expect(sect.skills.map((id) => byId(skills, id).rank), sect.name).toEqual(['outer', 'inner', 'true']);
+      expect(byId(arts, sect.art).sect, sect.name).toBe(sect.id);
+      expect(byId(locations, sect.location).kind).toBe('sect');
+      expect(travelMonths(at('city').life, sect.location), sect.name).toBeGreaterThan(0);
+      expect(byId(enemies, sect.disciple).sect).toBe(sect.id);
+    }
+    for (const { only, sect } of adventures.filter((a) => a.only)) {
+      expect(['member', 'demonic']).toContain(sect);
+      for (const id of only!) expect(sects.map((s) => s.id)).toContain(id);
+    }
+  });
+
+  it('專屬奇遇只發生在自己的宗門', () => {
+    const can = (id: string) => isEligible(inSect({}, 1, membership(id)), byId(adventures, 'thunderPlatform'));
+    expect([can('jiuxiao'), can('lieyang')]).toEqual([true, false]);
+  });
+
+  it('流派技法不看靈根，殘劍谷的劍法無劍靈根也能用', () => {
+    const { life } = at('city', { knownSkills: ['crushingFist', 'mindSpike', 'brokenSlash', 'swordQi'] });
+    expect(life.knownSkills.map((id) => canUseSkill(life, byId(skills, id)))).toEqual([true, true, true, false]);
+  });
+
+  it('丹鼎閣的功法提高破境丹藥的藥效', () => {
+    const change = { stage: 6, knownArts: ['dandingArt'] };
+    const plain = at('city', change).life;
+    const using = at('city', { ...change, loadout: { art: 'dandingArt', second: null, skills: [] } }).life;
+    const pill = byId(pills, 'barrier');
+    expect(pillBonus(using, pill)).toBeGreaterThan(pillBonus(plain, pill));
   });
 });

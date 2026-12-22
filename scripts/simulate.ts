@@ -10,7 +10,7 @@ import { pillFor } from '../src/core/pills';
 import { isReachable, nextCost } from '../src/core/perks';
 import { LAST_STAGE } from '../src/core/stages';
 import { canUseSkill } from '../src/core/arts';
-import { canPromote, matchingSects, sectOf, whyCannotJoin } from '../src/core/sect';
+import { canPromote, sectOf, whyCannotJoin } from '../src/core/sect';
 import { offersFor, tournamentSchedule } from '../src/core/sect-hall';
 import { estimateWinRate, skillSlots, whyCannotBuy } from '../src/core/travel';
 import type { Life, LivingSave, Save } from '../src/core/types';
@@ -20,6 +20,9 @@ interface Row {
   lives: number; foundation: number; golden: number; nascent: number; cap: number; actions: number; rank: number; daoDeath: number; slain: number;
   ageAtFoundation: number; points: number; adventures: number; fights: number; wins: number; skills: number; gear: number;
 }
+
+/** 裝上會造成傷害的技法，召喚與疊毒也算 */
+const ATTACKING = ['damage', 'summon', 'poison', 'detonate', 'burst'];
 
 /** 靈石夠就去坊市補給，秘境開了就去探，平時待在境界容許的好地方 */
 function roaming(save: LivingSave): Action | undefined {
@@ -35,7 +38,9 @@ function roaming(save: LivingSave): Action | undefined {
   const own = sectOf(life);
   if (life.stage < 3 && !own) return life.stones >= 120 ? go('market') : go('ridge');
   if (!own) {
-    const target = matchingSects(life)[0] ?? sects.find((s) => !s.element && whyCannotJoin(life, s) === null);
+    // 依姓名分散到各個收留他的宗門，靈根相合的優先
+    const open = sects.filter((s) => whyCannotJoin(life, s) === null).flatMap((s) => s.element ? [s, s, s] : [s]);
+    const target = open[[...life.name].reduce((sum, c) => sum + c.charCodeAt(0), 0) % (open.length || 1)];
     if (target) return go(target.location) ?? { type: 'joinSect', id: target.id };
   }
   if (own && !(isFull(life) && life.stage % 3 === 2)) {
@@ -93,7 +98,7 @@ function choose(save: LivingSave, wander: boolean): Action {
     if (item.tier > (wornItem(life, item.slot)?.tier ?? -1)) return { type: 'wear', slot: item.slot, id };
   }
   const spare = life.knownSkills.find(
-    (id) => !life.loadout.skills.includes(id) && canUseSkill(life, byId(skills, id)) && byId(skills, id).effects.some((e) => e.type === 'damage'),
+    (id) => !life.loadout.skills.includes(id) && canUseSkill(life, byId(skills, id)) && byId(skills, id).effects.some((e) => ATTACKING.includes(e.type)),
   );
   if (spare && life.loadout.skills.length < skillSlots(life)) {
     return { type: 'equip', loadout: { ...life.loadout, skills: [...life.loadout.skills, spare] } };
@@ -117,6 +122,7 @@ const fullTree = perks.flatMap((perk) => (perk.toggle ? [] : perk.costs.map(() =
 
 function simulate(wander: boolean, total: number, tree: string[] = []): void {
   const rows = new Map<string, Row>();
+  const bySect = new Map<string, { lives: number; cap: number; slain: number }>();
   for (let seed = 0; seed < total; seed++) {
     const start = newSave(seed * 7919);
     start.meta.perks = [...tree];
@@ -134,10 +140,12 @@ function simulate(wander: boolean, total: number, tree: string[] = []): void {
     let capped = false;
     let known = 0;
     let gear = 0;
+    let sect = '';
     while (save.phase === 'life') {
       const { life }: LivingSave = save;
       known = life.knownSkills.length + life.knownArts.length;
       gear = life.gear.owned.length;
+      sect = sectOf(life)?.name ?? sect;
       row.actions += 1;
       rank = Math.max(rank, life.sect?.rank ?? -1);
       const realm = Math.floor(life.stage / 3);
@@ -161,6 +169,13 @@ function simulate(wander: boolean, total: number, tree: string[] = []): void {
     row.skills += known;
     row.gear += gear;
     row.rank += rank + 1;
+    if (sect) {
+      const entry = bySect.get(sect) ?? { lives: 0, cap: 0, slain: 0 };
+      bySect.set(sect, entry);
+      entry.lives += 1;
+      if (capped) entry.cap += 1;
+      if (save.phase === 'settlement' && save.settlement.endingId.endsWith('Slain')) entry.slain += 1;
+    }
     if (save.phase !== 'settlement') continue;
     row.points += save.settlement.total;
     if (save.settlement.endingId === 'deviationDeath') row.daoDeath += 1;
@@ -179,6 +194,13 @@ function simulate(wander: boolean, total: number, tree: string[] = []): void {
       宗門階級: (r.rank / r.lives).toFixed(1), 每世行動: (r.actions / r.lives).toFixed(0),
     }] : [];
   }));
+  if (bySect.size) {
+    console.log('各宗門');
+    console.table(sects.flatMap(({ name }) => {
+      const entry = bySect.get(name);
+      return entry ? [{ 宗門: name, 世數: entry.lives, 圓滿: percent(entry.cap, entry.lives), 死鬥身亡: percent(entry.slain, entry.lives) }] : [];
+    }));
+  }
 }
 
 /** 同一份存檔連續輪迴，有點數就點亮或升級最便宜的節點，檢查輪迴樹的節奏 */

@@ -9,7 +9,9 @@ const other = (side: Side): Side => (side === 'player' ? 'enemy' : 'player');
 const ELEMENT_STYLES: Record<string, EffectStyle> = {
   metal: 'slash', sword: 'slash', wood: 'vine', earth: 'spike', thunder: 'bolt',
   water: 'water', fire: 'fire', ice: 'ice', poison: 'poison',
+  body: 'spike', alchemy: 'fire', mind: 'mind', soul: 'soul', blood: 'blood', charm: 'charm', corpse: 'corpse',
 };
+const MINION_STYLES: Record<string, EffectStyle> = { pillSpirit: 'fire', corpse: 'corpse', wraith: 'soul' };
 const MELEE: PoseName[] = ['jab', 'kick', 'cross'];
 
 /** 血條依命中段數逐步下降：傳入目前已結算的比例 */
@@ -45,6 +47,42 @@ export async function perform(stage: Stage, line: BattleLine, index: number, onP
     stage.burst({ x: actor.x, y: actor.chest.y - 85 }, 'bolt', 8, 0.5);
     await stage.wait(420);
     await stage.pose(actor, 'idle', 160);
+    return;
+  }
+
+  if (action.type === 'minion') {
+    const style = MINION_STYLES[action.minion] ?? 'spark';
+    const count = line.minions[side].filter(({ id }) => id === action.minion).length;
+    await Promise.all(Array.from({ length: count }, async (_, i) => {
+      await stage.wait(i * 90);
+      await stage.projectile(stage.minionAt(side, i), { ...target.chest }, style, 220);
+    }));
+    strike(stage, target, style, false);
+    stage.damage(target, line.hit!.amount, false);
+    onProgress(1);
+    stage.muster(line.minions);
+    if (line.hp[target.side] <= 0) {
+      await knockOut(stage, target);
+      return;
+    }
+    await stage.wait(160);
+    await Promise.all([stage.pose(target, 'idle', 180), stage.move(target, target.home, 200)]);
+    return;
+  }
+
+  // 神智迷亂時，打中的是自己
+  if (line.hit?.target === side) {
+    stage.rise(actor, 'charm', 20);
+    await stage.pose(actor, 'dizzy', 200);
+    stage.impact(actor.chest, 'charm', false);
+    stage.flash(actor);
+    stage.damage(actor, line.hit.amount, false);
+    onProgress(1);
+    if (line.hp[side] <= 0) await knockOut(stage, actor);
+    else {
+      await stage.wait(320);
+      await stage.pose(actor, 'idle', 180);
+    }
     return;
   }
 
@@ -84,6 +122,7 @@ export async function perform(stage: Stage, line: BattleLine, index: number, onP
     }
   }
 
+  stage.muster(line.minions);
   if (knockout) {
     await knockOut(stage, target);
     return;
@@ -161,7 +200,7 @@ async function castAttack(
 async function castSupport(stage: Stage, actor: Actor, target: Actor, style: EffectStyle, skill: Skill): Promise<void> {
   const heals = skill.effects.some((effect) => effect.type === 'heal');
   const hostile = skill.effects.some(
-    (e) => e.type === 'control' || e.type === 'poison' || e.type === 'seal' || (e.type === 'modifier' && e.target === 'enemy'),
+    (e) => ['control', 'poison', 'weaken', 'confuse'].includes(e.type) || e.type === 'seal' || (e.type === 'modifier' && e.target === 'enemy'),
   );
   await stage.pose(actor, hostile ? 'raise' : 'meditate', 200);
   stage.rise(actor, heals ? 'heal' : style, 26);

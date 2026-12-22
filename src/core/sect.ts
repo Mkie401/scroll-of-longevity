@@ -15,7 +15,7 @@ export const rankOf = (life: Life): Rank | null => (life.sect ? ranks[life.sect.
 
 export const sectAt = (location: string): Sect | undefined => sects.find((sect) => sect.location === location);
 
-/** 敵對關係：正派六宗與無相魔宗互為敵手 */
+/** 敵對關係：正派與魔道互為敵手 */
 export const rivalsOf = (sect: Sect): Sect[] => sects.filter((other) => other.faction !== sect.faction);
 
 export function whyCannotJoin(life: Life, sect: Sect): string | null {
@@ -29,10 +29,11 @@ export function whyCannotJoin(life: Life, sect: Sect): string | null {
 
 /** 靈根相合、願意收留的正派 */
 export const matchingSects = (life: Life): Sect[] =>
-  sects.filter((sect) => sect.faction === 'righteous' && whyCannotJoin(life, sect) === null);
+  sects.filter((sect) => sect.element && sect.faction === 'righteous' && whyCannotJoin(life, sect) === null);
 
 /** 奇遇對宗門身份的要求 */
-export function fitsSect(life: Life, { sect: need, minRank = 0 }: Adventure): boolean {
+export function fitsSect(life: Life, { sect: need, minRank = 0, only }: Adventure): boolean {
+  if (only && !only.includes(life.sect?.id ?? '')) return false;
   if (!need) return true;
   if (need === 'none') return !life.sect;
   // 練氣時就能被看中，因此只看靈根，不看境界

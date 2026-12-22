@@ -10,6 +10,16 @@
     { "id": "poison", "name": "毒", "special": true },
     { "id": "sword", "name": "劍", "special": true }
   ],
+  "schools": [
+    {"id": "body", "name": "體"},
+    {"id": "alchemy", "name": "丹"},
+    {"id": "mind", "name": "神識"},
+    {"id": "soul", "name": "魂"},
+    {"id": "blood", "name": "血"},
+    {"id": "charm", "name": "魅"},
+    {"id": "corpse", "name": "屍"},
+    {"id": "formless", "name": "無相"}
+  ],
   "grades": [
     { "id": "single", "name": "單靈根", "count": 1, "special": false, "weight": 8, "multiplier": 1.6, "breakthroughBonus": 0.05, "qualityFactor": 1.6, "talentFactor": 1 },
     { "id": "double", "name": "雙靈根", "count": 2, "special": false, "weight": 20, "multiplier": 1.4, "breakthroughBonus": 0.03, "qualityFactor": 1.4, "talentFactor": 0.7 },

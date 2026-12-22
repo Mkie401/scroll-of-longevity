@@ -34,7 +34,8 @@ describe('熟練度的層級', () => {
     for (const skill of skills) {
       expect(refineSkill(skill, 1)).toBe(skill);
       const best = refineSkill(skill, MASTERY_MAX);
-      expect(best.qiCost).toBeLessThan(skill.qiCost);
+      // 血煞宗的技法以氣血為代價，本來就不耗靈力
+      if (skill.qiCost > 0) expect(best.qiCost).toBeLessThan(skill.qiCost);
       expect(best.cooldown).toBeGreaterThanOrEqual(1);
       if (skill.cooldown >= 2) expect(best.cooldown).toBeLessThan(skill.cooldown);
       else expect(best.cooldown).toBe(skill.cooldown);

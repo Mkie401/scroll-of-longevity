@@ -380,6 +380,13 @@ button:disabled { cursor: not-allowed; }
 .slip-icon[data-element='poison'] { --element: #56703a; }
 .slip-icon[data-element='sword'] { --element: #5d6472; }
 .slip-icon[data-element='formless'] { --element: #4a3a55; }
+.slip-icon[data-element='body'] { --element: #94673f; }
+.slip-icon[data-element='alchemy'] { --element: #a86a2c; }
+.slip-icon[data-element='mind'] { --element: #4f7aa0; }
+.slip-icon[data-element='soul'] { --element: #4d6a68; }
+.slip-icon[data-element='blood'] { --element: #8c2f2a; }
+.slip-icon[data-element='charm'] { --element: #a04f72; }
+.slip-icon[data-element='corpse'] { --element: #66705a; }
 .book-icon .body { fill: #2a4a5e; }
 .book-icon .pages { fill: #efe2bf; }
 .book-icon .rim { stroke: #efe2bf; stroke-width: 1.2; }

@@ -1,4 +1,4 @@
-import { arts, balance, byId, elements, map, names, origins, realms, rootGrades, sects, skills, type Origin } from './data';
+import { arts, balance, byId, elements, map, names, origins, realms, rootGrades, sectRules, sects, skills, type Origin } from './data';
 import { bareHands } from './gear';
 import { addChronicle, addLog, clampAttribute, rootName } from './life';
 import { drawPhysiques } from './physique';
@@ -49,10 +49,10 @@ export function sectlessStart(): Pick<
   return { sect: null, formerSects: [], artLimits: {}, pursuit: null, tournament: null, lastTournament: -1, goldenCore: null };
 }
 
-/** 宗門少主自幼住在靈根相合的宗門，沒有相合的正派則生於無相魔宗 */
+/** 宗門少主自幼住在宗門裡，多半與靈根相合，也可能生在不挑靈根的宗門 */
 function bornInSect(life: Life, meta: Meta, rng: Rng): void {
-  const matched = sects.filter((s) => s.element && life.roots.includes(s.element));
-  const sect = matched.length ? rng.pick(matched) : sects.find((s) => !s.element)!;
+  const { matched, other } = sectRules.heirWeights;
+  const sect = rng.weighted(sects.filter((s) => !s.element || life.roots.includes(s.element)), (s) => (s.element ? matched : other));
   enterSect(life, meta, sect);
   life.knownArts.push(sect.art);
   life.loadout.art ??= sect.art;

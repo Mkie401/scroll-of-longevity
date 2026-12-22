@@ -1,4 +1,4 @@
-import { arts, balance, byId, sects, type Art, type Passive, type Skill } from './data';
+import { arts, balance, byId, schools, sects, type Art, type Passive, type Skill } from './data';
 import { scalePassive } from './passive';
 import { realmIndex } from './stages';
 import type { Life, Loadout } from './types';
@@ -43,8 +43,8 @@ export function activeArts(life: Life, loadout: Loadout = life.loadout): ActiveA
   });
 }
 
-/** 靈根相合、不拘靈根，或以無相心法駕馭 */
+/** 靈根相合、不拘靈根、出自體修或神識等流派，或以無相心法駕馭 */
 export function canUseSkill(life: Life, skill: Skill, loadout: Loadout = life.loadout): boolean {
-  return skill.element === 'none' || life.roots.includes(skill.element) ||
+  return skill.element === 'none' || skill.anyRoot || (skill.element !== 'formless' && schools.some(({ id }) => id === skill.element)) || life.roots.includes(skill.element) ||
     activeArts(life, loadout).some(({ passive }) => passive.anyElement);
 }

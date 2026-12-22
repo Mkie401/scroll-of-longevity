@@ -7,6 +7,7 @@ import enemiesJson from '../data/enemies.json';
 import endingsJson from '../data/endings.json';
 import gearJson from '../data/gear.json';
 import mapJson from '../data/map.json';
+import minionsJson from '../data/minions.json';
 import names from '../data/names.json';
 import originsJson from '../data/origins.json';
 import perksJson from '../data/perks.json';
@@ -118,6 +119,32 @@ export interface Achievement {
   condition: AchievementCondition;
 }
 
+/** 召喚物，跟隨施術者出手，並可能替他擋下攻擊 */
+export interface Minion {
+  id: string;
+  name: string;
+  /** 量詞 */
+  unit: string;
+  /** 同時存在的上限 */
+  cap: number;
+  /** 繼承施術者屬性的比例 */
+  inherit: number;
+  /** 存在的回合數，省略為直到倒下 */
+  rounds?: number;
+  /** 不會替施術者擋下攻擊，也不會被打倒 */
+  ethereal?: boolean;
+  sense?: boolean;
+  /** 出手後對方攻擊降低的比例 */
+  dread?: number;
+  attackText: string;
+}
+
+/** 不需要對應靈根的流派 */
+export interface School {
+  id: string;
+  name: string;
+}
+
 export interface PerkEffects {
   attributes?: Partial<Record<AttributeId, number>>;
   /** 加成比例，0.1 為 +10% */
@@ -163,13 +190,44 @@ export interface PerkBranch {
   column: number;
 }
 
+export type ControlStatus = 'stun' | 'petrify' | 'freeze' | 'paralyze' | 'charm';
+
 export type SkillEffect =
-  | { type: 'damage'; power: number; hits: number; ignoreDefense?: number; element?: 'random' | 'counter' }
+  | {
+    type: 'damage'; power: number; hits: number; ignoreDefense?: number; element?: 'random' | 'counter';
+    /** 神識傷害：以神識代替攻擊，神識高於對方時無視防禦 */
+    sense?: boolean;
+    /** 外加最大氣血的比例作為威力 */
+    bodyPower?: number;
+    /** 造成傷害後回復的比例 */
+    leech?: number;
+    /** 自身氣血愈低傷害愈高，這是見底時的加成 */
+    lastStand?: number;
+    /** 每一段都可能觸發御劍追擊 */
+    pursueEach?: boolean;
+  }
+  /** 引爆毒層，每層造成 power 的傷害，之後層數減半 */
+  | { type: 'detonate'; power: number }
+  /** 犧牲一個召喚物，傷害取自牠剩餘或最大的氣血 */
+  | { type: 'burst'; ratio: number; basis: 'hp' | 'maxHp' }
+  | { type: 'summon'; minion: string; count: number; /** 熟練度帶來的倍率 */ potency?: number }
+  /** 召喚物的攻擊提高 */
+  | { type: 'empower'; value: number; rounds: number }
+  /** 消耗最大氣血的比例 */
+  | { type: 'bloodCost'; ratio: number }
+  /** 受到的傷害降低 */
+  | { type: 'guard'; value: number; rounds: number }
+  /** 免疫控制 */
+  | { type: 'immune'; rounds: number }
+  /** 對方全屬性下降 */
+  | { type: 'weaken'; value: number; rounds: number }
+  /** 對方下一次攻擊可能打向自己 */
+  | { type: 'confuse'; chance: number }
   | { type: 'heal'; ratio: number }
   | { type: 'dot'; status: 'burn' | 'chill'; power: number; rounds: number }
   | { type: 'poison'; stacks: number; /** 熟練度帶來的毒性倍率 */ potency?: number }
   | { type: 'modifier'; target: 'self' | 'enemy'; stat: CombatId; value: number; rounds: number }
-  | { type: 'control'; status: 'stun' | 'petrify' | 'freeze'; chance: number; rounds: number }
+  | { type: 'control'; status: ControlStatus; chance: number; rounds: number; /** 神識高於對方時必中，否則以 chance 判定 */ contest?: boolean }
   | { type: 'seal'; rounds: number }
   | { type: 'initiative' }
   | { type: 'cleanse' }
@@ -183,8 +241,10 @@ export type SkillEffect =
 export interface Skill {
   id: string;
   name: string;
-  /** 靈根 id；none 為不拘靈根，formless 須有無相心法 */
+  /** 靈根或流派的 id；none 為不拘靈根，formless 須有無相心法 */
   element: string;
+  /** 有屬性，但沒有相合的靈根也能施展 */
+  anyRoot?: boolean;
   /** 宗門的外門、內門、真傳技法；wander 只由奇遇與秘境取得 */
   rank: 'outer' | 'inner' | 'true' | 'wander';
   /** 投胎時可能自帶的入門技法 */
@@ -231,6 +291,28 @@ export interface Passive {
   thrift?: number;
   /** 開戰時抵擋對方第一次攻擊 */
   ward?: boolean;
+  /** 該回合先出手時的傷害加成 */
+  firstStrike?: number;
+  /** 受到攻擊後，令攻擊者無法行動的機率 */
+  retaliate?: { status: ControlStatus; chance: number };
+  poisonDamage?: number;
+  /** 每次攻擊（含技法）額外疊加的毒 */
+  hitPoison?: number;
+  /** 對方每五層毒，防禦降低的比例 */
+  corrode?: number;
+  /** 攻擊加上最大氣血的比例 */
+  bodyAttack?: number;
+  /** 氣血每低一成，攻擊提高的比例 */
+  fury?: number;
+  /** 攻擊造成傷害後回復的比例 */
+  leech?: number;
+  pursuitLeech?: number;
+  /** 神識攻擊命中後，對方神識降低的比例，可累積 */
+  soulDrain?: number;
+  /** 召喚物的上限與繼承比例加成，以召喚物 id 為鍵 */
+  minions?: Record<string, { cap?: number; inherit?: number }>;
+  /** 破境丹藥的藥效加成 */
+  pillPotency?: number;
 }
 
 export type TreasureShape = 'ring' | 'gourd' | 'mirror' | 'bell' | 'orb' | 'banner' | 'paper' | 'seal' | 'lamp';
@@ -355,6 +437,8 @@ export interface Adventure {
   maxStage?: number;
   /** 宗門身份：none 無門無派，recruitable 另須有靈根相合的正派可入 */
   sect?: 'none' | 'recruitable' | 'member' | 'righteous' | 'demonic';
+  /** 只發生在特定宗門的門下 */
+  only?: string[];
   minRank?: number;
   minAge?: number;
   /** 至少經歷過幾世 */
@@ -512,6 +596,8 @@ export const sectRules = sectsJson as unknown as {
   pursuit: { chance: number; hunters: number; strength: number };
   enemyChance: Record<Faction, number>;
   noticedMerit: number;
+  /** 宗門少主所屬宗門的權重 */
+  heirWeights: { matched: number; other: number };
   sects: Sect[];
 };
 export const { sects, ranks, missions } = sectRules;
@@ -537,6 +623,8 @@ export const { pills } = pillRules;
 export const realms: Realm[] = realmsJson;
 export const origins: Origin[] = originsJson;
 export const elements: RootElement[] = rootsJson.elements;
+export const schools: School[] = rootsJson.schools;
+export const minions: Minion[] = minionsJson;
 export const rootGrades: RootGrade[] = rootsJson.grades;
 export const consequences = consequencesJson as Consequence[];
 export const endings = endingsJson as Ending[];
@@ -575,6 +663,9 @@ export function byId<T extends { id: string }>(items: readonly T[], id: string):
   if (!item) throw new Error(`找不到資料：${id}`);
   return item;
 }
+
+/** 靈根或流派的名稱 */
+export const elementName = (id: string): string => byId([...elements, ...schools], id).name;
 
 /** 包含體質神通在內的技法 */
 export const anySkill = (id: string): Skill => byId([...skills, ...innateSkills], id);

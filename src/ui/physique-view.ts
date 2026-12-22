@@ -1,4 +1,4 @@
-import { byId, elements, innateSkills, physiqueGrades, physiqueRules, physiques, routes, type Physique } from '../core/data';
+import { byId, elementName, innateSkills, physiqueGrades, physiqueRules, physiques, routes, type Physique } from '../core/data';
 import { describePassive } from '../core/gear';
 import { isMatched, physiqueOf, physiquePassive, redrawCost } from '../core/physique';
 import type { Life } from '../core/types';
@@ -17,7 +17,7 @@ function lifespanText({ lifespanFactor = 1 }: Physique): string {
 function routeText({ route: id }: Physique): string {
   if (!id) return '不拘路線';
   const route = byId(routes, id);
-  const names = route.elements.map((e) => (e === 'formless' ? '無相' : byId(elements, e).name));
+  const names = route.elements.map((e) => elementName(e));
   return `${route.name}（${names.join('、')}）`;
 }
 

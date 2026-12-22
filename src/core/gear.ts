@@ -1,4 +1,4 @@
-import { byId, elements, gearItems, gearRules, type GearItem, type Passive } from './data';
+import { byId, elementName, gearItems, gearRules, type GearItem, type Passive } from './data';
 import type { Rng } from './rng';
 import { realmIndex } from './stages';
 import type { CombatId, Gear, GearSlot, Life } from './types';
@@ -26,7 +26,7 @@ export function describePassive(passive: Passive): string {
   const signed = (value: number) => `${value > 0 ? '+' : '-'}${+(Math.abs(value) * 100).toFixed(1)}%`;
   const parts = Object.entries(passive.stats ?? {}).map(([id, value]) => `${STAT_NAMES[id as CombatId]} ${signed(value)}`);
   const boosted = Object.entries(passive.elementDamage ?? {});
-  if (boosted.length) parts.push(`${boosted.map(([id]) => byId(elements, id).name).join('、')}屬性傷害 ${signed(boosted[0]![1])}`);
+  if (boosted.length) parts.push(`${boosted.map(([id]) => elementName(id)).join('、')}屬性傷害 ${signed(boosted[0]![1])}`);
   const add = (value: number | undefined, text: (amount: string) => string) => {
     if (value) parts.push(text(signed(value)));
   };
