@@ -1,29 +1,17 @@
 import type { BattleLine, Side } from '../core/battle';
-import { byId, enemies, gearItems, skills, talents, type Look } from '../core/data';
+import { byId, enemies, gearItems, skills, talents } from '../core/data';
 import { describePassive, slotName } from '../core/gear';
+import { masteryName, refineSkill } from '../core/mastery';
 import { stageName } from '../core/stages';
 import type { BattleResult } from '../core/travel';
 import { h } from './dom';
 import { chineseNumber } from './format';
-import { describeSkill, skillLabel } from './loadout-view';
+import { describeSkill, skillLabel } from './skill-text';
 import { createBackdrop } from './landscape';
+import { playerLook } from './battle/look';
 import { finale, perform } from './battle/choreography';
 import { Stage } from './battle/stage';
 import { themeButton } from './theme';
-
-const PLAYER_LOOK: Look = {
-  robe: '#f0e8d4', trim: '#1f5474', skin: '#e3c7a0', feature: 'human', scale: 1, bulk: 1,
-};
-/** 劍、衣服與靈寶都會反映在小人身上 */
-function playerLook(gear: string[]): Look {
-  const look = { ...PLAYER_LOOK };
-  for (const { slot, look: { color, shape } } of gear.map((id) => byId(gearItems, id))) {
-    if (slot === 'sword') Object.assign(look, { weapon: 'sword', blade: color });
-    else if (slot === 'robe') look.robe = color;
-    else if (shape) look.treasure = { shape, color };
-  }
-  return look;
-}
 
 const SPEEDS = [1, 2, 3];
 /** 戰報一行的高度，與 style.css 的 --report-line 相同 */
@@ -74,9 +62,9 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
   const main = h('button', { type: 'button', class: 'button primary' }, '直接看結果');
   const speedButtons = SPEEDS.map((value) =>
     h('button', { type: 'button', class: 'button', onClick: () => chooseSpeed(value) }, `${value}x`));
-  const skillChips = new Map(result.skills.map((id) => {
-    const skill = byId(skills, id);
-    return [id, chip(skillLabel(skill), describeSkill(skill))];
+  const skillChips = new Map(result.skills.map(({ id, mastery }) => {
+    const skill = refineSkill(byId(skills, id), mastery);
+    return [id, chip(`${skillLabel(skill)}${masteryName(mastery)}`, describeSkill(skill))];
   }));
   const passives = [
     ...result.arts,

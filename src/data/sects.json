@@ -12,6 +12,7 @@
     { "id": "strike", "name": "討伐敵宗", "description": "六個月，死鬥，貢獻最多", "months": 6, "minRank": 2, "merit": 90, "fight": { "enemy": "rival", "strength": 1, "deadly": true }, "text": "密報上的據點亮著燈。你剛踏進院子，燈就滅了。" }
   ],
   "adventureChance": 0.35,
+  "juniorMerit": 0.4,
   "donation": { "stones": 20, "merit": 15 },
   "prices": { "art": 40, "inner": 90, "true": 260 },
   "pills": [

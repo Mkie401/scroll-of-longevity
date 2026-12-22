@@ -1,5 +1,5 @@
-import { adventureCategories, adventures, byId, enemies, goods, type Location } from '../core/data';
-import { isOpenTo, locationOf, realmSchedule, travelMonths } from '../core/map';
+import { adventureCategories, adventures, byId, enemies, goods, locations, map, type Location } from '../core/data';
+import { ferryHome, isOpenTo, locationOf, realmSchedule, travelMonths } from '../core/map';
 import { priceOf } from '../core/rewards';
 import { sectAt } from '../core/sect';
 import { stageName } from '../core/stages';
@@ -48,6 +48,7 @@ export function openPlace(location: Location, save: LivingSave, { dispatch }: Ap
     body: [
       h('p', {}, location.description),
       h('dl', { class: 'facts' }, ...rows.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))),
+      ...(ferryHome(life)?.id === location.id ? [h('p', { class: 'note' }, `你的修為還走不到這裡。築基之前，由宗門飛舟往返${byId(locations, map.ferry.from).name}，單程${duration(map.ferry.months)}。`)] : []),
       ...(blocked ? [h('p', { class: 'note' }, blocked)] : []),
     ],
     choices: blocked || !months

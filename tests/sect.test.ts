@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { isEligible } from '../src/core/adventure';
 import { activeArts, artLayer, canUseSkill } from '../src/core/arts';
 import { simulateBattle, type Fighter } from '../src/core/battle';
-import { adventures, arts, byId, enemies, goods, locations, ranks, sectRules, sects, skills } from '../src/core/data';
+import { adventures, arts, byId, enemies, goods, locations, map, ranks, sectRules, sects, skills } from '../src/core/data';
 import { act, newSave } from '../src/core/game';
 import { combatStats, monthlyGain } from '../src/core/life';
+import { travelMonths } from '../src/core/map';
 import { learnableArts, learnableSkills } from '../src/core/rewards';
 import { Rng } from '../src/core/rng';
 import { offersFor, tournamentSchedule } from '../src/core/sect-hall';
@@ -92,7 +93,36 @@ describe('入門與晉升', () => {
     const sect = byId(sects, save.life.sect!.id);
     if (sect.element) expect(save.life.roots).toContain(sect.element);
     expect(save.life.knownArts).toContain(sect.art);
-    expect(save.life.location).toBe('village');
+    expect(save.life.location).toBe(sect.location);
+    expect(save.life.stage).toBe(0);
+  });
+});
+
+describe('練氣期的宗門弟子', () => {
+  const young = (location: string, change = {}) => at(location, { stage: 0, maxStage: 0, sect: membership(), ...change });
+
+  it('能領差事、累積貢獻、兌換與參加大比，晉升仍看境界', () => {
+    for (const { location, id } of sects) {
+      const met = living(act(young(location, { sect: membership(id) }), { type: 'mission', id: 'patrol' }).save);
+      expect(win(met).life.sect!.totalMerit).toBe(Math.round(18 * sectRules.juniorMerit));
+    }
+    const rich = young('lieyang', { sect: membership('lieyang', { merit: 500, totalMerit: 500 }) });
+    expect(living(act(rich, { type: 'exchange', id: 'barrier' }).save).life.pills).toEqual(['barrier']);
+    expect(living(act({ ...rich, worldMonths: 60 }, { type: 'tournament' }).save).life.encounter?.kind).toBe('tournament');
+    expect(() => act(rich, { type: 'promote' })).toThrow('還不能晉升');
+  });
+
+  it('搭宗門飛舟往返自家山門，但去不了中洲其他地方；沒有宗門的人仍須築基', () => {
+    const { life } = young('village');
+    expect(travelMonths(life, 'lieyang')).toBe(1 + map.ferry.months);
+    expect(travelMonths(young('lieyang').life, 'market')).toBe(map.ferry.months);
+    for (const id of ['city', 'canglan', 'qixia']) expect(travelMonths(young('lieyang').life, id)).toBeNull();
+    expect(travelMonths(young('village', { sect: null }).life, 'lieyang')).toBeNull();
+    // 練氣期就離開宗門，最後一趟飛舟送到坊市，不會困在山門
+    const gone = living(act(young('lieyang'), { type: 'leaveSect', way: 'betray' }).save).life;
+    expect([gone.sect, gone.location]).toEqual([null, 'market']);
+    // 築基後自己走，不再有飛舟
+    expect(travelMonths(at('market', { sect: membership() }).life, 'lieyang')).toBeGreaterThan(map.ferry.months);
   });
 });
 

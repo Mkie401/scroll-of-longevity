@@ -33,7 +33,7 @@
   },
   "travel": {
     "gainByRealm": [1, 1, 2.5, 5],
-    "strengthByRealm": [1, 1.04, 1.13, 1.2],
+    "strengthByRealm": [1, 1.07, 1.15, 1.22],
     "months": 3,
     "adventureChance": 0.3,
     "deadlyChance": 0.1,
@@ -64,6 +64,17 @@
   },
   "secondArt": { "minStage": 9, "factor": 0.5 },
   "deviationArtFactor": { "righteous": 0.5, "demonic": 1.2 },
+  "mastery": {
+    "names": ["一重", "二重", "三重", "四重", "五重"],
+    "levels": [
+      { "need": 0, "power": 1, "cost": 1, "cooldown": 1 },
+      { "need": 60, "power": 1.06, "cost": 0.94, "cooldown": 0.9 },
+      { "need": 200, "power": 1.12, "cost": 0.88, "cooldown": 0.8 },
+      { "need": 500, "power": 1.18, "cost": 0.82, "cooldown": 0.7 },
+      { "need": 1000, "power": 1.25, "cost": 0.75, "cooldown": 0.6 }
+    ],
+    "enemyLevels": [1, 3, 4, 5]
+  },
   "battle": {
     "pursuitPower": 0.5,
     "heavyCooldown": 5,

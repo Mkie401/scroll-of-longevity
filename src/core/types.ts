@@ -100,6 +100,8 @@ export interface Life {
   lifespanWarned: boolean;
   knownArts: string[];
   knownSkills: string[];
+  /** 各門技法累積的熟練度，沒施放過的不列 */
+  mastery: Record<string, number>;
   loadout: Loadout;
   gear: Gear;
   encounter: Encounter | null;
@@ -176,7 +178,7 @@ export interface Meta {
 }
 
 interface SaveBase {
-  version: 7;
+  version: 8;
   /** 亂數狀態一併存檔，重新整理也無法改變結果 */
   rng: number;
   worldMonths: number;

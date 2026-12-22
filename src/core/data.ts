@@ -164,7 +164,7 @@ export type SkillEffect =
   | { type: 'damage'; power: number; hits: number; ignoreDefense?: number; element?: 'random' | 'counter' }
   | { type: 'heal'; ratio: number }
   | { type: 'dot'; status: 'burn' | 'chill'; power: number; rounds: number }
-  | { type: 'poison'; stacks: number }
+  | { type: 'poison'; stacks: number; /** 熟練度帶來的毒性倍率 */ potency?: number }
   | { type: 'modifier'; target: 'self' | 'enemy'; stat: CombatId; value: number; rounds: number }
   | { type: 'control'; status: 'stun' | 'petrify' | 'freeze'; chance: number; rounds: number }
   | { type: 'seal'; rounds: number }
@@ -187,6 +187,8 @@ export interface Skill {
   /** 投胎時可能自帶的入門技法 */
   starter?: boolean;
   cooldown: number;
+  /** 因熟練而縮短冷卻時，記下原本的回合數 */
+  originalCooldown?: number;
   /** 佔最大靈力的比例 */
   qiCost: number;
   effects: SkillEffect[];
@@ -395,6 +397,7 @@ export interface RealmFloor {
 export interface Pill {
   id: string;
   name: string;
+  color: string;
   /** minor 為小階段，其餘為要衝擊的大境界 */
   target: string;
   bonus: number;
@@ -459,6 +462,8 @@ export const sectRules = sectsJson as unknown as {
   ranks: Rank[];
   missions: Mission[];
   adventureChance: number;
+  /** 練氣弟子領差事時，貢獻的倍率 */
+  juniorMerit: number;
   donation: { stones: number; merit: number };
   prices: Record<'art' | 'inner' | 'true', number>;
   pills: { good: string; merit: number; minRank: number }[];
@@ -516,6 +521,8 @@ export const map = mapJson as unknown as {
   locations: Location[];
   /** 第三項為路程月數，省略為一個月 */
   roads: [string, string, number?][];
+  /** 宗門飛舟：接送修為還到不了山門的弟子 */
+  ferry: { from: string; months: number };
   secretRealm: { periodMonths: number; openMonths: number; floors: RealmFloor[] };
 };
 export const { locations } = map;

@@ -96,14 +96,20 @@ function luckBias(fighter: Fighter): number {
   return (fighter.luck - 5) * balance.cultivation.luckPerPoint;
 }
 
+/** 計入功法、天賦與裝備加成後的屬性；suppression 為境界壓制 */
+export function boostedStats({ stats, passives }: Pick<Fighter, 'stats' | 'passives'>, suppression = 1): Record<CombatId, number> {
+  const boosted = { ...stats };
+  for (const id of Object.keys(boosted) as CombatId[]) {
+    const bonus = passives.reduce((sum, passive) => sum + (passive.stats?.[id] ?? 0), 0);
+    boosted[id] = Math.max(1, Math.round(boosted[id] * (1 + bonus) * suppression));
+  }
+  return boosted;
+}
+
 function createUnit(side: Side, fighter: Fighter, opponentRealm: number, rng: Rng): Unit {
   const gap = Math.max(0, opponentRealm - fighter.realm);
   const suppression = (1 - balance.battle.realmSuppression) ** gap;
-  const stats = { ...fighter.stats };
-  for (const id of Object.keys(stats) as CombatId[]) {
-    const bonus = fighter.passives.reduce((sum, passive) => sum + (passive.stats?.[id] ?? 0), 0);
-    stats[id] = Math.max(1, Math.round(stats[id] * (1 + bonus) * suppression));
-  }
+  const stats = boostedStats(fighter, suppression);
   return {
     ...fighter, side, stats, hp: stats.hp, qi: stats.qi,
     cooldowns: new Map(), seals: new Map(), modifiers: [], dots: [],
@@ -163,10 +169,13 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     return { amount, critical };
   }
 
-  function addPoison(actor: Unit, target: Unit, stacks: number): string {
+  function addPoison(actor: Unit, target: Unit, stacks: number, potency = 1): string {
     if (target.passives.some((p) => p.poisonImmune)) return `${target.name}不受毒侵。`;
-    target.poison.stacks += stacks;
-    target.poison.amount = statOf(actor, 'attack') * balance.battle.poisonPerStack;
+    const { poison } = target;
+    const fresh = statOf(actor, 'attack') * balance.battle.poisonPerStack * potency;
+    // 毒性不同時依層數平均，普通攻擊附帶的毒不會沖淡練熟的毒
+    poison.amount = (poison.amount * poison.stacks + fresh * stacks) / (poison.stacks + stacks);
+    poison.stacks += stacks;
     return `${target.name}身中${target.poison.stacks}層毒。`;
   }
 
@@ -197,7 +206,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
         });
         return `${target.name}陷入${STATUS_NAMES[effect.status]}。`;
       case 'poison':
-        return addPoison(actor, target, effect.stacks);
+        return addPoison(actor, target, effect.stacks, effect.potency);
       case 'modifier': {
         const receiver = effect.target === 'self' ? actor : target;
         setModifier(receiver, { source: skill.id, stat: effect.stat, value: effect.value, roundsLeft: effect.rounds });
@@ -272,7 +281,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     const offensive = skill.effects.some((effect) => effect.type === 'damage');
     if (offensive && blocked(actor, target, skill.name, { type: 'skill', skillId: skill.id, hits: 0, critical: false })) return;
     const element = elementOf(skill, target);
-    const extra = (skill.cooldown >= balance.battle.heavyCooldown ? passiveSum(actor, 'heavySkill') : 0) +
+    const extra = ((skill.originalCooldown ?? skill.cooldown) >= balance.battle.heavyCooldown ? passiveSum(actor, 'heavySkill') : 0) +
       (actor.lastElement && actor.lastElement !== element ? passiveSum(actor, 'alternate') : 0);
     if (offensive) actor.lastElement = element;
     let total = 0;

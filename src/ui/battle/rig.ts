@@ -13,6 +13,7 @@ export interface Pose {
 }
 
 export const POSES = {
+  stand: { rot: 0, lean: 2, head: 0, armF: [26, 24], armB: [-14, 22], legF: [12, -8], legB: [-12, -6] },
   idle: { rot: 0, lean: 8, head: 0, armF: [48, 78], armB: [18, 98], legF: [28, -20], legB: [-24, -22] },
   dash: { rot: 0, lean: 30, head: -10, armF: [30, 90], armB: [-40, 80], legF: [58, -62], legB: [-42, -28] },
   windup: { rot: 0, lean: -8, head: 4, armF: [34, 104], armB: [-58, 112], legF: [18, -24], legB: [-30, -34] },
@@ -240,7 +241,7 @@ export function drawFigure(ctx: CanvasRenderingContext2D, figure: Figure, ground
 }
 
 /** 靈寶的簡筆造型，以自身為中心，約 24 單位見方 */
-function drawTreasure(ctx: CanvasRenderingContext2D, shape: TreasureShape, color: string, at: Point, s: number, time: number): void {
+export function drawTreasure(ctx: CanvasRenderingContext2D, shape: TreasureShape, color: string, at: Point, s: number, time: number): void {
   ctx.save();
   ctx.translate(at.x, at.y);
   ctx.scale(s, s);

@@ -1,4 +1,4 @@
-import { balance, byId, consequences, elements, locations, map, origins, pills, rootGrades, texts, type Consequence } from './data';
+import { balance, byId, consequences, elements, map, origins, pills, rootGrades, texts, type Consequence } from './data';
 import {
   PILL,
   addChronicle,
@@ -9,6 +9,7 @@ import {
   rootGrade,
   rootName,
 } from './life';
+import { isOpenTo, locationOf } from './map';
 import { pillCount, pillFor, swallow } from './pills';
 import { perkSum } from './perks';
 import type { Rng } from './rng';
@@ -166,8 +167,8 @@ export function applyConsequence(life: Life, meta: Meta, rng: Rng, consequence: 
       life.stage = 0;
       life.cultivation = 0;
       life.goldenCore = null;
-      // 原本所在之地已容不下練氣修士，被送回故里
-      if (byId(locations, life.location).minStage > 0) life.location = map.start;
+      // 原本所在之地已容不下練氣修士，被送回故里；自家山門仍會收留
+      if (!isOpenTo(life, locationOf(life))) life.location = map.start;
       break;
     case 'lostLifespan':
       life.lifespanMonths = life.ageMonths + Math.max(1, Math.floor(remainingMonths(life) / 2));

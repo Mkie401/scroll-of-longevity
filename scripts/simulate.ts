@@ -31,8 +31,8 @@ function roaming(save: LivingSave): Action | undefined {
   if (life.stage >= 2 && schedule.open && schedule.months > 4 && life.lastOpening !== schedule.opening) {
     return go('secretRealm') ?? { type: 'delve' };
   }
-  if (life.stage < 3) return life.stones >= 120 ? go('market') : go('ridge');
   const own = sectOf(life);
+  if (life.stage < 3 && !own) return life.stones >= 120 ? go('market') : go('ridge');
   if (!own) {
     const target = matchingSects(life)[0] ?? sects.find((s) => !s.element && whyCannotJoin(life, s) === null);
     if (target) return go(target.location) ?? { type: 'joinSect', id: target.id };
@@ -55,6 +55,7 @@ function roaming(save: LivingSave): Action | undefined {
       return undefined;
     }
   }
+  if (life.stage < 3) return go('ridge');
   if (life.stones >= 300) return go('city');
   return go(life.stage >= 9 ? 'plain' : life.stage >= 6 ? 'sea' : 'qixia');
 }

@@ -20,12 +20,15 @@
 - `src/core/`：遊戲規則，不碰 DOM。`game.ts` 的 `act(save, action)` 是改變狀態的唯一入口；`battle.ts` 是不碰存檔的戰鬥模擬，`travel.ts` 處理移動、遊歷、遇敵、秘境與坊市；`adventure.ts` 處理奇遇的觸發與選擇；`rewards.ts` 的 `applyEffects` 統一套用奇遇、商品與戰利品的效果
 - 宗門（`sects.json`）：`sect.ts` 是身份、入門、晉升與離開，`sect-hall.ts` 是差事、兌換、大比與敵宗。鎮派功法用 `layers`，每層寫當時的完整效果；`arts.ts` 決定目前生效的功法與能用的技法。新增宗門只加資料：宗門、地點、功法、三門技法、弟子，圖示在 `map-view.ts`
 - 裝備（`gear.json`、`gear.ts`）：劍、衣服、靈寶各一格，效果沿用 `Passive`，說明由 `describePassive` 產生。來源只有奇遇的 `gear` 效果、遊歷與宗門差事；戰鬥是否掉落看 `encounter.gearChance`。不跨世保留
+- 熟練度（`balance.mastery`、`mastery.ts`）：技法分五重，記在 `life.mastery`，依實戰施放次數累積，不跨世保留。戰鬥一律使用 `ownSkill`／`refineSkill` 算出的技法；敵人的重數隨大境界提高
+- 宗門出身（`bornInSect`）從練氣期就住在山門；修為還到不了自家山門的弟子由 `map.ferry` 的宗門飛舟接送，見 `map.ts` 的 `ferryHome`
 - 破境丹藥（`pills.json`、`pills.ts`）：收在 `life.pills`，突破時選一枚服用，每次限一枚。來源只有奇遇、秘境與宗門，坊市不賣。成功率上限在 `balance.breakthrough.maxRate`
 - 內門與真傳技法只由宗門傳授，`rank: "wander"` 的技法只由奇遇與秘境取得
 - 地圖分州（`regions`），道路第三項是月數
 - `src/core/perks.ts`：輪迴樹（`perks.json`）。節點在投胎時寫進 `life.perks`，之後的調整只影響下一世。數值節點可升級：`costs` 每級一項，同一個 id 在 `perks` 清單中出現幾次就是幾級；可開關與改變玩法的節點只有一級。介面上「天賦」專指戰鬥中的靈根天賦，不要用來稱呼輪迴樹節點
 - 奇遇（`adventures.json`）：連鎖以 `flags` 串接，每個有選項的奇遇至少要有一個不花靈石的選項。主線真相未定，主線類只埋懸念
 - `src/ui/`：畫面，只讀取狀態並送出 action
+- 整備畫面（`loadout-view.ts`）：左邊人物與欄位，右邊格狀物品欄，裝備、丹藥、技法與功法共用同一種格子；圖示在 `item-icon.ts`，品階顏色用 `--grade-*`
 - 色系：深淺兩套都用 `style.css` 開頭的 CSS 變數，新增畫面不要寫死顏色。切換與記憶在 `theme.ts`
 - `src/ui/battle/`：格鬥式戰鬥畫面。`rig.ts` 是小人骨架與動作，`stage.ts` 是舞台、時鐘與特效，`choreography.ts` 把戰報逐行演成動作；敵人造型在 `enemies.json` 的 `look`
 - `tests/`：規則與存檔的測試

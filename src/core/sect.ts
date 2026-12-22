@@ -1,6 +1,7 @@
-import { arts, byId, ranks, sectRules, sects, skills, type Adventure, type Rank, type Sect } from './data';
+import { arts, byId, map, ranks, sectRules, sects, skills, type Adventure, type Rank, type Sect } from './data';
 import { addChronicle, addLog } from './life';
 import { artLayer } from './arts';
+import { isOpenTo, locationOf } from './map';
 import type { Life, Meta } from './types';
 
 /** 叛出魔宗後留下的線頭，活到壽終可得「叛門者」結局 */
@@ -99,6 +100,8 @@ export function departSect(life: Life, betrayed: boolean): void {
   life.formerSects.push(sect.id);
   life.sect = null;
   life.tournament = null;
+  // 修為不足以在中洲行走的人，離開後只能回到飛舟停靠的地方
+  if (!isOpenTo(life, locationOf(life))) life.location = map.ferry.from;
   if (!betrayed) {
     addLog(life, `你在山門前行了最後一禮。從此與${sect.name}兩不相欠。`);
     addChronicle(life, `離開${sect.name}。`, 'milestone');

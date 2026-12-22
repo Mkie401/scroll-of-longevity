@@ -4,14 +4,14 @@ import { describeArt } from '../core/arts';
 import { describePill } from '../core/pills';
 import { scaleStones } from '../core/rewards';
 import { canPromote, nextRank, rankOf, rivalsOf, sectAt, whyCannotJoin } from '../core/sect';
-import { isHome, offersFor, tournamentSchedule, type Offer } from '../core/sect-hall';
+import { isHome, missionMerit, offersFor, tournamentSchedule, type Offer } from '../core/sect-hall';
 import { stageName } from '../core/stages';
 import type { Life, LivingSave } from '../core/types';
 import type { AppContext } from './app';
 import { openDialog } from './dialog';
 import { h } from './dom';
 import { duration } from './format';
-import { describeSkill } from './loadout-view';
+import { describeSkill } from './skill-text';
 
 export const sectFacts = (sect: Sect): [string, string][] => [
   ['陣營', sect.faction === 'righteous' ? '正派' : '魔道'],
@@ -76,7 +76,7 @@ export function openSect(context: AppContext): void {
           button('登臺', leaveWith({ type: 'tournament' }), !compete))),
       h('h3', {}, '差事'),
       h('ul', {}, ...missions.map((mission) => row(
-        mission.name, `${mission.description}，貢獻 +${mission.merit}`,
+        mission.name, `${mission.description}，貢獻 +${missionMerit(life, mission)}`,
         button(rank < mission.minRank ? `須為${ranks[mission.minRank]!.name}` : '領取', leaveWith({ type: 'mission', id: mission.id }), rank < mission.minRank),
       )),
       row('上繳靈石', `繳 ${cost} 靈石，貢獻 +${sectRules.donation.merit}。現有 ${life.stones}`, button('上繳', stayWith({ type: 'donate' }), life.stones < cost))),

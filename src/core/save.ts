@@ -70,6 +70,9 @@ function checkCombat(life: Json): void {
   const knownSkills = life.knownSkills as string[];
   knownArts.forEach((id) => byId(arts, id));
   knownSkills.forEach((id) => byId(skills, id));
+  const mastery = requireObject(life.mastery, 'mastery');
+  requireNumbers(mastery, Object.keys(mastery));
+  if (!Object.keys(mastery).every((id) => knownSkills.includes(id))) throw new Error('存檔欄位有誤：mastery');
   const loadout = requireObject(life.loadout, 'loadout');
   requireArrays(loadout, ['skills']);
   if (!(loadout.skills as string[]).every((id) => knownSkills.includes(id))) {
@@ -150,6 +153,12 @@ function upgradeFromV6(save: Json): void {
   save.version = 7;
 }
 
+/** 第 8 版加入技法熟練度，已學會的技法都從一重開始 */
+function upgradeFromV7(save: Json): void {
+  if (save.phase === 'life') requireObject(save.life, 'life').mastery = {};
+  save.version = 8;
+}
+
 function checkGear(life: Json): void {
   const gear = requireObject(life.gear, 'gear');
   requireArrays(gear, ['owned']);
@@ -221,7 +230,8 @@ export function parseSave(text: string): Save {
   if (save.version === 4) upgradeFromV4(save);
   if (save.version === 5) upgradeFromV5(save);
   if (save.version === 6) upgradeFromV6(save);
-  if (save.version !== 7) throw new Error('不支援這個存檔版本');
+  if (save.version === 7) upgradeFromV7(save);
+  if (save.version !== 8) throw new Error('不支援這個存檔版本');
   requireNumbers(save, ['rng', 'worldMonths']);
 
   const meta = requireObject(save.meta, 'meta');

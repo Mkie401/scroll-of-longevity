@@ -21,10 +21,11 @@ function rollRoots(rng: Rng, origin: Origin, active: string[]): string[] {
 
 export function startingKit(
   skillId: string,
-): Pick<Life, 'knownArts' | 'knownSkills' | 'loadout' | 'encounter' | 'overcameRealm'> {
+): Pick<Life, 'knownArts' | 'knownSkills' | 'mastery' | 'loadout' | 'encounter' | 'overcameRealm'> {
   return {
     knownArts: [],
     knownSkills: [skillId],
+    mastery: {},
     loadout: { art: null, second: null, skills: [skillId] },
     encounter: null,
     overcameRealm: false,
@@ -47,13 +48,14 @@ export function sectlessStart(): Pick<
   return { sect: null, formerSects: [], artLimits: {}, pursuit: null, tournament: null, lastTournament: -1, goldenCore: null };
 }
 
-/** 宗門少主生來就在靈根相合的宗門，沒有相合的正派則生於無相魔宗 */
+/** 宗門少主自幼住在靈根相合的宗門，沒有相合的正派則生於無相魔宗 */
 function bornInSect(life: Life, meta: Meta, rng: Rng): void {
   const matched = sects.filter((s) => s.element && life.roots.includes(s.element));
   const sect = matched.length ? rng.pick(matched) : sects.find((s) => !s.element)!;
   enterSect(life, meta, sect);
   life.knownArts.push(sect.art);
   life.loadout.art ??= sect.art;
+  life.location = sect.location;
 }
 
 /** 前世留下的功法與技法 */

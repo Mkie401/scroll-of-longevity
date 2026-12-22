@@ -5,6 +5,7 @@ import { arts, balance, byId, enemies, gearRules, goods, map, sects, skills, tal
 import { wornGear, wornItem } from './gear';
 import { addChronicle, addLog, combatStats, stageStats } from './life';
 import { locationOf, realmSchedule, travelMonths } from './map';
+import { enemyMastery, ownSkill, practise, refineSkill, masteryLevel } from './mastery';
 import { takePill } from './pills';
 import { perkFactor } from './perks';
 import {
@@ -27,7 +28,7 @@ export interface BattleResult {
   /** 開戰當下的配置；戰後習得的功法不算在內 */
   arts: { name: string; description: string }[];
   talents: string[];
-  skills: string[];
+  skills: { id: string; mastery: number }[];
   gear: string[];
   /** 戰後的收穫與損失 */
   notes: string[];
@@ -59,7 +60,7 @@ export function playerFighter(life: Life): Fighter {
     name: life.name,
     stats: combatStats(life),
     elements: life.roots,
-    skills: usableSkills(life).map((id) => byId(skills, id)),
+    skills: usableSkills(life).map((id) => ownSkill(life, id)),
     passives,
     realm: realmIndex(life.stage),
     luck: life.attributes.luck,
@@ -83,7 +84,7 @@ export function enemyFighter({ enemyId, stage, strength }: Encounter): Fighter {
     name: enemy.name,
     stats: stageStats(stage, enemy.stats, strength * balance.travel.strengthByRealm[realmIndex(stage)]!),
     elements: [enemy.element],
-    skills: known.map((id) => byId(skills, id)),
+    skills: known.map((id) => refineSkill(byId(skills, id), enemyMastery(realmIndex(stage)))),
     passives,
     realm: realmIndex(stage),
     luck: 5,
@@ -272,12 +273,13 @@ export function fightEncounter(save: LivingSave, rng: Rng): BattleResult {
       name: second ? `${art.name}（輔修）` : art.name, description: describeArt(life, art),
     })),
     talents: activeTalents(life).map((talent) => talent.id),
-    skills: usableSkills(life),
+    skills: usableSkills(life).map((id) => ({ id, mastery: masteryLevel(life, id) })),
     gear: wornGear(life).map((item) => item.id),
   };
   const { notes } = result;
   const foe = `${stageName(encounter.stage)}的${enemy.name}`;
   life.encounter = null;
+  notes.push(...practise(life, report));
 
   if (report.winner === 'player') {
     const reward = balance.travel.win[deadly ? 'deadly' : 'normal'];

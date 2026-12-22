@@ -24,6 +24,10 @@ export interface MissionResult {
   story?: Story;
 }
 
+/** 練氣弟子只分得到輕省的活，貢獻也少 */
+export const missionMerit = (life: Life, { merit }: Mission): number =>
+  Math.round(merit * (realmIndex(life.stage) === 0 ? sectRules.juniorMerit : 1));
+
 export function doMission(save: LivingSave, rng: Rng, id: string): MissionResult {
   const { life } = save;
   const sect = requireHall(life);
@@ -38,14 +42,14 @@ export function doMission(save: LivingSave, rng: Rng, id: string): MissionResult
     const locals = locationOf(life).enemies.map((e) => byId(enemies, e)).filter((e) => e.minRealm <= realmIndex(life.stage));
     life.encounter = {
       enemyId: enemy === 'rival' ? rng.pick(rivalsOf(sect)).disciple : rng.weighted(locals, (e) => e.weight).id,
-      stage: life.stage, strength, deadly, gearChance, merit: mission.merit, ...(spoils && { spoils }),
+      stage: life.stage, strength, deadly, gearChance, merit: missionMerit(life, mission), ...(spoils && { spoils }),
     };
     addLog(life, mission.text, deadly ? 'bad' : 'normal');
     return { died: false };
   }
   const gained = gainCultivation(life, mission.cultivation ?? 0);
   const found = rng.chance(gearChance) ? applyEffects(save, rng, [{ type: 'gear' }]).notes : [];
-  const notes = [addMerit(life, mission.merit), gained >= 0.05 && `修為增加 ${gained.toFixed(1)}`, ...found].filter(Boolean);
+  const notes = [addMerit(life, missionMerit(life, mission)), gained >= 0.05 && `修為增加 ${gained.toFixed(1)}`, ...found].filter(Boolean);
   addLog(life, `${mission.text}${texts.sectCalm}${notes.join('，')}。`);
   // 平靜的差事裡，才有餘裕遇上宗門裡的人與事
   if (!rng.chance(sectRules.adventureChance)) return { died: false };

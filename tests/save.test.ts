@@ -64,7 +64,7 @@ describe('舊版存檔', () => {
     save.meta.points = 77;
     const upgraded = parseSave(toV1(save));
     expect(upgraded).toMatchObject({
-      version: 7,
+      version: 8,
       meta: { points: 77, timesSlain: 0 },
       life: { cultivation: 42, knownSkills: ['rejuvenate'], loadout: { art: null, second: null, skills: ['rejuvenate'] }, encounter: null },
     });
@@ -130,7 +130,7 @@ describe('舊版存檔', () => {
   });
 
   it('第 1 版的投胎與結算階段也能讀取', () => {
-    expect(parseSave(toV1(newSave(1))).version).toBe(7);
+    expect(parseSave(toV1(newSave(1))).version).toBe(8);
     expect(parseSave(toV1(run(born(1), { type: 'retire' }))).phase).toBe('settlement');
   });
 });
@@ -141,5 +141,16 @@ describe('中文格式', () => {
     expect(duration(24)).toBe('兩年');
     expect(duration(147)).toBe('十二年三個月');
     expect(worldDate(0)).toBe('天衍元年 正月');
+  });
+});
+
+describe('第 7 版存檔', () => {
+  it('補上熟練度，已學會的技法從一重開始；沒學過的技法不能有熟練度', () => {
+    const old = JSON.parse(JSON.stringify(born(1)));
+    old.version = 7;
+    delete old.life.mastery;
+    const save = parseSave(JSON.stringify(old));
+    expect(save).toMatchObject({ version: 8, life: { mastery: {} } });
+    expect(() => parseSave(JSON.stringify({ ...born(1), life: { ...born(1).life, knownSkills: [], loadout: { art: null, second: null, skills: [] }, mastery: { fireball: 3 } } }))).toThrow('mastery');
   });
 });

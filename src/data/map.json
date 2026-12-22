@@ -30,6 +30,7 @@
     ["qixia", "city", 3], ["city", "gengjin"], ["city", "beasts"], ["beasts", "changqing"], ["city", "changqing", 2], ["city", "canglan"], ["city", "sea"], ["city", "zhenyue"], ["zhenyue", "taibai"],
     ["zhenyue", "lieyang"], ["city", "plain"], ["city", "lieyang", 2], ["plain", "wuxiang"], ["city", "wuxiang", 2]
   ],
+  "ferry": { "from": "market", "months": 2 },
   "secretRealm": {
     "periodMonths": 120,
     "openMonths": 24,

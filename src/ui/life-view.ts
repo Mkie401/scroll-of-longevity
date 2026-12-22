@@ -147,7 +147,7 @@ export class LifeView {
     const { life } = save;
     const run = (action: Action) => () => this.context.dispatch(action);
     const prepare: ActionButton = {
-      id: 'loadout', label: '整備', note: '技法與裝備', onClick: () => openLoadout(this.context),
+      id: 'loadout', label: '整備', note: '裝備與技法', onClick: () => openLoadout(this.context),
     };
     if (life.adventure) {
       return (byId(adventures, life.adventure).choices ?? []).map((choice, index) => {
