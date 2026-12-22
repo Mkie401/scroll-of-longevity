@@ -1,0 +1,21 @@
+{
+  "elements": [
+    { "id": "metal", "name": "金", "special": false },
+    { "id": "wood", "name": "木", "special": false },
+    { "id": "water", "name": "水", "special": false },
+    { "id": "fire", "name": "火", "special": false },
+    { "id": "earth", "name": "土", "special": false },
+    { "id": "thunder", "name": "雷", "special": true },
+    { "id": "ice", "name": "冰", "special": true },
+    { "id": "poison", "name": "毒", "special": true },
+    { "id": "sword", "name": "劍", "special": true }
+  ],
+  "grades": [
+    { "id": "single", "name": "單靈根", "count": 1, "special": false, "weight": 8, "multiplier": 1.6, "breakthroughBonus": 0.05, "qualityFactor": 1.6 },
+    { "id": "double", "name": "雙靈根", "count": 2, "special": false, "weight": 20, "multiplier": 1.4, "breakthroughBonus": 0.03, "qualityFactor": 1.4 },
+    { "id": "triple", "name": "三靈根", "count": 3, "special": false, "weight": 32, "multiplier": 1.2, "breakthroughBonus": 0, "qualityFactor": 1 },
+    { "id": "quad", "name": "四靈根", "count": 4, "special": false, "weight": 22, "multiplier": 1, "breakthroughBonus": -0.03, "qualityFactor": 0.6 },
+    { "id": "penta", "name": "五靈根", "count": 5, "special": false, "weight": 12, "multiplier": 0.8, "breakthroughBonus": -0.05, "qualityFactor": 0.4 },
+    { "id": "special", "name": "特殊靈根", "count": 1, "special": true, "weight": 6, "multiplier": 1.2, "breakthroughBonus": 0.03, "qualityFactor": 1.5 }
+  ]
+}

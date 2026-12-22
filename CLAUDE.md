@@ -1,0 +1,33 @@
+# 長生卷
+
+單人網頁修仙文字遊戲，核心是輪迴。純前端，沒有後端與帳號。
+
+設計文件（遊戲內容與數值的依據）：https://claude.ai/artifact/WjxyKBu8Vo8wDEUMm2G5Jf
+實作前先讀最新版。設計內容不要抄進這份檔案。文件標「決定」的照做，標「建議」的可調整。
+
+## 指令
+
+- `npm install`：安裝套件（Node 22 以上）
+- `npm run dev`：開發伺服器
+- `npm test`：測試；單檔用 `npx vitest run tests/game.test.ts`
+- `npm run typecheck`：型別檢查
+- `npm run build`：產生單一檔案 `dist/index.html`，雙擊即可玩
+- `npm run simulate`：自動玩數千世，改數值後用它檢查平衡
+
+## 結構
+
+- `src/data/*.json`：所有內容與數值（境界、出身、靈根、後果、結局、成就、文案）
+- `src/core/`：遊戲規則，不碰 DOM。`game.ts` 的 `act(save, action)` 是改變狀態的唯一入口
+- `src/ui/`：畫面，只讀取狀態並送出 action
+- `tests/`：規則與存檔的測試
+
+技術：TypeScript、Vite、Vitest，不使用前端框架。戰鬥畫面之後用 PixiJS。
+
+## 規則
+
+- 內容與數值一律放 JSON，不寫死在程式裡。
+- 會花時間的行動都經過 `advanceMonth`，壽元與狀態才會一致。
+- 亂數只用 `Rng`，不用 `Math.random`。亂數狀態跟著存檔，重新整理不能改變結果。
+- 修改存檔結構時提高 `version`，並在 `save.ts` 轉換舊存檔，同時更新驗證。
+- 畫面文字用 `h()` 以文字節點加入，不用 `innerHTML`。
+- 介面與文案用繁體中文，任何地方都不使用 emoji。

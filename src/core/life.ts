@@ -1,0 +1,76 @@
+import { balance, byId, consequences, elements, origins, rootGrades, type RootGrade } from './data';
+import { LAST_STAGE, realmIndex, realmOf, requiredCultivation, subMultiplier } from './stages';
+import type { CombatId, EntryKind, Life } from './types';
+
+const LOG_LIMIT = 60;
+
+export function clampAttribute(value: number): number {
+  return Math.min(balance.attributeMax, Math.max(balance.attributeMin, value));
+}
+
+export function rootGrade(roots: string[]): RootGrade {
+  const special = roots.some((id) => byId(elements, id).special);
+  const grade = rootGrades.find((g) => g.special === special && g.count === roots.length);
+  if (!grade) throw new Error(`沒有對應的靈根品級：${roots.join(',')}`);
+  return grade;
+}
+
+export function rootName(roots: string[]): string {
+  const chars = roots.map((id) => byId(elements, id).name).join('');
+  return `${chars}．${rootGrade(roots).name}`;
+}
+
+export function combatStats(life: Life): Record<CombatId, number> {
+  const origin = byId(origins, life.originId);
+  const growth = balance.combatRealmGrowth ** realmIndex(life.stage) * subMultiplier(life.stage);
+  const stat = (id: CombatId) =>
+    Math.round(balance.combatBase[id] * growth * (origin.combat?.[id] ?? 1));
+  return {
+    hp: stat('hp'),
+    qi: stat('qi'),
+    attack: stat('attack'),
+    defense: stat('defense'),
+    speed: stat('speed'),
+    spirit: stat('spirit'),
+  };
+}
+
+/** 靈根、悟性與身上後果合計的修練倍率 */
+export function cultivationMultiplier(life: Life): number {
+  const base =
+    rootGrade(life.roots).multiplier *
+    (1 + (life.attributes.insight - 5) * balance.cultivation.insightPerPoint);
+  return life.afflictions.reduce(
+    (total, affliction) =>
+      total * (byId(consequences, affliction.id).cultivationMultiplier ?? 1),
+    base,
+  );
+}
+
+/** 打坐一個月的平均修為 */
+export function monthlyGain(life: Life): number {
+  const realm = realmOf(life.stage);
+  const sit = realm.sitGain * (byId(origins, life.originId).sitMultiplier ?? 1);
+  return (sit + realm.passiveGain) * cultivationMultiplier(life);
+}
+
+export function remainingMonths(life: Life): number {
+  return Math.max(0, life.lifespanMonths - life.ageMonths);
+}
+
+export function isFull(life: Life): boolean {
+  return life.cultivation >= requiredCultivation(life.stage);
+}
+
+export function isAtCap(life: Life): boolean {
+  return life.stage >= LAST_STAGE && isFull(life);
+}
+
+export function addLog(life: Life, text: string, kind: EntryKind = 'normal'): void {
+  life.log.push({ age: life.ageMonths, text, kind });
+  if (life.log.length > LOG_LIMIT) life.log.splice(0, life.log.length - LOG_LIMIT);
+}
+
+export function addChronicle(life: Life, text: string, kind: EntryKind = 'normal'): void {
+  life.chronicle.push({ age: life.ageMonths, text, kind });
+}

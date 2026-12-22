@@ -1,0 +1,152 @@
+import { assertValidLevels, createLife, upgradeCost, type UpgradeLevels } from './birth';
+import { attemptBreakthrough, type BreakthroughOutcome } from './breakthrough';
+import { balance, texts } from './data';
+import { addChronicle, addLog, clampAttribute, isAtCap, isFull } from './life';
+import { Rng } from './rng';
+import { settle } from './settlement';
+import { realmOf } from './stages';
+import { advanceMonth } from './time';
+import type { DeathCause, Life, LivingSave, Save } from './types';
+
+export type Action =
+  | { type: 'reincarnate'; levels: UpgradeLevels }
+  | { type: 'rename'; name: string }
+  | { type: 'sit'; months: number }
+  | { type: 'sitUntilFull' }
+  | { type: 'rest' }
+  | { type: 'breakthrough' }
+  | { type: 'awaitEnd' }
+  | { type: 'retire' }
+  | { type: 'nextLife' };
+
+export interface ActionResult {
+  save: Save;
+  outcome?: BreakthroughOutcome;
+}
+
+export const NAME_MAX = 8;
+
+export function newSave(seed: number): Save {
+  return {
+    version: 1,
+    rng: seed | 0,
+    worldMonths: 0,
+    phase: 'birth',
+    meta: {
+      points: 0,
+      lives: 0,
+      achievements: [],
+      rootRealms: [],
+      originCounts: {},
+      endingsSeen: [],
+      severeSeen: [],
+    },
+  };
+}
+
+/** 唯一改變遊戲狀態的入口：不修改傳入的存檔，回傳新的存檔。 */
+export function act(current: Save, action: Action): ActionResult {
+  const save = structuredClone(current);
+  const rng = new Rng(save.rng);
+  const result = apply(save, rng, action);
+  result.save.rng = rng.state;
+  return result;
+}
+
+function apply(save: Save, rng: Rng, action: Action): ActionResult {
+  const { version, worldMonths, meta } = save;
+  const base = { version, rng: save.rng, worldMonths, meta };
+
+  if (action.type === 'reincarnate') {
+    if (save.phase !== 'birth') throw new Error('現在不能投胎');
+    assertValidLevels(action.levels);
+    const cost = upgradeCost(action.levels);
+    if (cost > meta.points) throw new Error('輪迴點數不足');
+    meta.points -= cost;
+    return { save: { ...base, phase: 'life', life: createLife(rng, action.levels) } };
+  }
+  if (action.type === 'nextLife') {
+    if (save.phase !== 'settlement') throw new Error('這一世尚未結束');
+    return { save: { ...base, phase: 'birth' } };
+  }
+  if (save.phase !== 'life') throw new Error('目前沒有進行中的一世');
+
+  const { life } = save;
+  switch (action.type) {
+    case 'rename': {
+      const name = action.name.trim().slice(0, NAME_MAX);
+      if (name) life.name = name;
+      return { save };
+    }
+    case 'sit':
+      return sit(save, rng, action.months);
+    case 'sitUntilFull':
+      return sit(save, rng, Infinity);
+    case 'rest': {
+      const wasFull = isFull(life);
+      for (let i = 0; i < balance.rest.months; i++) {
+        if (advanceMonth(save, rng, 'rest')) return end(save, 'lifespan');
+      }
+      const cap = clampAttribute(life.birthMood + balance.rest.moodCapAboveBirth);
+      life.attributes.mood = Math.max(
+        life.attributes.mood,
+        Math.min(cap, life.attributes.mood + balance.rest.moodGain),
+      );
+      addLog(life, pickFresh(life, rng, texts.rest));
+      // 築基後靜養也會自動增長修為，可能在此時圓滿
+      if (!wasFull) announceFull(life);
+      return { save };
+    }
+    case 'breakthrough': {
+      const outcome = attemptBreakthrough(save, rng);
+      if (outcome.type !== 'death') return { save, outcome };
+      const cause = outcome.consequence ? 'daoDeath' : 'lifespan';
+      return { ...end(save, cause), outcome };
+    }
+    case 'awaitEnd': {
+      if (!isAtCap(life)) throw new Error('修行尚未圓滿');
+      while (!advanceMonth(save, rng, 'rest'));
+      return end(save, 'lifespan');
+    }
+    case 'retire':
+      return end(save, 'retire');
+  }
+}
+
+function sit(save: LivingSave, rng: Rng, months: number): ActionResult {
+  const { life } = save;
+  if (isFull(life)) throw new Error('修為已滿，打坐無益');
+  if (!(months > 0)) throw new Error('打坐時間不合法');
+  const warnedBefore = life.lifespanWarned;
+  let elapsed = 0;
+  while (elapsed < months && !isFull(life)) {
+    elapsed += 1;
+    if (advanceMonth(save, rng, 'sit')) return end(save, 'lifespan');
+    // 長時間打坐遇到壽元警示時停下，讓玩家決定最後的安排
+    if (!warnedBefore && life.lifespanWarned) break;
+  }
+  addLog(life, pickFresh(life, rng, elapsed >= 12 ? texts.sitLong : texts.sit));
+  announceFull(life);
+  return { save };
+}
+
+/** 避免連續出現同一句敘述 */
+function pickFresh(life: Life, rng: Rng, lines: string[]): string {
+  const last = life.log.at(-1)?.text;
+  return rng.pick(lines.filter((line) => line !== last));
+}
+
+function announceFull(life: Life): void {
+  if (isAtCap(life)) {
+    addLog(life, texts.cap, 'good');
+    addChronicle(life, `${realmOf(life.stage).name}圓滿。`, 'milestone');
+  } else if (isFull(life)) {
+    addLog(life, texts.bottleneck, 'good');
+  }
+}
+
+function end(save: LivingSave, cause: DeathCause): ActionResult {
+  const { life, ...base } = save;
+  const settlement = settle(life, save.meta, cause);
+  return { save: { ...base, phase: 'settlement', settlement } };
+}

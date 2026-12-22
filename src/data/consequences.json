@@ -1,0 +1,16 @@
+[
+  { "id": "meridian", "name": "經脈受損", "tier": "light", "weight": 1, "restMonths": 12, "cultivationMultiplier": 0.7,
+    "effect": "修練速度減三成，靜養一年可癒", "text": "一股逆行的靈氣衝過肩井，經脈隱隱作痛。" },
+  { "id": "unsettled", "name": "心神不寧", "tier": "light", "weight": 1, "durationMonths": 36, "breakthroughBonus": -0.1,
+    "effect": "三年內突破成功率減一成，靜養可加倍恢復", "text": "你反覆夢見關竅崩塌的那一瞬，久久無法靜心。" },
+  { "id": "rootDamage", "name": "靈根受損", "tier": "medium", "weight": 1,
+    "effect": "靈根混入雜質，降一級", "text": "丹田深處傳來一聲輕響，原本純淨的靈根混入了雜色。" },
+  { "id": "deviation", "name": "走火入魔", "tier": "medium", "weight": 1, "cultivationMultiplier": 0.85,
+    "effect": "魔氣入體，修練速度減一成半", "text": "你睜開眼時，瞳中掠過一絲暗紅。有什麼東西留在了你的體內。" },
+  { "id": "lostCultivation", "name": "修為盡廢", "tier": "severe", "weight": 4, "cultivationMultiplier": 1.5,
+    "effect": "跌回練氣前期，但領悟「破而後立」，重修到原境界前速度加五成", "text": "靈氣如潮水退盡，多年苦修化為烏有。空蕩蕩的丹田裡，卻有一點什麼正在重新生長。" },
+  { "id": "lostLifespan", "name": "壽元大損", "tier": "severe", "weight": 4, "durationMonths": 120, "cultivationMultiplier": 2,
+    "effect": "剩餘壽元減半，十年內修練速度加倍", "text": "你一夜白頭。生機燃燒得太快，連靈氣都被這股火光吸引而來。" },
+  { "id": "daoDeath", "name": "身死道消", "tier": "severe", "weight": 1,
+    "effect": "這一世就此結束", "text": "關竅崩碎，靈氣逆沖天靈。石室裡的燈火晃了一下，熄了。" }
+]

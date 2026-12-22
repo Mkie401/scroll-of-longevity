@@ -1,0 +1,270 @@
+/* 配色取自青綠山水：舊絹、墨、石青、石綠、硃砂。外框為藏青錦緞裝裱。 */
+:root {
+  --silk: #eadcb9;
+  --silk-deep: #dccb9f;
+  --ink: #2a251d;
+  --ink-soft: #625741;
+  --azurite: #1f5474;
+  --malachite: #38775b;
+  --cinnabar: #a5321f;
+  --brocade: #1c2836;
+  --brocade-light: #2a3a4c;
+  --wood: #4a2c1c;
+  --line: rgb(42 37 29 / 0.28);
+  --kai: 'LXGW WenKai TC', 'DFKai-SB', 'BiauKai', 'KaiTi', serif;
+  font: 18px/1.7 var(--kai);
+  color: var(--ink);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    repeating-linear-gradient(45deg, transparent 0 14px, rgb(255 255 255 / 0.025) 14px 15px),
+    repeating-linear-gradient(-45deg, var(--brocade) 0 14px, #1f2c3b 14px 15px);
+}
+
+h1, h2, p, dl, dd, ol, ul { margin: 0; padding: 0; }
+ol, ul { list-style: none; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+:focus-visible { outline: 3px solid var(--azurite); outline-offset: 2px; }
+
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+
+.button {
+  padding: 6px 20px;
+  border: 1px solid var(--ink-soft);
+  border-radius: 2px;
+  background: transparent;
+}
+.button:hover { background: rgb(42 37 29 / 0.08); }
+.button.primary { background: var(--cinnabar); border-color: var(--cinnabar); color: #f8ecd2; }
+.button.primary:hover { background: #8d2818; }
+.button.large { padding: 8px 32px; font-size: 1.15rem; }
+
+/* 橫卷：主畫面 */
+.handscroll {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(360px, 1fr) auto;
+  width: min(1560px, 100% - 88px);
+  height: 100vh;
+  min-height: 680px;
+  margin: 0 auto;
+  padding: 20px 0;
+}
+.handscroll::before, .handscroll::after {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  top: 6px;
+  bottom: 6px;
+  width: 22px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #26150d, #7a4c30 40%, var(--wood) 70%, #1e100a);
+}
+.handscroll::before { left: -20px; }
+.handscroll::after { right: -20px; }
+
+.painting { position: relative; overflow: hidden; background: var(--silk); border-bottom: 1px solid var(--line); }
+.landscape { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ls-reveal { transition: transform 900ms ease-out; }
+.ls-ridge { fill: none; stroke: var(--ink); stroke-width: 1.8; opacity: 0.75; }
+.ls-texture { fill: none; stroke: var(--ink); stroke-width: 1; opacity: 0.2; }
+.ls-sun { fill: var(--cinnabar); opacity: 0.75; }
+.ls-trunk { fill: none; stroke: var(--ink); stroke-width: 5; stroke-linecap: round; }
+.ls-needles { fill: #2b4a3c; opacity: 0.9; }
+.ls-rock { fill: #5f5947; stroke: var(--ink); stroke-width: 2; }
+.ls-robe { fill: #f3ead2; stroke: var(--ink); stroke-width: 2; }
+.ls-head { fill: #e3c7a0; stroke: var(--ink); stroke-width: 1.6; }
+.ls-hair { fill: var(--ink); }
+.ls-aura { fill: #f7edcf; opacity: 0.35; animation: breathe 6s ease-in-out infinite; transform-origin: 0 -24px; }
+@keyframes breathe { 50% { transform: scale(1.18); opacity: 0.18; } }
+
+.character, .calendar { position: absolute; top: 20px; }
+.character { left: 28px; width: 310px; }
+.identity { display: flex; align-items: baseline; gap: 12px; }
+.identity b { font-size: 1.6rem; line-height: 1.3; }
+.bar { display: grid; grid-template-columns: 2.4em 1fr 6em; align-items: center; gap: 8px; font-size: 0.9rem; line-height: 1.6; }
+.bar i { height: 8px; border: 1px solid var(--ink); }
+.bar.hp i { background: var(--cinnabar); }
+.bar.qi i { background: var(--azurite); }
+.bar span:last-child { font-variant-numeric: tabular-nums; }
+.quick-row { display: flex; gap: 8px; margin-top: 10px; }
+.quick { padding: 2px 14px; border: 1px solid var(--ink-soft); border-radius: 2px; background: rgb(234 220 185 / 0.85); }
+.quick:hover { background: #f5ead0; }
+.afflictions { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-top: 10px; }
+.afflictions span { padding: 0 10px; background: var(--ink); color: var(--silk); font-size: 0.88rem; }
+
+.calendar { right: 28px; display: flex; flex-direction: column; align-items: flex-end; line-height: 1.55; }
+.lifespan.short { color: var(--cinnabar); font-weight: bold; }
+
+/* 題跋：直書的境界與修為 */
+.colophon {
+  position: absolute;
+  right: 28px;
+  top: 124px;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 12px;
+  background: rgb(240 229 200 / 0.88);
+  border: 1px solid var(--line);
+}
+.colophon h1, .colophon p { writing-mode: vertical-rl; }
+.colophon h1 { font-size: 2rem; line-height: 1.1; font-weight: normal; letter-spacing: 0.08em; }
+.colophon p { font-size: 0.95rem; line-height: 1.2; text-combine-upright: digits 2; }
+.cultivation { align-self: flex-end; display: flex; flex-direction: column; align-items: center; line-height: 1.2; }
+.cultivation b { font-size: 1.5rem; color: var(--azurite); }
+.cultivation span { font-size: 0.85rem; white-space: nowrap; }
+
+.desk {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr) 440px;
+  gap: 20px;
+  padding: 16px 28px;
+  background: var(--silk-deep);
+}
+.speaker { display: flex; flex-direction: column; align-items: center; line-height: 1.5; }
+.speaker span { font-size: 0.88rem; color: var(--ink-soft); }
+.portrait {
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  margin-bottom: 4px;
+  background: var(--malachite);
+  color: #f3ead2;
+  font-size: 2.8rem;
+  line-height: 1;
+}
+.log { height: 172px; overflow-y: auto; padding-right: 8px; }
+.log li, .chronicle li { display: grid; grid-template-columns: 6em 1fr; gap: 8px; }
+.log li > span, .chronicle li > span { color: var(--ink-soft); }
+.log li:not(:last-child) { opacity: 0.78; }
+.good p { color: #245a42; }
+.bad p { color: var(--cinnabar); }
+.milestone p { font-weight: bold; }
+
+.actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--ink-soft);
+  border-radius: 2px;
+  background: var(--silk);
+  line-height: 1.35;
+}
+.action b { font-size: 1.15rem; font-weight: normal; }
+.action span { font-size: 0.82rem; color: var(--ink-soft); }
+.action:hover:not(:disabled) { background: #f7edd3; border-color: var(--ink); }
+.action:disabled { background: transparent; opacity: 0.6; }
+.action.primary { background: var(--cinnabar); border-color: var(--cinnabar); color: #f8ecd2; }
+.action.primary span { color: inherit; }
+.action.primary:hover:not(:disabled) { background: #8d2818; }
+
+/* 立軸：投胎與結算 */
+.hanging {
+  position: relative;
+  width: min(680px, 100% - 64px);
+  min-height: calc(100vh - 96px);
+  margin: 48px auto;
+  padding: 56px 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  background: var(--silk);
+  border: solid var(--brocade-light);
+  border-width: 28px 0;
+}
+.hanging::before, .hanging::after {
+  content: '';
+  position: absolute;
+  left: -22px;
+  right: -22px;
+  height: 20px;
+  border-radius: 8px;
+  background: linear-gradient(#26150d, #7a4c30 40%, var(--wood) 70%, #1e100a);
+}
+.hanging::before { top: -44px; }
+.hanging::after { bottom: -44px; }
+.hanging h1 { font-size: 2.6rem; line-height: 1.25; font-weight: normal; }
+.hanging h2 { font-size: 1.3rem; font-weight: normal; border-bottom: 1px solid var(--line); }
+.hanging .lead { font-size: 1.15rem; line-height: 1.9; }
+.hanging .game-title { align-self: center; writing-mode: vertical-rl; font-size: 5.4rem; line-height: 1.1; letter-spacing: 0.12em; }
+.birth { justify-content: center; }
+.birth > .row { justify-content: center; }
+.birth section { display: flex; flex-direction: column; gap: 10px; }
+.balance strong { color: var(--cinnabar); font-size: 1.3rem; }
+
+.upgrades li { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.upgrades b { display: block; }
+.upgrades span { font-size: 0.92rem; color: var(--ink-soft); }
+.stepper { display: flex; align-items: center; gap: 8px; }
+.stepper output { min-width: 3.2em; text-align: center; }
+.step { width: 36px; height: 36px; padding: 0; border: 1px solid var(--ink-soft); border-radius: 2px; background: transparent; }
+.step:hover:not(:disabled) { background: rgb(42 37 29 / 0.08); }
+.step:disabled { opacity: 0.35; }
+
+.facts > div { display: grid; grid-template-columns: 5em 1fr; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.facts dt { color: var(--ink-soft); }
+.destiny input { width: 9em; padding: 6px 10px; border: 0; border-bottom: 2px solid var(--ink); background: transparent; }
+
+.eyebrow, .summary { color: var(--ink-soft); }
+.chronicle { display: flex; flex-direction: column; gap: 4px; }
+.points { width: 100%; border-collapse: collapse; }
+.points th { text-align: left; font-weight: normal; }
+.points td { text-align: right; font-variant-numeric: tabular-nums; }
+.points th, .points td { padding: 4px 0; }
+.points tfoot tr:first-child > * { border-top: 1px solid var(--ink); }
+.points tfoot td { font-size: 1.2rem; color: var(--cinnabar); }
+
+/* 對話框：信箋 */
+.slip {
+  width: min(560px, 100% - 48px);
+  max-height: calc(100vh - 64px);
+  padding: 28px 36px;
+  border: 0;
+  border-top: 10px solid var(--brocade-light);
+  background: #f1e6c9;
+  color: var(--ink);
+  box-shadow: 0 16px 48px rgb(0 0 0 / 0.4);
+}
+.slip::backdrop { background: rgb(18 22 28 / 0.6); }
+.slip h2 { font-size: 1.6rem; font-weight: normal; line-height: 1.4; }
+.slip-body { display: flex; flex-direction: column; gap: 12px; margin: 12px 0 24px; }
+.slip-choices { display: flex; flex-wrap: wrap; gap: 10px; }
+.slip .warning, .slip .effect { color: var(--cinnabar); }
+.slip .note { color: var(--ink-soft); font-size: 0.92rem; }
+.rate { display: flex; align-items: baseline; gap: 12px; }
+.rate b { font-size: 2.6rem; line-height: 1.1; font-weight: normal; color: var(--azurite); }
+.outcome-seal {
+  display: grid;
+  place-items: center;
+  width: 104px;
+  height: 104px;
+  border-radius: 6px;
+  background: var(--cinnabar);
+  color: #f3e6c8;
+  font-size: 4.4rem;
+  line-height: 1;
+  animation: stamp 320ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+.outcome.failure .outcome-seal, .outcome.death .outcome-seal { background: var(--ink); }
+@keyframes stamp { from { transform: scale(1.7); opacity: 0; } }
+
+@media (max-width: 1100px) {
+  .handscroll { height: auto; grid-template-rows: 460px auto; }
+  .desk { grid-template-columns: 104px minmax(0, 1fr); }
+  .actions { grid-column: 1 / -1; min-height: 132px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

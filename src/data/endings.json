@@ -1,0 +1,14 @@
+[
+  { "id": "hermit", "name": "隱居山林", "cause": "retire", "minLifeRatio": 0.8, "points": 25,
+    "hint": "晚年歸隱，不問世事",
+    "text": "你在山腰結了一間茅屋，種了兩畦菜。偶爾有少年上山問道，你只請他喝茶。" },
+  { "id": "peaceful", "name": "壽終正寢", "cause": "lifespan", "points": 20,
+    "hint": "平靜坐化",
+    "text": "最後一個周天行完，你沒有再開始下一個。窗外的雪落得很輕。" },
+  { "id": "deviationDeath", "name": "走火入魔而亡", "cause": "daoDeath", "points": 0,
+    "hint": "突破失敗，身死道消",
+    "text": "後來的人在石室裡找到半卷筆記，最後一行寫著：只差一步。" },
+  { "id": "mortal", "name": "棄道從凡", "cause": "retire", "points": 0,
+    "hint": "放棄修仙，回歸凡人生活",
+    "text": "你把玉簡埋在樹下，下山娶妻、開店、養了一條狗。有時半夜醒來，仍會不自覺地調息。" }
+]

@@ -1,0 +1,7 @@
+[
+  { "id": "foundation", "name": "初築道基", "description": "首次達到築基", "points": 10, "condition": { "type": "realm", "realm": "foundation" } },
+  { "id": "lives5", "name": "五世為人", "description": "累計輪迴 5 世", "points": 5, "condition": { "type": "lives", "count": 5 } },
+  { "id": "lives10", "name": "十世沉浮", "description": "累計輪迴 10 世", "points": 10, "condition": { "type": "lives", "count": 10 } },
+  { "id": "lives20", "name": "百劫不磨", "description": "累計輪迴 20 世", "points": 20, "condition": { "type": "lives", "count": 20 } },
+  { "id": "sameOrigin3", "name": "似曾相識", "description": "同一出身經歷 3 世", "points": 5, "condition": { "type": "sameOrigin", "count": 3 } }
+]

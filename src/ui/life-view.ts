@@ -1,0 +1,212 @@
+import { canBreakthrough, previewBreakthrough } from '../core/breakthrough';
+import { balance, byId, consequences, origins } from '../core/data';
+import type { Action } from '../core/game';
+import {
+  combatStats, isAtCap, isFull, monthlyGain, remainingMonths, rootGrade, rootName,
+} from '../core/life';
+import { realmOf, requiredCultivation, stageName } from '../core/stages';
+import type { Affliction, Life, LivingSave } from '../core/types';
+import type { AppContext } from './app';
+import { openDialog } from './dialog';
+import { h } from './dom';
+import { ageYears, duration, percent, signedPercent, worldDate } from './format';
+import { createLandscape } from './landscape';
+
+interface ActionButton {
+  id: string;
+  label: string;
+  note: string;
+  disabled?: boolean;
+  primary?: boolean;
+  onClick: () => void;
+}
+
+const facts = (rows: [string, string][]) =>
+  h('dl', { class: 'facts' }, ...rows.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v))));
+
+/** 主畫面。骨架只建立一次，更新時替換各區內容，山水設色才能平滑推進。 */
+export class LifeView {
+  readonly element: HTMLElement;
+  private readonly landscape = createLandscape();
+  private readonly character = h('section', { class: 'character', 'aria-label': '角色' });
+  private readonly calendar = h('section', { class: 'calendar', 'aria-label': '時間與地點' });
+  private readonly colophon = h('section', { class: 'colophon', 'aria-label': '修為' });
+  private readonly log = h('ol', { class: 'log', 'aria-live': 'polite' });
+  private readonly speaker = h('div', { class: 'speaker' });
+  private readonly actions = h('div', { class: 'actions' });
+
+  constructor(private readonly context: AppContext) {
+    this.element = h(
+      'main',
+      { class: 'handscroll' },
+      h('div', { class: 'painting' }, this.landscape.element, this.character, this.calendar, this.colophon),
+      h('div', { class: 'desk' }, this.speaker, this.log, this.actions),
+    );
+  }
+
+  update(save: LivingSave): void {
+    const { life } = save;
+    const focused = document.activeElement?.getAttribute('data-action');
+    const required = requiredCultivation(life.stage);
+    this.landscape.setProgress(life.cultivation / required);
+    this.renderCharacter(life);
+    this.renderCalendar(save);
+
+    this.colophon.replaceChildren(
+      h('h1', {}, stageName(life.stage)),
+      h('p', {}, isAtCap(life) ? '此卷暫止於此' : isFull(life) ? '修為已滿，待破關' : `每月約得 ${monthlyGain(life).toFixed(2)}`),
+      h('div', { class: 'cultivation' }, h('b', {}, String(Math.floor(life.cultivation))), h('span', {}, `/ ${required}`)),
+    );
+
+    this.speaker.replaceChildren(h('div', { class: 'portrait', 'aria-hidden': 'true' }, life.name.slice(0, 1)), h('b', {}, life.name), h('span', {}, '散修'));
+    this.log.replaceChildren(
+      ...life.log.map((entry) => h('li', { class: entry.kind }, h('span', {}, ageYears(entry.age)), h('p', {}, entry.text))),
+    );
+    this.log.scrollTop = this.log.scrollHeight;
+
+    this.actions.replaceChildren(...this.actionButtons(life).map((button) =>
+      h(
+        'button',
+        {
+          type: 'button', 'data-action': button.id, disabled: button.disabled,
+          class: button.primary ? 'action primary' : 'action', onClick: button.onClick,
+        },
+        h('b', {}, button.label),
+        h('span', {}, button.note),
+      )));
+    if (focused) this.actions.querySelector<HTMLButtonElement>(`[data-action="${focused}"]`)?.focus();
+  }
+
+  private renderCharacter(life: Life): void {
+    const stats = combatStats(life);
+    const bar = (label: string, value: number, kind: string) =>
+      h('div', { class: `bar ${kind}` }, h('span', {}, label), h('i', {}), h('span', {}, `${value} / ${value}`));
+    const quick = (label: string, onClick: () => void) =>
+      h('button', { type: 'button', class: 'quick', onClick }, label);
+    this.character.replaceChildren(
+      h('div', { class: 'identity' }, h('b', {}, life.name), h('span', {}, rootName(life.roots))),
+      bar('氣血', stats.hp, 'hp'),
+      bar('靈力', stats.qi, 'qi'),
+      h(
+        'div',
+        { class: 'quick-row' },
+        quick('命格', () => this.showAttributes(life)),
+        quick('年譜', () => this.showChronicle(life)),
+        quick('存檔', this.context.openSaveMenu),
+      ),
+      h('div', { class: 'afflictions' }, ...life.afflictions.map((affliction) =>
+        h('span', { title: byId(consequences, affliction.id).effect }, describeAffliction(affliction)))),
+    );
+  }
+
+  private renderCalendar({ life, worldMonths }: LivingSave): void {
+    this.calendar.replaceChildren(
+      h('span', {}, worldDate(worldMonths)),
+      h('span', {}, realmOf(life.stage).location),
+      h(
+        'span',
+        { class: life.lifespanWarned ? 'lifespan short' : 'lifespan' },
+        `${ageYears(life.ageMonths)}，壽元尚餘${duration(remainingMonths(life))}`,
+      ),
+    );
+  }
+
+  private actionButtons(life: Life): ActionButton[] {
+    const run = (action: Action) => () => this.context.dispatch(action);
+    const full = isFull(life);
+    const buttons: ActionButton[] = [
+      { id: 'sit1', label: '打坐', note: '一個月', disabled: full, onClick: run({ type: 'sit', months: 1 }) },
+      { id: 'sit12', label: '久坐', note: '一年', disabled: full, onClick: run({ type: 'sit', months: 12 }) },
+      { id: 'sitFull', label: '坐至瓶頸', note: full ? '修為已滿' : `約${duration(Math.ceil((requiredCultivation(life.stage) - life.cultivation) / monthlyGain(life)))}`, disabled: full, onClick: run({ type: 'sitUntilFull' }) },
+      { id: 'rest', label: '靜養', note: '半年，養心療傷', onClick: run({ type: 'rest' }) },
+    ];
+    if (isAtCap(life)) {
+      buttons.push({ id: 'end', label: '閉門終老', note: '靜候壽元耗盡', primary: true, onClick: run({ type: 'awaitEnd' }) });
+    } else {
+      const ready = canBreakthrough(life);
+      buttons.push({
+        id: 'breakthrough', label: '突破', primary: ready, disabled: !ready,
+        note: ready ? `成功率 ${percent(previewBreakthrough(life).rate)}` : '修為未滿',
+        onClick: () => this.confirmBreakthrough(life),
+      });
+    }
+    buttons.push({ id: 'retire', label: '歸隱', note: '結束這一世', onClick: () => this.confirmRetire() });
+    return buttons;
+  }
+
+  private confirmBreakthrough(life: Life): void {
+    const preview = previewBreakthrough(life);
+    const { light, medium, severe } = preview.severity;
+    const [minMonths, maxMonths] = preview.months;
+    openDialog({
+      title: `衝擊${stageName(preview.targetStage)}`,
+      className: 'breakthrough',
+      body: [
+        h('p', { class: 'rate' }, h('span', {}, '成功率'), h('b', {}, percent(preview.rate))),
+        facts([
+          ['構成', preview.factors.map((f, i) => `${f.label} ${i ? signedPercent(f.value) : percent(f.value)}`).join('，')],
+          ['閉關', `${duration(minMonths)}至${duration(maxMonths)}`],
+          ['失敗', `損失修為 ${percent(preview.loss[0])} 至 ${percent(preview.loss[1])}，心境減一`],
+          ['後果', `輕度 ${percent(light)}，中度 ${percent(medium)}，重度 ${percent(severe)}`],
+        ]),
+        ...(severe > 0 ? [h('p', { class: 'warning' }, '重度後果不可逆，最壞會身死道消。')] : []),
+        ...(preview.lifespanRisk ? [h('p', { class: 'warning' }, '壽元所剩無幾，可能在閉關途中耗盡。')] : []),
+      ],
+      choices: [
+        { label: '閉關突破', primary: true, onChoose: () => this.context.dispatch({ type: 'breakthrough' }) },
+        { label: '再等等' },
+      ],
+    });
+  }
+
+  private confirmRetire(): void {
+    openDialog({
+      title: '歸隱',
+      body: [h('p', {}, '放下修行，這一世就此結束並結算。晚年歸隱與半途而廢，結局並不相同。')],
+      choices: [
+        { label: '繼續修行', primary: true },
+        { label: '就此歸隱', onChoose: () => this.context.dispatch({ type: 'retire' }) },
+      ],
+    });
+  }
+
+  private showAttributes(life: Life): void {
+    const stats = combatStats(life);
+    const origin = byId(origins, life.originId);
+    openDialog({
+      title: '命格',
+      body: [
+        facts([
+          ['出身', `${origin.name}，${origin.trait}`],
+          ['靈根', `${rootName(life.roots)}，倍率 ${rootGrade(life.roots).multiplier}`],
+          ['悟性', `${life.attributes.insight}，影響修練速度與突破`],
+          ['心境', `${life.attributes.mood}，影響突破，靜養最多回復到 ${Math.min(balance.attributeMax, life.birthMood + balance.rest.moodCapAboveBirth)}`],
+          ['運氣', `${life.attributes.luck}，影響每月修為的起伏`],
+          ['戰鬥', `攻擊 ${stats.attack}，防禦 ${stats.defense}，速度 ${stats.speed}，神識 ${stats.spirit}`],
+          ...life.afflictions.map((a): [string, string] => {
+            const data = byId(consequences, a.id);
+            return [data.name, data.effect];
+          }),
+        ]),
+        h('p', { class: 'note' }, '戰鬥屬性會在加入自動戰鬥後生效。'),
+      ],
+      choices: [{ label: '關閉', primary: true }],
+    });
+  }
+
+  private showChronicle(life: Life): void {
+    openDialog({
+      title: '年譜',
+      body: [h('ol', { class: 'chronicle' }, ...life.chronicle.map((entry) =>
+        h('li', { class: entry.kind }, h('span', {}, ageYears(entry.age)), h('p', {}, entry.text))))],
+      choices: [{ label: '關閉', primary: true }],
+    });
+  }
+}
+
+function describeAffliction(affliction: Affliction): string {
+  const { name } = byId(consequences, affliction.id);
+  if (affliction.restMonthsLeft !== undefined) return `${name}，需靜養${duration(affliction.restMonthsLeft)}`;
+  if (affliction.monthsLeft !== undefined) return `${name}，尚餘${duration(affliction.monthsLeft)}`;
+  return name;
+}

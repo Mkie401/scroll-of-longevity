@@ -1,0 +1,211 @@
+import { balance, byId, consequences, elements, origins, rootGrades, texts, type Consequence } from './data';
+import {
+  addChronicle,
+  addLog,
+  clampAttribute,
+  isFull,
+  remainingMonths,
+  rootGrade,
+  rootName,
+} from './life';
+import type { Rng } from './rng';
+import {
+  LAST_STAGE,
+  baseBreakthroughRate,
+  isMajorStage,
+  realmOf,
+  stageName,
+} from './stages';
+import { advanceMonth } from './time';
+import type { Life, LivingSave, Meta, Tier } from './types';
+
+export interface RateFactor {
+  label: string;
+  value: number;
+}
+
+export interface BreakthroughPreview {
+  targetStage: number;
+  major: boolean;
+  rate: number;
+  factors: RateFactor[];
+  severity: Record<Tier, number>;
+  loss: [number, number];
+  months: [number, number];
+  /** 閉關期間壽元可能耗盡 */
+  lifespanRisk: boolean;
+}
+
+export interface BreakthroughOutcome {
+  type: 'success' | 'failure' | 'death';
+  title: string;
+  text: string;
+  consequence?: Consequence;
+}
+
+const TIERS: Tier[] = ['severe', 'medium', 'light'];
+
+export function canBreakthrough(life: Life): boolean {
+  return life.stage < LAST_STAGE && isFull(life);
+}
+
+export function previewBreakthrough(life: Life): BreakthroughPreview {
+  const targetStage = life.stage + 1;
+  const major = isMajorStage(targetStage);
+  const rules = balance.breakthrough;
+  const kind = major ? rules.major : rules.minor;
+
+  const factors: RateFactor[] = [
+    { label: '基礎', value: baseBreakthroughRate(targetStage) },
+    { label: '根骨', value: rootGrade(life.roots).breakthroughBonus },
+    { label: '心境', value: (life.attributes.mood - 5) * rules.moodPerPoint },
+    { label: '悟性', value: (life.attributes.insight - 5) * rules.insightPerPoint },
+    ...life.afflictions.map((affliction) => {
+      const data = byId(consequences, affliction.id);
+      return { label: data.name, value: data.breakthroughBonus ?? 0 };
+    }),
+  ].filter((factor) => factor.value !== 0);
+  const total = factors.reduce((sum, factor) => sum + factor.value, 0);
+
+  // 某一級沒有可觸發的後果時，機率併入較輕的一級，預覽才會與實際一致
+  const severity: Record<Tier, number> = { ...kind.severity };
+  if (eligible(life, 'severe').length === 0) {
+    severity.medium += severity.severe;
+    severity.severe = 0;
+  }
+  if (eligible(life, 'medium').length === 0) {
+    severity.light += severity.medium;
+    severity.medium = 0;
+  }
+  if (eligible(life, 'light').length === 0) severity.light = 0;
+
+  const months: [number, number] = [kind.months[0]!, kind.months[1]!];
+  return {
+    targetStage,
+    major,
+    rate: Math.min(rules.maxRate, Math.max(rules.minRate, total)),
+    factors,
+    severity,
+    loss: [kind.loss[0]!, kind.loss[1]!],
+    months,
+    lifespanRisk: remainingMonths(life) <= months[1],
+  };
+}
+
+function eligible(life: Life, tier: Tier): Consequence[] {
+  return consequences.filter((consequence) => {
+    if (consequence.tier !== tier) return false;
+    if (life.afflictions.some((affliction) => affliction.id === consequence.id)) return false;
+    if (consequence.id === 'rootDamage') {
+      const grade = rootGrade(life.roots);
+      return !grade.special && rootGrades.some((g) => !g.special && g.count === grade.count + 1);
+    }
+    return true;
+  });
+}
+
+function rollConsequence(life: Life, rng: Rng, severity: Record<Tier, number>): Consequence | undefined {
+  let roll = rng.next();
+  for (const tier of TIERS) {
+    roll -= severity[tier];
+    if (roll >= 0) continue;
+    const deviationFactor = byId(origins, life.originId).deviationFactor ?? 1;
+    return rng.weighted(
+      eligible(life, tier),
+      (c) => c.weight * (c.id === 'deviation' ? deviationFactor : 1),
+    );
+  }
+  return undefined;
+}
+
+function applyConsequence(life: Life, meta: Meta, rng: Rng, consequence: Consequence): void {
+  if (consequence.tier === 'severe' && !meta.severeSeen.includes(consequence.id)) {
+    meta.severeSeen.push(consequence.id);
+  }
+  switch (consequence.id) {
+    case 'rootDamage': {
+      const missing = elements.filter((e) => !e.special && !life.roots.includes(e.id));
+      const added = rng.pick(missing).id;
+      life.roots = elements
+        .filter((e) => e.id === added || life.roots.includes(e.id))
+        .map((e) => e.id);
+      addChronicle(life, `靈根受損，淪為${rootName(life.roots)}。`, 'bad');
+      return;
+    }
+    case 'lostCultivation':
+      life.afflictions.push({ id: consequence.id, untilStage: life.stage });
+      life.stage = 0;
+      life.cultivation = 0;
+      break;
+    case 'lostLifespan':
+      life.lifespanMonths = life.ageMonths + Math.max(1, Math.floor(remainingMonths(life) / 2));
+      life.afflictions.push({ id: consequence.id, monthsLeft: consequence.durationMonths });
+      break;
+    case 'daoDeath':
+      break;
+    default:
+      life.afflictions.push({
+        id: consequence.id,
+        monthsLeft: consequence.durationMonths,
+        restMonthsLeft: consequence.restMonths,
+      });
+  }
+  addChronicle(life, `${consequence.name}。${consequence.effect}。`, 'bad');
+}
+
+export function attemptBreakthrough(save: LivingSave, rng: Rng): BreakthroughOutcome {
+  const { life, meta } = save;
+  if (!canBreakthrough(life)) throw new Error('尚未達到突破條件');
+  const preview = previewBreakthrough(life);
+  const target = stageName(preview.targetStage);
+
+  const months = rng.int(...preview.months);
+  for (let i = 0; i < months; i++) {
+    if (advanceMonth(save, rng, 'seclusion')) {
+      addChronicle(life, `閉關衝擊${target}，關未破而壽已盡。`, 'bad');
+      return { type: 'death', title: '壽盡', text: texts.diedInSeclusion };
+    }
+  }
+
+  if (rng.chance(preview.rate)) {
+    const previousRealm = realmOf(life.stage);
+    life.stage = preview.targetStage;
+    life.maxStage = Math.max(life.maxStage, life.stage);
+    life.cultivation = 0;
+    life.afflictions = life.afflictions.filter(
+      (a) => a.untilStage === undefined || life.stage < a.untilStage,
+    );
+    if (preview.major) {
+      // 以增加量計算，保留出身加成與壽元大損的影響
+      const gained = realmOf(life.stage).lifespanYears - previousRealm.lifespanYears;
+      life.lifespanMonths += gained * 12;
+      life.lifespanWarned = false;
+    }
+    const text = rng.pick(texts.breakthroughSuccess);
+    addLog(life, `${text}你已是${target}。`, 'good');
+    addChronicle(life, `突破至${target}。`, preview.major ? 'milestone' : 'good');
+    return { type: 'success', title: target, text };
+  }
+
+  life.cultivation *= 1 - rng.range(...preview.loss);
+  life.attributes.mood = clampAttribute(
+    life.attributes.mood - balance.breakthrough.failureMoodLoss,
+  );
+  const text = rng.pick(texts.breakthroughFailure);
+  addLog(life, text, 'bad');
+  addChronicle(life, `衝擊${target}失敗。`, 'bad');
+
+  const consequence = rollConsequence(life, rng, preview.severity);
+  if (consequence) {
+    applyConsequence(life, meta, rng, consequence);
+    addLog(life, `${consequence.name}：${consequence.text}`, 'bad');
+  }
+  const died = consequence?.id === 'daoDeath';
+  return {
+    type: died ? 'death' : 'failure',
+    title: died ? consequence.name : '突破失敗',
+    text: consequence?.text ?? text,
+    consequence,
+  };
+}
+
