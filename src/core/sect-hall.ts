@@ -1,5 +1,5 @@
 import { meetAdventure, type Story } from './adventure';
-import { arts, balance, byId, enemies, goods, missions, ranks, sectRules, skills, texts, type Mission } from './data';
+import { arts, balance, byId, enemies, gearRules, goods, missions, ranks, sectRules, skills, texts, type Mission } from './data';
 import { addLog } from './life';
 import { locationOf } from './map';
 import { applyEffects, gainCultivation, learnArt, learnSkill, scaleStones, takePill, whyUseless } from './rewards';
@@ -31,18 +31,20 @@ export function doMission(save: LivingSave, rng: Rng, id: string): MissionResult
   for (let i = 0; i < mission.months; i++) {
     if (advanceMonth(save, rng, 'travel')) return { died: true };
   }
+  const gearChance = gearRules.rules.mission[mission.id] ?? 0;
   if (mission.fight) {
     const { enemy, strength, deadly, spoils } = mission.fight;
     const locals = locationOf(life).enemies.map((e) => byId(enemies, e)).filter((e) => e.minRealm <= realmIndex(life.stage));
     life.encounter = {
       enemyId: enemy === 'rival' ? rng.pick(rivalsOf(sect)).disciple : rng.weighted(locals, (e) => e.weight).id,
-      stage: life.stage, strength, deadly, merit: mission.merit, ...(spoils && { spoils }),
+      stage: life.stage, strength, deadly, gearChance, merit: mission.merit, ...(spoils && { spoils }),
     };
     addLog(life, mission.text, deadly ? 'bad' : 'normal');
     return { died: false };
   }
   const gained = gainCultivation(life, mission.cultivation ?? 0);
-  const notes = [addMerit(life, mission.merit), gained >= 0.05 && `修為增加 ${gained.toFixed(1)}`].filter(Boolean);
+  const found = rng.chance(gearChance) ? applyEffects(save, rng, [{ type: 'gear' }]).notes : [];
+  const notes = [addMerit(life, mission.merit), gained >= 0.05 && `修為增加 ${gained.toFixed(1)}`, ...found].filter(Boolean);
   addLog(life, `${mission.text}${texts.sectCalm}${notes.join('，')}。`);
   // 平靜的差事裡，才有餘裕遇上宗門裡的人與事
   if (!rng.chance(sectRules.adventureChance)) return { died: false };

@@ -1,4 +1,5 @@
 import { arts, balance, byId, elements, map, names, origins, realms, rootGrades, sects, skills, type Origin } from './data';
+import { bareHands } from './gear';
 import { addChronicle, addLog, clampAttribute, rootName } from './life';
 import type { Rng } from './rng';
 import { enterSect } from './sect';
@@ -97,6 +98,7 @@ export function createLife(rng: Rng, active: string[], meta: Meta): Life {
     settledMonths: 0,
     ...wanderingStart(map.start),
     ...sectlessStart(),
+    gear: bareHands(),
     afflictions: [],
     lifespanWarned: false,
     ...startingKit(rng.pick(skills.filter((s) => s.starter && roots.includes(s.element))).id),

@@ -34,7 +34,7 @@
   },
   "travel": {
     "gainByRealm": [1, 1, 2.5, 5],
-    "strengthByRealm": [1, 1.03, 1.1, 1.16],
+    "strengthByRealm": [1, 1.04, 1.13, 1.2],
     "months": 3,
     "adventureChance": 0.3,
     "deadlyChance": 0.1,

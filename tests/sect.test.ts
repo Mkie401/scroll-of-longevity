@@ -283,7 +283,7 @@ describe('戰鬥新效果', () => {
 
   it('木人替身抵擋一次攻擊，枯木逢春清除負面狀態', () => {
     const log = texts(using('woodenPuppet'), dummy());
-    expect(log[1]).toContain('木人');
+    expect(log[1]).toContain('護身靈光');
     const poisoned = texts(using('witheredSpring', []), dummy({ skills: [byId(skills, 'venomSwarm')] }));
     expect(poisoned.some((t) => t.includes('一掃而空'))).toBe(true);
   });

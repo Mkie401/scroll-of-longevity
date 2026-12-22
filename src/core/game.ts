@@ -2,6 +2,7 @@ import { createLife } from './birth';
 import { chooseOption, type Story } from './adventure';
 import { attemptBreakthrough, settlingMonthsLeft, type BreakthroughOutcome } from './breakthrough';
 import { balance, texts } from './data';
+import { wear } from './gear';
 import { addChronicle, addLog, clampAttribute, isAtCap, isFull } from './life';
 import { activePerks, togglePerk, unlockPerk } from './perks';
 import { Rng } from './rng';
@@ -11,7 +12,7 @@ import { settle } from './settlement';
 import { realmOf } from './stages';
 import { avoidEncounter, buy, delve, equip, fightEncounter, leaveRealm, moveTo, travel, type BattleResult } from './travel';
 import { advanceMonth } from './time';
-import type { DeathCause, Life, LivingSave, Loadout, Save } from './types';
+import type { DeathCause, GearSlot, Life, LivingSave, Loadout, Save } from './types';
 
 export type Action =
   | { type: 'reincarnate' }
@@ -38,6 +39,7 @@ export type Action =
   | { type: 'fight' }
   | { type: 'avoid' }
   | { type: 'equip'; loadout: Loadout }
+  | { type: 'wear'; slot: GearSlot; id: string | null }
   | { type: 'awaitEnd' }
   | { type: 'retire' }
   | { type: 'nextLife' };
@@ -49,11 +51,14 @@ export interface ActionResult {
   story?: Story;
 }
 
+/** 遇敵、奇遇與秘境中也能做的事 */
+const ANYTIME: Action['type'][] = ['equip', 'wear', 'rename'];
+
 export const NAME_MAX = 8;
 
 export function newSave(seed: number): Save {
   return {
-    version: 5,
+    version: 6,
     rng: seed | 0,
     worldMonths: 0,
     phase: 'birth',
@@ -103,16 +108,19 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
   if (save.phase !== 'life') throw new Error('目前沒有進行中的一世');
 
   const { life } = save;
-  if (life.encounter && !['fight', 'avoid', 'equip', 'rename'].includes(action.type)) {
+  if (life.encounter && !['fight', 'avoid', ...ANYTIME].includes(action.type)) {
     throw new Error('敵人當前，須先決定迎戰或避開');
   }
-  if (life.adventure && !['choose', 'equip', 'rename'].includes(action.type)) throw new Error('奇遇當前，須先做出選擇');
-  if (life.delve && !life.encounter && !['delve', 'leaveRealm', 'equip', 'rename'].includes(action.type)) {
+  if (life.adventure && !['choose', ...ANYTIME].includes(action.type)) throw new Error('奇遇當前，須先做出選擇');
+  if (life.delve && !life.encounter && !['delve', 'leaveRealm', ...ANYTIME].includes(action.type)) {
     throw new Error('身在秘境，須先決定深入或離開');
   }
   switch (action.type) {
     case 'equip':
       equip(life, action.loadout);
+      return { save };
+    case 'wear':
+      wear(life, action.slot, action.id);
       return { save };
     case 'travel': {
       const wasFull = isFull(life);

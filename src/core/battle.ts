@@ -1,4 +1,5 @@
 import { balance, byId, elements, type Passive, type Skill, type SkillEffect } from './data';
+import { STAT_NAMES } from './gear';
 import type { Rng } from './rng';
 import type { CombatId } from './types';
 
@@ -78,10 +79,6 @@ export const STATUS_NAMES = {
   burn: '灼燒', chill: '寒氣', stun: '暈眩', petrify: '石化', freeze: '凍結',
 } as const;
 
-export const STAT_NAMES: Record<CombatId, string> = {
-  hp: '氣血', qi: '靈力', attack: '攻擊', defense: '防禦', speed: '速度', spirit: '神識',
-};
-
 /** 五行相剋倍率。守方有多種靈根時取平均，特殊靈根不參與相剋。 */
 export function elementMultiplier(attack: string | null, defender: string[]): number {
   const attacker = elements.find(({ id }) => id === attack);
@@ -111,12 +108,12 @@ function createUnit(side: Side, fighter: Fighter, opponentRealm: number, rng: Rn
     ...fighter, side, stats, hp: stats.hp, qi: stats.qi,
     cooldowns: new Map(), seals: new Map(), modifiers: [], dots: [],
     poison: { stacks: 0, amount: 0 }, control: null, goesFirst: false,
-    warded: false, freeCasts: 0, lastElement: null,
+    warded: fighter.passives.some((passive) => passive.ward), freeCasts: 0, lastElement: null,
     form: rng.vary(balance.battle.formVariance, luckBias(fighter)),
   };
 }
 
-type PassiveSum = 'damage' | 'heavySkill' | 'alternate' | 'healing' | 'burn' | 'control' | 'extraHit' | 'haste' | 'pursuit';
+type PassiveSum = 'damage' | 'heavySkill' | 'alternate' | 'healing' | 'burn' | 'control' | 'extraHit' | 'haste' | 'pursuit' | 'critical' | 'guard' | 'thrift';
 
 const passiveSum = (unit: Unit, key: PassiveSum): number =>
   unit.passives.reduce((sum, passive) => sum + (passive[key] ?? 0), 0);
@@ -156,11 +153,11 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
       ? actor.passives.reduce((sum, p) => sum + (p.elementDamage?.[element] ?? 0), 0)
       : 0);
     // 攻防相等時減傷一半；攻防同比成長時，各境界的戰鬥長度維持一致
-    const critical = rng.chance(balance.battle.criticalChance);
+    const critical = rng.chance(balance.battle.criticalChance + passiveSum(actor, 'critical'));
     const amount = hurt(
       target,
       attack * power * (attack / (attack + defense)) * (1 + bonus) *
-        elementMultiplier(element, target.elements) * vary(actor) * actor.form *
+        elementMultiplier(element, target.elements) * vary(actor) * actor.form * (1 - passiveSum(target, 'guard')) *
         (critical ? balance.battle.criticalMultiplier : 1),
     );
     return { amount, critical };
@@ -252,7 +249,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
   function blocked(actor: Unit, target: Unit, name: string, action: BattleAction): boolean {
     if (!target.warded) return false;
     target.warded = false;
-    say(actor.side, action, `${actor.name}以${name}攻來，木人替${target.name}擋下這一擊，應聲碎裂。`);
+    say(actor.side, action, `${actor.name}以${name}攻來，護身靈光為${target.name}擋下這一擊，應聲碎裂。`);
     return true;
   }
 
@@ -265,7 +262,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     say(actor.side, { type: 'attack', critical }, `${actor.name}御劍追擊${critical ? '，正中要害' : ''}，造成${amount}點傷害。`, { target: target.side, amount });
   }
 
-  const costOf = (actor: Unit, skill: Skill) => (actor.freeCasts > 0 ? 0 : Math.round(actor.stats.qi * skill.qiCost));
+  const costOf = (actor: Unit, skill: Skill) => (actor.freeCasts > 0 ? 0 : Math.round(actor.stats.qi * skill.qiCost * (1 - passiveSum(actor, 'thrift'))));
 
   function useSkill(actor: Unit, target: Unit, skill: Skill): void {
     actor.qi -= costOf(actor, skill);

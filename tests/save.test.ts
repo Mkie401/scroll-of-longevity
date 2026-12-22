@@ -30,6 +30,8 @@ describe('存檔', () => {
       { ...life, life: { ...life.life, sect: { id: 'nowhere', rank: 0, merit: 0, totalMerit: 0 } } },
       { ...life, life: { ...life.life, tournament: 0 } },
       { ...life, life: { ...life.life, goldenCore: 'nothing' } },
+      { ...life, life: { ...life.life, gear: { owned: ['nothing'], worn: { sword: null, robe: null, treasure: null } } } },
+      { ...life, life: { ...life.life, gear: { owned: ['taie'], worn: { sword: null, robe: 'taie', treasure: null } } } },
       { ...life, life: { ...life.life, log: [{}] } },
     ];
     for (const data of broken) expect(() => parseSave(JSON.stringify(data))).toThrow();
@@ -51,7 +53,7 @@ describe('舊版存檔', () => {
     delete old.meta.sectsJoined;
     if (old.life?.loadout) delete old.life.loadout.second;
     if (old.life) {
-      for (const key of ['knownArts', 'knownSkills', 'loadout', 'encounter', 'overcameRealm', 'perks', 'settledMonths', ...WANDERING, ...SECT]) delete old.life[key];
+      for (const key of ['knownArts', 'knownSkills', 'loadout', 'encounter', 'overcameRealm', 'perks', 'settledMonths', ...WANDERING, ...SECT, 'gear']) delete old.life[key];
     }
     return JSON.stringify(old);
   };
@@ -61,7 +63,7 @@ describe('舊版存檔', () => {
     save.meta.points = 77;
     const upgraded = parseSave(toV1(save));
     expect(upgraded).toMatchObject({
-      version: 5,
+      version: 6,
       meta: { points: 77, timesSlain: 0 },
       life: { cultivation: 42, knownSkills: ['rejuvenate'], loadout: { art: null, second: null, skills: ['rejuvenate'] }, encounter: null },
     });
@@ -79,7 +81,7 @@ describe('舊版存檔', () => {
     delete old.meta.sectsJoined;
     if (old.life?.loadout) delete old.life.loadout.second;
     delete old.life.perks;
-    for (const key of ['settledMonths', ...WANDERING, ...SECT]) delete old.life[key];
+    for (const key of ['settledMonths', ...WANDERING, ...SECT, 'gear']) delete old.life[key];
     expect(parseSave(JSON.stringify(old))).toEqual(save);
   });
 
@@ -91,7 +93,7 @@ describe('舊版存檔', () => {
       delete old.meta.adventuresSeen;
     delete old.meta.sectsJoined;
     if (old.life?.loadout) delete old.life.loadout.second;
-      for (const key of [...WANDERING, ...SECT]) delete old.life[key];
+      for (const key of [...WANDERING, ...SECT, 'gear']) delete old.life[key];
       expect(parseSave(JSON.stringify(old))).toEqual(save);
     }
   });
@@ -103,12 +105,20 @@ describe('舊版存檔', () => {
     old.version = 4;
     delete old.meta.sectsJoined;
     delete old.life.loadout.second;
-    for (const key of SECT) delete old.life[key];
+    for (const key of [...SECT, 'gear']) delete old.life[key];
+    expect(parseSave(JSON.stringify(old))).toEqual(save);
+  });
+
+  it('第 5 版進行中的一世保留原有進度，從沒有裝備開始', () => {
+    const save = born(4, { stage: 5, maxStage: 5, location: 'cliff' });
+    const old = JSON.parse(JSON.stringify(save));
+    old.version = 5;
+    delete old.life.gear;
     expect(parseSave(JSON.stringify(old))).toEqual(save);
   });
 
   it('第 1 版的投胎與結算階段也能讀取', () => {
-    expect(parseSave(toV1(newSave(1))).version).toBe(5);
+    expect(parseSave(toV1(newSave(1))).version).toBe(6);
     expect(parseSave(toV1(run(born(1), { type: 'retire' }))).phase).toBe('settlement');
   });
 });

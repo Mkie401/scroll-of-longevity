@@ -1,4 +1,4 @@
-import type { Look } from '../../core/data';
+import type { Look, TreasureShape } from '../../core/data';
 
 /** 角度以度為單位：四肢 0 為垂下、正值朝前；手肘與膝蓋是相對上一節的角度。 */
 export interface Pose {
@@ -180,6 +180,12 @@ export function drawFigure(ctx: CanvasRenderingContext2D, figure: Figure, ground
     }
   }
 
+  if (look.treasure) {
+    // 靈寶懸在身後肩上，倒地時跟著落下
+    const float = { x: shoulder.x - 46 * facing * s, y: shoulder.y + (Math.sin(time / 520) * 5 - 26) * s };
+    drawTreasure(ctx, look.treasure.shape, look.treasure.color, float, s, time);
+  }
+
   drawArm(armB);
   drawLeg(legB);
   drawLeg(legF);
@@ -220,7 +226,7 @@ export function drawFigure(ctx: CanvasRenderingContext2D, figure: Figure, ground
     ctx.moveTo(armF.tip.x, armF.tip.y);
     ctx.lineTo(tip.x, tip.y);
     const width = figure.weapon === 'sword' ? 5 : 10;
-    for (const [w, c] of [[width + 4, INK], [width, '#dfe6e6']] as const) {
+    for (const [w, c] of [[width + 4, INK], [width, look.blade ?? '#dfe6e6']] as const) {
       ctx.lineWidth = w;
       ctx.strokeStyle = c;
       ctx.stroke();
@@ -231,6 +237,94 @@ export function drawFigure(ctx: CanvasRenderingContext2D, figure: Figure, ground
 
   const world = (p: Point): Point => ({ x: p.x + offset.x, y: p.y + offset.y });
   return { hand: world(armF.tip), chest: world(along(hip, up, BONES.torso * 0.6)) };
+}
+
+/** 靈寶的簡筆造型，以自身為中心，約 24 單位見方 */
+function drawTreasure(ctx: CanvasRenderingContext2D, shape: TreasureShape, color: string, at: Point, s: number, time: number): void {
+  ctx.save();
+  ctx.translate(at.x, at.y);
+  ctx.scale(s, s);
+  const draw = (path: () => void, fill: string | null = color) => {
+    ctx.beginPath();
+    path();
+    if (fill) {
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  };
+  const circle = (x: number, y: number, r: number, fill: string | null = color) => draw(() => ctx.arc(x, y, r, 0, Math.PI * 2), fill);
+  const polygon = (...points: [number, number][]) => draw(() => {
+    points.forEach(([x, y]) => ctx.lineTo(x, y));
+    ctx.closePath();
+  });
+
+  const { globalAlpha } = ctx;
+  ctx.globalAlpha = globalAlpha * (0.24 + Math.sin(time / 380) * 0.08);
+  ctx.beginPath();
+  ctx.arc(0, 0, 21, 0, Math.PI * 2);
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.globalAlpha = globalAlpha;
+
+  switch (shape) {
+    case 'orb':
+      circle(0, 0, 10);
+      break;
+    case 'ring':
+      draw(() => {
+        ctx.arc(0, 0, 11, 0, Math.PI * 2);
+        ctx.moveTo(4, 0);
+        ctx.arc(0, 0, 4, 0, Math.PI * 2, true);
+      });
+      break;
+    case 'gourd':
+      circle(0, 6, 9);
+      circle(0, -6, 6);
+      polygon([-2, -15], [2, -15], [2, -11], [-2, -11]);
+      break;
+    case 'mirror':
+      circle(0, -2, 11);
+      circle(0, -2, 7, '#f4f1e4');
+      polygon([-2, 9], [2, 9], [2, 17], [-2, 17]);
+      break;
+    case 'bell':
+      draw(() => {
+        ctx.moveTo(-11, 9);
+        ctx.quadraticCurveTo(-7, 4, -7, -4);
+        ctx.quadraticCurveTo(0, -17, 7, -4);
+        ctx.quadraticCurveTo(7, 4, 11, 9);
+        ctx.closePath();
+      });
+      circle(0, 12, 2.5);
+      break;
+    case 'banner':
+      polygon([-9, -14], [10, -10], [6, -2], [11, 7], [-9, 5]);
+      draw(() => {
+        ctx.moveTo(-9, -17);
+        ctx.lineTo(-9, 17);
+      }, null);
+      break;
+    case 'paper':
+      circle(0, -9, 5);
+      polygon([-10, -3], [10, -3], [4, 3], [7, 15], [0, 9], [-7, 15], [-4, 3]);
+      break;
+    case 'seal':
+      polygon([-11, 0], [11, 0], [11, 11], [-11, 11]);
+      polygon([-5, -10], [5, -10], [8, 0], [-8, 0]);
+      break;
+    case 'lamp':
+      polygon([-10, 2], [10, 2], [5, 11], [-5, 11]);
+      draw(() => {
+        ctx.moveTo(0, -13);
+        ctx.quadraticCurveTo(8, -2, 0, 1);
+        ctx.quadraticCurveTo(-8, -2, 0, -13);
+      }, '#f6d27a');
+      break;
+  }
+  ctx.restore();
 }
 
 interface HeadInfo {

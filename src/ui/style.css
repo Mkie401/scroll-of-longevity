@@ -292,6 +292,9 @@ button:disabled { cursor: not-allowed; }
 .loadout li.equipped b { color: var(--azurite); }
 .loadout li > span { display: flex; flex-shrink: 0; gap: 8px; }
 .loadout .button { padding: 2px 14px; }
+.loadout li div .lore { font-size: 0.86rem; opacity: 0.8; }
+.tabs { display: flex; gap: 8px; }
+.tabs .button[aria-pressed='true'] { background: var(--selected); border-color: var(--selected); color: var(--on-accent); }
 
 /* 戰鬥：上方是舞台與血條，下方是戰報 */
 .slip.battle { width: min(1120px, 100% - 32px, 114vh); max-width: none; padding: 28px 28px 20px; }
@@ -334,10 +337,11 @@ button:disabled { cursor: not-allowed; }
 .speeds .button[aria-pressed='true'] { background: var(--selected); border-color: var(--selected); color: var(--on-accent); }
 /* 每行等高、可視範圍是行高的整數倍，捲到底時最上面一行就不會被切掉 */
 .report { --report-line: 28px; padding: 8px 6px 8px 20px; background: var(--paper-light); }
-.report-lines { height: calc(var(--report-line) * 5); overflow-y: auto; line-height: var(--report-line); scrollbar-width: thin; scrollbar-color: var(--wood) transparent; }
+.report-lines { height: calc(var(--report-line) * (5 - var(--fewer, 0))); overflow-y: auto; line-height: var(--report-line); scrollbar-width: thin; scrollbar-color: var(--wood) transparent; }
 .report h4 { margin: 0; font-size: 0.95rem; font-weight: normal; line-height: inherit; color: var(--ink-soft); }
 @media (max-height: 760px) {
-  .report-lines { height: calc(var(--report-line) * 4); }
+  .slip.battle { width: min(1120px, 100% - 32px, 108vh); }
+  .report-lines { height: calc(var(--report-line) * (4 - var(--fewer, 0))); }
   .battle-bar { gap: 12px; margin: 14px 0; font-size: 0.92rem; }
   .chips { gap: 6px 14px; }
   .chip-group { gap: 6px; }

@@ -1,5 +1,6 @@
 import type { BattleLine, Side } from '../core/battle';
-import { byId, enemies, skills, talents, type Look } from '../core/data';
+import { byId, enemies, gearItems, skills, talents, type Look } from '../core/data';
+import { describePassive, slotName } from '../core/gear';
 import { stageName } from '../core/stages';
 import type { BattleResult } from '../core/travel';
 import { h } from './dom';
@@ -13,6 +14,17 @@ import { themeButton } from './theme';
 const PLAYER_LOOK: Look = {
   robe: '#f0e8d4', trim: '#1f5474', skin: '#e3c7a0', feature: 'human', scale: 1, bulk: 1,
 };
+/** 劍、衣服與靈寶都會反映在小人身上 */
+function playerLook(gear: string[]): Look {
+  const look = { ...PLAYER_LOOK };
+  for (const { slot, look: { color, shape } } of gear.map((id) => byId(gearItems, id))) {
+    if (slot === 'sword') Object.assign(look, { weapon: 'sword', blade: color });
+    else if (slot === 'robe') look.robe = color;
+    else if (shape) look.treasure = { shape, color };
+  }
+  return look;
+}
+
 const SPEEDS = [1, 2, 3];
 /** 戰報一行的高度，與 style.css 的 --report-line 相同 */
 const REPORT_LINE = 28;
@@ -48,7 +60,7 @@ function chipGroup(label: string, chips: HTMLElement[]): HTMLElement {
 export function showBattle(result: BattleResult, onClose: () => void): void {
   const { report, deadly, notes } = result;
   const enemy = byId(enemies, result.enemyId);
-  const stage = new Stage({ player: PLAYER_LOOK, enemy: enemy.look });
+  const stage = new Stage({ player: playerLook(result.gear), enemy: enemy.look });
   const lines = report.rounds.flatMap((round) =>
     round.lines.map((line, index) => ({ line, round: index === 0 ? round.number : null })));
 
@@ -70,6 +82,8 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
     ...result.arts,
     ...result.talents.map((id) => byId(talents, id)),
   ].map((passive) => chip(passive.name, passive.description));
+  const gear = result.gear.map((id) => byId(gearItems, id))
+    .map((item) => chip(item.name, `${slotName(item.slot)}，${describePassive(item.passive)}`));
   const dialog = h(
     'dialog',
     { class: 'slip battle', 'aria-label': deadly ? '死鬥' : '交鋒' },
@@ -77,7 +91,7 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
       createBackdrop(), stage.canvas,
       h('div', { class: 'hud' }, gauges.player.element, h('div', { class: 'round' }, h('span', {}, '回合'), roundNumber), gauges.enemy.element)),
     h('div', { class: 'battle-bar' },
-      h('div', { class: 'chips' }, chipGroup('被動', passives), chipGroup('技能', [...skillChips.values()])),
+      h('div', { class: 'chips' }, chipGroup('被動', passives), chipGroup('技能', [...skillChips.values()]), chipGroup('裝備', gear)),
       h('div', { class: 'speeds', role: 'group', 'aria-label': '戰鬥倍速' }, ...speedButtons)),
     h('div', { class: 'report' }, reportBox),
     h('div', { class: 'slip-choices' }, main, verdict, themeButton()),
@@ -180,8 +194,18 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
   }
   applySpeed(loadSpeed());
 
+  /** 技能與裝備排成多行時，以整行為單位縮短戰報，整個畫面不必捲動 */
+  function fit(): void {
+    for (const fewer of [0, 1, 2]) {
+      reportBox.style.setProperty('--fewer', String(fewer));
+      if (dialog.scrollHeight <= dialog.clientHeight) break;
+    }
+    scrollToEnd();
+  }
+
   main.onclick = () => void finish();
   dialog.addEventListener('close', () => {
+    window.removeEventListener('resize', fit);
     stage.clear();
     stage.stop();
     dialog.remove();
@@ -189,6 +213,8 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
   });
   document.body.append(dialog);
   dialog.showModal();
+  fit();
+  window.addEventListener('resize', fit);
   main.focus();
   stage.start();
   void play();

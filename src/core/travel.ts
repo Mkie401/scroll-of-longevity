@@ -1,7 +1,8 @@
 import { simulateBattle, type BattleReport, type Fighter } from './battle';
 import { meetAdventure, type Story } from './adventure';
 import { activeArts, canStudySecond, canUseSkill, describeArt } from './arts';
-import { arts, balance, byId, enemies, goods, map, sects, skills, talents, texts, type Art, type Enemy, type Skill, type Talent } from './data';
+import { arts, balance, byId, enemies, gearRules, goods, map, sects, skills, talents, texts, type Art, type Enemy, type Skill, type Talent } from './data';
+import { wornGear, wornItem } from './gear';
 import { addChronicle, addLog, combatStats, stageStats } from './life';
 import { locationOf, realmSchedule, travelMonths } from './map';
 import { perkFactor } from './perks';
@@ -26,6 +27,7 @@ export interface BattleResult {
   arts: { name: string; description: string }[];
   talents: string[];
   skills: string[];
+  gear: string[];
   /** 戰後的收穫與損失 */
   notes: string[];
   /** 落敗身亡時的死因 */
@@ -51,7 +53,7 @@ const usableSkills = (life: Life): string[] =>
 
 export function playerFighter(life: Life): Fighter {
   const passives = activeTalents(life).map((talent) => talent.passive);
-  passives.push(...activeArts(life).map(({ passive }) => passive));
+  passives.push(...activeArts(life).map(({ passive }) => passive), ...wornGear(life).map(({ passive }) => passive));
   return {
     name: life.name,
     stats: combatStats(life),
@@ -60,7 +62,7 @@ export function playerFighter(life: Life): Fighter {
     passives,
     realm: realmIndex(life.stage),
     luck: life.attributes.luck,
-    attackName: '拳掌',
+    attackName: wornItem(life, 'sword')?.name ?? '拳掌',
   };
 }
 
@@ -114,6 +116,7 @@ export interface TravelResult {
 export function travel(save: LivingSave, rng: Rng): TravelResult {
   const { life } = save;
   const rules = balance.travel;
+  const { find } = gearRules.rules;
   const location = locationOf(life);
   if (location.kind === 'secretRealm') throw new Error('秘境須由洞口進入');
   if (location.kind === 'sect') throw new Error('山門之內不能遊歷');
@@ -122,7 +125,7 @@ export function travel(save: LivingSave, rng: Rng): TravelResult {
   }
   const foe = rollSectEnemy(life, rng);
   if (foe) {
-    life.encounter = foe;
+    life.encounter = { ...foe, gearChance: find.win[foe.deadly ? 'deadly' : 'normal'] };
     addLog(life, foe.kind === 'pursuit' ? texts.pursuers : byId(enemies, foe.enemyId).intro, foe.deadly ? 'bad' : 'normal');
     return { died: false };
   }
@@ -133,6 +136,7 @@ export function travel(save: LivingSave, rng: Rng): TravelResult {
   if (!rng.chance(location.enemyChance)) {
     const gained = gainCultivation(life, rules.calmGainMonths);
     addLog(life, rng.pick(texts.travelCalm) + (gained >= 0.05 ? `修為增加${gained.toFixed(1)}。` : ''));
+    if (rng.chance(find.calm * luckFactor(life))) addLog(life, `${rng.pick(texts.gearFound)}${applyEffects(save, rng, [{ type: 'gear' }]).notes.join('，')}。`, 'good');
     return { died: false };
   }
   const deadly = rng.chance(
@@ -141,6 +145,7 @@ export function travel(save: LivingSave, rng: Rng): TravelResult {
   const offset = rng.pick(rules.stageOffsets[deadly ? 'deadly' : 'normal']);
   const [weakest, strongest] = rules.enemyStrength[deadly ? 'deadly' : 'normal'];
   const enemy = meetEnemy(life, rng, offset, rng.range(weakest!, strongest!), deadly);
+  life.encounter!.gearChance = find.win[deadly ? 'deadly' : 'normal'];
   addLog(life, enemy.intro, deadly ? 'bad' : 'normal');
   return { died: false };
 }
@@ -267,6 +272,7 @@ export function fightEncounter(save: LivingSave, rng: Rng): BattleResult {
     })),
     talents: activeTalents(life).map((talent) => talent.id),
     skills: usableSkills(life),
+    gear: wornGear(life).map((item) => item.id),
   };
   const { notes } = result;
   const foe = `${stageName(encounter.stage)}的${enemy.name}`;
@@ -292,6 +298,7 @@ export function fightEncounter(save: LivingSave, rng: Rng): BattleResult {
     } else if (deadly) {
       addChronicle(life, `死鬥中擊敗${foe}。`, 'milestone');
     }
+    if (encounter.gearChance && rng.chance(encounter.gearChance * luckFactor(life))) notes.push(...applyEffects(save, rng, [{ type: 'gear' }]).notes);
     if (encounter.spoils) notes.push(...applyEffects(save, rng, spoilEffects(encounter.spoils)).notes);
     const earned = encounter.merit && addMerit(life, encounter.merit);
     if (earned) notes.push(earned);

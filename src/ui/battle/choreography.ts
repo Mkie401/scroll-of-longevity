@@ -58,10 +58,19 @@ export async function perform(stage: Stage, line: BattleLine, index: number, onP
 
   if (action.type === 'attack') {
     await approach(stage, actor, target);
-    const move = MELEE[index % MELEE.length] ?? 'jab';
-    await stage.pose(actor, 'windup', 90);
-    await stage.pose(actor, move, 70);
-    land(1, 'spark', action.critical);
+    if (actor.weapon) {
+      // 持兵刃時改以劈砍與上撩交替
+      const [ready, swing]: [PoseName, PoseName] = index % 2 ? ['slashUp', 'slashDown'] : ['windup', 'slashUp'];
+      await stage.pose(actor, ready, 90);
+      await stage.pose(actor, swing, 70);
+      stage.slash(target.chest, actor.facing, index);
+      land(1, 'slash', action.critical);
+    } else {
+      const move = MELEE[index % MELEE.length] ?? 'jab';
+      await stage.pose(actor, 'windup', 90);
+      await stage.pose(actor, move, 70);
+      land(1, 'spark', action.critical);
+    }
     await stage.wait(action.critical ? 130 : 80);
   } else {
     const skill = byId(skills, action.skillId);

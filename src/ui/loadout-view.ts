@@ -1,6 +1,7 @@
-import { STATUS_NAMES, STAT_NAMES } from '../core/battle';
+import { STATUS_NAMES } from '../core/battle';
+import { STAT_NAMES, describePassive, tierName } from '../core/gear';
 import { canStudySecond, canUseSkill, describeArt } from '../core/arts';
-import { arts, balance, byId, elements, skills, type Skill, type SkillEffect } from '../core/data';
+import { arts, balance, byId, elements, gearItems, gearRules, skills, type Skill, type SkillEffect } from '../core/data';
 import { skillSlots } from '../core/travel';
 import type { Life, Loadout } from '../core/types';
 import type { AppContext } from './app';
@@ -55,6 +56,11 @@ const relations = elements
   .flatMap((e) => (e.overcomes ? [`${e.name}剋${byId(elements, e.overcomes).name}`] : []))
   .join('，');
 
+type Tab = 'skills' | 'gear';
+const TABS: { id: Tab; name: string }[] = [{ id: 'skills', name: '技法與功法' }, { id: 'gear', name: '裝備' }];
+/** 記住上次看的分頁，遇敵時反覆調整比較順手 */
+let tab: Tab = 'skills';
+
 export function openLoadout({ currentSave, dispatch }: AppContext): void {
   const body = h('div', { class: 'slip-body' });
 
@@ -64,22 +70,65 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
     // 停修無相心法後，靈根不合的技法一併卸下
     loadout.skills = loadout.skills.filter((id) => canUseSkill(life, byId(skills, id), loadout));
     dispatch({ type: 'equip', loadout });
+    refresh();
+  }
+
+  function refresh(): void {
     render();
     // 重繪後焦點會遺失，移回對話框內供鍵盤操作
-    body.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus();
+    body.querySelector<HTMLButtonElement>('.tabs [aria-pressed="true"]')?.focus();
   }
+
+  const button = (label: string, onClick: () => void, disabled = false) =>
+    h('button', { type: 'button', class: 'button', disabled, onClick }, label);
 
   function render(): void {
     const save = currentSave();
     if (save.phase !== 'life') return;
     const { life } = save;
+    body.replaceChildren(
+      h('div', { class: 'tabs', role: 'group', 'aria-label': '整備項目' }, ...TABS.map(({ id, name }) => h('button', {
+        type: 'button', class: 'button', 'aria-pressed': String(id === tab), onClick: () => {
+          tab = id;
+          refresh();
+        },
+      }, name))),
+      ...(tab === 'gear' ? gearPage(life) : skillPage(life)),
+    );
+  }
+
+  function gearPage(life: Life): Node[] {
+    return [
+      h('p', { class: 'note' }, '劍、衣服、靈寶各能帶一件，只在戰鬥中生效。遊歷、奇遇與宗門差事都可能得到，這一世結束後不會留下。'),
+      ...gearRules.slots.flatMap(({ id: slot, name }) => {
+        const worn = life.gear.worn[slot];
+        const items = gearItems
+          .filter((item) => item.slot === slot && life.gear.owned.includes(item.id))
+          .sort((a, b) => Number(b.id === worn) - Number(a.id === worn) || b.tier - a.tier);
+        return [
+          h('h3', {}, name),
+          items.length === 0
+            ? h('p', {}, slot === 'sword' ? '兩手空空，以拳掌對敵。' : '尚未得到。')
+            : h('ul', {}, ...items.map((item) => h(
+              'li',
+              { class: item.id === worn && 'equipped' },
+              h('div', {}, h('b', {}, `${item.name}（${tierName(item)}）`), h('span', {}, describePassive(item.passive)), h('span', { class: 'lore' }, item.lore)),
+              h('span', {}, button(item.id === worn ? '卸下' : '裝備', () => {
+                dispatch({ type: 'wear', slot, id: item.id === worn ? null : item.id });
+                refresh();
+              })),
+            ))),
+        ];
+      }),
+    ];
+  }
+
+  function skillPage(life: Life): Node[] {
     const equipped = life.loadout.skills;
     const slots = skillSlots(life);
-    const button = (label: string, onClick: () => void, disabled = false) =>
-      h('button', { type: 'button', class: 'button', disabled, onClick }, label);
     const ordered = [...equipped, ...life.knownSkills.filter((id) => !equipped.includes(id))];
 
-    body.replaceChildren(
+    return [
       h('p', { class: 'note' }, `輪到你出手時，由上而下施放第一門冷卻完成且靈力足夠的技法，否則以拳掌攻擊。${relations}，相剋時傷害提高。`),
       h('h3', {}, `技法（${equipped.length} / ${slots} 格）`),
       h('ul', {}, ...ordered.map((id) => {
@@ -112,7 +161,7 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
               button(active ? '停修' : '主修', () => change(life, { art: active ? null : id }))),
           );
         })),
-    );
+    ];
   }
 
   render();

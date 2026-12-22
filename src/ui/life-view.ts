@@ -1,6 +1,7 @@
 import { canBreakthrough, previewBreakthrough, settledBonus, settlingMonthsLeft } from '../core/breakthrough';
 import { choiceCost } from '../core/adventure';
 import { adventures, balance, byId, consequences, elements, enemies, map, origins } from '../core/data';
+import { describePassive, slotName, wornGear } from '../core/gear';
 import type { Action } from '../core/game';
 import {
   combatStats, goldenCoreOf, isAtCap, isFull, monthlyGain, remainingMonths, rootGrade, rootName,
@@ -145,7 +146,7 @@ export class LifeView {
     const { life } = save;
     const run = (action: Action) => () => this.context.dispatch(action);
     const prepare: ActionButton = {
-      id: 'loadout', label: '整備', note: '功法技法', onClick: () => openLoadout(this.context),
+      id: 'loadout', label: '整備', note: '技法與裝備', onClick: () => openLoadout(this.context),
     };
     if (life.adventure) {
       return (byId(adventures, life.adventure).choices ?? []).map((choice, index) => {
@@ -275,6 +276,7 @@ export class LifeView {
           ['身份', standing(life)],
           ...(goldenCoreOf(life) ? [['金丹', `${goldenCoreOf(life)!.name}，修練倍率 ${goldenCoreOf(life)!.cultivation}，戰鬥屬性倍率 ${goldenCoreOf(life)!.combat}`] as [string, string]] : []),
           ...activeTalents(life).map((t): [string, string] => ['天賦', `${t.name}，${t.description}`]),
+          ...wornGear(life).map((item): [string, string] => [slotName(item.slot), `${item.name}，${describePassive(item.passive)}`]),
           ...(life.perks.length ? [['輪迴樹', activePerkNames(life.perks)] as [string, string]] : []),
           ...life.afflictions.map((a): [string, string] => {
             const data = byId(consequences, a.id);

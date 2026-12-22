@@ -5,6 +5,7 @@ import balance from '../data/balance.json';
 import consequencesJson from '../data/consequences.json';
 import enemiesJson from '../data/enemies.json';
 import endingsJson from '../data/endings.json';
+import gearJson from '../data/gear.json';
 import mapJson from '../data/map.json';
 import names from '../data/names.json';
 import originsJson from '../data/origins.json';
@@ -16,7 +17,7 @@ import shopJson from '../data/shop.json';
 import skillsJson from '../data/skills.json';
 import talentsJson from '../data/talents.json';
 import texts from '../data/texts.json';
-import type { AttributeId, CombatId, DeathCause, EncounterKind, EnemyKind, Tier } from './types';
+import type { AttributeId, CombatId, DeathCause, EncounterKind, EnemyKind, GearSlot, Tier } from './types';
 
 export interface Realm {
   id: string;
@@ -101,7 +102,9 @@ export type AchievementCondition =
   | { type: 'sameOrigin'; count: number }
   | { type: 'overcomeRealm' }
   | { type: 'flag'; flag: string }
-  | { type: 'slain'; count: number };
+  | { type: 'slain'; count: number }
+  /** 三個欄位都有裝備 */
+  | { type: 'geared' };
 
 export interface Achievement {
   id: string;
@@ -210,6 +213,27 @@ export interface Passive {
   pursuit?: number;
   /** 可使用任何屬性的技法 */
   anyElement?: boolean;
+  /** 額外的暴擊機率 */
+  critical?: number;
+  /** 受到的攻擊傷害減少的比例 */
+  guard?: number;
+  /** 技法靈力消耗減少的比例 */
+  thrift?: number;
+  /** 開戰時抵擋對方第一次攻擊 */
+  ward?: boolean;
+}
+
+export type TreasureShape = 'ring' | 'gourd' | 'mirror' | 'bell' | 'orb' | 'banner' | 'paper' | 'seal' | 'lamp';
+
+export interface GearItem {
+  id: string;
+  name: string;
+  slot: GearSlot;
+  /** 0 起算，對應大境界 */
+  tier: number;
+  passive: Passive;
+  look: { color: string; shape?: TreasureShape };
+  lore: string;
 }
 
 export interface ArtLayer {
@@ -248,6 +272,10 @@ export interface Look {
   scale: number;
   bulk: number;
   weapon?: 'sword' | 'blade';
+  /** 兵刃的顏色 */
+  blade?: string;
+  /** 浮在身後的靈寶 */
+  treasure?: { shape: TreasureShape; color: string };
 }
 
 export interface Enemy {
@@ -281,6 +309,8 @@ export type Effect =
   | { type: 'clearFlag'; id: string }
   | { type: 'wait'; months: number }
   | { type: 'merit'; value: number }
+  /** 隨機一件合乎境界的裝備；better 較容易得到高一階的 */
+  | { type: 'gear'; slot?: GearSlot; better?: boolean }
   /** match 為靈根相合的宗門 */
   | { type: 'joinSect'; sect: string }
   /** enemyId 可用 @own 或 @rival 指同門或敵宗弟子 */
@@ -427,6 +457,23 @@ export const sectRules = sectsJson as unknown as {
   sects: Sect[];
 };
 export const { sects, ranks, missions } = sectRules;
+export const gearRules = gearJson as unknown as {
+  slots: { id: GearSlot; name: string }[];
+  tiers: string[];
+  rules: {
+    /** 與目前境界同階、低一階、更低階的權重 */
+    tierWeights: { same: number; below: number; older: number };
+    betterChance: number;
+    /** 只加成其他靈根的裝備，出現權重的倍率 */
+    mismatchFactor: number;
+    /** 沒有新裝備可得時改給的靈石 */
+    spareStones: number;
+    find: { calm: number; win: { normal: number; deadly: number } };
+    mission: Record<string, number>;
+  };
+  items: GearItem[];
+};
+export const gearItems = gearRules.items;
 export const realms: Realm[] = realmsJson;
 export const origins: Origin[] = originsJson;
 export const elements: RootElement[] = rootsJson.elements;

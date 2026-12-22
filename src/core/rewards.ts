@@ -1,5 +1,6 @@
 import { applyConsequence } from './breakthrough';
-import { arts, balance, byId, consequences, origins, sects, skills, spoils, type Art, type Effect, type Skill } from './data';
+import { arts, balance, byId, consequences, gearRules, origins, sects, skills, spoils, type Art, type Effect, type Skill } from './data';
+import { gainGear, rollGear } from './gear';
 import { PILL, clampAttribute, isFull, monthlyGain } from './life';
 import type { Rng } from './rng';
 import { addMerit, enterSect, matchingSects, rivalsOf, sectOf, whyCannotJoin } from './sect';
@@ -179,6 +180,12 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
       case 'merit': {
         const note = addMerit(life, effect.value);
         if (note) notes.push(note);
+        break;
+      }
+      case 'gear': {
+        const item = rollGear(life, rng, effect.slot, effect.better);
+        if (item) notes.push(gainGear(life, item));
+        else notes.push(...applyEffects(save, rng, [{ type: 'stones', value: gearRules.rules.spareStones }]).notes);
         break;
       }
       case 'joinSect': {

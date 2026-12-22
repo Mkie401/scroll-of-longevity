@@ -3,11 +3,13 @@ import {
   balance,
   byId,
   elements,
+  gearRules,
   endings,
   realms,
   type Achievement,
   type Ending,
 } from './data';
+import { wornGear } from './gear';
 import { addChronicle } from './life';
 import { realmIndex } from './stages';
 import type { DeathCause, Life, Meta, PointLine, Settlement } from './types';
@@ -35,6 +37,8 @@ function isAchieved({ condition }: Achievement, life: Life, meta: Meta): boolean
       return life.overcameRealm;
     case 'flag':
       return life.flags.includes(condition.flag);
+    case 'geared':
+      return wornGear(life).length === gearRules.slots.length;
     case 'slain':
       return meta.timesSlain >= condition.count;
   }

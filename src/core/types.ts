@@ -38,6 +38,8 @@ export interface Encounter {
   kind?: EncounterKind;
   /** 宗門任務，得勝後給予的貢獻 */
   merit?: number;
+  /** 得勝後找到裝備的機率 */
+  gearChance?: number;
 }
 
 export interface Membership {
@@ -72,6 +74,14 @@ export interface Loadout {
   skills: string[];
 }
 
+export type GearSlot = 'sword' | 'robe' | 'treasure';
+
+export interface Gear {
+  /** 這一世得到的裝備，每件只會有一份 */
+  owned: string[];
+  worn: Record<GearSlot, string | null>;
+}
+
 export interface Life {
   name: string;
   originId: string;
@@ -91,6 +101,7 @@ export interface Life {
   knownArts: string[];
   knownSkills: string[];
   loadout: Loadout;
+  gear: Gear;
   encounter: Encounter | null;
   /** 目前所在地點 */
   location: string;
@@ -165,7 +176,7 @@ export interface Meta {
 }
 
 interface SaveBase {
-  version: 5;
+  version: 6;
   /** 亂數狀態一併存檔，重新整理也無法改變結果 */
   rng: number;
   worldMonths: number;

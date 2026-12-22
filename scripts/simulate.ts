@@ -1,6 +1,7 @@
 /** 以固定策略自動玩大量輪迴，檢查數值平衡：npm run simulate */
 import { choiceCost } from '../src/core/adventure';
-import { adventures, byId, missions, perks, rootGrades, sects, skills } from '../src/core/data';
+import { adventures, byId, gearItems, missions, perks, rootGrades, sects, skills } from '../src/core/data';
+import { wornItem } from '../src/core/gear';
 import { act, newSave, type Action } from '../src/core/game';
 import { isAtCap, isFull, rootGrade } from '../src/core/life';
 import { locationOf, realmSchedule, travelMonths } from '../src/core/map';
@@ -14,7 +15,7 @@ import type { LivingSave, Save } from '../src/core/types';
 
 interface Row {
   lives: number; foundation: number; golden: number; nascent: number; cap: number; actions: number; rank: number; daoDeath: number; slain: number;
-  ageAtFoundation: number; points: number; adventures: number; fights: number; wins: number; skills: number;
+  ageAtFoundation: number; points: number; adventures: number; fights: number; wins: number; skills: number; gear: number;
 }
 
 /** 靈石夠就去坊市補給，秘境開了就去探，平時待在境界容許的好地方 */
@@ -70,6 +71,11 @@ function choose(save: LivingSave, wander: boolean): Action {
   }
   if (locationOf(life).kind === 'sect' && isFull(life) && wander && life.stage % 3 !== 2) return { type: 'breakthrough' };
   if (life.delve) return { type: life.delve.cleared && life.delve.floor < 1 ? 'delve' : 'leaveRealm' };
+  // 每個欄位都換上階級最高的一件
+  for (const id of life.gear.owned) {
+    const item = byId(gearItems, id);
+    if (item.tier > (wornItem(life, item.slot)?.tier ?? -1)) return { type: 'wear', slot: item.slot, id };
+  }
   const spare = life.knownSkills.find(
     (id) => !life.loadout.skills.includes(id) && canUseSkill(life, byId(skills, id)) && byId(skills, id).effects.some((e) => e.type === 'damage'),
   );
@@ -98,7 +104,7 @@ function simulate(wander: boolean, total: number): void {
     const grade = rootGrade(save.life.roots).id;
     const row = rows.get(grade) ?? {
       lives: 0, foundation: 0, golden: 0, nascent: 0, cap: 0, actions: 0, rank: 0, daoDeath: 0, slain: 0,
-      ageAtFoundation: 0, points: 0, adventures: 0, fights: 0, wins: 0, skills: 0,
+      ageAtFoundation: 0, points: 0, adventures: 0, fights: 0, wins: 0, skills: 0, gear: 0,
     };
     rows.set(grade, row);
     row.lives += 1;
@@ -106,9 +112,11 @@ function simulate(wander: boolean, total: number): void {
     let rank = -1;
     let capped = false;
     let known = 0;
+    let gear = 0;
     while (save.phase === 'life') {
       const { life }: LivingSave = save;
       known = life.knownSkills.length + life.knownArts.length;
+      gear = life.gear.owned.length;
       row.actions += 1;
       rank = Math.max(rank, life.sect?.rank ?? -1);
       const realm = Math.floor(life.stage / 3);
@@ -130,6 +138,7 @@ function simulate(wander: boolean, total: number): void {
       }
     }
     row.skills += known;
+    row.gear += gear;
     row.rank += rank + 1;
     if (save.phase !== 'settlement') continue;
     row.points += save.settlement.total;
@@ -145,7 +154,7 @@ function simulate(wander: boolean, total: number): void {
       靈根: name, 世數: r.lives, 築基: percent(r.foundation, r.lives), 金丹: percent(r.golden, r.lives), 元嬰: percent(r.nascent, r.lives), 圓滿: percent(r.cap, r.lives),
       身死道消: percent(r.daoDeath, r.lives), 死鬥身亡: percent(r.slain, r.lives),
       築基年齡: (r.ageAtFoundation / r.foundation).toFixed(0), 平均點數: (r.points / r.lives).toFixed(0),
-      每世奇遇: (r.adventures / r.lives).toFixed(0), 每世戰鬥: (r.fights / r.lives).toFixed(0), 勝率: percent(r.wins, r.fights), 所學: (r.skills / r.lives).toFixed(1),
+      每世奇遇: (r.adventures / r.lives).toFixed(0), 每世戰鬥: (r.fights / r.lives).toFixed(0), 勝率: percent(r.wins, r.fights), 所學: (r.skills / r.lives).toFixed(1), 裝備: (r.gear / r.lives).toFixed(1),
       宗門階級: (r.rank / r.lives).toFixed(1), 每世行動: (r.actions / r.lives).toFixed(0),
     }] : [];
   }));

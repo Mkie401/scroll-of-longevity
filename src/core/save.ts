@@ -1,7 +1,8 @@
 import { sectlessStart, startingKit, wanderingStart } from './birth';
 import {
-  adventures, arts, balance, byId, consequences, elements, endings, enemies, locations, map, origins, perks, ranks, sectRules, sects, skills, spoils,
+  adventures, arts, balance, byId, consequences, elements, endings, enemies, gearItems, gearRules, locations, map, origins, perks, ranks, sectRules, sects, skills, spoils,
 } from './data';
+import { bareHands } from './gear';
 import { newSave } from './game';
 import { rootGrade } from './life';
 import { LAST_STAGE } from './stages';
@@ -130,6 +131,24 @@ function upgradeFromV4(save: Json): void {
   save.version = 5;
 }
 
+/** 第 6 版加入裝備，進行中的一世從兩手空空開始 */
+function upgradeFromV5(save: Json): void {
+  if (save.phase === 'life') requireObject(save.life, 'life').gear = bareHands();
+  save.version = 6;
+}
+
+function checkGear(life: Json): void {
+  const gear = requireObject(life.gear, 'gear');
+  requireArrays(gear, ['owned']);
+  const owned = gear.owned as string[];
+  owned.forEach((id) => byId(gearItems, id));
+  const worn = requireObject(gear.worn, 'gear');
+  for (const { id: slot } of gearRules.slots) {
+    const id = worn[slot];
+    if (id !== null && (!owned.includes(id as string) || byId(gearItems, id as string).slot !== slot)) throw new Error('存檔欄位有誤：gear');
+  }
+}
+
 function checkSect(life: Json): void {
   requireArrays(life, ['formerSects']);
   (life.formerSects as string[]).forEach((id) => byId(sects, id));
@@ -183,7 +202,8 @@ export function parseSave(text: string): Save {
   if (save.version === 2) upgradeFromV2(save);
   if (save.version === 3) upgradeFromV3(save);
   if (save.version === 4) upgradeFromV4(save);
-  if (save.version !== 5) throw new Error('不支援這個存檔版本');
+  if (save.version === 5) upgradeFromV5(save);
+  if (save.version !== 6) throw new Error('不支援這個存檔版本');
   requireNumbers(save, ['rng', 'worldMonths']);
 
   const meta = requireObject(save.meta, 'meta');
@@ -207,6 +227,7 @@ export function parseSave(text: string): Save {
     checkPerks(life, ['perks']);
     checkWandering(life);
     checkSect(life);
+    checkGear(life);
     for (const affliction of life.afflictions as unknown[]) {
       byId(consequences, String(requireObject(affliction, 'affliction').id));
     }
