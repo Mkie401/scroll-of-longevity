@@ -12,8 +12,25 @@ const PLAYER_LOOK: Look = {
   robe: '#f0e8d4', trim: '#1f5474', skin: '#e3c7a0', feature: 'human', scale: 1, bulk: 1,
 };
 const SPEEDS = [1, 2, 3];
-/** 記住這次開啟遊戲期間選過的倍速 */
-let speedIndex = 0;
+/** 倍速是操作偏好，與遊戲存檔分開保存 */
+const SPEED_KEY = 'scroll-of-longevity.battle-speed';
+
+function loadSpeed(): number {
+  try {
+    const saved = Number(localStorage.getItem(SPEED_KEY));
+    return SPEEDS.includes(saved) ? saved : 1;
+  } catch {
+    return 1;
+  }
+}
+
+function storeSpeed(speed: number): void {
+  try {
+    localStorage.setItem(SPEED_KEY, String(speed));
+  } catch {
+    // 存不了偏好不影響這場戰鬥
+  }
+}
 
 /** 像格鬥遊戲般播放戰報。勝負在播放前已決定並存檔，跳過或關閉都不影響結果。 */
 export function showBattle(result: BattleResult, onClose: () => void): void {
@@ -31,15 +48,17 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
   const reportBox = h('div', { class: 'report', tabindex: 0, role: 'log', 'aria-label': '戰報' });
   const verdict = h('p', { class: 'verdict' });
   const main = h('button', { type: 'button', class: 'button primary' }, '直接看結果');
-  const speed = h('button', { type: 'button', class: 'button' });
+  const speedButtons = SPEEDS.map((value) =>
+    h('button', { type: 'button', class: 'button', onClick: () => chooseSpeed(value) }, `${chineseNumber(value)}倍`));
   const dialog = h(
     'dialog',
     { class: 'slip battle', 'aria-label': deadly ? '死鬥' : '交鋒' },
     h('div', { class: deadly ? 'stage deadly' : 'stage' },
       createBackdrop(), stage.canvas,
       h('div', { class: 'hud' }, gauges.player.element, h('div', { class: 'round' }, h('span', {}, '回合'), roundNumber), gauges.enemy.element)),
+    h('div', { class: 'speeds', role: 'group', 'aria-label': '戰鬥倍速' }, h('span', {}, '倍速'), ...speedButtons),
     reportBox,
-    h('div', { class: 'slip-choices' }, main, speed, verdict),
+    h('div', { class: 'slip-choices' }, main, verdict),
   );
 
   let finished = false;
@@ -112,21 +131,19 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
     verdict.textContent = `${reason}${ending}${notes.length ? `${notes.join('，')}。` : ''}`;
     main.textContent = result.slainBy ? '回首此生' : '繼續修行';
     main.onclick = () => dialog.close();
-    speed.hidden = true;
-    stage.speed = 1;
     stage.banner(won ? '勝' : '敗', Infinity, 150, won ? '#a5321f' : '#241f18');
     await finale(stage, report.winner, !report.timeout);
   }
 
-  function applySpeed(): void {
-    stage.speed = SPEEDS[speedIndex] ?? 1;
-    speed.textContent = `${chineseNumber(stage.speed)}倍速`;
+  function applySpeed(value: number): void {
+    stage.speed = value;
+    speedButtons.forEach((button, i) => button.setAttribute('aria-pressed', String(SPEEDS[i] === value)));
   }
-  speed.onclick = () => {
-    speedIndex = (speedIndex + 1) % SPEEDS.length;
-    applySpeed();
-  };
-  applySpeed();
+  function chooseSpeed(value: number): void {
+    applySpeed(value);
+    storeSpeed(value);
+  }
+  applySpeed(loadSpeed());
 
   main.onclick = () => void finish();
   dialog.addEventListener('close', () => {

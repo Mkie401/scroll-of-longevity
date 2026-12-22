@@ -229,10 +229,10 @@ export class Stage {
   /** 出招者頭上的招式名 */
   callout(actor: Actor, value: string, style: EffectStyle): void {
     const [dark] = EFFECT_COLORS[style];
-    const x = actor.home + (actor.side === 'player' ? -120 : 120);
+    const x = actor.home + (actor.side === 'player' ? -150 : 150);
     this.add(900, (ctx, t) => {
       ctx.globalAlpha = Math.min(1, t * 8, (1 - t) * 5);
-      ctx.translate(x + (actor.side === 'player' ? -1 : 1) * (1 - easeOut(Math.min(1, t * 5))) * 60, 118);
+      ctx.translate(x + (actor.side === 'player' ? -1 : 1) * (1 - easeOut(Math.min(1, t * 5))) * 60, 150);
       ctx.font = `34px ${FONT}`;
       const width = ctx.measureText(value).width + 40;
       ctx.fillStyle = dark;

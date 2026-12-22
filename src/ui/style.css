@@ -197,7 +197,7 @@ button:disabled { cursor: not-allowed; }
 .loadout .button { padding: 2px 14px; }
 
 /* 戰鬥：上方是舞台與血條，下方是戰報 */
-.slip.battle { width: min(1120px, 100% - 32px, 128vh); max-width: none; padding: 28px 28px 20px; }
+.slip.battle { width: min(1120px, 100% - 32px, 114vh); max-width: none; padding: 28px 28px 20px; }
 /* 對戰畫面與戰報各自裱框：木色粗框外加一道細線 */
 .stage, .report { border: 5px solid var(--wood); outline: 1px solid var(--wood); outline-offset: 4px; }
 .stage { position: relative; aspect-ratio: 1080 / 430; overflow: hidden; background: linear-gradient(#efe2bf, #dccb9f); }
@@ -226,12 +226,14 @@ button:disabled { cursor: not-allowed; }
 .round { display: flex; flex-direction: column; align-items: center; padding: 4px 0; background: var(--ink); color: var(--silk); line-height: 1.25; }
 .round span { font-size: 0.78rem; }
 .round b { font-size: 1.2rem; font-weight: normal; white-space: nowrap; }
-.report { height: clamp(96px, 20vh, 170px); overflow-y: auto; margin-top: 24px; padding: 8px 20px; background: #f8f0da; scrollbar-width: thin; scrollbar-color: var(--wood) transparent; }
+.speeds { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 16px 0; }
+.speeds .button { min-width: 84px; padding: 3px 18px; }
+.speeds .button[aria-pressed='true'] { background: var(--azurite); border-color: var(--azurite); color: #f8ecd2; }
+.report { height: clamp(96px, 20vh, 170px); overflow-y: auto; padding: 8px 20px; background: #f8f0da; scrollbar-width: thin; scrollbar-color: var(--wood) transparent; }
 .report h4 { margin: 6px 0 0; font-size: 0.95rem; font-weight: normal; color: var(--ink-soft); }
 .report .player { color: #174a68; }
 .report .enemy { color: #7e2a1a; }
 .battle .slip-choices { align-items: center; margin-top: 20px; }
-.battle .button[hidden] { display: none; }
 .verdict { flex: 1; min-width: 14em; }
 
 /* 立軸：投胎與結算 */
