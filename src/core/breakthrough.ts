@@ -1,4 +1,4 @@
-import { balance, byId, consequences, elements, locations, map, origins, rootGrades, texts, type Consequence } from './data';
+import { balance, byId, consequences, elements, locations, map, origins, pills, rootGrades, texts, type Consequence } from './data';
 import {
   PILL,
   addChronicle,
@@ -9,6 +9,7 @@ import {
   rootGrade,
   rootName,
 } from './life';
+import { pillCount, pillFor, swallow } from './pills';
 import { perkSum } from './perks';
 import type { Rng } from './rng';
 import {
@@ -59,14 +60,17 @@ export function settledBonus(life: Life): number {
 /** 還能再沉澱幾個月；累積到上限，或成功率已達上限時為 0 */
 export function settlingMonthsLeft(life: Life): number {
   if (!canBreakthrough(life)) return 0;
-  const { settling, maxRate } = balance.breakthrough;
-  const untilMaxRate = Math.ceil((maxRate - rawRate(breakthroughFactors(life))) / settling.perMonth - 1e-6);
+  const { settling } = balance.breakthrough;
+  const untilMaxRate = Math.ceil((maxRateFor(life.stage + 1) - rawRate(breakthroughFactors(life))) / settling.perMonth - 1e-6);
   return Math.max(0, Math.min(settling.maxMonths - life.settledMonths, untilMaxRate));
 }
 
+/** 加成再多也留有失手的可能，大境界的上限較低 */
+const maxRateFor = (targetStage: number): number => balance.breakthrough.maxRate[isMajorStage(targetStage) ? 'major' : 'minor'];
+
 const rawRate = (factors: RateFactor[]): number => factors.reduce((sum, factor) => sum + factor.value, 0);
 
-function breakthroughFactors(life: Life): RateFactor[] {
+function breakthroughFactors(life: Life, pill?: string): RateFactor[] {
   const rules = balance.breakthrough;
   return [
     { label: '基礎', value: baseBreakthroughRate(life.stage + 1) },
@@ -74,7 +78,7 @@ function breakthroughFactors(life: Life): RateFactor[] {
     { label: '心境', value: (life.attributes.mood - 5) * rules.moodPerPoint },
     { label: '悟性', value: (life.attributes.insight - 5) * rules.insightPerPoint },
     { label: '沉澱', value: settledBonus(life) },
-    { label: '丹藥', value: life.breakthroughAid },
+    { label: '丹藥', value: pill ? byId(pills, pill).bonus : 0 },
     { label: '輪迴樹', value: perkSum(life.perks, 'breakthroughBonus') },
     ...life.afflictions.map((affliction) => {
       const data = byId(consequences, affliction.id);
@@ -83,13 +87,13 @@ function breakthroughFactors(life: Life): RateFactor[] {
   ].filter((factor) => factor.value !== 0);
 }
 
-export function previewBreakthrough(life: Life): BreakthroughPreview {
+export function previewBreakthrough(life: Life, pill?: string): BreakthroughPreview {
   const targetStage = life.stage + 1;
   const major = isMajorStage(targetStage);
   const rules = balance.breakthrough;
   const kind = major ? rules.major : rules.minor;
 
-  const factors = breakthroughFactors(life);
+  const factors = breakthroughFactors(life, pill);
 
   // 某一級沒有可觸發的後果時，機率併入較輕的一級，預覽才會與實際一致
   const severity: Record<Tier, number> = { ...kind.severity };
@@ -108,7 +112,7 @@ export function previewBreakthrough(life: Life): BreakthroughPreview {
   return {
     targetStage,
     major,
-    rate: Math.min(rules.maxRate, Math.max(rules.minRate, rawRate(factors))),
+    rate: Math.min(maxRateFor(targetStage), Math.max(rules.minRate, rawRate(factors))),
     factors,
     severity,
     loss: [kind.loss[0]!, kind.loss[1]!],
@@ -184,13 +188,13 @@ export function applyConsequence(life: Life, meta: Meta, rng: Rng, consequence: 
 const GOLDEN_STAGE = 6;
 
 /** 結丹前的累積：根骨、悟性、心境、沉澱與丹藥 */
-function coreScore(life: Life): number {
+function coreScore(life: Life, pill?: string): number {
   const rules = balance.goldenCore;
   const purity = (rootGrade(life.roots).multiplier - 0.8) / 0.8;
   return purity * rules.rootWeight +
     (life.attributes.insight + life.attributes.mood - 10) * rules.attributeWeight +
     (life.settledMonths / balance.breakthrough.settling.maxMonths) * rules.settledWeight +
-    (life.breakthroughAid / balance.breakthrough.aidMax) * rules.aidWeight;
+    (pill ? rules.pillWeight : 0);
 }
 
 /** 結成金丹並回傳品級名稱 */
@@ -203,17 +207,18 @@ function formCore(life: Life, rng: Rng, foundation: number): string {
   return grade.name;
 }
 
-export function attemptBreakthrough(save: LivingSave, rng: Rng): BreakthroughOutcome {
+export function attemptBreakthrough(save: LivingSave, rng: Rng, pill?: string): BreakthroughOutcome {
   const { life, meta } = save;
   if (!canBreakthrough(life)) throw new Error('尚未達到突破條件');
-  const preview = previewBreakthrough(life);
+  if (pill !== undefined && (!pillCount(life, pill) || pillFor(life.stage + 1).id !== pill)) throw new Error('這枚丹藥用不上');
+  const preview = previewBreakthrough(life, pill);
   const target = stageName(preview.targetStage);
 
   // 金丹品級看突破前的累積，先算好再清掉
-  const foundation = coreScore(life);
+  const foundation = coreScore(life, pill);
   // 沉澱與丹藥只助這一次突破，不論成敗
   life.settledMonths = 0;
-  life.breakthroughAid = 0;
+  if (pill) swallow(life, pill);
 
   const months = rng.int(...preview.months);
   for (let i = 0; i < months; i++) {

@@ -22,7 +22,7 @@ export type Action =
   | { type: 'sit'; months: number }
   | { type: 'sitUntilFull' }
   | { type: 'rest' }
-  | { type: 'breakthrough' }
+  | { type: 'breakthrough'; pill?: string }
   | { type: 'travel' }
   | { type: 'move'; to: string }
   | { type: 'choose'; index: number }
@@ -58,7 +58,7 @@ export const NAME_MAX = 8;
 
 export function newSave(seed: number): Save {
   return {
-    version: 6,
+    version: 7,
     rng: seed | 0,
     worldMonths: 0,
     phase: 'birth',
@@ -217,7 +217,7 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
       return { save };
     }
     case 'breakthrough': {
-      const outcome = attemptBreakthrough(save, rng);
+      const outcome = attemptBreakthrough(save, rng, action.pill);
       if (outcome.type !== 'death') return { save, outcome };
       const cause = outcome.consequence ? 'daoDeath' : 'lifespan';
       return { ...end(save, cause), outcome };

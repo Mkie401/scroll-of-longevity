@@ -10,6 +10,7 @@ import mapJson from '../data/map.json';
 import names from '../data/names.json';
 import originsJson from '../data/origins.json';
 import perksJson from '../data/perks.json';
+import pillsJson from '../data/pills.json';
 import realmsJson from '../data/realms.json';
 import rootsJson from '../data/roots.json';
 import sectsJson from '../data/sects.json';
@@ -139,14 +140,18 @@ export interface Perk {
   id: string;
   name: string;
   description: string;
-  cost: number;
+  /** 依序為點亮與每次升級的花費，長度就是最高級數；特殊節點只有一級 */
+  costs: number[];
   /** 前置節點，點亮任一個即可 */
   requires: string[];
   /** 畫面位置：第幾欄、由下往上第幾層 */
   at: [number, number];
   /** 點亮後可由玩家開啟或關閉 */
   toggle?: boolean;
+  /** 第一級的效果 */
   effects: PerkEffects;
+  /** 第二級起每級增加的效果，省略時與第一級相同 */
+  stepEffects?: PerkEffects;
 }
 
 export interface PerkBranch {
@@ -304,7 +309,8 @@ export type Effect =
   | { type: 'affliction'; id: string }
   | { type: 'heal' }
   | { type: 'lifespan'; years: number }
-  | { type: 'aid'; value: number }
+  /** 破境丹藥；未指定 id 時給往後用得上的，major 限大境界用的 */
+  | { type: 'pill'; id?: string; major?: boolean }
   | { type: 'flag'; id: string }
   | { type: 'clearFlag'; id: string }
   | { type: 'wait'; months: number }
@@ -383,6 +389,19 @@ export interface RealmFloor {
   strength: number;
   deadly: boolean;
   rewards: Effect[];
+}
+
+/** 破境丹藥，得到後收著，突破時選一枚服用 */
+export interface Pill {
+  id: string;
+  name: string;
+  /** minor 為小階段，其餘為要衝擊的大境界 */
+  target: string;
+  bonus: number;
+  /** 宗門兌換所需的貢獻與階級 */
+  merit: number;
+  minRank: number;
+  lore: string;
 }
 
 export interface Good {
@@ -474,6 +493,8 @@ export const gearRules = gearJson as unknown as {
   items: GearItem[];
 };
 export const gearItems = gearRules.items;
+export const pillRules: { minorId: string; pills: Pill[] } = pillsJson;
+export const { pills } = pillRules;
 export const realms: Realm[] = realmsJson;
 export const origins: Origin[] = originsJson;
 export const elements: RootElement[] = rootsJson.elements;

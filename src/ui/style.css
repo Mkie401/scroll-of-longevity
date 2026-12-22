@@ -293,6 +293,8 @@ button:disabled { cursor: not-allowed; }
 .loadout li > span { display: flex; flex-shrink: 0; gap: 8px; }
 .loadout .button { padding: 2px 14px; }
 .loadout li div .lore { font-size: 0.86rem; opacity: 0.8; }
+.dose { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.dose .button[aria-pressed='true'] { background: var(--selected); border-color: var(--selected); color: var(--on-accent); }
 .tabs { display: flex; gap: 8px; }
 .tabs .button[aria-pressed='true'] { background: var(--selected); border-color: var(--selected); color: var(--on-accent); }
 

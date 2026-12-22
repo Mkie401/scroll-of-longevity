@@ -1,7 +1,8 @@
 import { canBreakthrough, previewBreakthrough, settledBonus, settlingMonthsLeft } from '../core/breakthrough';
 import { choiceCost } from '../core/adventure';
-import { adventures, balance, byId, consequences, elements, enemies, map, origins } from '../core/data';
+import { adventures, balance, byId, consequences, elements, enemies, map, origins, pills } from '../core/data';
 import { describePassive, slotName, wornGear } from '../core/gear';
+import { describePill, pillCount, pillFor } from '../core/pills';
 import type { Action } from '../core/game';
 import {
   combatStats, goldenCoreOf, isAtCap, isFull, monthlyGain, remainingMonths, rootGrade, rootName,
@@ -214,7 +215,7 @@ export class LifeView {
       const ready = canBreakthrough(life);
       buttons.push({
         id: 'breakthrough', label: '突破', primary: ready, disabled: !ready,
-        note: ready ? `成功率 ${percent(previewBreakthrough(life).rate)}` : '修為未滿',
+        note: ready ? `${pillCount(life, pillFor(life.stage + 1).id) ? '有丹可服' : '成功率'} ${percent(previewBreakthrough(life).rate)}` : '修為未滿',
         onClick: () => this.confirmBreakthrough(life),
       });
     }
@@ -223,30 +224,50 @@ export class LifeView {
   }
 
   private confirmBreakthrough(life: Life): void {
-    const preview = previewBreakthrough(life);
-    const { light, medium, severe } = preview.severity;
-    const [minMonths, maxMonths] = preview.months;
+    const pill = pillFor(life.stage + 1);
+    const held = pillCount(life, pill.id);
+    const body = h('div', { class: 'slip-body' });
+    let taking = false;
+    const render = () => body.replaceChildren(...this.breakthroughDetails(life, taking ? pill.id : undefined), h('div', { class: 'dose' },
+      ...(held === 0
+        ? [h('p', { class: 'note' }, `身上沒有${pill.name}。秘境、奇遇與宗門都有機會得到。`)]
+        : [
+          h('button', { type: 'button', class: 'button', 'aria-pressed': String(taking), onClick: () => {
+            taking = !taking;
+            render();
+            body.querySelector<HTMLButtonElement>('.dose button')?.focus();
+          } }, taking ? `已備妥${pill.name}` : `服用${pill.name}`),
+          h('span', { class: 'note' }, `成功率 +${percent(pill.bonus)}，現有 ${held} 枚，不論成敗都會用掉`),
+        ])));
+    render();
     openDialog({
-      title: `衝擊${stageName(preview.targetStage)}`,
+      title: `衝擊${stageName(life.stage + 1)}`,
       className: 'breakthrough',
-      body: [
-        h('p', { class: 'rate' }, h('span', {}, '成功率'), h('b', {}, percent(preview.rate))),
-        facts([
-          ['構成', preview.factors.map((f, i) => `${f.label} ${i && f.value >= 0 ? '+' : ''}${finePercent(f.value)}`).join('，')],
-          ['閉關', `${duration(minMonths)}至${duration(maxMonths)}`],
-          ['失敗', `損失修為 ${percent(preview.loss[0])} 至 ${percent(preview.loss[1])}，心境減一`],
-          ['後果', `輕度 ${percent(light)}，中度 ${percent(medium)}，重度 ${percent(severe)}`],
-        ]),
-        ...(preview.targetStage === 6 ? [h('p', { class: 'note' }, '金丹有品級之分，品級愈高，往後修練與戰力愈強。根骨、悟性、心境、沉澱與丹藥都會影響。')] : []),
-        h('p', { class: 'note' }, '修為圓滿後繼續打坐可沉澱根基，提高這一次突破的成功率，突破後不論成敗都歸零。'),
-        ...(severe > 0 ? [h('p', { class: 'warning' }, '重度後果不可逆，最壞會身死道消。')] : []),
-        ...(preview.lifespanRisk ? [h('p', { class: 'warning' }, '壽元所剩無幾，可能在閉關途中耗盡。')] : []),
-      ],
+      body: [body],
       choices: [
-        { label: '閉關突破', primary: true, onChoose: () => this.context.dispatch({ type: 'breakthrough' }) },
+        { label: '閉關突破', primary: true, onChoose: () => this.context.dispatch({ type: 'breakthrough', ...(taking && { pill: pill.id }) }) },
         { label: '再等等' },
       ],
     });
+  }
+
+  private breakthroughDetails(life: Life, pill?: string): Node[] {
+    const preview = previewBreakthrough(life, pill);
+    const { light, medium, severe } = preview.severity;
+    const [minMonths, maxMonths] = preview.months;
+    return [
+      h('p', { class: 'rate' }, h('span', {}, '成功率'), h('b', {}, percent(preview.rate))),
+      facts([
+        ['構成', preview.factors.map((f, i) => `${f.label} ${i && f.value >= 0 ? '+' : ''}${finePercent(f.value)}`).join('，')],
+        ['閉關', `${duration(minMonths)}至${duration(maxMonths)}`],
+        ['失敗', `損失修為 ${percent(preview.loss[0])} 至 ${percent(preview.loss[1])}，心境減一`],
+        ['後果', `輕度 ${percent(light)}，中度 ${percent(medium)}，重度 ${percent(severe)}`],
+      ]),
+      ...(preview.targetStage === 6 ? [h('p', { class: 'note' }, '金丹有品級之分，品級愈高，往後修練與戰力愈強。根骨、悟性、心境、沉澱與丹藥都會影響。')] : []),
+      h('p', { class: 'note' }, `修為圓滿後繼續打坐可沉澱根基，提高這一次突破的成功率，突破後不論成敗都歸零。成功率最高為 ${percent(balance.breakthrough.maxRate[preview.major ? 'major' : 'minor'])}。`),
+      ...(severe > 0 ? [h('p', { class: 'warning' }, '重度後果不可逆，最壞會身死道消。')] : []),
+      ...(preview.lifespanRisk ? [h('p', { class: 'warning' }, '壽元所剩無幾，可能在閉關途中耗盡。')] : []),
+    ];
   }
 
   private confirmRetire(): void {
@@ -277,6 +298,7 @@ export class LifeView {
           ...(goldenCoreOf(life) ? [['金丹', `${goldenCoreOf(life)!.name}，修練倍率 ${goldenCoreOf(life)!.cultivation}，戰鬥屬性倍率 ${goldenCoreOf(life)!.combat}`] as [string, string]] : []),
           ...activeTalents(life).map((t): [string, string] => ['天賦', `${t.name}，${t.description}`]),
           ...wornGear(life).map((item): [string, string] => [slotName(item.slot), `${item.name}，${describePassive(item.passive)}`]),
+          ...pills.filter((pill) => pillCount(life, pill.id)).map((pill): [string, string] => ['丹藥', `${pill.name} ${pillCount(life, pill.id)} 枚，${describePill(pill)}`]),
           ...(life.perks.length ? [['輪迴樹', activePerkNames(life.perks)] as [string, string]] : []),
           ...life.afflictions.map((a): [string, string] => {
             const data = byId(consequences, a.id);

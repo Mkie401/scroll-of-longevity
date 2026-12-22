@@ -1,8 +1,9 @@
 import { meetAdventure, type Story } from './adventure';
-import { arts, balance, byId, enemies, gearRules, goods, missions, ranks, sectRules, skills, texts, type Mission } from './data';
+import { arts, balance, byId, enemies, gearRules, goods, missions, pills as breakPills, ranks, sectRules, skills, texts, type Mission } from './data';
 import { addLog } from './life';
 import { locationOf } from './map';
-import { applyEffects, gainCultivation, learnArt, learnSkill, scaleStones, takePill, whyUseless } from './rewards';
+import { applyEffects, gainCultivation, learnArt, learnSkill, scaleStones, whyUseless } from './rewards';
+import { gainPill, isPillUseful, takePill } from './pills';
 import type { Rng } from './rng';
 import { addMerit, departSect, rankOf, rivalsOf, sectOf } from './sect';
 import { realmIndex } from './stages';
@@ -61,7 +62,7 @@ export function donate(life: Life): void {
 
 export interface Offer {
   id: string;
-  kind: 'art' | 'skill' | 'pill';
+  kind: 'art' | 'skill' | 'pill' | 'breakPill';
   name: string;
   merit: number;
   minRank: number;
@@ -88,6 +89,9 @@ export function offersFor(life: Life): Offer[] {
     ...pills.map(({ good, merit, minRank }) => offer(
       { id: good, kind: 'pill', name: byId(goods, good).name, merit, minRank },
       whyUseless(life, byId(goods, good).effects))),
+    ...breakPills.map((pill) => offer(
+      { id: pill.id, kind: 'breakPill', name: pill.name, merit: pill.merit, minRank: pill.minRank },
+      isPillUseful(life, pill) ? null : '目前用不上')),
   ];
 }
 
@@ -101,6 +105,7 @@ export function exchange(save: LivingSave, rng: Rng, id: string): void {
   if (offer.kind === 'pill') takePill(life);
   const notes = offer.kind === 'art' ? [learnArt(life, byId(arts, id))]
     : offer.kind === 'skill' ? [learnSkill(life, byId(skills, id))]
+    : offer.kind === 'breakPill' ? [gainPill(life, byId(breakPills, id))]
     : applyEffects(save, rng, byId(goods, id).effects).notes;
   addLog(life, `你以 ${offer.merit} 貢獻換得${offer.name}。${notes.join('，')}。`, 'good');
 }

@@ -3,7 +3,8 @@ import { previewBreakthrough } from '../src/core/breakthrough';
 import { byId, perks } from '../src/core/data';
 import { act, newSave } from '../src/core/game';
 import { combatStats, rootGrade } from '../src/core/life';
-import { activePerks } from '../src/core/perks';
+import { activePerks, effectsAt, nextCost, perkFactor } from '../src/core/perks';
+import { parseSave } from '../src/core/save';
 import type { Save } from '../src/core/types';
 import { living, run } from './helpers';
 
@@ -21,7 +22,7 @@ const birth = (save: Save) => living(run(save, { type: 'reincarnate' })).life;
 describe('輪迴樹', () => {
   it('每個節點都能從起點走到，位置不重疊', () => {
     const save = newSave(1);
-    save.meta.points = perks.reduce((sum, perk) => sum + perk.cost, 0);
+    save.meta.points = perks.reduce((sum, perk) => sum + perk.costs[0]!, 0);
     const all = run(save, ...perks.map((perk) => unlock(perk.id)));
     expect(all.meta).toMatchObject({ points: 0, perks: perks.map((perk) => perk.id) });
     expect(new Set(perks.map((perk) => perk.at.join())).size).toBe(perks.length);
@@ -33,8 +34,48 @@ describe('輪迴樹', () => {
     save.meta.points = 30;
     expect(() => act(save, unlock('luck1'))).toThrow('須先點亮前一個節點');
     const next = run(save, unlock('spark'), unlock('luck1'));
-    expect(next.meta.points).toBe(30 - byId(perks, 'spark').cost - byId(perks, 'luck1').cost);
-    expect(() => act(next, unlock('luck1'))).toThrow('這個節點已經點亮');
+    expect(next.meta.points).toBe(30 - byId(perks, 'spark').costs[0]! - byId(perks, 'luck1').costs[0]!);
+    const special = prepared(1, ['spark', 'luck1', 'seclusion']);
+    special.meta.points = 999;
+    expect(() => act(special, unlock('seclusion'))).toThrow('這個節點已經滿級');
+  });
+
+  it('數值節點可重複升級，花費遞增，升滿為止；特殊節點只有一級', () => {
+    for (const { costs, toggle: special } of perks) {
+      costs.slice(1).forEach((cost, i) => expect(cost).toBeGreaterThan(costs[i]!));
+      if (special) expect(costs).toHaveLength(1);
+    }
+    const { costs } = byId(perks, 'mood1');
+    let save = prepared(1, ['spark']);
+    save.meta.points = costs.reduce((sum, cost) => sum + cost, 0);
+    for (const cost of costs) {
+      expect(nextCost(save.meta, byId(perks, 'mood1'))).toBe(cost);
+      const before = save.meta.points;
+      save = run(save, unlock('mood1'));
+      expect(before - save.meta.points).toBe(cost);
+    }
+    expect(nextCost(save.meta, byId(perks, 'mood1'))).toBeNull();
+    expect(() => act(save, unlock('mood1'))).toThrow('這個節點已經滿級');
+  });
+
+  it('等級的效果累加，倍率以加成部分累加', () => {
+    const ids = (id: string, level: number) => Array<string>(level).fill(id);
+    const plain = birth(newSave(3));
+    const strong = birth(prepared(3, ['spark', ...ids('body1', 5), ...ids('mood1', 3), ...ids('longevity', 2)]));
+    expect(strong.attributes.mood).toBe(Math.min(10, plain.attributes.mood + 3));
+    expect(strong.lifespanMonths).toBe(plain.lifespanMonths + 25 * 12);
+    expect(effectsAt(byId(perks, 'body1'), 5).combat!.hp).toBeCloseTo(0.22);
+    expect(perkFactor(ids('comprehend', 3), 'lootFactor')).toBeCloseTo(1.5);
+    expect(perkFactor(['seclusion', 'daring'], 'deadlyFactor')).toBe(1);
+  });
+
+  it('舊存檔已點亮的節點視為第一級，超過上限的等級會被拒絕', () => {
+    const save = prepared(1, ['spark', 'mood1', 'allIn'], ['allIn']);
+    save.meta.points = 40;
+    const loaded = parseSave(JSON.stringify(save));
+    expect(loaded).toEqual(save);
+    expect(run(loaded, unlock('mood1')).meta).toMatchObject({ points: 15, perks: ['spark', 'mood1', 'allIn', 'mood1'] });
+    expect(() => parseSave(JSON.stringify(prepared(1, ['allIn', 'allIn'])))).toThrow('存檔欄位有誤：perks');
   });
 
   it('點亮一次後，每一世都生效且不再扣點', () => {
@@ -64,7 +105,7 @@ describe('輪迴樹', () => {
     expect(activePerks(run(off, toggle('allIn')).meta)).toEqual(['spark', 'allIn']);
     expect(() => act(save, toggle('spark'))).toThrow('這個節點不能關閉');
     expect(() => act(save, toggle('daring'))).toThrow('尚未點亮這個節點');
-    const [on, plain] = [birth(save), birth(off)].map(previewBreakthrough);
+    const [on, plain] = [birth(save), birth(off)].map((life) => previewBreakthrough({ ...life, stage: 2 }));
     expect(on!.rate - plain!.rate).toBeCloseTo(0.08);
     expect(on!.severity.medium - plain!.severity.medium).toBeCloseTo(0.1);
   });

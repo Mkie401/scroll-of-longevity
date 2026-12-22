@@ -1,7 +1,8 @@
 import { applyConsequence } from './breakthrough';
-import { arts, balance, byId, consequences, gearRules, origins, sects, skills, spoils, type Art, type Effect, type Skill } from './data';
+import { arts, balance, byId, consequences, gearRules, origins, pills, sects, skills, spoils, type Art, type Effect, type Skill } from './data';
 import { gainGear, rollGear } from './gear';
-import { PILL, clampAttribute, isFull, monthlyGain } from './life';
+import { clampAttribute, isFull, monthlyGain } from './life';
+import { gainPill, rollPill } from './pills';
 import type { Rng } from './rng';
 import { addMerit, enterSect, matchingSects, rivalsOf, sectOf, whyCannotJoin } from './sect';
 import { LAST_STAGE, realmIndex, requiredCultivation } from './stages';
@@ -62,7 +63,6 @@ export function whyUseless(life: Life, effects: Effect[]): string | null {
     switch (effect.type) {
       case 'cultivation': return isFull(life);
       case 'heal': return !life.afflictions.some((a) => a.id === 'meridian' || a.id === 'unsettled');
-      case 'aid': return life.breakthroughAid >= balance.breakthrough.aidMax - 1e-9;
       case 'skill': return learnableSkills(life).length === 0;
       case 'art': return learnableArts(life).length === 0;
       default: return false;
@@ -89,11 +89,6 @@ export function learnArt(life: Life, art: Art): string {
   life.knownArts.push(art.id);
   life.loadout.art ??= art.id;
   return `習得功法「${art.name}」`;
-}
-
-/** 記下這一世服過丹藥，影響「不假外物」 */
-export function takePill(life: Life): void {
-  if (!life.flags.includes(PILL)) life.flags.push(PILL);
 }
 
 export interface EffectResult {
@@ -163,12 +158,10 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
         life.lifespanMonths += effect.years * 12;
         notes.push(`壽元 +${effect.years} 年`);
         break;
-      case 'aid': {
-        const before = life.breakthroughAid;
-        takePill(life);
-        life.breakthroughAid = Math.min(balance.breakthrough.aidMax, before + effect.value);
-        const added = life.breakthroughAid - before;
-        if (added > 1e-9) notes.push(`下次突破成功率 +${Math.round(added * 100)}%`);
+      case 'pill': {
+        const pill = effect.id ? byId(pills, effect.id) : rollPill(life, rng, effect.major);
+        if (pill) notes.push(gainPill(life, pill));
+        else cultivate(balance.adventure.fallbackMonths);
         break;
       }
       case 'flag':

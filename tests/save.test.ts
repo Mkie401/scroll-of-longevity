@@ -32,6 +32,7 @@ describe('存檔', () => {
       { ...life, life: { ...life.life, goldenCore: 'nothing' } },
       { ...life, life: { ...life.life, gear: { owned: ['nothing'], worn: { sword: null, robe: null, treasure: null } } } },
       { ...life, life: { ...life.life, gear: { owned: ['taie'], worn: { sword: null, robe: 'taie', treasure: null } } } },
+      { ...life, life: { ...life.life, pills: ['nothing'] } },
       { ...life, life: { ...life.life, log: [{}] } },
     ];
     for (const data of broken) expect(() => parseSave(JSON.stringify(data))).toThrow();
@@ -40,7 +41,7 @@ describe('存檔', () => {
 });
 
 const SECT = ['sect', 'formerSects', 'artLimits', 'pursuit', 'tournament', 'lastTournament', 'goldenCore'];
-const WANDERING = ['location', 'stones', 'adventure', 'adventures', 'flags', 'breakthroughAid', 'delve', 'lastOpening'];
+const WANDERING = ['location', 'stones', 'adventure', 'adventures', 'flags', 'pills', 'delve', 'lastOpening'];
 
 describe('舊版存檔', () => {
   const toV1 = (save: Save) => {
@@ -63,7 +64,7 @@ describe('舊版存檔', () => {
     save.meta.points = 77;
     const upgraded = parseSave(toV1(save));
     expect(upgraded).toMatchObject({
-      version: 6,
+      version: 7,
       meta: { points: 77, timesSlain: 0 },
       life: { cultivation: 42, knownSkills: ['rejuvenate'], loadout: { art: null, second: null, skills: ['rejuvenate'] }, encounter: null },
     });
@@ -117,8 +118,19 @@ describe('舊版存檔', () => {
     expect(parseSave(JSON.stringify(old))).toEqual(save);
   });
 
+  it('第 6 版已服下的藥力換成下一次突破用得上的丹藥', () => {
+    const save = born(4, { stage: 5, maxStage: 5, location: 'cliff' });
+    for (const [aid, pills] of [[0.05, ['goldenPill']], [0, []]] as const) {
+      const old = JSON.parse(JSON.stringify(save));
+      old.version = 6;
+      delete old.life.pills;
+      old.life.breakthroughAid = aid;
+      expect(parseSave(JSON.stringify(old))).toEqual({ ...save, life: { ...save.life, pills } });
+    }
+  });
+
   it('第 1 版的投胎與結算階段也能讀取', () => {
-    expect(parseSave(toV1(newSave(1))).version).toBe(6);
+    expect(parseSave(toV1(newSave(1))).version).toBe(7);
     expect(parseSave(toV1(run(born(1), { type: 'retire' }))).phase).toBe('settlement');
   });
 });

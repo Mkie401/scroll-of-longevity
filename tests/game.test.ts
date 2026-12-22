@@ -126,7 +126,7 @@ describe('突破', () => {
   });
 
   it('成功率達到上限就不能再沉澱', () => {
-    const save = ready(0, 1, { roots: ['fire'], attributes: { insight: 10, mood: 5, luck: 5 } });
+    const save = ready(1, 1, { roots: ['fire'], attributes: { insight: 5, mood: 5, luck: 5 } });
     const most = living(run(save, { type: 'sitUntilFull' }));
     expect(previewBreakthrough(most.life).rate).toBeCloseTo(0.95);
     expect(most.life.settledMonths).toBeLessThan(30);

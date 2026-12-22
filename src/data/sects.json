@@ -16,10 +16,9 @@
   "prices": { "art": 40, "inner": 90, "true": 260 },
   "pills": [
     { "good": "gather", "merit": 20, "minRank": 0 },
-    { "good": "nourish", "merit": 15, "minRank": 0 },
-    { "good": "barrier", "merit": 35, "minRank": 1 }
+    { "good": "nourish", "merit": 15, "minRank": 0 }
   ],
-  "tournament": { "periodMonths": 120, "openMonths": 24, "offsetMonths": 60, "strengths": [0.9, 1, 1.08], "merit": [10, 30, 70, 150], "championEffects": [{ "type": "aid", "value": 0.05 }, { "type": "stones", "value": 40 }] },
+  "tournament": { "periodMonths": 120, "openMonths": 24, "offsetMonths": 60, "strengths": [0.9, 1, 1.08], "merit": [10, 30, 70, 150], "championEffects": [{ "type": "pill", "major": true }, { "type": "stones", "value": 40 }] },
   "leaving": { "stones": 120, "duelStrength": 1.08 },
   "pursuit": { "chance": 0.12, "hunters": 3, "strength": 1 },
   "enemyChance": { "righteous": 0.15, "demonic": 0.35 },

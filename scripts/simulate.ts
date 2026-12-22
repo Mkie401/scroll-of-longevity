@@ -5,12 +5,14 @@ import { wornItem } from '../src/core/gear';
 import { act, newSave, type Action } from '../src/core/game';
 import { isAtCap, isFull, rootGrade } from '../src/core/life';
 import { locationOf, realmSchedule, travelMonths } from '../src/core/map';
-import { isReachable } from '../src/core/perks';
+import { pillFor } from '../src/core/pills';
+import { isReachable, nextCost } from '../src/core/perks';
+import { LAST_STAGE } from '../src/core/stages';
 import { canUseSkill } from '../src/core/arts';
 import { canPromote, matchingSects, sectOf, whyCannotJoin } from '../src/core/sect';
 import { offersFor, tournamentSchedule } from '../src/core/sect-hall';
 import { estimateWinRate, skillSlots, whyCannotBuy } from '../src/core/travel';
-import type { LivingSave, Save } from '../src/core/types';
+import type { Life, LivingSave, Save } from '../src/core/types';
 
 
 interface Row {
@@ -22,7 +24,7 @@ interface Row {
 function roaming(save: LivingSave): Action | undefined {
   const { life } = save;
   const schedule = realmSchedule(save.worldMonths);
-  const wanted = life.stage % 3 === 2 && isFull(life) ? 'barrier' : 'gather';
+  const wanted = 'gather';
   const canBuy = (id: string) => whyCannotBuy(life, id) === null;
   if (locationOf(life).kind === 'market' && canBuy(wanted)) return { type: 'buy', id: wanted };
   const go = (to: string): Action | undefined => (life.location === to || travelMonths(life, to) === null ? undefined : { type: 'move', to });
@@ -42,7 +44,7 @@ function roaming(save: LivingSave): Action | undefined {
     if (!wandering) {
       if (home) return home;
       if (canPromote(life)) return { type: 'promote' };
-      const offer = offersFor(life).find((o) => o.kind !== 'pill' && !o.blocked);
+      const offer = offersFor(life).find((o) => !o.blocked && (o.kind === 'art' || o.kind === 'skill' || (life.stage < LAST_STAGE && o.id === pillFor(life.stage + 1).id && !life.pills.includes(o.id))));
       if (offer) return { type: 'exchange', id: offer.id };
       const { open, edition } = tournamentSchedule(save.worldMonths);
       if (open && life.lastTournament !== edition) return { type: 'tournament' };
@@ -57,6 +59,12 @@ function roaming(save: LivingSave): Action | undefined {
   return go(life.stage >= 9 ? 'plain' : life.stage >= 6 ? 'sea' : 'qixia');
 }
 
+/** 有合用的丹藥就服下再突破 */
+function advance(life: Life): Action {
+  const { id } = pillFor(life.stage + 1);
+  return life.pills.includes(id) ? { type: 'breakthrough', pill: id } : { type: 'breakthrough' };
+}
+
 /** 只打坐的保守玩法，與能遊歷就遊歷、看勝算決定迎戰的玩法 */
 function choose(save: LivingSave, wander: boolean): Action {
   const { life } = save;
@@ -69,7 +77,7 @@ function choose(save: LivingSave, wander: boolean): Action {
     const threshold = life.encounter.deadly ? 0.75 : 0.5;
     return { type: estimateWinRate(life, life.encounter, 10) >= threshold ? 'fight' : 'avoid' };
   }
-  if (locationOf(life).kind === 'sect' && isFull(life) && wander && life.stage % 3 !== 2) return { type: 'breakthrough' };
+  if (locationOf(life).kind === 'sect' && isFull(life) && wander && life.stage % 3 !== 2) return advance(life);
   if (life.delve) return { type: life.delve.cleared && life.delve.floor < 1 ? 'delve' : 'leaveRealm' };
   // 每個欄位都換上階級最高的一件
   for (const id of life.gear.owned) {
@@ -92,14 +100,19 @@ function choose(save: LivingSave, wander: boolean): Action {
   const hurt = life.afflictions.some((a) => a.id === 'meridian');
   const canCalm = life.attributes.mood < Math.min(10, life.birthMood + 3);
   if (hurt || (isFull(life) && canCalm)) return { type: 'rest' };
-  if (isFull(life)) return { type: 'breakthrough' };
+  if (isFull(life)) return advance(life);
   return wander ? { type: 'travel' } : { type: 'sitUntilFull' };
 }
 
-function simulate(wander: boolean, total: number): void {
+/** 輪迴樹升滿時的節點，不含可開關的 */
+const fullTree = perks.flatMap((perk) => (perk.toggle ? [] : perk.costs.map(() => perk.id)));
+
+function simulate(wander: boolean, total: number, tree: string[] = []): void {
   const rows = new Map<string, Row>();
   for (let seed = 0; seed < total; seed++) {
-    let save: Save = act(newSave(seed * 7919), { type: 'reincarnate' }).save;
+    const start = newSave(seed * 7919);
+    start.meta.perks = [...tree];
+    let save: Save = act(start, { type: 'reincarnate' }).save;
     if (save.phase !== 'life') throw new Error('投胎失敗');
     const grade = rootGrade(save.life.roots).id;
     const row = rows.get(grade) ?? {
@@ -147,7 +160,7 @@ function simulate(wander: boolean, total: number): void {
   }
 
   const percent = (n: number, d: number) => (d ? `${((n / d) * 100).toFixed(0)}%` : '-');
-  console.log(wander ? '\n遊歷為主' : '\n只打坐');
+  console.log(`\n${wander ? '遊歷為主' : '只打坐'}${tree.length ? '，輪迴樹升滿' : ''}`);
   console.table(rootGrades.flatMap(({ id, name }) => {
     const r = rows.get(id);
     return r ? [{
@@ -160,7 +173,7 @@ function simulate(wander: boolean, total: number): void {
   }));
 }
 
-/** 同一份存檔連續輪迴，有點數就點亮最便宜的節點，檢查輪迴樹的節奏 */
+/** 同一份存檔連續輪迴，有點數就點亮或升級最便宜的節點，檢查輪迴樹的節奏 */
 function growTree(wander: boolean, players: number, lives: number): void {
   const total = Array.from({ length: lives }, () => ({ lit: 0, points: 0, foundation: 0, cap: 0, slain: 0 }));
   const finished: number[] = [];
@@ -171,13 +184,14 @@ function growTree(wander: boolean, players: number, lives: number): void {
       for (;;) {
         const { meta }: Save = save;
         const next = perks
-          .filter((perk) => !perk.toggle && !meta.perks.includes(perk.id) && isReachable(meta, perk))
-          .sort((a, b) => a.cost - b.cost)[0];
-        if (!next || next.cost > meta.points) break;
+          .filter((perk) => !perk.toggle && isReachable(meta, perk))
+          .flatMap((perk) => ({ id: perk.id, cost: nextCost(meta, perk) ?? Infinity }))
+          .sort((a, b) => a.cost - b.cost)[0]!;
+        if (next.cost > meta.points) break;
         save = act(save, { type: 'unlockPerk', id: next.id }).save;
       }
       row.lit += save.meta.perks.length;
-      if (!done && save.meta.perks.length === perks.filter((perk) => !perk.toggle).length) {
+      if (!done && save.meta.perks.length === perks.reduce((sum, perk) => sum + (perk.toggle ? 0 : perk.costs.length), 0)) {
         done = true;
         finished.push(save.meta.lives);
       }
@@ -196,16 +210,18 @@ function growTree(wander: boolean, players: number, lives: number): void {
     }
   }
   const share = (n: number) => `${((n / players) * 100).toFixed(0)}%`;
-  console.log(`\n輪迴樹，${wander ? '遊歷為主' : '只打坐'}。${finished.length}/${players} 人在 ${lives} 世內點完非開關節點，平均第 ${(finished.reduce((a, b) => a + b, 0) / finished.length).toFixed(0)} 世`);
+  console.log(`\n輪迴樹，${wander ? '遊歷為主' : '只打坐'}。${finished.length}/${players} 人在 ${lives} 世內升滿非開關節點${finished.length ? `，平均第 ${(finished.reduce((a, b) => a + b, 0) / finished.length).toFixed(0)} 世` : ''}`);
   console.table(Object.fromEntries(total.flatMap((row, i) => (i === 0 || (i + 1) % 5 === 0 ? [[`第 ${i + 1} 世`, {
-    已點亮: (row.lit / players).toFixed(1), 該世點數: (row.points / players).toFixed(0),
+    已點級數: (row.lit / players).toFixed(1), 該世點數: (row.points / players).toFixed(0),
     築基: share(row.foundation), 圓滿: share(row.cap), 死鬥身亡: share(row.slain),
   }]] : []))));
 }
 
 const quick = process.argv.includes('--quick');
 simulate(false, 1500);
+simulate(false, 500, fullTree);
 simulate(true, quick ? 80 : 150);
+simulate(true, quick ? 40 : 80, fullTree);
 if (!quick) {
   growTree(false, 200, 40);
   growTree(true, 20, 30);

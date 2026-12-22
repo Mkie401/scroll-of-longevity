@@ -15,11 +15,10 @@
   "lifespanWarningYears": 5,
   "breakthrough": {
     "minRate": 0.05,
-    "maxRate": 0.95,
+    "maxRate": { "minor": 0.95, "major": 0.9 },
     "moodPerPoint": 0.03,
     "insightPerPoint": 0.01,
     "failureMoodLoss": 1,
-    "aidMax": 0.1,
     "settling": { "perMonth": 0.005, "maxMonths": 30 },
     "minor": {
       "months": [12, 24],
@@ -54,7 +53,7 @@
     "rootWeight": 3,
     "attributeWeight": 0.3,
     "settledWeight": 2,
-    "aidWeight": 1,
+    "pillWeight": 1,
     "chance": 3,
     "grades": [
       { "id": "lower", "name": "下品金丹", "minScore": -99, "cultivation": 1, "combat": 1 },

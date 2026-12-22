@@ -5,7 +5,24 @@ import type { CombatId, AttributeId, Life, Meta } from './types';
 type SumKey = 'lifespanYears' | 'rootQuality' | 'breakthroughBonus' | 'mediumSeverity' | 'startingStones' | 'startingArts' | 'startingSkills';
 type FactorKey = 'specialRootFactor' | 'deadlyFactor' | 'winGainFactor' | 'adventureFactor' | 'demonicFactor' | 'lootFactor';
 
-const effectsOf = (ids: string[]): PerkEffects[] => ids.map((id) => byId(perks, id).effects);
+/** 節點的等級：同一個 id 在清單中出現幾次就是幾級，沒點亮為 0 */
+export const perkLevel = (ids: string[], id: string): number => ids.filter((other) => other === id).length;
+
+/** 某個節點在指定等級的完整效果 */
+export function effectsAt(perk: Perk, level: number): PerkEffects {
+  const step = perk.stepEffects ?? perk.effects;
+  const grow = (first: object, next: object): object => Object.fromEntries(Object.entries(first).map(([key, value]) => {
+    const more = (next as Record<string, unknown>)[key];
+    if (typeof value !== 'number') return [key, grow(value as object, (more ?? {}) as object)];
+    // 倍率以 1 為基準累加，1.3 之後每級 1.1 即為 1.3、1.4、1.5
+    const base = key.endsWith('Factor') ? 1 : 0;
+    return [key, value + ((more as number) - base) * (level - 1)];
+  }));
+  return grow(perk.effects, step) as PerkEffects;
+}
+
+const effectsOf = (ids: string[]): PerkEffects[] =>
+  [...new Set(ids)].map((id) => effectsAt(byId(perks, id), perkLevel(ids, id)));
 
 export const perkSum = (ids: string[], key: SumKey): number =>
   effectsOf(ids).reduce((sum, effects) => sum + (effects[key] ?? 0), 0);
@@ -37,12 +54,17 @@ export function activePerks(meta: Meta): string[] {
   return meta.perks.filter((id) => !meta.perksOff.includes(id));
 }
 
+/** 點亮或升到下一級的花費，已滿級為 null */
+export const nextCost = (meta: Meta, perk: Perk): number | null => perk.costs[perkLevel(meta.perks, perk.id)] ?? null;
+
+/** 點亮節點，或把已點亮的節點升一級 */
 export function unlockPerk(meta: Meta, id: string): void {
   const perk = byId(perks, id);
-  if (meta.perks.includes(id)) throw new Error('這個節點已經點亮');
+  const cost = nextCost(meta, perk);
+  if (cost === null) throw new Error('這個節點已經滿級');
   if (!isReachable(meta, perk)) throw new Error('須先點亮前一個節點');
-  if (perk.cost > meta.points) throw new Error('輪迴點數不足');
-  meta.points -= perk.cost;
+  if (cost > meta.points) throw new Error('輪迴點數不足');
+  meta.points -= cost;
   meta.perks.push(id);
 }
 

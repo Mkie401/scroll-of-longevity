@@ -112,8 +112,8 @@ export interface Life {
   adventures: string[];
   /** 奇遇連鎖留下的線頭 */
   flags: string[];
-  /** 丹藥等外物提供的下次突破成功率，突破後歸零 */
-  breakthroughAid: number;
+  /** 收著的破境丹藥，同一種可有多枚 */
+  pills: string[];
   delve: Delve | null;
   /** 最近一次進入的是秘境第幾次開啟，沒進過為 -1 */
   lastOpening: number;
@@ -165,7 +165,7 @@ export interface Meta {
   severeSeen: string[];
   /** 累計死於死鬥的次數 */
   timesSlain: number;
-  /** 輪迴樹上已點亮的節點 */
+  /** 輪迴樹上已點亮的節點，升級過的節點會重複出現，次數就是等級 */
   perks: string[];
   /** 加入過的宗門 */
   sectsJoined: string[];
@@ -176,7 +176,7 @@ export interface Meta {
 }
 
 interface SaveBase {
-  version: 6;
+  version: 7;
   /** 亂數狀態一併存檔，重新整理也無法改變結果 */
   rng: number;
   worldMonths: number;

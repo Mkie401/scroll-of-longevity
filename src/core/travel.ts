@@ -5,9 +5,10 @@ import { arts, balance, byId, enemies, gearRules, goods, map, sects, skills, tal
 import { wornGear, wornItem } from './gear';
 import { addChronicle, addLog, combatStats, stageStats } from './life';
 import { locationOf, realmSchedule, travelMonths } from './map';
+import { takePill } from './pills';
 import { perkFactor } from './perks';
 import {
-  applyEffects, gainCultivation, inflict, learnArt, learnSkill, learnableArts, learnableSkills, priceOf, spoilEffects, takePill, whyUseless,
+  applyEffects, gainCultivation, inflict, learnArt, learnSkill, learnableArts, learnableSkills, priceOf, spoilEffects, whyUseless,
 } from './rewards';
 import { Rng } from './rng';
 import { addMerit, departSect } from './sect';

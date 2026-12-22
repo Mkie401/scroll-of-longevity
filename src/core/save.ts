@@ -1,10 +1,12 @@
 import { sectlessStart, startingKit, wanderingStart } from './birth';
 import {
-  adventures, arts, balance, byId, consequences, elements, endings, enemies, gearItems, gearRules, locations, map, origins, perks, ranks, sectRules, sects, skills, spoils,
+  adventures, arts, balance, byId, consequences, elements, endings, enemies, gearItems, gearRules, locations, map, origins, perks, pills, ranks, sectRules, sects, skills, spoils,
 } from './data';
 import { bareHands } from './gear';
 import { newSave } from './game';
 import { rootGrade } from './life';
+import { pillFor } from './pills';
+import { perkLevel } from './perks';
 import { LAST_STAGE } from './stages';
 import type { Save } from './types';
 
@@ -137,6 +139,17 @@ function upgradeFromV5(save: Json): void {
   save.version = 6;
 }
 
+/** 第 7 版的破境丹藥改為收著，突破時才服用；已經服下的藥力換成下一次突破用得上的一枚 */
+function upgradeFromV6(save: Json): void {
+  if (save.phase === 'life') {
+    const life = requireObject(save.life, 'life');
+    const stage = Number(life.stage);
+    life.pills = Number(life.breakthroughAid) > 0 && stage < LAST_STAGE ? [pillFor(stage + 1).id] : [];
+    delete life.breakthroughAid;
+  }
+  save.version = 7;
+}
+
 function checkGear(life: Json): void {
   const gear = requireObject(life.gear, 'gear');
   requireArrays(gear, ['owned']);
@@ -174,9 +187,10 @@ function checkSect(life: Json): void {
 
 function checkWandering(life: Json): void {
   byId(locations, String(life.location));
-  requireNumbers(life, ['stones', 'breakthroughAid', 'lastOpening']);
-  requireArrays(life, ['adventures', 'flags']);
+  requireNumbers(life, ['stones', 'lastOpening']);
+  requireArrays(life, ['adventures', 'flags', 'pills']);
   (life.adventures as string[]).forEach((id) => byId(adventures, id));
+  (life.pills as string[]).forEach((id) => byId(pills, id));
   if (life.adventure !== null) byId(adventures, String(life.adventure));
   if (life.delve !== null) {
     const { floor } = requireObject(life.delve, 'delve');
@@ -186,7 +200,10 @@ function checkWandering(life: Json): void {
 
 function checkPerks(value: Json, keys: string[]): void {
   requireArrays(value, keys);
-  for (const key of keys) (value[key] as string[]).forEach((id) => byId(perks, id));
+  for (const key of keys) {
+    const ids = value[key] as string[];
+    if (ids.some((id) => perkLevel(ids, id) > byId(perks, id).costs.length)) throw new Error(`存檔欄位有誤：${key}`);
+  }
 }
 
 /** 驗證外來存檔的結構，並把舊版本轉換成目前版本。 */
@@ -203,7 +220,8 @@ export function parseSave(text: string): Save {
   if (save.version === 3) upgradeFromV3(save);
   if (save.version === 4) upgradeFromV4(save);
   if (save.version === 5) upgradeFromV5(save);
-  if (save.version !== 6) throw new Error('不支援這個存檔版本');
+  if (save.version === 6) upgradeFromV6(save);
+  if (save.version !== 7) throw new Error('不支援這個存檔版本');
   requireNumbers(save, ['rng', 'worldMonths']);
 
   const meta = requireObject(save.meta, 'meta');

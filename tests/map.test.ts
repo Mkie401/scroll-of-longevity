@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isEligible } from '../src/core/adventure';
-import { previewBreakthrough } from '../src/core/breakthrough';
 import { adventureCategories, adventures, arts, byId, consequences, enemies, goods, locations, map, spoils, type Effect } from '../src/core/data';
 import { act } from '../src/core/game';
-import { requiredCultivation } from '../src/core/stages';
 import { monthlyGain } from '../src/core/life';
 import { realmSchedule, travelMonths } from '../src/core/map';
 import type { Life, LivingSave } from '../src/core/types';
@@ -56,15 +54,6 @@ describe('坊市', () => {
     const older = living(run(rich, { type: 'buy', id: 'longevity' }));
     expect(older.life.lifespanMonths).toBe(rich.life.lifespanMonths + 36);
     expect(() => act(older, { type: 'buy', id: 'longevity' })).toThrow('已經用過');
-  });
-
-  it('破障丹有上限，突破後失效', () => {
-    const ready = at('market', { stones: 200, stage: 2, maxStage: 2, cultivation: requiredCultivation(2) });
-    const aided = living(run(ready, { type: 'buy', id: 'barrier' }, { type: 'buy', id: 'barrier' }));
-    expect(previewBreakthrough(aided.life).rate - previewBreakthrough(ready.life).rate).toBeCloseTo(0.1);
-    expect(() => act(aided, { type: 'buy', id: 'barrier' })).toThrow('目前用不上');
-    const after = act(aided, { type: 'breakthrough' }).save;
-    if (after.phase === 'life') expect(after.life.breakthroughAid).toBe(0);
   });
 });
 

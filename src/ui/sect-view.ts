@@ -1,6 +1,7 @@
-import { arts, byId, elements, goods, missions, ranks, sectRules, skills, type Sect } from '../core/data';
+import { arts, byId, elements, goods, missions, pills, ranks, sectRules, skills, type Sect } from '../core/data';
 import type { Action } from '../core/game';
 import { describeArt } from '../core/arts';
+import { describePill } from '../core/pills';
 import { scaleStones } from '../core/rewards';
 import { canPromote, nextRank, rankOf, rivalsOf, sectAt, whyCannotJoin } from '../core/sect';
 import { isHome, offersFor, tournamentSchedule, type Offer } from '../core/sect-hall';
@@ -100,6 +101,7 @@ function describeOffer(life: Life, { id, kind, merit, blocked }: Offer): string 
   const price = blocked && blocked !== '已習得' ? `${merit} 貢獻。` : '';
   if (kind === 'art') return `${price}鎮派功法，隨大境界加深。${describeArt(life, byId(arts, id))}`;
   if (kind === 'skill') return `${price}${describeSkill(byId(skills, id))}`;
+  if (kind === 'breakPill') return `${price}${describePill(byId(pills, id))}`;
   return `${price}${byId(goods, id).description}`;
 }
 

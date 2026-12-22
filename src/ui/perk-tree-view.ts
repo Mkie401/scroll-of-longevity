@@ -1,8 +1,10 @@
-import { byId, perkBranches, perks, type Perk } from '../core/data';
-import { activePerks, isReachable } from '../core/perks';
-import type { Meta } from '../core/types';
+import { byId, perkBranches, perks, type Perk, type PerkEffects } from '../core/data';
+import { STAT_NAMES } from '../core/gear';
+import { activePerks, effectsAt, isReachable, nextCost, perkLevel } from '../core/perks';
+import type { CombatId, Meta } from '../core/types';
 import type { AppContext } from './app';
 import { h, svg } from './dom';
+import { chineseNumber, percent } from './format';
 
 const COLUMNS = 8;
 const ROWS = 5;
@@ -18,9 +20,38 @@ function stateOf(meta: Meta, perk: Perk): State {
   return isReachable(meta, perk) ? 'open' : 'locked';
 }
 
-function stateLabel(perk: Perk, state: State): string {
-  if (state === 'on') return perk.toggle ? '開啟中' : '已點亮';
-  return state === 'off' ? '已關閉' : `${perk.cost} 點`;
+function stateLabel(meta: Meta, perk: Perk, state: State): string {
+  if (state === 'off') return '已關閉';
+  const cost = nextCost(meta, perk);
+  if (perk.costs.length === 1) return cost !== null ? `${cost} 點` : perk.toggle ? '開啟中' : '已點亮';
+  const level = `${perkLevel(meta.perks, perk.id)}/${perk.costs.length} 級`;
+  return cost === null ? `${level}，已滿` : `${level}，${cost} 點`;
+}
+
+/** 可升級節點在某一級的總效果 */
+function describeEffects(effects: PerkEffects): string {
+  const { attributes = {}, combat = {} } = effects;
+  const amounts: [string, string | number | undefined][] = [
+    ['壽元', effects.lifespanYears && `${effects.lifespanYears} 年`],
+    ['根骨', effects.rootQuality],
+    ['悟性', attributes.insight],
+    ['心境', attributes.mood],
+    ['運氣', attributes.luck],
+    ...(Object.entries(combat) as [CombatId, number][]).map(([id, value]): [string, string] => [STAT_NAMES[id], percent(value)]),
+    ['突破成功率', effects.breakthroughBonus && percent(effects.breakthroughBonus)],
+    ['領悟機率', effects.lootFactor && percent(effects.lootFactor - 1)],
+    ['奇遇機率', effects.adventureFactor && percent(effects.adventureFactor - 1)],
+    ['開局靈石', effects.startingStones],
+  ];
+  return amounts.flatMap(([name, value]) => (value ? [`${name} +${value}`] : [])).join('，');
+}
+
+/** 目前與下一級的效果；只有一級的節點看說明就夠了 */
+function progress(meta: Meta, perk: Perk): string {
+  const level = perkLevel(meta.perks, perk.id);
+  if (perk.costs.length === 1 || level === 0) return '';
+  const now = `目前${describeEffects(effectsAt(perk, level))}`;
+  return level === perk.costs.length ? `${now}。` : `${now}，下一級${describeEffects(effectsAt(perk, level + 1))}。`;
 }
 
 /** 枝條：自前置節點往上彎到此節點，兩端都點亮時上色 */
@@ -33,7 +64,10 @@ function branch(meta: Meta, from: Perk, to: Perk): SVGPathElement {
 
 /** 下次投胎會生效的節點名稱 */
 export function activePerkNames(ids: string[]): string {
-  return ids.map((id) => byId(perks, id).name).join('、');
+  return [...new Set(ids)].map((id) => {
+    const { name, costs } = byId(perks, id);
+    return costs.length > 1 ? `${name}${chineseNumber(perkLevel(ids, id))}級` : name;
+  }).join('、');
 }
 
 export function openPerkTree({ currentSave, dispatch }: AppContext): void {
@@ -55,15 +89,16 @@ export function openPerkTree({ currentSave, dispatch }: AppContext): void {
       dispatch({ type, id: perk.id });
       select(perk);
     };
-    if (state === 'open') {
-      const short = perk.cost - meta.points;
+    const cost = nextCost(meta, perk);
+    if (state !== 'locked' && cost !== null) {
+      const short = cost - meta.points;
       return h('button', { type: 'button', class: 'button primary', disabled: short > 0, onClick: run('unlockPerk') },
-        short > 0 ? `還差 ${short} 點` : `點亮（${perk.cost} 點）`);
+        short > 0 ? `還差 ${short} 點` : `${state === 'open' ? '點亮' : '升級'}（${cost} 點）`);
     }
     if (state === 'locked') {
       return h('span', { class: 'note' }, `須先點亮${perk.requires.map((id) => byId(perks, id).name).join('或')}`);
     }
-    if (!perk.toggle) return h('span', { class: 'note' }, '已點亮，每一世都生效');
+    if (!perk.toggle) return h('span', { class: 'note' }, perk.costs.length > 1 ? '已滿級，每一世都生效' : '已點亮，每一世都生效');
     return h('button', { type: 'button', class: 'button', onClick: run('togglePerk') }, state === 'on' ? '關閉' : '開啟');
   }
 
@@ -79,7 +114,7 @@ export function openPerkTree({ currentSave, dispatch }: AppContext): void {
         const node = h('button', {
           type: 'button', class: `perk ${state}${perk.toggle ? ' toggle' : ''}`, 'data-perk': perk.id,
           'aria-pressed': String(perk === selected), onClick: () => select(perk),
-        }, h('b', {}, perk.name), h('span', {}, stateLabel(perk, state)));
+        }, h('b', {}, perk.name), h('span', {}, stateLabel(meta, perk, state)));
         node.style.left = `${x}%`;
         node.style.top = `${y}%`;
         return node;
@@ -88,7 +123,8 @@ export function openPerkTree({ currentSave, dispatch }: AppContext): void {
     detail.replaceChildren(
       h('div', {},
         h('b', {}, selected.name), selected.toggle && h('span', { class: 'note' }, '點亮後可隨時開關'),
-        h('p', {}, `${selected.description}。`)),
+        selected.costs.length > 1 && h('span', { class: 'note' }, `最高${chineseNumber(selected.costs.length)}級，每級花費遞增`),
+        h('p', {}, `${selected.description}。${progress(meta, selected)}`)),
       command(meta, selected),
     );
     note.textContent = phase === 'life'

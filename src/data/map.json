@@ -35,8 +35,8 @@
     "openMonths": 24,
     "floors": [
       { "name": "外洞", "offset": 0, "strength": 0.95, "deadly": false, "rewards": [{ "type": "stones", "value": 20 }, { "type": "cultivation", "months": 10 }] },
-      { "name": "水府", "offset": 0, "strength": 1.05, "deadly": false, "rewards": [{ "type": "skill", "rank": "inner" }, { "type": "cultivation", "months": 14 }] },
-      { "name": "夢境深處", "offset": 1, "strength": 0.95, "deadly": true, "rewards": [{ "type": "art", "id": "cloudDream" }, { "type": "stones", "value": 50 }, { "type": "aid", "value": 0.1 }] }
+      { "name": "水府", "offset": 0, "strength": 1.05, "deadly": false, "rewards": [{ "type": "skill", "rank": "inner" }, { "type": "pill" }, { "type": "cultivation", "months": 14 }] },
+      { "name": "夢境深處", "offset": 1, "strength": 0.95, "deadly": true, "rewards": [{ "type": "art", "id": "cloudDream" }, { "type": "stones", "value": 50 }, { "type": "pill", "major": true }] }
     ]
   }
 }

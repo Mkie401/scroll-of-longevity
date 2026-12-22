@@ -34,9 +34,9 @@ export function startingKit(
 /** 地圖、奇遇與秘境的起始狀態 */
 export function wanderingStart(
   location: string,
-): Pick<Life, 'location' | 'stones' | 'adventure' | 'adventures' | 'flags' | 'breakthroughAid' | 'delve' | 'lastOpening'> {
+): Pick<Life, 'location' | 'stones' | 'adventure' | 'adventures' | 'flags' | 'pills' | 'delve' | 'lastOpening'> {
   return {
-    location, stones: 0, adventure: null, adventures: [], flags: [], breakthroughAid: 0, delve: null, lastOpening: -1,
+    location, stones: 0, adventure: null, adventures: [], flags: [], pills: [], delve: null, lastOpening: -1,
   };
 }
 
