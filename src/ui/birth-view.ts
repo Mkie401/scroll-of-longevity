@@ -6,6 +6,7 @@ import type { Life, Save } from '../core/types';
 import type { AppContext } from './app';
 import { h } from './dom';
 import { chineseNumber, duration } from './format';
+import { themeButton } from './theme';
 
 export function birthView(save: Save, { dispatch, openSaveMenu }: AppContext): HTMLElement {
   const { meta } = save;
@@ -71,6 +72,7 @@ export function birthView(save: Save, { dispatch, openSaveMenu }: AppContext): H
       { class: 'row' },
       h('button', { type: 'button', class: 'button primary large', onClick: () => dispatch({ type: 'reincarnate', levels }) }, '投胎'),
       h('button', { type: 'button', class: 'button', onClick: openSaveMenu }, '存檔'),
+      themeButton(),
     ),
   );
 }
@@ -106,6 +108,7 @@ export function destinyView(life: Life, onStart: (name: string) => void): HTMLEl
       h('label', { for: 'name' }, '姓名'),
       input,
       h('button', { class: 'button primary large' }, '踏入仙途'),
+      themeButton(),
     ),
   );
 }

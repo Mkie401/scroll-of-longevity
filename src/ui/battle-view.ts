@@ -8,6 +8,7 @@ import { describeSkill } from './loadout-view';
 import { createBackdrop } from './landscape';
 import { finale, perform } from './battle/choreography';
 import { Stage } from './battle/stage';
+import { themeButton } from './theme';
 
 const PLAYER_LOOK: Look = {
   robe: '#f0e8d4', trim: '#1f5474', skin: '#e3c7a0', feature: 'human', scale: 1, bulk: 1,
@@ -79,7 +80,7 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
       h('div', { class: 'chips' }, chipGroup('被動', passives), chipGroup('技能', [...skillChips.values()])),
       h('div', { class: 'speeds', role: 'group', 'aria-label': '戰鬥倍速' }, ...speedButtons)),
     h('div', { class: 'report' }, reportBox),
-    h('div', { class: 'slip-choices' }, main, verdict),
+    h('div', { class: 'slip-choices' }, main, verdict, themeButton()),
   );
 
   let finished = false;

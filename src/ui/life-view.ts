@@ -13,6 +13,7 @@ import { h } from './dom';
 import { ageYears, duration, percent, signedPercent, worldDate } from './format';
 import { openLoadout } from './loadout-view';
 import { createLandscape } from './landscape';
+import { themeButton } from './theme';
 
 interface ActionButton {
   id: string;
@@ -100,6 +101,7 @@ export class LifeView {
         quick('命格', () => this.showAttributes(life)),
         quick('年譜', () => this.showChronicle(life)),
         quick('存檔', this.context.openSaveMenu),
+        themeButton('quick'),
       ),
       h('div', { class: 'afflictions' }, ...life.afflictions.map((affliction) =>
         h('span', { title: byId(consequences, affliction.id).effect }, describeAffliction(affliction)))),

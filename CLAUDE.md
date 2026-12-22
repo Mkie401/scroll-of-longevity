@@ -19,6 +19,7 @@
 - `src/data/*.json`：所有內容與數值（境界、出身、靈根、後果、技法、功法、天賦、敵人、結局、成就、文案）
 - `src/core/`：遊戲規則，不碰 DOM。`game.ts` 的 `act(save, action)` 是改變狀態的唯一入口；`battle.ts` 是不碰存檔的戰鬥模擬，`travel.ts` 處理遊歷、遇敵與獎懲
 - `src/ui/`：畫面，只讀取狀態並送出 action
+- 色系：深淺兩套都用 `style.css` 開頭的 CSS 變數，新增畫面不要寫死顏色。切換與記憶在 `theme.ts`
 - `src/ui/battle/`：格鬥式戰鬥畫面。`rig.ts` 是小人骨架與動作，`stage.ts` 是舞台、時鐘與特效，`choreography.ts` 把戰報逐行演成動作；敵人造型在 `enemies.json` 的 `look`
 - `tests/`：規則與存檔的測試
 
@@ -30,5 +31,6 @@
 - 會花時間的行動都經過 `advanceMonth`，壽元與狀態才會一致。
 - 亂數只用 `Rng`，不用 `Math.random`。亂數狀態跟著存檔，重新整理不能改變結果。
 - 修改存檔結構時提高 `version`，並在 `save.ts` 轉換舊存檔，同時更新驗證。
+- 不要在載入途中讀 `localStorage`：以 `file://` 開啟時 Chromium 可能讀到空的，`main.ts` 會等兩個畫面更新後才啟動。
 - 畫面文字用 `h()` 以文字節點加入，不用 `innerHTML`。
 - 介面與文案用繁體中文，任何地方都不使用 emoji。

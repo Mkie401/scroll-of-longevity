@@ -8,6 +8,7 @@ import { h } from './dom';
 import { LifeView } from './life-view';
 import { showOutcome } from './outcome';
 import { settlementView } from './settlement-view';
+import { themeButton } from './theme';
 
 export interface AppContext {
   dispatch: (action: Action) => void;
@@ -155,6 +156,7 @@ export function startApp(root: HTMLElement): void {
           h('button', { type: 'button', class: 'button', onClick: () => download(raw) }, '下載原存檔'),
           h('button', { type: 'button', class: 'button', onClick: importSave }, '匯入備份'),
           h('button', { type: 'button', class: 'button primary', onClick: () => replaceSave(createSave()) }, '重新開始'),
+          themeButton(),
         ),
       ),
     );
@@ -168,7 +170,7 @@ export function startApp(root: HTMLElement): void {
     }
     save = loaded.status === 'ok' ? loaded.save : createSave();
     revealing = false;
-    if (loaded.status === 'empty') persist();
+    // 沒讀到存檔時先不寫入，等玩家行動才存，避免一次讀取失誤就蓋掉原本的進度
     render();
   }
 
