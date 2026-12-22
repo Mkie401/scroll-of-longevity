@@ -1,16 +1,19 @@
 /** 以固定策略自動玩大量輪迴，檢查數值平衡：npm run simulate */
 import { choiceCost } from '../src/core/adventure';
-import { adventures, byId, perks, rootGrades, skills } from '../src/core/data';
+import { adventures, byId, missions, perks, rootGrades, sects, skills } from '../src/core/data';
 import { act, newSave, type Action } from '../src/core/game';
 import { isAtCap, isFull, rootGrade } from '../src/core/life';
-import { locationOf, realmSchedule } from '../src/core/map';
+import { locationOf, realmSchedule, travelMonths } from '../src/core/map';
 import { isReachable } from '../src/core/perks';
+import { canUseSkill } from '../src/core/arts';
+import { canPromote, matchingSects, sectOf, whyCannotJoin } from '../src/core/sect';
+import { offersFor, tournamentSchedule } from '../src/core/sect-hall';
 import { estimateWinRate, skillSlots, whyCannotBuy } from '../src/core/travel';
 import type { LivingSave, Save } from '../src/core/types';
 
 
 interface Row {
-  lives: number; foundation: number; cap: number; daoDeath: number; slain: number;
+  lives: number; foundation: number; golden: number; nascent: number; cap: number; actions: number; rank: number; daoDeath: number; slain: number;
   ageAtFoundation: number; points: number; adventures: number; fights: number; wins: number; skills: number;
 }
 
@@ -21,12 +24,36 @@ function roaming(save: LivingSave): Action | undefined {
   const wanted = life.stage % 3 === 2 && isFull(life) ? 'barrier' : 'gather';
   const canBuy = (id: string) => whyCannotBuy(life, id) === null;
   if (locationOf(life).kind === 'market' && canBuy(wanted)) return { type: 'buy', id: wanted };
-  const go = (to: string): Action | undefined => (life.location === to ? undefined : { type: 'move', to });
+  const go = (to: string): Action | undefined => (life.location === to || travelMonths(life, to) === null ? undefined : { type: 'move', to });
   if (life.stage >= 2 && schedule.open && schedule.months > 4 && life.lastOpening !== schedule.opening) {
     return go('secretRealm') ?? { type: 'delve' };
   }
-  if (life.stones >= 120) return go('market');
-  return go(life.stage >= 3 ? 'qixia' : 'ridge');
+  if (life.stage < 3) return life.stones >= 120 ? go('market') : go('ridge');
+  const own = sectOf(life);
+  if (!own) {
+    const target = matchingSects(life)[0] ?? sects.find((s) => !s.element && whyCannotJoin(life, s) === null);
+    if (target) return go(target.location) ?? { type: 'joinSect', id: target.id };
+  }
+  if (own && !(isFull(life) && life.stage % 3 === 2)) {
+    // 有錢就回山門上繳，平時領做得了的差事，每隔一陣子下山遊歷
+    const home = go(own.location);
+    const wandering = Math.floor(save.worldMonths / 60) % 3 === 0;
+    if (!wandering) {
+      if (home) return home;
+      if (canPromote(life)) return { type: 'promote' };
+      const offer = offersFor(life).find((o) => o.kind !== 'pill' && !o.blocked);
+      if (offer) return { type: 'exchange', id: offer.id };
+      const { open, edition } = tournamentSchedule(save.worldMonths);
+      if (open && life.lastTournament !== edition) return { type: 'tournament' };
+      if (!isFull(life) && !life.afflictions.some((a) => a.id === 'meridian')) {
+        const mission = missions.filter((m) => m.minRank <= life.sect!.rank && !m.fight?.deadly).at(-1)!;
+        return { type: 'mission', id: mission.id };
+      }
+      return undefined;
+    }
+  }
+  if (life.stones >= 300) return go('city');
+  return go(life.stage >= 9 ? 'plain' : life.stage >= 6 ? 'sea' : 'qixia');
 }
 
 /** 只打坐的保守玩法，與能遊歷就遊歷、看勝算決定迎戰的玩法 */
@@ -41,13 +68,16 @@ function choose(save: LivingSave, wander: boolean): Action {
     const threshold = life.encounter.deadly ? 0.75 : 0.5;
     return { type: estimateWinRate(life, life.encounter, 10) >= threshold ? 'fight' : 'avoid' };
   }
+  if (locationOf(life).kind === 'sect' && isFull(life) && wander && life.stage % 3 !== 2) return { type: 'breakthrough' };
   if (life.delve) return { type: life.delve.cleared && life.delve.floor < 1 ? 'delve' : 'leaveRealm' };
   const spare = life.knownSkills.find(
-    (id) => !life.loadout.skills.includes(id) && byId(skills, id).effects.some((e) => e.type === 'damage'),
+    (id) => !life.loadout.skills.includes(id) && canUseSkill(life, byId(skills, id)) && byId(skills, id).effects.some((e) => e.type === 'damage'),
   );
   if (spare && life.loadout.skills.length < skillSlots(life)) {
     return { type: 'equip', loadout: { ...life.loadout, skills: [...life.loadout.skills, spare] } };
   }
+  const sectArt = life.knownArts.find((id) => sects.some((s) => s.art === id));
+  if (sectArt && life.loadout.art !== sectArt && life.stage >= 3) return { type: 'equip', loadout: { ...life.loadout, art: sectArt, second: null } };
   if (isAtCap(life)) return { type: 'awaitEnd' };
   if (wander) {
     const roam = roaming(save);
@@ -67,21 +97,25 @@ function simulate(wander: boolean, total: number): void {
     if (save.phase !== 'life') throw new Error('投胎失敗');
     const grade = rootGrade(save.life.roots).id;
     const row = rows.get(grade) ?? {
-      lives: 0, foundation: 0, cap: 0, daoDeath: 0, slain: 0,
+      lives: 0, foundation: 0, golden: 0, nascent: 0, cap: 0, actions: 0, rank: 0, daoDeath: 0, slain: 0,
       ageAtFoundation: 0, points: 0, adventures: 0, fights: 0, wins: 0, skills: 0,
     };
     rows.set(grade, row);
     row.lives += 1;
-    let reached = false;
+    let reached = 0;
+    let rank = -1;
     let capped = false;
     let known = 0;
     while (save.phase === 'life') {
       const { life }: LivingSave = save;
       known = life.knownSkills.length + life.knownArts.length;
-      if (!reached && life.stage >= 3) {
-        reached = true;
-        row.foundation += 1;
-        row.ageAtFoundation += life.ageMonths / 12;
+      row.actions += 1;
+      rank = Math.max(rank, life.sect?.rank ?? -1);
+      const realm = Math.floor(life.stage / 3);
+      if (realm > reached) {
+        reached = realm;
+        row[(['foundation', 'golden', 'nascent'] as const)[realm - 1]!] += 1;
+        if (realm === 1) row.ageAtFoundation += life.ageMonths / 12;
       }
       if (!capped && isAtCap(life)) {
         capped = true;
@@ -96,6 +130,7 @@ function simulate(wander: boolean, total: number): void {
       }
     }
     row.skills += known;
+    row.rank += rank + 1;
     if (save.phase !== 'settlement') continue;
     row.points += save.settlement.total;
     if (save.settlement.endingId === 'deviationDeath') row.daoDeath += 1;
@@ -107,10 +142,11 @@ function simulate(wander: boolean, total: number): void {
   console.table(rootGrades.flatMap(({ id, name }) => {
     const r = rows.get(id);
     return r ? [{
-      靈根: name, 世數: r.lives, 築基: percent(r.foundation, r.lives), 圓滿: percent(r.cap, r.lives),
+      靈根: name, 世數: r.lives, 築基: percent(r.foundation, r.lives), 金丹: percent(r.golden, r.lives), 元嬰: percent(r.nascent, r.lives), 圓滿: percent(r.cap, r.lives),
       身死道消: percent(r.daoDeath, r.lives), 死鬥身亡: percent(r.slain, r.lives),
       築基年齡: (r.ageAtFoundation / r.foundation).toFixed(0), 平均點數: (r.points / r.lives).toFixed(0),
       每世奇遇: (r.adventures / r.lives).toFixed(0), 每世戰鬥: (r.fights / r.lives).toFixed(0), 勝率: percent(r.wins, r.fights), 所學: (r.skills / r.lives).toFixed(1),
+      宗門階級: (r.rank / r.lives).toFixed(1), 每世行動: (r.actions / r.lives).toFixed(0),
     }] : [];
   }));
 }
@@ -158,7 +194,10 @@ function growTree(wander: boolean, players: number, lives: number): void {
   }]] : []))));
 }
 
+const quick = process.argv.includes('--quick');
 simulate(false, 1500);
-simulate(true, 150);
-growTree(false, 200, 40);
-growTree(true, 20, 30);
+simulate(true, quick ? 80 : 150);
+if (!quick) {
+  growTree(false, 200, 40);
+  growTree(true, 20, 30);
+}

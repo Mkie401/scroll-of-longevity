@@ -1,9 +1,13 @@
+import { byId, origins } from '../src/core/data';
 import { act, newSave, type Action } from '../src/core/game';
 import type { Life, LivingSave, Save } from '../src/core/types';
 
 export function born(seed = 1, change: Partial<Life> = {}): LivingSave {
   const { save } = act(newSave(seed), { type: 'reincarnate' });
   if (save.phase !== 'life') throw new Error('投胎失敗');
+  // 自帶宗門、靈石、功法或仇家的出身會干擾其他測試，換一個種子重抽
+  const { bornInSect, startingArts, stones, flags } = byId(origins, save.life.originId);
+  if (bornInSect || startingArts || stones || flags) return born(seed + 100_003, change);
   Object.assign(save.life, change);
   return save;
 }

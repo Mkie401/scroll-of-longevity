@@ -66,6 +66,10 @@ interface Unit extends Fighter {
   poison: { stacks: number; amount: number };
   control: { name: string; turns: number } | null;
   goesFirst: boolean;
+  warded: boolean;
+  freeCasts: number;
+  /** 上一門造成傷害的技法屬性 */
+  lastElement: string | null;
   /** 臨場發揮，整場固定的傷害倍率 */
   form: number;
 }
@@ -80,8 +84,9 @@ export const STAT_NAMES: Record<CombatId, string> = {
 
 /** 五行相剋倍率。守方有多種靈根時取平均，特殊靈根不參與相剋。 */
 export function elementMultiplier(attack: string | null, defender: string[]): number {
-  if (!attack || defender.length === 0) return 1;
-  const attacker = byId(elements, attack);
+  const attacker = elements.find(({ id }) => id === attack);
+  // 不屬五行的技法不受相剋影響
+  if (!attacker || defender.length === 0) return 1;
   const bonuses = defender.map((id) => {
     if (attacker.overcomes === id) return balance.battle.advantage;
     if (byId(elements, id).overcomes === attack) return balance.battle.disadvantage;
@@ -106,9 +111,15 @@ function createUnit(side: Side, fighter: Fighter, opponentRealm: number, rng: Rn
     ...fighter, side, stats, hp: stats.hp, qi: stats.qi,
     cooldowns: new Map(), seals: new Map(), modifiers: [], dots: [],
     poison: { stacks: 0, amount: 0 }, control: null, goesFirst: false,
+    warded: false, freeCasts: 0, lastElement: null,
     form: rng.vary(balance.battle.formVariance, luckBias(fighter)),
   };
 }
+
+type PassiveSum = 'damage' | 'heavySkill' | 'alternate' | 'healing' | 'burn' | 'control' | 'extraHit' | 'haste' | 'pursuit';
+
+const passiveSum = (unit: Unit, key: PassiveSum): number =>
+  unit.passives.reduce((sum, passive) => sum + (passive[key] ?? 0), 0);
 
 function statOf(unit: Unit, stat: CombatId): number {
   const bonus = unit.modifiers.reduce((sum, m) => sum + (m.stat === stat ? m.value : 0), 0);
@@ -138,12 +149,12 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     return dealt;
   }
 
-  function strike(actor: Unit, target: Unit, power: number, element: string | null): Strike {
+  function strike(actor: Unit, target: Unit, power: number, element: string | null, extra = 0, ignoreDefense = 0): Strike {
     const attack = statOf(actor, 'attack');
-    const defense = statOf(target, 'defense');
-    const bonus = element
+    const defense = statOf(target, 'defense') * (1 - ignoreDefense);
+    const bonus = extra + passiveSum(actor, 'damage') + (element
       ? actor.passives.reduce((sum, p) => sum + (p.elementDamage?.[element] ?? 0), 0)
-      : 0;
+      : 0);
     // 攻防相等時減傷一半；攻防同比成長時，各境界的戰鬥長度維持一致
     const critical = rng.chance(balance.battle.criticalChance);
     const amount = hurt(
@@ -176,7 +187,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
       case 'heal': {
         const healed = Math.min(
           actor.stats.hp - actor.hp,
-          Math.round(actor.stats.hp * effect.ratio * vary(actor)),
+          Math.round(actor.stats.hp * effect.ratio * (1 + passiveSum(actor, 'healing')) * vary(actor)),
         );
         actor.hp += healed;
         return `回復${healed}點氣血。`;
@@ -185,7 +196,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
         target.dots = target.dots.filter((dot) => dot.source !== skill.id);
         target.dots.push({
           source: skill.id, status: effect.status,
-          amount: statOf(actor, 'attack') * effect.power, roundsLeft: effect.rounds,
+          amount: statOf(actor, 'attack') * effect.power * (1 + (effect.status === 'burn' ? passiveSum(actor, 'burn') : 0)), roundsLeft: effect.rounds,
         });
         return `${target.name}陷入${STATUS_NAMES[effect.status]}。`;
       case 'poison':
@@ -197,7 +208,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
       }
       case 'control': {
         // 神識低於對方時，控制較容易被抵抗
-        const chance = effect.chance * Math.min(1, statOf(actor, 'spirit') / statOf(target, 'spirit'));
+        const chance = Math.min(1, effect.chance + passiveSum(actor, 'control')) * Math.min(1, statOf(actor, 'spirit') / statOf(target, 'spirit'));
         if (!rng.chance(chance)) return effect.chance === 1 ? `${target.name}以神識抵抗。` : '';
         target.control = { name: STATUS_NAMES[effect.status], turns: effect.rounds };
         return `${target.name}陷入${STATUS_NAMES[effect.status]}。`;
@@ -211,26 +222,78 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
       case 'initiative':
         actor.goesFirst = true;
         return `${actor.name}下回合必定先手。`;
+      case 'cleanse':
+        actor.dots = [];
+        actor.poison = { stacks: 0, amount: 0 };
+        actor.modifiers = actor.modifiers.filter((m) => m.value > 0);
+        actor.seals.clear();
+        return '負面狀態一掃而空。';
+      case 'ward':
+        actor.warded = true;
+        return '下一次攻擊將由替身承受。';
+      case 'freeCast':
+        actor.freeCasts = effect.count;
+        return `接下來${effect.count}門技法不耗靈力。`;
+      case 'pursue':
+        return ''; // 追擊在 useSkill 最後結算
     }
   }
 
+  /** 無相魔宗的技法臨場決定屬性：隨機，或挑選剋制對方的一種 */
+  function elementOf(skill: Skill, target: Unit): string {
+    const mode = skill.effects.flatMap((e) => (e.type === 'damage' && e.element ? [e.element] : []))[0];
+    if (!mode) return skill.element;
+    const five = elements.filter((e) => !e.special);
+    if (mode === 'random') return rng.pick(five).id;
+    return five.reduce((best, e) => (elementMultiplier(e.id, target.elements) > elementMultiplier(best.id, target.elements) ? e : best)).id;
+  }
+
+  /** 替身擋下整次攻擊後碎裂 */
+  function blocked(actor: Unit, target: Unit, name: string, action: BattleAction): boolean {
+    if (!target.warded) return false;
+    target.warded = false;
+    say(actor.side, action, `${actor.name}以${name}攻來，木人替${target.name}擋下這一擊，應聲碎裂。`);
+    return true;
+  }
+
+  /** 御劍追擊：攻擊之後再補一劍，追擊本身不會再觸發追擊 */
+  function pursue(actor: Unit, target: Unit, certain = false): void {
+    if (target.hp <= 0) return;
+    const chance = passiveSum(actor, 'pursuit');
+    if (!certain && (chance <= 0 || !rng.chance(chance))) return;
+    const { amount, critical } = strike(actor, target, balance.battle.pursuitPower, 'sword');
+    say(actor.side, { type: 'attack', critical }, `${actor.name}御劍追擊${critical ? '，正中要害' : ''}，造成${amount}點傷害。`, { target: target.side, amount });
+  }
+
+  const costOf = (actor: Unit, skill: Skill) => (actor.freeCasts > 0 ? 0 : Math.round(actor.stats.qi * skill.qiCost));
+
   function useSkill(actor: Unit, target: Unit, skill: Skill): void {
-    actor.qi -= Math.round(actor.stats.qi * skill.qiCost);
-    actor.cooldowns.set(skill.id, skill.cooldown + 1);
+    actor.qi -= costOf(actor, skill);
+    actor.freeCasts = Math.max(0, actor.freeCasts - 1);
+    const cooldown = Math.max(0, skill.cooldown - Math.floor(passiveSum(actor, 'haste')));
+    actor.cooldowns.set(skill.id, cooldown + 1);
+    const offensive = skill.effects.some((effect) => effect.type === 'damage');
+    if (offensive && blocked(actor, target, skill.name, { type: 'skill', skillId: skill.id, hits: 0, critical: false })) return;
+    const element = elementOf(skill, target);
+    const extra = (skill.cooldown >= balance.battle.heavyCooldown ? passiveSum(actor, 'heavySkill') : 0) +
+      (actor.lastElement && actor.lastElement !== element ? passiveSum(actor, 'alternate') : 0);
+    if (offensive) actor.lastElement = element;
     let total = 0;
     let hits = 0;
     let critical = false;
     for (const effect of skill.effects) {
       if (effect.type !== 'damage') continue;
-      for (let i = 0; i < effect.hits && target.hp > 0; i++) {
-        const result = strike(actor, target, effect.power, skill.element);
+      const extraHit = effect.hits > 1 && rng.chance(passiveSum(actor, 'extraHit')) ? 1 : 0;
+      for (let i = 0; i < effect.hits + extraHit && target.hp > 0; i++) {
+        const result = strike(actor, target, effect.power, element, extra, effect.ignoreDefense);
         total += result.amount;
         critical ||= result.critical;
         hits += 1;
       }
     }
-    const multiplier = elementMultiplier(skill.element, target.elements);
-    const parts = [`${actor.name}施展${skill.name}`];
+    const multiplier = elementMultiplier(element, target.elements);
+    const chosen = element === skill.element ? '' : `，化為${byId(elements, element).name}行`;
+    const parts = [`${actor.name}施展${skill.name}${chosen}`];
     if (hits > 0) {
       const relation = multiplier > 1.05 ? '，五行相剋' : multiplier < 0.95 ? '，五行受制' : '';
       parts.push(`${hits > 1 ? `，連擊${hits}次` : ''}${relation}${critical ? '，正中要害' : ''}，造成${total}點傷害`);
@@ -239,9 +302,11 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
       ? skill.effects.map((effect) => applyEffect(actor, target, skill, effect)).join('')
       : '';
     say(actor.side, { type: 'skill', skillId: skill.id, hits, critical }, `${parts.join('')}。${notes}`, hits > 0 ? { target: target.side, amount: total } : undefined);
+    if (offensive) pursue(actor, target, skill.effects.some((effect) => effect.type === 'pursue'));
   }
 
   function normalAttack(actor: Unit, target: Unit): void {
+    if (blocked(actor, target, actor.attackName, { type: 'attack', critical: false })) return;
     const { amount: damage, critical } = strike(actor, target, 1, null);
     let note = '';
     if (target.hp > 0) {
@@ -254,6 +319,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
       }
     }
     say(actor.side, { type: 'attack', critical }, `${actor.name}以${actor.attackName}攻擊${critical ? '，正中要害' : ''}，造成${damage}點傷害。${note}`, { target: target.side, amount: damage });
+    pursue(actor, target);
   }
 
   function takeTurn(actor: Unit): void {
@@ -267,7 +333,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     const skill = actor.skills.find(
       (s) =>
         !actor.cooldowns.has(s.id) && !actor.seals.has(s.id) &&
-        actor.qi >= Math.round(actor.stats.qi * s.qiCost),
+        actor.qi >= costOf(actor, s),
     );
     if (skill) useSkill(actor, target, skill);
     else normalAttack(actor, target);

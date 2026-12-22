@@ -1,6 +1,7 @@
 import { adventures, balance, byId, type Adventure, type Choice, type Outcome } from './data';
 import { addChronicle, addLog } from './life';
 import { locationOf } from './map';
+import { fitsSect } from './sect';
 import { perkFactor } from './perks';
 import { applyEffects, scaleStones } from './rewards';
 import type { Rng } from './rng';
@@ -19,6 +20,8 @@ export function isEligible({ life, meta }: LivingSave, adventure: Adventure): bo
     (adventure.repeat || !life.adventures.includes(adventure.id)) &&
     (!adventure.locations || adventure.locations.includes(life.location)) &&
     life.stage >= (adventure.minStage ?? 0) &&
+    life.stage <= (adventure.maxStage ?? Infinity) &&
+    fitsSect(life, adventure) &&
     life.ageMonths >= (adventure.minAge ?? 0) * 12 &&
     meta.lives >= (adventure.minLives ?? 0) &&
     (adventure.flags ?? []).every(has) &&
@@ -27,12 +30,14 @@ export function isEligible({ life, meta }: LivingSave, adventure: Adventure): bo
   );
 }
 
-/** 抽出一段奇遇並記入跨世圖鑑。沒有選項的日常小奇遇當場結算。 */
-export function meetAdventure(save: LivingSave, rng: Rng): Story | undefined {
+/** 抽出一段奇遇並記入跨世圖鑑，可限定類別。沒有選項的日常小奇遇當場結算。 */
+export function meetAdventure(save: LivingSave, rng: Rng, category?: string): Story | undefined {
   const { life, meta } = save;
   const demonic = perkFactor(life.perks, 'demonicFactor');
+  const pool = adventures.filter((a) => (!category || a.category === category) && isEligible(save, a));
+  if (pool.length === 0) return undefined;
   const adventure = rng.weighted(
-    adventures.filter((a) => isEligible(save, a)),
+    pool,
     (a) => a.weight * (a.demonic ? demonic : 1),
   );
   if (!life.adventures.includes(adventure.id)) life.adventures.push(adventure.id);

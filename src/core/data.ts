@@ -11,11 +11,12 @@ import originsJson from '../data/origins.json';
 import perksJson from '../data/perks.json';
 import realmsJson from '../data/realms.json';
 import rootsJson from '../data/roots.json';
+import sectsJson from '../data/sects.json';
 import shopJson from '../data/shop.json';
 import skillsJson from '../data/skills.json';
 import talentsJson from '../data/talents.json';
 import texts from '../data/texts.json';
-import type { AttributeId, CombatId, DeathCause, EnemyKind, Tier } from './types';
+import type { AttributeId, CombatId, DeathCause, EncounterKind, EnemyKind, Tier } from './types';
 
 export interface Realm {
   id: string;
@@ -41,6 +42,12 @@ export interface Origin {
   rootQuality?: number;
   specialRootFactor?: number;
   deviationFactor?: number;
+  stones?: number;
+  /** 坊市價格的倍率 */
+  discount?: number;
+  startingArts?: number;
+  flags?: string[];
+  bornInSect?: boolean;
 }
 
 export interface RootElement {
@@ -81,6 +88,8 @@ export interface Ending {
   name: string;
   cause: DeathCause;
   minLifeRatio?: number;
+  /** 這一世須留有這個線頭 */
+  flag?: string;
   points: number;
   hint: string;
   text: string;
@@ -91,6 +100,7 @@ export type AchievementCondition =
   | { type: 'lives'; count: number }
   | { type: 'sameOrigin'; count: number }
   | { type: 'overcomeRealm' }
+  | { type: 'flag'; flag: string }
   | { type: 'slain'; count: number };
 
 export interface Achievement {
@@ -143,21 +153,29 @@ export interface PerkBranch {
 }
 
 export type SkillEffect =
-  | { type: 'damage'; power: number; hits: number }
+  | { type: 'damage'; power: number; hits: number; ignoreDefense?: number; element?: 'random' | 'counter' }
   | { type: 'heal'; ratio: number }
   | { type: 'dot'; status: 'burn' | 'chill'; power: number; rounds: number }
   | { type: 'poison'; stacks: number }
   | { type: 'modifier'; target: 'self' | 'enemy'; stat: CombatId; value: number; rounds: number }
   | { type: 'control'; status: 'stun' | 'petrify' | 'freeze'; chance: number; rounds: number }
   | { type: 'seal'; rounds: number }
-  | { type: 'initiative' };
+  | { type: 'initiative' }
+  | { type: 'cleanse' }
+  /** 抵擋下一次攻擊 */
+  | { type: 'ward' }
+  /** 必定觸發御劍追擊 */
+  | { type: 'pursue' }
+  /** 接下來幾門技法不耗靈力 */
+  | { type: 'freeCast'; count: number };
 
 export interface Skill {
   id: string;
   name: string;
+  /** 靈根 id；none 為不拘靈根，formless 須有無相心法 */
   element: string;
-  /** 對應宗門的外門、內門技法，宗門開放後沿用 */
-  rank: 'outer' | 'inner';
+  /** 宗門的外門、內門、真傳技法；wander 只由奇遇與秘境取得 */
+  rank: 'outer' | 'inner' | 'true' | 'wander';
   /** 投胎時可能自帶的入門技法 */
   starter?: boolean;
   cooldown: number;
@@ -174,19 +192,51 @@ export interface Passive {
   attackSlow?: { value: number; rounds: number };
   poisonImmune?: boolean;
   elementDamage?: Record<string, number>;
+  /** 所有傷害的加成 */
+  damage?: number;
+  /** 冷卻長的技法傷害加成 */
+  heavySkill?: number;
+  /** 連續使用不同屬性技法時的傷害加成 */
+  alternate?: number;
+  healing?: number;
+  burn?: number;
+  /** 控制命中加成 */
+  control?: number;
+  /** 連擊技法多打一段的機率 */
+  extraHit?: number;
+  /** 技法冷卻減少的回合數 */
+  haste?: number;
+  /** 攻擊後御劍追擊的機率 */
+  pursuit?: number;
+  /** 可使用任何屬性的技法 */
+  anyElement?: boolean;
+}
+
+export interface ArtLayer {
+  description: string;
+  passive: Passive;
 }
 
 export interface Art {
   id: string;
   name: string;
-  description: string;
-  passive: Passive;
+  /** 鎮派功法沒有單一效果，改用 layers */
+  description?: string;
+  passive?: Passive;
   /** 只在秘境取得 */
   secret?: boolean;
+  /** 鎮派功法所屬的宗門 */
+  sect?: string;
+  /** 築基、金丹、元嬰各一層，每層列出當時的完整效果 */
+  layers?: ArtLayer[];
 }
 
-export interface Talent extends Art {
+export interface Talent {
+  id: string;
+  name: string;
+  description: string;
   root: string;
+  passive: Passive;
 }
 
 /** 戰鬥小人的造型 */
@@ -212,6 +262,8 @@ export interface Enemy {
   stats: Partial<Record<CombatId, number>>;
   intro: string;
   look: Look;
+  /** 宗門弟子：技法與功法依宗門與境界決定 */
+  sect?: string;
 }
 
 export type Effect =
@@ -228,7 +280,11 @@ export type Effect =
   | { type: 'flag'; id: string }
   | { type: 'clearFlag'; id: string }
   | { type: 'wait'; months: number }
-  | { type: 'fight'; enemyId: string; offset: number; strength: number; deadly: boolean; spoils?: string };
+  | { type: 'merit'; value: number }
+  /** match 為靈根相合的宗門 */
+  | { type: 'joinSect'; sect: string }
+  /** enemyId 可用 @own 或 @rival 指同門或敵宗弟子 */
+  | { type: 'fight'; enemyId: string; offset: number; strength: number; deadly: boolean; spoils?: string; kind?: EncounterKind };
 
 export interface Outcome {
   weight?: number;
@@ -256,6 +312,10 @@ export interface Adventure {
   repeat?: boolean;
   locations?: string[];
   minStage?: number;
+  maxStage?: number;
+  /** 宗門身份：none 無門無派，recruitable 另須有靈根相合的正派可入 */
+  sect?: 'none' | 'recruitable' | 'member' | 'righteous' | 'demonic';
+  minRank?: number;
   minAge?: number;
   /** 至少經歷過幾世 */
   minLives?: number;
@@ -273,7 +333,8 @@ export interface Adventure {
 export interface Location {
   id: string;
   name: string;
-  kind: 'village' | 'market' | 'wild' | 'secretRealm';
+  kind: 'village' | 'market' | 'wild' | 'secretRealm' | 'sect';
+  region: string;
   minStage: number;
   /** 在地圖上的百分比位置 */
   at: [number, number];
@@ -299,12 +360,73 @@ export interface Good {
   name: string;
   description: string;
   price: number;
+  pill?: boolean;
   /** 每世限購一次 */
   once?: boolean;
   effects: Effect[];
 }
 
+export type Faction = 'righteous' | 'demonic';
+
+export interface Sect {
+  id: string;
+  name: string;
+  faction: Faction;
+  /** 收徒要求的靈根；null 為不拘 */
+  element: string | null;
+  location: string;
+  art: string;
+  /** 依序為外門、內門、真傳技法 */
+  skills: string[];
+  disciple: string;
+  style: string;
+  joinText: string;
+}
+
+export interface Rank {
+  id: string;
+  name: string;
+  minStage: number;
+  /** 晉升所需的累計貢獻 */
+  merit: number;
+  /** 在山門打坐的額外靈氣 */
+  aura: number;
+}
+
+export interface Mission {
+  id: string;
+  name: string;
+  description: string;
+  months: number;
+  minRank: number;
+  merit: number;
+  cultivation?: number;
+  fight?: { enemy: 'local' | 'rival'; strength: number; deadly: boolean; spoils?: string };
+  text: string;
+}
+
 export { balance, names, texts };
+export const sectRules = sectsJson as unknown as {
+  ranks: Rank[];
+  missions: Mission[];
+  adventureChance: number;
+  donation: { stones: number; merit: number };
+  prices: Record<'art' | 'inner' | 'true', number>;
+  pills: { good: string; merit: number; minRank: number }[];
+  tournament: {
+    periodMonths: number; openMonths: number; offsetMonths: number;
+    strengths: number[];
+    /** 依勝場數給予的貢獻 */
+    merit: number[];
+    championEffects: Effect[];
+  };
+  leaving: { stones: number; duelStrength: number };
+  pursuit: { chance: number; hunters: number; strength: number };
+  enemyChance: Record<Faction, number>;
+  noticedMerit: number;
+  sects: Sect[];
+};
+export const { sects, ranks, missions } = sectRules;
 export const realms: Realm[] = realmsJson;
 export const origins: Origin[] = originsJson;
 export const elements: RootElement[] = rootsJson.elements;
@@ -313,7 +435,7 @@ export const consequences = consequencesJson as Consequence[];
 export const endings = endingsJson as Ending[];
 export const achievements = achievementsJson as Achievement[];
 export const skills = skillsJson as Skill[];
-export const arts: Art[] = artsJson;
+export const arts = artsJson as Art[];
 export const talents = talentsJson as Talent[];
 export const enemies = enemiesJson as Enemy[];
 export const perks = perksJson.nodes as Perk[];
@@ -322,8 +444,10 @@ export const adventureCategories: { id: string; name: string }[] = adventuresJso
 export const spoils = adventuresJson.spoils as { id: string; effects: Effect[] }[];
 export const map = mapJson as unknown as {
   start: string;
+  regions: { id: string; name: string }[];
   locations: Location[];
-  roads: [string, string][];
+  /** 第三項為路程月數，省略為一個月 */
+  roads: [string, string, number?][];
   secretRealm: { periodMonths: number; openMonths: number; floors: RealmFloor[] };
 };
 export const { locations } = map;

@@ -16,7 +16,7 @@ import type { DeathCause, Life, Meta, PointLine, Settlement } from './types';
 export function chooseEnding(life: Life, cause: DeathCause): Ending {
   const matched = endings.filter(
     (ending) =>
-      ending.cause === cause && life.ageMonths >= life.lifespanMonths * (ending.minLifeRatio ?? 0),
+      ending.cause === cause && (!ending.flag || life.flags.includes(ending.flag)) && life.ageMonths >= life.lifespanMonths * (ending.minLifeRatio ?? 0),
   );
   const best = matched.sort((a, b) => b.points - a.points)[0];
   if (!best) throw new Error(`沒有對應的結局：${cause}`);
@@ -33,6 +33,8 @@ function isAchieved({ condition }: Achievement, life: Life, meta: Meta): boolean
       return Object.values(meta.originCounts).some((count) => count >= condition.count);
     case 'overcomeRealm':
       return life.overcameRealm;
+    case 'flag':
+      return life.flags.includes(condition.flag);
     case 'slain':
       return meta.timesSlain >= condition.count;
   }
@@ -66,7 +68,7 @@ export function settle(life: Life, meta: Meta, cause: DeathCause): Settlement {
   addChronicle(life, `${ending.name}。`, 'milestone');
 
   meta.lives += 1;
-  if (cause === 'beast' || cause === 'human' || cause === 'secretRealm') meta.timesSlain += 1;
+  if (cause === 'beast' || cause === 'human' || cause === 'secretRealm' || cause === 'sectWar') meta.timesSlain += 1;
   meta.originCounts[life.originId] = (meta.originCounts[life.originId] ?? 0) + 1;
   if (!meta.endingsSeen.includes(ending.id)) meta.endingsSeen.push(ending.id);
 

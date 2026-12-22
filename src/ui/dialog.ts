@@ -49,4 +49,6 @@ export function openDialog({ title, body, choices, className = '', onClose }: Di
   });
   document.body.append(dialog);
   dialog.showModal();
+  // 內容較長時，焦點落在底部按鈕會把視窗捲到最下面
+  dialog.scrollTop = 0;
 }

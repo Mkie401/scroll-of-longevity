@@ -58,6 +58,11 @@ describe('戰鬥規則', () => {
     for (const a of skills) {
       const lines = linesOf(fighter({ skills: [a] }), fighter({ skills: [skill('petrify')], passives: [{ regen: 0.02 }] })).flat();
       for (const { action, side, hit, text } of lines) {
+        // 木人替身擋下的攻擊沒有傷害
+        if (text.includes('應聲碎裂')) {
+          expect(hit).toBeUndefined();
+          continue;
+        }
         const damaging = action.type === 'attack' || action.type === 'ailment' || (action.type === 'skill' && action.hits > 0);
         expect(hit !== undefined).toBe(damaging);
         expect(side === null).toBe(action.type === 'ailment' || action.type === 'recover');
@@ -194,10 +199,10 @@ describe('遊歷', () => {
   });
 
   it('整備只接受已習得且不超過欄位的配置', () => {
-    const save = born(1, { knownSkills: ['fireball', 'earthSpike', 'swordQi'], knownArts: ['galeStep'] });
+    const save = born(1, { knownSkills: ['fireball', 'earthSpike', 'swordQi'], knownArts: ['galeStep'], roots: ['fire', 'earth', 'metal'] });
     const equip = (list: string[], art: string | null = null) =>
-      living(act(save, { type: 'equip', loadout: { art, skills: list } }).save).life.loadout;
-    expect(equip(['earthSpike', 'fireball'], 'galeStep')).toEqual({ art: 'galeStep', skills: ['earthSpike', 'fireball'] });
+      living(act(save, { type: 'equip', loadout: { art, second: null, skills: list } }).save).life.loadout;
+    expect(equip(['earthSpike', 'fireball'], 'galeStep')).toEqual({ art: 'galeStep', second: null, skills: ['earthSpike', 'fireball'] });
     expect(() => equip(['fireball', 'earthSpike', 'swordQi'])).toThrow();
     expect(() => equip(['fireball', 'fireball'])).toThrow();
     expect(() => equip(['petrify'])).toThrow();

@@ -1,13 +1,16 @@
 import { simulateBattle, type BattleReport, type Fighter } from './battle';
 import { meetAdventure, type Story } from './adventure';
-import { arts, balance, byId, enemies, goods, map, skills, talents, texts, type Art, type Enemy, type Skill, type Talent } from './data';
-import { addChronicle, addLog, combatStats, isFull, stageStats } from './life';
+import { activeArts, canStudySecond, canUseSkill, describeArt } from './arts';
+import { arts, balance, byId, enemies, goods, map, sects, skills, talents, texts, type Art, type Enemy, type Skill, type Talent } from './data';
+import { addChronicle, addLog, combatStats, stageStats } from './life';
 import { locationOf, realmSchedule, travelMonths } from './map';
 import { perkFactor } from './perks';
 import {
-  applyEffects, gainCultivation, inflict, learnArt, learnSkill, learnableArts, learnableSkills, scaleStones, spoilEffects,
+  applyEffects, gainCultivation, inflict, learnArt, learnSkill, learnableArts, learnableSkills, priceOf, spoilEffects, takePill, whyUseless,
 } from './rewards';
 import { Rng } from './rng';
+import { addMerit, departSect } from './sect';
+import { finishBout, rollSectEnemy } from './sect-hall';
 import { LAST_STAGE, realmIndex, realmOf, stageName } from './stages';
 import { advanceMonth } from './time';
 import type { DeathCause, Encounter, Life, LivingSave, Loadout } from './types';
@@ -20,7 +23,7 @@ export interface BattleResult {
   playerStage: number;
   deadly: boolean;
   /** 開戰當下的配置；戰後習得的功法不算在內 */
-  arts: string[];
+  arts: { name: string; description: string }[];
   talents: string[];
   skills: string[];
   /** 戰後的收穫與損失 */
@@ -42,14 +45,18 @@ export function skillSlots(life: Life): number {
   return realmOf(life.stage).skillSlots;
 }
 
+/** 欄位內且目前功法駕馭得了的技法 */
+const usableSkills = (life: Life): string[] =>
+  life.loadout.skills.slice(0, skillSlots(life)).filter((id) => canUseSkill(life, byId(skills, id)));
+
 export function playerFighter(life: Life): Fighter {
   const passives = activeTalents(life).map((talent) => talent.passive);
-  if (life.loadout.art) passives.push(byId(arts, life.loadout.art).passive);
+  passives.push(...activeArts(life).map(({ passive }) => passive));
   return {
     name: life.name,
     stats: combatStats(life),
     elements: life.roots,
-    skills: life.loadout.skills.slice(0, skillSlots(life)).map((id) => byId(skills, id)),
+    skills: usableSkills(life).map((id) => byId(skills, id)),
     passives,
     realm: realmIndex(life.stage),
     luck: life.attributes.luck,
@@ -59,12 +66,22 @@ export function playerFighter(life: Life): Fighter {
 
 export function enemyFighter({ enemyId, stage, strength }: Encounter): Fighter {
   const enemy = byId(enemies, enemyId);
+  const passives = talents.filter((t) => t.root === enemy.element).map((t) => t.passive);
+  let known = enemy.skills;
+  if (enemy.sect) {
+    // 宗門弟子每高一個大境界，多會一門技法，功法也多一層
+    const sect = byId(sects, enemy.sect);
+    const realm = realmIndex(stage);
+    known = sect.skills.slice(0, Math.max(1, realm)).reverse();
+    const layer = byId(arts, sect.art).layers?.[Math.min(realm, 3) - 1];
+    if (layer) passives.push(layer.passive);
+  }
   return {
     name: enemy.name,
-    stats: stageStats(stage, enemy.stats, strength),
+    stats: stageStats(stage, enemy.stats, strength * balance.travel.strengthByRealm[realmIndex(stage)]!),
     elements: [enemy.element],
-    skills: enemy.skills.map((id) => byId(skills, id)),
-    passives: talents.filter((t) => t.root === enemy.element).map((t) => t.passive),
+    skills: known.map((id) => byId(skills, id)),
+    passives,
     realm: realmIndex(stage),
     luck: 5,
     attackName: enemy.attackName,
@@ -99,8 +116,15 @@ export function travel(save: LivingSave, rng: Rng): TravelResult {
   const rules = balance.travel;
   const location = locationOf(life);
   if (location.kind === 'secretRealm') throw new Error('秘境須由洞口進入');
+  if (location.kind === 'sect') throw new Error('山門之內不能遊歷');
   for (let i = 0; i < rules.months; i++) {
     if (advanceMonth(save, rng, 'travel')) return { died: true };
+  }
+  const foe = rollSectEnemy(life, rng);
+  if (foe) {
+    life.encounter = foe;
+    addLog(life, foe.kind === 'pursuit' ? texts.pursuers : byId(enemies, foe.enemyId).intro, foe.deadly ? 'bad' : 'normal');
+    return { died: false };
   }
   // 運氣越高，機緣越多，也越兇險
   if (rng.chance(rules.adventureChance * luckFactor(life) * perkFactor(life.perks, 'adventureFactor'))) {
@@ -174,7 +198,8 @@ export function buy(save: LivingSave, rng: Rng, id: string): void {
   if (locationOf(life).kind !== 'market') throw new Error('這裡沒有坊市');
   const reason = whyCannotBuy(life, id);
   if (reason) throw new Error(reason);
-  life.stones -= scaleStones(life, good.price);
+  life.stones -= priceOf(life, good.price);
+  if (good.pill) takePill(life);
   if (good.once) life.flags.push(boughtFlag(id));
   const { notes } = applyEffects(save, rng, good.effects);
   addLog(life, `你買下${good.name}。${notes.length ? `${notes.join('，')}。` : ''}`, 'good');
@@ -186,18 +211,9 @@ const boughtFlag = (id: string) => `bought:${id}`;
 export function whyCannotBuy(life: Life, id: string): string | null {
   const good = byId(goods, id);
   if (life.flags.includes(boughtFlag(id))) return '已經用過';
-  const useless = good.effects.every((effect) => {
-    switch (effect.type) {
-      case 'cultivation': return isFull(life);
-      case 'heal': return !life.afflictions.some((a) => a.id === 'meridian' || a.id === 'unsettled');
-      case 'aid': return life.breakthroughAid >= balance.breakthrough.aidMax - 1e-9;
-      case 'skill': return learnableSkills(life).length === 0;
-      case 'art': return learnableArts(life).length === 0;
-      default: return false;
-    }
-  });
-  if (useless) return '目前用不上';
-  return scaleStones(life, good.price) > life.stones ? '靈石不足' : null;
+  const useless = whyUseless(life, good.effects);
+  if (useless) return useless;
+  return priceOf(life, good.price) > life.stones ? '靈石不足' : null;
 }
 
 function requireEncounter(life: Life): Encounter {
@@ -207,9 +223,13 @@ function requireEncounter(life: Life): Encounter {
 
 export function avoidEncounter(save: LivingSave, rng: Rng): void {
   const { life } = save;
-  const { deadly } = requireEncounter(life);
+  const { deadly, kind } = requireEncounter(life);
   life.encounter = null;
   life.delve = null;
+  if (kind === 'tournament') {
+    addLog(life, `你向對手抱拳認輸。${finishBout(save, rng, false).join('，')}。`);
+    return;
+  }
   if (!deadly) {
     addLog(life, texts.travelAvoid);
     return;
@@ -242,9 +262,11 @@ export function fightEncounter(save: LivingSave, rng: Rng): BattleResult {
   const result: BattleResult = {
     report, deadly, enemyId: enemy.id, enemyStage: encounter.stage,
     playerName: life.name, playerStage: life.stage, notes: [],
-    arts: life.loadout.art ? [life.loadout.art] : [],
+    arts: activeArts(life).map(({ art, second }) => ({
+      name: second ? `${art.name}（輔修）` : art.name, description: describeArt(life, art),
+    })),
     talents: activeTalents(life).map((talent) => talent.id),
-    skills: life.loadout.skills.slice(0, skillSlots(life)),
+    skills: usableSkills(life),
   };
   const { notes } = result;
   const foe = `${stageName(encounter.stage)}的${enemy.name}`;
@@ -271,6 +293,18 @@ export function fightEncounter(save: LivingSave, rng: Rng): BattleResult {
       addChronicle(life, `死鬥中擊敗${foe}。`, 'milestone');
     }
     if (encounter.spoils) notes.push(...applyEffects(save, rng, spoilEffects(encounter.spoils)).notes);
+    const earned = encounter.merit && addMerit(life, encounter.merit);
+    if (earned) notes.push(earned);
+    if (encounter.kind === 'leaving') departSect(life, false);
+    if (encounter.kind === 'pursuit' && life.pursuit) {
+      life.pursuit.huntersLeft -= 1;
+      if (life.pursuit.huntersLeft === 0) {
+        life.pursuit = null;
+        notes.push('追殺令就此作罷');
+        addChronicle(life, '擊退最後一批追兵，追殺令就此作罷。', 'milestone');
+      }
+    }
+    if (encounter.kind === 'tournament') notes.push(...finishBout(save, rng, true));
     if (life.delve) {
       const floor = map.secretRealm.floors[life.delve.floor]!;
       notes.push(...applyEffects(save, rng, floor.rewards).notes);
@@ -299,7 +333,14 @@ export function fightEncounter(save: LivingSave, rng: Rng): BattleResult {
   }
   if (deadly) {
     addChronicle(life, `${inRealm ? `在${locationOf(life).name}中` : '死鬥中'}敗於${foe}。`, 'bad');
-    result.slainBy = inRealm ? 'secretRealm' : enemy.kind;
+    result.slainBy = inRealm ? 'secretRealm' : encounter.kind === 'war' ? 'sectWar' : enemy.kind;
+    return result;
+  }
+
+  if (encounter.kind === 'tournament') {
+    // 同門較技點到為止，落敗不受傷
+    notes.push(...finishBout(save, rng, false));
+    addLog(life, `你抱拳認輸，走下石臺。${notes.join('，')}。`);
     return result;
   }
 
@@ -322,5 +363,10 @@ export function equip(life: Life, loadout: Loadout): void {
   }
   if (loadout.skills.some((id) => !life.knownSkills.includes(id))) throw new Error('尚未習得這門技法');
   if (loadout.art !== null && !life.knownArts.includes(loadout.art)) throw new Error('尚未習得這門功法');
-  life.loadout = { art: loadout.art, skills: [...loadout.skills] };
+  if (loadout.second !== null) {
+    if (!canStudySecond(life)) throw new Error('元嬰後才能輔修');
+    if (!life.knownArts.includes(loadout.second) || loadout.second === loadout.art) throw new Error('不能輔修這門功法');
+  }
+  if (loadout.skills.some((id) => !canUseSkill(life, byId(skills, id), loadout))) throw new Error('靈根不合，無法施展這門技法');
+  life.loadout = { art: loadout.art, second: loadout.second, skills: [...loadout.skills] };
 }

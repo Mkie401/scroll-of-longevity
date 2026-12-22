@@ -6,7 +6,8 @@
     { "id": "treasure", "name": "寶物" },
     { "id": "people", "name": "人物" },
     { "id": "peril", "name": "凶險" },
-    { "id": "mainline", "name": "主線" }
+    { "id": "mainline", "name": "主線" },
+    { "id": "sect", "name": "宗門" }
   ],
   "spoils": [
     { "id": "swordMaster", "effects": [{ "type": "skill", "rank": "inner" }, { "type": "cultivation", "months": 10 }] },
@@ -17,7 +18,16 @@
     { "id": "hunters", "effects": [{ "type": "clearFlag", "id": "demon" }, { "type": "stones", "value": 20 }] },
     { "id": "omen", "effects": [{ "type": "aid", "value": 0.08 }, { "type": "skill" }] },
     { "id": "soul", "effects": [{ "type": "attribute", "id": "insight", "value": 1 }, { "type": "cultivation", "months": 24 }] },
-    { "id": "spar", "effects": [{ "type": "skill" }] }
+    { "id": "spar", "effects": [{ "type": "skill" }] },
+    { "id": "bounty", "effects": [{ "type": "stones", "value": 15 }] },
+    { "id": "rivalry", "effects": [{ "type": "merit", "value": 25 }, { "type": "attribute", "id": "mood", "value": 1 }] },
+    { "id": "rescue", "effects": [{ "type": "merit", "value": 50 }, { "type": "attribute", "id": "mood", "value": 1 }] },
+    { "id": "warFront", "effects": [{ "type": "merit", "value": 150 }, { "type": "stones", "value": 30 }] },
+    { "id": "warGate", "effects": [{ "type": "merit", "value": 60 }] },
+    { "id": "purge", "effects": [{ "type": "merit", "value": 90 }, { "type": "cultivation", "months": 10 }] },
+    { "id": "betrayal", "effects": [{ "type": "clearFlag", "id": "sworn" }, { "type": "merit", "value": 60 }, { "type": "stones", "value": 25 }] },
+    { "id": "dragon", "effects": [{ "type": "skill", "rank": "inner" }, { "type": "cultivation", "months": 14 }] },
+    { "id": "beastCore", "effects": [{ "type": "aid", "value": 0.06 }, { "type": "stones", "value": 25 }] }
   ],
   "adventures": [
     { "id": "inspiration", "name": "靈光乍現", "category": "daily", "weight": 8, "repeat": true,
@@ -46,7 +56,7 @@
         { "text": "清理溪溝時，淤泥裡滾出兩塊被水磨圓的靈石。", "effects": [{ "type": "stones", "value": 6 }] },
         { "text": "你在舊衣的夾層裡摸到一塊靈石，完全想不起是什麼時候縫進去的。", "effects": [{ "type": "stones", "value": 5 }] }
       ] },
-    { "id": "teahouse", "name": "茶攤閒話", "category": "daily", "weight": 6, "repeat": true, "locations": ["village", "market", "ridge"],
+    { "id": "teahouse", "name": "茶攤閒話", "category": "daily", "weight": 6, "repeat": true, "locations": ["village", "market", "ridge", "city"],
       "outcomes": [
         { "text": "說書人講到仙人渡劫，總在最後一道雷前收了扇子。聽眾鬨笑，你卻沒有笑。", "effects": [{ "type": "cultivation", "months": 2 }] },
         { "text": "鄰桌在爭論哪家宗門的飯好吃。你聽了半個時辰，心情大好。", "effects": [{ "type": "cultivation", "months": 2 }] },
@@ -138,12 +148,12 @@
         ] },
         { "label": "搶先出手", "hint": "死鬥", "outcomes": [{ "text": "你沒有等他問完。", "effects": [{ "type": "fight", "enemyId": "swordsman", "offset": 0, "strength": 0.92, "deadly": true, "spoils": "hunters" }] }] }
       ] },
-    { "id": "sectEnvoy", "name": "山門來客", "category": "mentor", "weight": 5, "minStage": 2, "locations": ["market", "village", "qixia"], "speaker": "宗門執事",
+    { "id": "sectEnvoy", "name": "山門來客", "category": "mentor", "weight": 8, "minStage": 1, "maxStage": 2, "sect": "recruitable", "locations": ["market", "village", "ridge"], "speaker": "宗門執事",
       "text": "宗門的執事在路邊擺了一塊測靈石，隊伍排得很長。輪到你時，他多看了石頭兩眼：你這樣的散修，倒不多見。",
       "choices": [
         { "label": "請教修行", "hint": "他或許願意多說兩句", "outcomes": [
-          { "weight": 6, "favors": "insight", "text": "他指出你行功的三處錯漏，末了道：山門尚未到開的時候，日後有緣再見。", "effects": [{ "type": "cultivation", "months": 10 }, { "type": "flag", "id": "sectNoticed" }] },
-          { "weight": 4, "text": "他說了一堆場面話。不過那塊測靈石，讓你更清楚自己的根底。", "effects": [{ "type": "cultivation", "months": 5 }, { "type": "flag", "id": "sectNoticed" }] }
+          { "weight": 6, "favors": "insight", "text": "他指出你行功的三處錯漏，末了遞來一塊木牌：築基之後若還有這份心，帶著它來中洲找我們。", "effects": [{ "type": "cultivation", "months": 10 }, { "type": "flag", "id": "sectNoticed" }] },
+          { "weight": 4, "text": "他說了一堆場面話。不過那塊測靈石，讓你更清楚自己的根底。臨走他仍給了你一塊木牌，說築基後用得上。", "effects": [{ "type": "cultivation", "months": 5 }, { "type": "flag", "id": "sectNoticed" }] }
         ] },
         { "label": "替他維持隊伍", "hint": "換些酬勞", "outcomes": [{ "text": "你站了一整天，嗓子都啞了。執事付帳倒是很爽快。", "effects": [{ "type": "stones", "value": 15 }] }] }
       ] },
@@ -157,7 +167,7 @@
           { "weight": 4, "text": "葉子紅透的那夜，潭邊也有另一雙眼睛在等。", "effects": [{ "type": "wait", "months": 6 }, { "type": "fight", "enemyId": "ape", "offset": 0, "strength": 1.05, "deadly": false, "spoils": "herb" }] }
         ] }
       ] },
-    { "id": "auction", "name": "拍賣會撿漏", "category": "treasure", "weight": 7, "locations": ["market"], "speaker": "拍賣師",
+    { "id": "auction", "name": "拍賣會撿漏", "category": "treasure", "weight": 7, "locations": ["market", "city"], "speaker": "拍賣師",
       "text": "最後一件拍品是只打不開的鐵匣。拍賣師自己也說不清來歷，底價低得可疑。",
       "choices": [
         { "label": "買下鐵匣", "hint": "真假難料", "stones": 20, "outcomes": [
@@ -209,7 +219,7 @@
         { "label": "陪他坐一下午", "outcomes": [{ "text": "他說自己有七個孫子，又說你一點都沒變。你們把當年的事從頭到尾講了一遍。", "effects": [{ "type": "attribute", "id": "mood", "value": 2 }] }] },
         { "label": "裝作認錯人", "hint": "塵緣已斷，不如專心修行", "outcomes": [{ "text": "他連聲道歉，慢慢走遠了。你站了很久，然後回去打坐，坐得很深。", "effects": [{ "type": "cultivation", "months": 8 }, { "type": "attribute", "id": "mood", "value": -1 }] }] }
       ] },
-    { "id": "chess", "name": "寺前殘局", "category": "people", "weight": 5, "locations": ["temple", "market", "village"], "speaker": "擺棋人",
+    { "id": "chess", "name": "寺前殘局", "category": "people", "weight": 5, "locations": ["temple", "market", "village", "city"], "speaker": "擺棋人",
       "text": "擺棋人指著一局殘棋：破了它，彩頭歸你。破不了，留下賭注。旁邊看熱鬧的人都在搖頭。",
       "choices": [
         { "label": "下場破局", "hint": "悟性越高越有把握", "stones": 10, "outcomes": [
@@ -218,7 +228,7 @@
         ] },
         { "label": "在旁觀棋", "outcomes": [{ "text": "看了三天，你終於明白這局棋根本無解。擺棋人對你眨了眨眼。", "effects": [{ "type": "cultivation", "months": 3 }] }] }
       ] },
-    { "id": "escort", "name": "押送貨隊", "category": "people", "weight": 6, "locations": ["market"], "speaker": "商隊管事",
+    { "id": "escort", "name": "押送貨隊", "category": "people", "weight": 6, "locations": ["market", "city"], "speaker": "商隊管事",
       "text": "管事急得團團轉：說好的護衛跑了，貨卻不能等。道友若肯走一趟，酬勞好說。",
       "choices": [
         { "label": "接下這趟", "hint": "花三個月，或遇劫修", "outcomes": [
@@ -291,6 +301,25 @@
           { "weight": 5, "text": "你走了一夜，什麼也沒找到。只是忽然很想念一個叫不出名字的人。", "effects": [{ "type": "cultivation", "months": 6 }] }
         ] },
         { "label": "閉目細聽", "outcomes": [{ "text": "第二聲始終沒有來。你在等待中入了定，醒來時已是另一個黃昏。", "effects": [{ "type": "cultivation", "months": 10 }] }] }
-      ] }
+      ] },
+
+    {"id": "sectRecruit", "name": "木牌的主人", "category": "mentor", "weight": 16, "minStage": 3, "flags": ["sectNoticed"], "sect": "recruitable", "speaker": "宗門執事", "text": "那位執事在人群裡一眼認出了你，笑著指指你腰間的木牌：築基了？那麼當年的話還算數。隨我回山吧。", "choices": [{"label": "隨他入山", "hint": "加入靈根相合的宗門", "outcomes": [{"text": "你跟著他穿過護山大陣。身後的雲霧合攏時，你忽然意識到，自己有了可以回去的地方。", "effects": [{"type": "joinSect", "sect": "match"}]}]}, {"label": "婉言謝絕", "hint": "日後仍可親自上山", "outcomes": [{"text": "他有些惋惜，還是把木牌留給了你：山門不會跑，想通了自己來。", "effects": [{"type": "cultivation", "months": 6}]}]}]},
+    {"id": "masterFound", "name": "高人收徒", "category": "mentor", "weight": 4, "minStage": 3, "sect": "recruitable", "locations": ["market", "qixia", "cliff", "city"], "speaker": "青袍長者", "text": "同桌的長者看你吃完一碗麵，忽然開口：筷子拿得穩，氣也沉得住。我門下還缺一個弟子，你可願意？", "choices": [{"label": "起身行禮", "hint": "加入靈根相合的宗門，並有師父照拂", "outcomes": [{"text": "他扶住你，順手把麵錢也付了。你後來才知道，他在宗門裡輩分高得嚇人。", "effects": [{"type": "joinSect", "sect": "match"}, {"type": "flag", "id": "master"}, {"type": "merit", "value": 40}]}]}, {"label": "謝過好意", "outcomes": [{"text": "長者也不勉強，走前用筷子在桌上畫了一道行氣圖。你看了整整一個下午。", "effects": [{"type": "cultivation", "months": 10}]}]}]},
+    {"id": "formlessInvite", "name": "面具之邀", "category": "mentor", "weight": 12, "minStage": 3, "sect": "none", "flags": ["demon"], "demonic": true, "speaker": "無相使者", "text": "戴面具的人攔在路中央，聲音忽男忽女：你身上有我們的味道。正道容不下你，無相魔宗容得下。", "choices": [{"label": "接過面具", "hint": "加入無相魔宗，日後只能叛門", "outcomes": [{"text": "面具貼上臉的瞬間，你聽見許多聲音同時在笑，其中一個是你自己的。", "effects": [{"type": "joinSect", "sect": "wuxiang"}, {"type": "clearFlag", "id": "demon"}]}]}, {"label": "擲還面具", "hint": "與使者一戰", "outcomes": [{"text": "面具在半空中裂開。使者的手已經到了你面前。", "effects": [{"type": "fight", "enemyId": "wuxiangDisciple", "offset": 0, "strength": 1, "deadly": false, "spoils": "robber"}]}]}, {"label": "轉身就走", "outcomes": [{"text": "他沒有追，只在身後說：我們會再見的。你一路都沒有回頭。", "effects": [{"type": "loseCultivation", "ratio": 0.08}]}]}]},
+    {"id": "masterGuidance", "name": "師父的茶", "category": "sect", "weight": 9, "sect": "member", "without": ["master"], "speaker": "師父", "text": "師父召你去煮茶。水開了三回，他才說：你最近行功有些急。說吧，想問什麼？", "choices": [{"label": "請教行功", "outcomes": [{"favors": "insight", "weight": 6, "text": "他用茶水在桌上寫了一行字。水乾之前，你全記住了。", "effects": [{"type": "cultivation", "months": 14}, {"type": "flag", "id": "master"}]}, {"weight": 4, "text": "他講得很深，你只聽懂了一半。好在那一半也夠用很久。", "effects": [{"type": "cultivation", "months": 8}, {"type": "flag", "id": "master"}]}]}, {"label": "請教為人", "outcomes": [{"text": "師父想了很久，說了一個他年輕時做錯的選擇。茶涼了，你們都沒有喝。", "effects": [{"type": "attribute", "id": "mood", "value": 1}, {"type": "flag", "id": "master"}]}]}, {"label": "專心煮茶", "hint": "什麼也不問", "outcomes": [{"text": "他喝了一口，點點頭：這就對了。你走出門，才發現心裡那點焦躁不見了。", "effects": [{"type": "attribute", "id": "insight", "value": 1}, {"type": "flag", "id": "master"}]}]}]},
+    {"id": "masterLegacy", "name": "師父的衣缽", "category": "sect", "weight": 12, "sect": "member", "minRank": 2, "flags": ["master"], "speaker": "師父", "text": "師父的燈快滅了。他把你叫到榻前，掌心浮著一團柔和的光：這一身修為，帶不走，不如留給你。只是傳功之時，你要把識海全然敞開。", "choices": [{"label": "敞開識海", "hint": "信他，或許有詐", "outcomes": [{"weight": 7, "favors": "mood", "text": "光流入你的眉心，像一場下了很久的春雨。你睜開眼時，師父的手已經涼了。", "effects": [{"type": "cultivation", "months": 36}, {"type": "attribute", "id": "insight", "value": 1}, {"type": "clearFlag", "id": "master"}]}, {"weight": 3, "text": "那團光裡藏著另一個意志。你拼盡全力把他推了出去，直到最後，他都沒有說一句對不起。", "effects": [{"type": "affliction", "id": "deviation"}, {"type": "loseCultivation", "ratio": 0.3}, {"type": "clearFlag", "id": "master"}]}]}, {"label": "只求陪他一程", "hint": "花三個月", "outcomes": [{"text": "你守了他三個月，聽他講完了一輩子。最後他笑著說：你比我強，知道什麼不該拿。", "effects": [{"type": "wait", "months": 3}, {"type": "attribute", "id": "mood", "value": 2}, {"type": "merit", "value": 40}, {"type": "clearFlag", "id": "master"}]}]}]},
+    {"id": "seniorProvoke", "name": "師兄的下馬威", "category": "sect", "weight": 8, "sect": "member", "speaker": "同門師兄", "text": "演武場上，一位師兄故意撞落你的茶盞：聽說你最近風頭很盛？來，讓我看看。", "choices": [{"label": "接受挑戰", "outcomes": [{"text": "圍觀的人自動讓出了一塊空地，有人已經開始下注。", "effects": [{"type": "fight", "enemyId": "@own", "offset": 0, "strength": 0.98, "deadly": false, "spoils": "rivalry"}]}]}, {"label": "撿起茶盞", "outcomes": [{"text": "你把碎片一片片收好，向他行了一禮。他愣在那裡，反倒漲紅了臉。", "effects": [{"type": "attribute", "id": "mood", "value": 1}, {"type": "merit", "value": 5}]}]}, {"label": "改日再請他喝茶", "hint": "以和為貴", "outcomes": [{"weight": 6, "favors": "luck", "text": "三天後他真的來了，帶著一只新茶盞。那夜你們聊到燈油燒盡。", "effects": [{"type": "cultivation", "months": 6}, {"type": "flag", "id": "sworn"}]}, {"weight": 4, "text": "他哼了一聲走了。之後每次見面，他都故意繞路。", "effects": [{"type": "cultivation", "months": 3}]}]}]},
+    {"id": "lostJunior", "name": "失約的師弟", "category": "sect", "weight": 8, "sect": "member", "speaker": "執事", "text": "與你同期入門的師弟下山半月未歸，命牌上裂了一道紋。執事低聲說：宗門人手不足，這事只能看有沒有人願意去。", "choices": [{"label": "下山尋他", "hint": "花兩個月，會與敵宗弟子交手", "outcomes": [{"text": "你在一處廢棄的礦洞裡找到了他，也找到了把他關在裡面的人。", "effects": [{"type": "wait", "months": 2}, {"type": "fight", "enemyId": "@rival", "offset": 0, "strength": 1, "deadly": false, "spoils": "rescue"}]}]}, {"label": "替他點一盞燈", "outcomes": [{"weight": 5, "favors": "luck", "text": "燈亮了七夜。第八天清晨，他一瘸一拐地走進山門，說遠遠就看見了那點光。", "effects": [{"type": "attribute", "id": "mood", "value": 1}]}, {"weight": 5, "text": "燈亮了七夜，在第八天清晨自己熄了。", "effects": [{"type": "attribute", "id": "mood", "value": -1}]}]}]},
+    {"id": "scripture", "name": "藏經閣的燈", "category": "sect", "weight": 8, "sect": "member", "minRank": 1, "speaker": "守閣人", "text": "夜裡的藏經閣只剩你和守閣人。他打著瞌睡，身後那扇從不打開的門，今晚虛掩著。", "choices": [{"label": "推門進去", "hint": "被發現會扣貢獻", "outcomes": [{"weight": 5, "favors": "luck", "text": "架上沒有經書，只有一面銅鏡。你在鏡前站了一會兒，許多想不通的地方忽然通了。", "effects": [{"type": "cultivation", "months": 16}]}, {"weight": 5, "text": "守閣人的聲音在背後響起：看夠了嗎？你抄了三個月的門規。", "effects": [{"type": "wait", "months": 3}, {"type": "merit", "value": -30}]}]}, {"label": "替他把門關上", "outcomes": [{"text": "他睜開一隻眼，丟給你一枚玉簡：這本，可以看。", "effects": [{"type": "skill", "rank": "inner"}]}]}, {"label": "回到座位繼續讀書", "outcomes": [{"text": "天亮時你讀完了一整架。守閣人替你蓋了件外衣。", "effects": [{"type": "cultivation", "months": 8}]}]}]},
+    {"id": "swornBetray", "name": "酒裡的藥", "category": "sect", "weight": 12, "sect": "member", "flags": ["sworn"], "minRank": 1, "speaker": "結義師兄", "text": "師兄約你在後山喝酒。他今天的話特別多，酒卻一口都沒動。你低頭看著杯中月影，覺得那影子晃得有些不對。", "choices": [{"label": "一飲而盡", "hint": "信他", "outcomes": [{"weight": 5, "favors": "luck", "text": "他忽然打翻你的酒杯，跪在地上哭了起來。他說敵宗抓了他的妹妹。那夜之後，你們一起把她救了回來。", "effects": [{"type": "merit", "value": 40}, {"type": "attribute", "id": "mood", "value": 1}, {"type": "clearFlag", "id": "sworn"}]}, {"weight": 5, "text": "藥力發作前，你只來得及看見他別過頭去。你醒來時，懷裡的東西都不見了。", "effects": [{"type": "affliction", "id": "meridian"}, {"type": "loseCultivation", "ratio": 0.15}, {"type": "clearFlag", "id": "sworn"}]}]}, {"label": "放下酒杯", "hint": "死鬥", "outcomes": [{"text": "他嘆了口氣，拔出了劍：你為什麼總是這麼聰明。", "effects": [{"type": "fight", "enemyId": "@own", "offset": 0, "strength": 1.05, "deadly": true, "spoils": "betrayal"}]}]}]},
+    {"id": "sectWar", "name": "山門烽火", "category": "sect", "weight": 7, "sect": "member", "repeat": true, "speaker": "傳令弟子", "text": "警鐘連響九聲。傳令弟子渾身是血地衝進大殿：敵宗打過來了，前山已經失守！", "choices": [{"label": "奔赴前山", "hint": "死鬥，貢獻極多", "outcomes": [{"text": "你逆著撤下來的人潮往前走。有人拉住你的袖子，你輕輕把他的手放了下來。", "effects": [{"type": "fight", "enemyId": "@rival", "offset": 0, "strength": 1.02, "deadly": true, "kind": "war", "spoils": "warFront"}]}]}, {"label": "守住後山", "hint": "較安全，貢獻較少", "outcomes": [{"text": "後山安靜得過分。果然，一道影子貼著牆根摸了上來。", "effects": [{"type": "fight", "enemyId": "@rival", "offset": 0, "strength": 0.95, "deadly": false, "spoils": "warGate"}]}]}, {"label": "閉門不出", "hint": "失去貢獻與心境", "outcomes": [{"text": "天亮時喊殺聲停了。你推開門，沒有人責怪你，也沒有人看你。", "effects": [{"type": "merit", "value": -40}, {"type": "attribute", "id": "mood", "value": -1}]}]}]},
+    {"id": "villageAid", "name": "山下的求援", "category": "sect", "weight": 7, "sect": "righteous", "speaker": "里正", "text": "山下的里正帶著全村人的手印來求援。執事面露難色：酬勞太少，不夠派人的本錢。", "choices": [{"label": "自己接下", "hint": "花三個月", "outcomes": [{"text": "你在村裡住了三個月，修好了水渠，也趕走了夜裡偷雞的狐狸。臨走時，孩子們在你包袱裡塞滿了柿子。", "effects": [{"type": "wait", "months": 3}, {"type": "attribute", "id": "mood", "value": 1}, {"type": "merit", "value": 15}]}]}, {"label": "自掏腰包請人", "stones": 15, "outcomes": [{"text": "里正不知道是你出的錢，但執事知道。", "effects": [{"type": "merit", "value": 30}]}]}, {"label": "依規矩辦事", "outcomes": [{"text": "里正收起那張紙，說了聲打擾了。紙上有幾個手印特別小。", "effects": [{"type": "cultivation", "months": 5}, {"type": "attribute", "id": "mood", "value": -1}]}]}]},
+    {"id": "demonTrial", "name": "無相試煉", "category": "sect", "weight": 9, "sect": "demonic", "speaker": "面具長老", "text": "石室裡只有兩個人，和一把鑰匙。面具長老的聲音從四面傳來：出來一個就好。", "choices": [{"label": "先下手", "hint": "死鬥", "outcomes": [{"text": "對方也在同一刻動了。你們的面具上，畫的是同一張笑臉。", "effects": [{"type": "fight", "enemyId": "@own", "offset": 0, "strength": 0.98, "deadly": true, "spoils": "purge"}]}]}, {"label": "折斷鑰匙", "hint": "賭一個別的答案", "outcomes": [{"weight": 5, "favors": "insight", "text": "許久的沉默之後，牆自己打開了。長老說：很好，總算有人想起來，這裡沒有規矩。", "effects": [{"type": "attribute", "id": "insight", "value": 1}, {"type": "merit", "value": 30}]}, {"weight": 5, "text": "牆始終沒有打開。你們合力挖了整整一年，出來時成了朋友，也都瘦得不成樣子。", "effects": [{"type": "wait", "months": 12}, {"type": "affliction", "id": "unsettled"}]}]}]},
+    {"id": "righteousSiege", "name": "圍剿", "category": "sect", "weight": 9, "sect": "demonic", "speaker": "正道修士", "text": "四面八方亮起了劍光。領頭的人朗聲道：魔宗妖人，今日便是你的死期。你數了數，至少有七個。", "choices": [{"label": "正面破陣", "hint": "死鬥", "outcomes": [{"text": "你選了笑得最大聲的那一個。", "effects": [{"type": "fight", "enemyId": "@rival", "offset": 0, "strength": 1.03, "deadly": true, "spoils": "warFront"}]}]}, {"label": "換一張臉混進去", "outcomes": [{"weight": 6, "favors": "luck", "text": "你摘下面具，換上一張正氣凜然的臉，跟著他們喊了半夜的口號，還分到了一塊乾糧。", "effects": [{"type": "merit", "value": 20}, {"type": "cultivation", "months": 5}]}, {"weight": 4, "text": "有人問了你一句暗號。你跑得很快，但沒有快過所有的劍。", "effects": [{"type": "affliction", "id": "meridian"}, {"type": "loseCultivation", "ratio": 0.15}]}]}]},
+    {"id": "beastKing", "name": "獸王的眼淚", "category": "treasure", "weight": 7, "locations": ["beasts"], "minStage": 6, "speaker": "白毛獸王", "text": "山谷裡，年老的獸王側臥在地，身旁圍著幾隻不知所措的幼崽。牠看著你，沒有吼叫，只是把頭轉向腹部那支斷箭。", "choices": [{"label": "替牠拔箭", "outcomes": [{"text": "牠疼得渾身發抖，卻沒有傷你。傷口合攏後，牠從石縫裡推出一株草，放在你腳邊。", "effects": [{"type": "aid", "value": 0.05}, {"type": "cultivation", "months": 10}]}]}, {"label": "取牠內丹", "hint": "與獸王一戰", "outcomes": [{"text": "幼崽們擋在牠身前。獸王掙扎著站了起來。", "effects": [{"type": "fight", "enemyId": "mammoth", "offset": 0, "strength": 1.05, "deadly": false, "spoils": "beastCore"}, {"type": "attribute", "id": "mood", "value": -1}]}]}, {"label": "悄悄退走", "outcomes": [{"text": "你退出山谷，走了很遠還聽見幼崽的叫聲。", "effects": [{"type": "cultivation", "months": 3}]}]}]},
+    {"id": "sunkenStar", "name": "海底的光", "category": "legacy", "weight": 7, "locations": ["sea"], "minStage": 6, "speaker": "沉星", "text": "潮水退到從未有過的遠處，海床上露出一塊仍在發光的石頭。光一明一滅，像在呼吸。遠處的浪已經開始回頭。", "choices": [{"label": "衝過去觸碰它", "hint": "浪正在回來", "outcomes": [{"weight": 5, "favors": "luck", "text": "星光順著手臂流進經脈，無數劍影在你眼前一閃而過。浪頭落下時，你已站在岸上。", "effects": [{"type": "skill", "rank": "inner"}, {"type": "cultivation", "months": 8}]}, {"weight": 5, "text": "浪比你快了一步。你在海底睡了一年，被漁網撈上來時，還以為只過了一夜。", "effects": [{"type": "wait", "months": 12}, {"type": "cultivation", "months": 12}]}]}, {"label": "坐在岸邊看著", "outcomes": [{"text": "光沉入水下，許久不散。你忽然覺得，沉下去和升上去，也許是同一件事。", "effects": [{"type": "attribute", "id": "insight", "value": 1}]}]}]},
+    {"id": "dragonGate", "name": "蛟龍問路", "category": "people", "weight": 6, "locations": ["sea"], "minStage": 6, "speaker": "老蛟", "text": "巨大的蛟首浮出水面，聲音像遠雷：小友，我修行三千年，該化龍了。可是天上那條路，你見過有人走通嗎？", "choices": [{"label": "說你也在找", "outcomes": [{"text": "牠沉默良久，吐出一枚鱗片：若你先找到，回來告訴我一聲。", "effects": [{"type": "attribute", "id": "mood", "value": 1}, {"type": "cultivation", "months": 14}]}]}, {"label": "請牠指教一招", "hint": "切磋，勝則有所得", "outcomes": [{"text": "老蛟大笑，海面炸開一道水牆：接得住就是你的。", "effects": [{"type": "fight", "enemyId": "flood", "offset": 0, "strength": 1.08, "deadly": false, "spoils": "dragon"}]}]}, {"label": "勸牠回頭", "outcomes": [{"text": "牠沒有生氣，只是慢慢沉了下去。之後許多年，那片海再也沒有起過浪。", "effects": [{"type": "attribute", "id": "luck", "value": 1}]}]}]},
+    {"id": "nameless", "name": "無字之碑", "category": "mainline", "weight": 6, "locations": ["plain"], "minStage": 9, "speaker": "無字碑", "text": "古原中央立著一塊沒有字的碑。你走近時，碑面映出許多人的背影，全都仰著頭，望著同一個方向。", "choices": [{"label": "順著他們的目光看去", "outcomes": [{"text": "那裡只有天。你看了很久，久到開始懷疑，天是不是也在看你。", "effects": [{"type": "attribute", "id": "insight", "value": 1}, {"type": "cultivation", "months": 8}]}]}, {"label": "替他們掃去塵土", "outcomes": [{"text": "掃到碑底時，你發現一行極小的刻痕，被人反覆磨過，已認不出是字還是傷。", "effects": [{"type": "attribute", "id": "mood", "value": 1}, {"type": "cultivation", "months": 8}]}]}]},
+    {"id": "lastSoldier", "name": "最後一名守軍", "category": "peril", "weight": 7, "locations": ["plain"], "minStage": 9, "speaker": "空甲將軍", "text": "空蕩蕩的鎧甲單膝跪地，手中長戈直指前方。它問了一句古老的話，你竟聽懂了：來者，是援軍，還是敵人？", "choices": [{"label": "我是援軍", "hint": "它未必相信", "outcomes": [{"weight": 5, "favors": "mood", "text": "鎧甲緩緩站直，向你行了一禮，然後化作滿地鐵鏽。鏽中有一卷完好的手札。", "effects": [{"type": "skill", "rank": "inner"}]}, {"weight": 5, "text": "它看了你很久：援軍不會來了。長戈隨即落下。", "effects": [{"type": "fight", "enemyId": "ancientGuard", "offset": 0, "strength": 1.05, "deadly": true, "spoils": "dragon"}]}]}, {"label": "默默走開", "outcomes": [{"text": "它沒有追。你走出很遠回頭，它還跪在那裡，守著一座早已不在的城。", "effects": [{"type": "cultivation", "months": 5}]}]}]}
   ]
 }

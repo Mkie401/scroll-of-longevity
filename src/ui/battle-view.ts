@@ -1,10 +1,10 @@
 import type { BattleLine, Side } from '../core/battle';
-import { arts, byId, elements, enemies, skills, talents, type Look } from '../core/data';
+import { byId, enemies, skills, talents, type Look } from '../core/data';
 import { stageName } from '../core/stages';
 import type { BattleResult } from '../core/travel';
 import { h } from './dom';
 import { chineseNumber } from './format';
-import { describeSkill } from './loadout-view';
+import { describeSkill, skillLabel } from './loadout-view';
 import { createBackdrop } from './landscape';
 import { finale, perform } from './battle/choreography';
 import { Stage } from './battle/stage';
@@ -64,10 +64,10 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
     h('button', { type: 'button', class: 'button', onClick: () => chooseSpeed(value) }, `${value}x`));
   const skillChips = new Map(result.skills.map((id) => {
     const skill = byId(skills, id);
-    return [id, chip(`${skill.name}（${byId(elements, skill.element).name}）`, describeSkill(skill))];
+    return [id, chip(skillLabel(skill), describeSkill(skill))];
   }));
   const passives = [
-    ...result.arts.map((id) => byId(arts, id)),
+    ...result.arts,
     ...result.talents.map((id) => byId(talents, id)),
   ].map((passive) => chip(passive.name, passive.description));
   const dialog = h(

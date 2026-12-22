@@ -5,6 +5,8 @@ import { balance, texts } from './data';
 import { addChronicle, addLog, clampAttribute, isAtCap, isFull } from './life';
 import { activePerks, togglePerk, unlockPerk } from './perks';
 import { Rng } from './rng';
+import { joinSect, promote } from './sect';
+import { doMission, donate, enterTournament, exchange, leaveSect, type LeavingWay } from './sect-hall';
 import { settle } from './settlement';
 import { realmOf } from './stages';
 import { avoidEncounter, buy, delve, equip, fightEncounter, leaveRealm, moveTo, travel, type BattleResult } from './travel';
@@ -26,6 +28,13 @@ export type Action =
   | { type: 'delve' }
   | { type: 'leaveRealm' }
   | { type: 'buy'; id: string }
+  | { type: 'joinSect'; id: string }
+  | { type: 'mission'; id: string }
+  | { type: 'donate' }
+  | { type: 'exchange'; id: string }
+  | { type: 'promote' }
+  | { type: 'tournament' }
+  | { type: 'leaveSect'; way: LeavingWay }
   | { type: 'fight' }
   | { type: 'avoid' }
   | { type: 'equip'; loadout: Loadout }
@@ -44,7 +53,7 @@ export const NAME_MAX = 8;
 
 export function newSave(seed: number): Save {
   return {
-    version: 4,
+    version: 5,
     rng: seed | 0,
     worldMonths: 0,
     phase: 'birth',
@@ -60,6 +69,7 @@ export function newSave(seed: number): Save {
       perks: [],
       perksOff: [],
       adventuresSeen: [],
+      sectsJoined: [],
     },
   };
 }
@@ -84,7 +94,7 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
   }
   if (action.type === 'reincarnate') {
     if (save.phase !== 'birth') throw new Error('現在不能投胎');
-    return { save: { ...base, phase: 'life', life: createLife(rng, activePerks(meta)) } };
+    return { save: { ...base, phase: 'life', life: createLife(rng, activePerks(meta), meta) } };
   }
   if (action.type === 'nextLife') {
     if (save.phase !== 'settlement') throw new Error('這一世尚未結束');
@@ -136,6 +146,34 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
       if (!wasFull) announceFull(life);
       return { save };
     }
+    case 'joinSect':
+      joinSect(life, meta, action.id);
+      return { save };
+    case 'mission': {
+      const wasFull = isFull(life);
+      const { died, story } = doMission(save, rng, action.id);
+      if (died) return end(save, 'lifespan');
+      if (!wasFull) announceFull(life);
+      return { save, story };
+    }
+    case 'donate':
+      donate(life);
+      return { save };
+    case 'exchange': {
+      const wasFull = isFull(life);
+      exchange(save, rng, action.id);
+      if (!wasFull) announceFull(life);
+      return { save };
+    }
+    case 'promote':
+      promote(life);
+      return { save };
+    case 'tournament':
+      enterTournament(save);
+      return { save };
+    case 'leaveSect':
+      leaveSect(life, action.way);
+      return { save };
     case 'avoid':
       avoidEncounter(save, rng);
       return { save };

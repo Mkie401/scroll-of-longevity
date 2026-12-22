@@ -1,12 +1,16 @@
 import { byId, endings, origins } from '../core/data';
 import { rootName } from '../core/life';
 import { stageName } from '../core/stages';
-import type { Save } from '../core/types';
+import type { Entry, Save } from '../core/types';
 import type { AppContext } from './app';
 import { h } from './dom';
 import { ageYears } from './format';
 import { perkSummary } from './perk-tree-view';
 import { themeButton } from './theme';
+
+/** 活得久的一世大事紀很長，只留轉折，略過尋常奇遇 */
+const highlights = (chronicle: Entry[]): Entry[] =>
+  chronicle.length > 40 ? chronicle.filter((entry) => entry.kind !== 'normal') : chronicle;
 
 export function settlementView(
   save: Extract<Save, { phase: 'settlement' }>,
@@ -26,7 +30,7 @@ export function settlementView(
     h(
       'ol',
       { class: 'chronicle' },
-      ...settlement.chronicle.map((entry) =>
+      ...highlights(settlement.chronicle).map((entry) =>
         h('li', { class: entry.kind }, h('span', {}, ageYears(entry.age)), h('p', {}, entry.text))),
     ),
     h('h2', {}, '輪迴點數'),

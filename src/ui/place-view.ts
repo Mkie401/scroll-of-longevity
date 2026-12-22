@@ -1,10 +1,12 @@
 import { adventureCategories, adventures, byId, enemies, goods, type Location } from '../core/data';
-import { isOpenTo, realmSchedule, travelMonths } from '../core/map';
-import { scaleStones } from '../core/rewards';
+import { isOpenTo, locationOf, realmSchedule, travelMonths } from '../core/map';
+import { priceOf } from '../core/rewards';
+import { sectAt } from '../core/sect';
 import { stageName } from '../core/stages';
 import { whyCannotBuy } from '../core/travel';
 import type { LivingSave } from '../core/types';
 import type { Story } from '../core/adventure';
+import { sectFacts } from './sect-view';
 import type { AppContext } from './app';
 import { openDialog } from './dialog';
 import { h } from './dom';
@@ -26,7 +28,9 @@ export function openPlace(location: Location, save: LivingSave, { dispatch }: Ap
   const months = here ? null : travelMonths(life, location.id);
   const busy = Boolean(life.encounter || life.adventure || life.delve);
   const rows: [string, string][] = [];
-  if (location.kind === 'secretRealm') rows.push(['秘境', realmStatus(save)]);
+  const sect = sectAt(location.id);
+  if (sect) rows.push(...sectFacts(sect));
+  else if (location.kind === 'secretRealm') rows.push(['秘境', realmStatus(save)]);
   else {
     rows.push(
       ['靈氣', `打坐倍率 ${location.aura}`],
@@ -34,7 +38,7 @@ export function openPlace(location: Location, save: LivingSave, { dispatch }: Ap
       ['死鬥', location.dangerFactor === 0 ? '不會發生' : level(location.dangerFactor, [[0.8, '罕見'], [1.2, '偶有']], '須當心')],
     );
   }
-  rows.push(['出沒', location.enemies.map((id) => byId(enemies, id).name).join('、')]);
+  if (!sect) rows.push(['出沒', location.enemies.map((id) => byId(enemies, id).name).join('、')]);
   const blocked = here ? '你正在這裡。'
     : !isOpenTo(life, location) ? `修為達${stageName(location.minStage)}才能前往。`
     : busy ? '眼前的事還沒了結，不能離開。' : null;
@@ -84,12 +88,14 @@ export function openShop({ currentSave, dispatch }: AppContext): void {
               render();
               body.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus();
             },
-          }, `${scaleStones(life, good.price)} 靈石${reason ? `，${reason}` : ''}`)));
+          }, `${priceOf(life, good.price)} 靈石${reason ? `，${reason}` : ''}`)));
       })),
     );
   }
   render();
-  openDialog({ title: '落霞坊市', className: 'loadout', body: [body], choices: [{ label: '離開', primary: true }] });
+  const save = currentSave();
+  if (save.phase !== 'life') return;
+  openDialog({ title: locationOf(save.life).name, className: 'loadout', body: [body], choices: [{ label: '離開', primary: true }] });
 }
 
 /** 奇遇圖鑑：跨世保留，沒遇過的只留空位 */

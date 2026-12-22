@@ -1,8 +1,9 @@
-import { arts, balance, byId, elements, map, names, origins, realms, rootGrades, skills, type Origin } from './data';
+import { arts, balance, byId, elements, map, names, origins, realms, rootGrades, sects, skills, type Origin } from './data';
 import { addChronicle, addLog, clampAttribute, rootName } from './life';
 import type { Rng } from './rng';
+import { enterSect } from './sect';
 import { perkAttribute, perkFactor, perkSum } from './perks';
-import type { AttributeId, Life } from './types';
+import type { AttributeId, Life, Meta } from './types';
 
 function rollRoots(rng: Rng, origin: Origin, active: string[]): string[] {
   const quality = perkSum(active, 'rootQuality') + (origin.rootQuality ?? 0);
@@ -23,7 +24,7 @@ export function startingKit(
   return {
     knownArts: [],
     knownSkills: [skillId],
-    loadout: { art: null, skills: [skillId] },
+    loadout: { art: null, second: null, skills: [skillId] },
     encounter: null,
     overcameRealm: false,
   };
@@ -38,23 +39,41 @@ export function wanderingStart(
   };
 }
 
+/** 宗門與金丹的起始狀態 */
+export function sectlessStart(): Pick<
+  Life, 'sect' | 'formerSects' | 'artLimits' | 'pursuit' | 'tournament' | 'lastTournament' | 'goldenCore'
+> {
+  return { sect: null, formerSects: [], artLimits: {}, pursuit: null, tournament: null, lastTournament: -1, goldenCore: null };
+}
+
+/** 宗門少主生來就在靈根相合的宗門，沒有相合的正派則生於無相魔宗 */
+function bornInSect(life: Life, meta: Meta, rng: Rng): void {
+  const matched = sects.filter((s) => s.element && life.roots.includes(s.element));
+  const sect = matched.length ? rng.pick(matched) : sects.find((s) => !s.element)!;
+  enterSect(life, meta, sect);
+  life.knownArts.push(sect.art);
+  life.loadout.art ??= sect.art;
+}
+
 /** 前世留下的功法與技法 */
 function grantLegacy(life: Life, rng: Rng): void {
-  life.stones = perkSum(life.perks, 'startingStones');
-  const artCount = perkSum(life.perks, 'startingArts');
+  const origin = byId(origins, life.originId);
+  life.stones = perkSum(life.perks, 'startingStones') + (origin.stones ?? 0);
+  life.flags.push(...(origin.flags ?? []));
+  const artCount = perkSum(life.perks, 'startingArts') + (origin.startingArts ?? 0);
   if (artCount > 0) {
-    life.knownArts = rng.sample(arts.filter((art) => !art.secret), artCount).map((art) => art.id);
+    life.knownArts = rng.sample(arts.filter((art) => !art.secret && !art.sect), artCount).map((art) => art.id);
     life.loadout.art = life.knownArts[0] ?? null;
   }
   const slots = realms[0]?.skillSlots ?? 0;
-  const pool = skills.filter((s) => life.roots.includes(s.element) && !life.knownSkills.includes(s.id));
+  const pool = skills.filter((s) => s.rank !== 'true' && life.roots.includes(s.element) && !life.knownSkills.includes(s.id));
   for (const { id } of rng.sample(pool, Math.min(pool.length, perkSum(life.perks, 'startingSkills')))) {
     life.knownSkills.push(id);
     if (life.loadout.skills.length < slots) life.loadout.skills.push(id);
   }
 }
 
-export function createLife(rng: Rng, active: string[]): Life {
+export function createLife(rng: Rng, active: string[], meta: Meta): Life {
   const origin = rng.pick(origins);
   const roots = rollRoots(rng, origin, active);
   const { min, max } = balance.attributeRoll;
@@ -77,6 +96,7 @@ export function createLife(rng: Rng, active: string[]): Life {
     cultivation: 0,
     settledMonths: 0,
     ...wanderingStart(map.start),
+    ...sectlessStart(),
     afflictions: [],
     lifespanWarned: false,
     ...startingKit(rng.pick(skills.filter((s) => s.starter && roots.includes(s.element))).id),
@@ -86,6 +106,7 @@ export function createLife(rng: Rng, active: string[]): Life {
   };
   grantLegacy(life, rng);
   addChronicle(life, `生為${byId(origins, origin.id).name}，身具${rootName(roots)}，踏入仙途。`, 'milestone');
+  if (origin.bornInSect) bornInSect(life, meta, rng);
   addLog(life, origin.intro);
   return life;
 }

@@ -14,7 +14,7 @@ const at = (location: string, change: Partial<Life> = {}, seed = 1) => born(seed
 
 describe('地圖', () => {
   it('道路相連，每個地點都走得到', () => {
-    const { life } = at('village', { stage: 3 });
+    const { life } = at('village', { stage: 9 });
     for (const { id } of locations) expect(travelMonths(life, id)).toBeGreaterThanOrEqual(0);
   });
 
@@ -32,10 +32,10 @@ describe('地圖', () => {
   });
 
   it('遊歷只會遇到當地的敵人，青石村沒有死鬥', () => {
-    for (const { id, enemies: pool, kind, dangerFactor } of locations) {
-      if (kind === 'secretRealm') continue;
+    for (const { id, enemies: pool, kind, dangerFactor, minStage } of locations) {
+      if (kind === 'secretRealm' || kind === 'sect') continue;
       for (let seed = 0; seed < 300; seed++) {
-        const { life } = living(act(at(id, { stage: 3 }, seed), { type: 'travel' }).save);
+        const { life } = living(act(at(id, { stage: Math.max(3, minStage) }, seed), { type: 'travel' }).save);
         if (!life.encounter) continue;
         expect(pool).toContain(life.encounter.enemyId);
         if (dangerFactor === 0) expect(life.encounter.deadly).toBe(false);
@@ -70,14 +70,17 @@ describe('坊市', () => {
 
 describe('奇遇', () => {
   const facing = (id: string, change: Partial<Life> = {}, seed = 1) => {
-    const { locations: places, minStage = 0 } = byId(adventures, id);
-    return at(places?.[0] ?? 'village', { adventure: id, stage: minStage, cultivation: 50, stones: 500, ...change }, seed);
+    const { locations: places, minStage = 0, sect, minRank = 0 } = byId(adventures, id);
+    const member = sect && !['none', 'recruitable'].includes(sect);
+    return at(places?.[0] ?? 'village', {
+      ...(member && { sect: { id: sect === 'demonic' ? 'wuxiang' : 'lieyang', rank: minRank, merit: 50, totalMerit: 50 } }),
+      adventure: id, stage: minStage, cultivation: 50, stones: 500, ...change }, seed);
   };
 
   it('每個奇遇的每個選項都能順利結算，並引用存在的資料', () => {
     const check = (effect: Effect) => {
       if (effect.type === 'fight') {
-        byId(enemies, effect.enemyId);
+        if (!effect.enemyId.startsWith('@')) byId(enemies, effect.enemyId);
         if (effect.spoils) byId(spoils, effect.spoils);
       }
       if (effect.type === 'affliction') byId(consequences, effect.id);

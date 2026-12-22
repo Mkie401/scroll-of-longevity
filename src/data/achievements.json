@@ -5,5 +5,8 @@
   { "id": "lives20", "name": "百劫不磨", "description": "累計輪迴 20 世", "points": 20, "condition": { "type": "lives", "count": 20 } },
   { "id": "sameOrigin3", "name": "似曾相識", "description": "同一出身經歷 3 世", "points": 5, "condition": { "type": "sameOrigin", "count": 3 } },
   { "id": "overcomeRealm", "name": "以下犯上", "description": "越一個大境界擊敗敵人", "points": 20, "condition": { "type": "overcomeRealm" } },
-  { "id": "slain10", "name": "向死而生", "description": "死於死鬥 10 次", "points": 15, "condition": { "type": "slain", "count": 10 } }
+  { "id": "slain10", "name": "向死而生", "description": "死於死鬥 10 次", "points": 15, "condition": { "type": "slain", "count": 10 } },
+  {"id": "golden", "name": "金丹大道", "description": "首次達到金丹", "points": 15, "condition": {"type": "realm", "realm": "golden"}},
+  {"id": "nascent", "name": "元嬰出竅", "description": "首次達到元嬰", "points": 20, "condition": {"type": "realm", "realm": "nascent"}},
+  {"id": "pureCore", "name": "不假外物", "description": "不服丹藥結成金丹", "points": 20, "condition": {"type": "flag", "flag": "pureCore"}}
 ]

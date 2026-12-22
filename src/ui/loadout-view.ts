@@ -1,5 +1,6 @@
 import { STATUS_NAMES, STAT_NAMES } from '../core/battle';
-import { arts, byId, elements, skills, type Skill, type SkillEffect } from '../core/data';
+import { canStudySecond, canUseSkill, describeArt } from '../core/arts';
+import { arts, balance, byId, elements, skills, type Skill, type SkillEffect } from '../core/data';
 import { skillSlots } from '../core/travel';
 import type { Life, Loadout } from '../core/types';
 import type { AppContext } from './app';
@@ -9,8 +10,11 @@ import { percent } from './format';
 
 function describeEffect(effect: SkillEffect): string {
   switch (effect.type) {
-    case 'damage':
-      return effect.hits > 1 ? `${effect.hits}段，每段 ${percent(effect.power)} 傷害` : `${percent(effect.power)} 傷害`;
+    case 'damage': {
+      const kind = effect.element === 'random' ? '隨機五行屬性，' : effect.element === 'counter' ? '自動化為剋制對方的屬性，' : '';
+      const pierce = effect.ignoreDefense ? `，無視 ${percent(effect.ignoreDefense)} 防禦` : '';
+      return `${kind}${effect.hits > 1 ? `${effect.hits}段，每段 ` : ''}${percent(effect.power)} 傷害${pierce}`;
+    }
     case 'heal':
       return `回復 ${percent(effect.ratio)} 氣血`;
     case 'dot':
@@ -25,11 +29,25 @@ function describeEffect(effect: SkillEffect): string {
       return `封住對方一門技法${effect.rounds}回合`;
     case 'initiative':
       return '下回合必定先手';
+    case 'cleanse':
+      return '清除自身負面狀態';
+    case 'ward':
+      return '抵擋對方下一次攻擊';
+    case 'pursue':
+      return '必定觸發御劍追擊';
+    case 'freeCast':
+      return `接下來${effect.count}門技法不耗靈力`;
   }
 }
 
 export function describeSkill(skill: Skill): string {
   return `${skill.effects.map(describeEffect).join('，')}。冷卻${skill.cooldown}回合，耗靈力 ${percent(skill.qiCost)}`;
+}
+
+/** 技法名稱附上屬性 */
+export function skillLabel({ name, element }: Skill): string {
+  const kind = element === 'none' ? '不拘靈根' : element === 'formless' ? '無相' : byId(elements, element).name;
+  return `${name}（${kind}）`;
 }
 
 /** 五行相剋一覽，例如「金剋木」 */
@@ -41,7 +59,11 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
   const body = h('div', { class: 'slip-body' });
 
   function change(life: Life, next: Partial<Loadout>): void {
-    dispatch({ type: 'equip', loadout: { ...life.loadout, ...next } });
+    const loadout = { ...life.loadout, ...next };
+    if (loadout.second === loadout.art) loadout.second = null;
+    // 停修無相心法後，靈根不合的技法一併卸下
+    loadout.skills = loadout.skills.filter((id) => canUseSkill(life, byId(skills, id), loadout));
+    dispatch({ type: 'equip', loadout });
     render();
     // 重繪後焦點會遺失，移回對話框內供鍵盤操作
     body.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus();
@@ -66,25 +88,28 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
         return h(
           'li',
           { class: position >= 0 && 'equipped' },
-          h('div', {}, h('b', {}, `${position >= 0 ? `${position + 1}. ` : ''}${skill.name}（${byId(elements, skill.element).name}）`), h('span', {}, describeSkill(skill))),
+          h('div', {}, h('b', {}, `${position >= 0 ? `${position + 1}. ` : ''}${skillLabel(skill)}`), h('span', {}, describeSkill(skill))),
           h('span', {},
             position > 0 && button('優先', () => change(life, { skills: [id, ...equipped.filter((s) => s !== id)] })),
             position >= 0
               ? button('卸下', () => change(life, { skills: equipped.filter((s) => s !== id) }))
-              : button('裝上', () => change(life, { skills: [...equipped, id] }), equipped.length >= slots)),
+              : button('裝上', () => change(life, { skills: [...equipped, id] }), equipped.length >= slots || !canUseSkill(life, skill))),
         );
       })),
-      h('h3', {}, '功法（主修一門）'),
+      h('h3', {}, canStudySecond(life) ? `功法（主修一門，輔修一門，輔修效果為 ${percent(balance.secondArt.factor)}）` : '功法（主修一門）'),
       life.knownArts.length === 0
-        ? h('p', {}, '尚未習得功法。遊歷得勝時有機會獲得。')
+        ? h('p', {}, '尚未習得功法。遊歷得勝、坊市與宗門都有機會獲得。')
         : h('ul', {}, ...life.knownArts.map((id) => {
           const art = byId(arts, id);
           const active = life.loadout.art === id;
+          const second = life.loadout.second === id;
           return h(
             'li',
-            { class: active && 'equipped' },
-            h('div', {}, h('b', {}, art.name), h('span', {}, art.description)),
-            button(active ? '停修' : '主修', () => change(life, { art: active ? null : id })),
+            { class: (active || second) && 'equipped' },
+            h('div', {}, h('b', {}, `${art.name}${second ? '（輔修）' : ''}`), h('span', {}, describeArt(life, art))),
+            h('span', {},
+              canStudySecond(life) && !active && button(second ? '停止輔修' : '輔修', () => change(life, { second: second ? null : id })),
+              button(active ? '停修' : '主修', () => change(life, { art: active ? null : id }))),
           );
         })),
     );

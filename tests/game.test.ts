@@ -242,6 +242,6 @@ describe('輪迴結算', () => {
 });
 
 it('每個出身都能被抽到', () => {
-  const seen = new Set(Array.from({ length: 400 }, (_, seed) => born(seed).life.originId));
+  const seen = new Set(Array.from({ length: 400 }, (_, seed) => living(act(newSave(seed), { type: 'reincarnate' }).save).life.originId));
   expect(seen.size).toBe(origins.length);
 });

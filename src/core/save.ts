@@ -1,6 +1,6 @@
-import { startingKit, wanderingStart } from './birth';
+import { sectlessStart, startingKit, wanderingStart } from './birth';
 import {
-  adventures, arts, byId, consequences, elements, endings, enemies, locations, map, origins, perks, skills, spoils,
+  adventures, arts, balance, byId, consequences, elements, endings, enemies, locations, map, origins, perks, ranks, sectRules, sects, skills, spoils,
 } from './data';
 import { newSave } from './game';
 import { rootGrade } from './life';
@@ -75,6 +75,9 @@ function checkCombat(life: Json): void {
   if (loadout.art !== null && !knownArts.includes(loadout.art as string)) {
     throw new Error('存檔欄位有誤：loadout');
   }
+  if (loadout.second !== null && !knownArts.includes(loadout.second as string)) {
+    throw new Error('存檔欄位有誤：loadout');
+  }
   if (life.encounter !== null) {
     const encounter = requireObject(life.encounter, 'encounter');
     byId(enemies, String(encounter.enemyId));
@@ -116,6 +119,40 @@ function upgradeFromV3(save: Json): void {
   save.version = 4;
 }
 
+/** 第 5 版加入宗門、金丹與輔修功法，已學會的技法與功法原樣保留 */
+function upgradeFromV4(save: Json): void {
+  requireObject(save.meta, 'meta').sectsJoined = [];
+  if (save.phase === 'life') {
+    const life = requireObject(save.life, 'life');
+    Object.assign(life, sectlessStart());
+    requireObject(life.loadout, 'loadout').second = null;
+  }
+  save.version = 5;
+}
+
+function checkSect(life: Json): void {
+  requireArrays(life, ['formerSects']);
+  (life.formerSects as string[]).forEach((id) => byId(sects, id));
+  requireNumbers(life, ['lastTournament']);
+  const limits = requireObject(life.artLimits, 'artLimits');
+  requireNumbers(limits, Object.keys(limits));
+  if (life.sect !== null) {
+    const sect = requireObject(life.sect, 'sect');
+    byId(sects, String(sect.id));
+    requireNumbers(sect, ['merit', 'totalMerit']);
+    if (!ranks[sect.rank as number]) throw new Error('存檔欄位有誤：sect');
+  }
+  if (life.pursuit !== null) {
+    const pursuit = requireObject(life.pursuit, 'pursuit');
+    byId(sects, String(pursuit.sect));
+    requireNumbers(pursuit, ['huntersLeft']);
+  }
+  if (life.tournament !== null && (life.sect === null || sectRules.tournament.strengths[life.tournament as number] === undefined)) {
+    throw new Error('存檔欄位有誤：tournament');
+  }
+  if (life.goldenCore !== null) byId(balance.goldenCore.grades, String(life.goldenCore));
+}
+
 function checkWandering(life: Json): void {
   byId(locations, String(life.location));
   requireNumbers(life, ['stones', 'breakthroughAid', 'lastOpening']);
@@ -145,7 +182,8 @@ export function parseSave(text: string): Save {
   if (save.version === 1) upgradeFromV1(save);
   if (save.version === 2) upgradeFromV2(save);
   if (save.version === 3) upgradeFromV3(save);
-  if (save.version !== 4) throw new Error('不支援這個存檔版本');
+  if (save.version === 4) upgradeFromV4(save);
+  if (save.version !== 5) throw new Error('不支援這個存檔版本');
   requireNumbers(save, ['rng', 'worldMonths']);
 
   const meta = requireObject(save.meta, 'meta');
@@ -153,7 +191,8 @@ export function parseSave(text: string): Save {
   requireArrays(meta, ['achievements', 'rootRealms', 'endingsSeen', 'severeSeen']);
   requireObject(meta.originCounts, 'originCounts');
   checkPerks(meta, ['perks', 'perksOff']);
-  requireArrays(meta, ['adventuresSeen']);
+  requireArrays(meta, ['adventuresSeen', 'sectsJoined']);
+  (meta.sectsJoined as string[]).forEach((id) => byId(sects, id));
   (meta.adventuresSeen as string[]).forEach((id) => byId(adventures, id));
 
   if (save.phase === 'life') {
@@ -167,6 +206,7 @@ export function parseSave(text: string): Save {
     checkCombat(life);
     checkPerks(life, ['perks']);
     checkWandering(life);
+    checkSect(life);
     for (const affliction of life.afflictions as unknown[]) {
       byId(consequences, String(requireObject(affliction, 'affliction').id));
     }

@@ -1,0 +1,43 @@
+{
+  "ranks": [
+    { "id": "outer", "name": "外門弟子", "minStage": 3, "merit": 0, "aura": 0 },
+    { "id": "inner", "name": "內門弟子", "minStage": 4, "merit": 120, "aura": 0.05 },
+    { "id": "true", "name": "真傳弟子", "minStage": 6, "merit": 450, "aura": 0.1 },
+    { "id": "elder", "name": "長老", "minStage": 9, "merit": 1500, "aura": 0.15 }
+  ],
+  "missions": [
+    { "id": "archive", "name": "整理藏經閣", "description": "三個月，平安無事，順道讀幾頁書", "months": 3, "minRank": 0, "merit": 8, "cultivation": 3, "text": "你把散落的竹簡一卷卷歸位，偶爾停下來讀上幾行。" },
+    { "id": "patrol", "name": "巡守山門", "description": "三個月，會遇上闖山的妖獸", "months": 3, "minRank": 0, "merit": 18, "fight": { "enemy": "local", "strength": 0.95, "deadly": false }, "text": "夜半，山門外的警鈴響了三聲。" },
+    { "id": "hunt", "name": "下山除患", "description": "六個月，對手較強，另有靈石酬勞", "months": 6, "minRank": 1, "merit": 40, "fight": { "enemy": "local", "strength": 1.08, "deadly": false, "spoils": "bounty" }, "text": "你循著求援信上的地名找去，先看見的是一地凌亂的爪痕。" },
+    { "id": "strike", "name": "討伐敵宗", "description": "六個月，死鬥，貢獻最多", "months": 6, "minRank": 2, "merit": 90, "fight": { "enemy": "rival", "strength": 1, "deadly": true }, "text": "密報上的據點亮著燈。你剛踏進院子，燈就滅了。" }
+  ],
+  "adventureChance": 0.35,
+  "donation": { "stones": 20, "merit": 15 },
+  "prices": { "art": 40, "inner": 90, "true": 260 },
+  "pills": [
+    { "good": "gather", "merit": 20, "minRank": 0 },
+    { "good": "nourish", "merit": 15, "minRank": 0 },
+    { "good": "barrier", "merit": 35, "minRank": 1 }
+  ],
+  "tournament": { "periodMonths": 120, "openMonths": 24, "offsetMonths": 60, "strengths": [0.9, 1, 1.08], "merit": [10, 30, 70, 150], "championEffects": [{ "type": "aid", "value": 0.05 }, { "type": "stones", "value": 40 }] },
+  "leaving": { "stones": 120, "duelStrength": 1.08 },
+  "pursuit": { "chance": 0.12, "hunters": 3, "strength": 1 },
+  "enemyChance": { "righteous": 0.15, "demonic": 0.35 },
+  "noticedMerit": 30,
+  "sects": [
+    { "id": "gengjin", "name": "庚金宗", "faction": "righteous", "element": "metal", "location": "gengjin", "art": "gengjinArt", "skills": ["goldenBell", "goldSlash", "goldRend"], "disciple": "gengjinDisciple",
+      "style": "防禦厚重，單發極強", "joinText": "執事遞給你一塊沉甸甸的鐵牌：本宗弟子，先學站穩，再學出手。" },
+    { "id": "changqing", "name": "長青門", "faction": "righteous", "element": "wood", "location": "changqing", "art": "changqingArt", "skills": ["rejuvenate", "vineBind", "witheredSpring"], "disciple": "changqingDisciple",
+      "style": "回復綿長，擅長久戰", "joinText": "引路的師姐讓你親手種下一株樹苗。她說，樹活多久，門裡就記得你多久。" },
+    { "id": "canglan", "name": "滄瀾宗", "faction": "righteous", "element": "water", "location": "canglan", "art": "canglanArt", "skills": ["waterArrows", "tideSurge", "boundlessWaves"], "disciple": "canglanDisciple",
+      "style": "連擊不斷，冷卻極短", "joinText": "山門建在瀑布後面。你渾身濕透地走進去，滿殿的人都笑了，因為他們當年也是這樣。" },
+    { "id": "lieyang", "name": "烈陽谷", "faction": "righteous", "element": "fire", "location": "lieyang", "art": "lieyangArt", "skills": ["fireball", "blazingBody", "scorchHeaven"], "disciple": "lieyangDisciple",
+      "style": "爆發兇猛，灼燒不止", "joinText": "谷中沒有冬天。長老往你掌心放了一點火種，看你沒有縮手，滿意地點了點頭。" },
+    { "id": "zhenyue", "name": "鎮嶽門", "faction": "righteous", "element": "earth", "location": "zhenyue", "art": "zhenyueArt", "skills": ["earthSpike", "petrify", "mountainCrush"], "disciple": "zhenyueDisciple",
+      "style": "氣血渾厚，控制最強", "joinText": "三千級石階，你走了一整天。守門人這才開口：到了，就是自己人。" },
+    { "id": "taibai", "name": "太白劍宮", "faction": "righteous", "element": "sword", "location": "taibai", "art": "taibaiArt", "skills": ["swordQi", "myriadSwords", "oneSword"], "disciple": "taibaiDisciple",
+      "style": "捨守為攻，御劍追擊", "joinText": "殿中懸著上千柄劍。其中一柄自己飛到你面前，宮主說：看來不必我替你挑了。" },
+    { "id": "wuxiang", "name": "無相魔宗", "faction": "demonic", "element": null, "location": "wuxiang", "art": "wuxiangArt", "skills": ["fiveElements", "heavenlyForm", "formlessArt"], "disciple": "wuxiangDisciple",
+      "style": "不拘靈根，五行皆可用", "joinText": "沒有拜師禮，也沒有問你的來歷。戴面具的人只說：進來容易，出去就難了。" }
+  ]
+}

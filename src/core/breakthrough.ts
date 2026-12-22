@@ -1,5 +1,6 @@
-import { balance, byId, consequences, elements, origins, rootGrades, texts, type Consequence } from './data';
+import { balance, byId, consequences, elements, locations, map, origins, rootGrades, texts, type Consequence } from './data';
 import {
+  PILL,
   addChronicle,
   addLog,
   clampAttribute,
@@ -160,6 +161,9 @@ export function applyConsequence(life: Life, meta: Meta, rng: Rng, consequence: 
       life.afflictions.push({ id: consequence.id, untilStage: life.stage });
       life.stage = 0;
       life.cultivation = 0;
+      life.goldenCore = null;
+      // 原本所在之地已容不下練氣修士，被送回故里
+      if (byId(locations, life.location).minStage > 0) life.location = map.start;
       break;
     case 'lostLifespan':
       life.lifespanMonths = life.ageMonths + Math.max(1, Math.floor(remainingMonths(life) / 2));
@@ -177,12 +181,36 @@ export function applyConsequence(life: Life, meta: Meta, rng: Rng, consequence: 
   addChronicle(life, `${consequence.name}。${consequence.effect}。`, 'bad');
 }
 
+const GOLDEN_STAGE = 6;
+
+/** 結丹前的累積：根骨、悟性、心境、沉澱與丹藥 */
+function coreScore(life: Life): number {
+  const rules = balance.goldenCore;
+  const purity = (rootGrade(life.roots).multiplier - 0.8) / 0.8;
+  return purity * rules.rootWeight +
+    (life.attributes.insight + life.attributes.mood - 10) * rules.attributeWeight +
+    (life.settledMonths / balance.breakthrough.settling.maxMonths) * rules.settledWeight +
+    (life.breakthroughAid / balance.breakthrough.aidMax) * rules.aidWeight;
+}
+
+/** 結成金丹並回傳品級名稱 */
+function formCore(life: Life, rng: Rng, foundation: number): string {
+  const { grades, chance } = balance.goldenCore;
+  const score = foundation + rng.range(0, chance);
+  const grade = grades.filter((g) => score >= g.minScore).at(-1)!;
+  life.goldenCore = grade.id;
+  if (!life.flags.includes(PILL)) life.flags.push('pureCore');
+  return grade.name;
+}
+
 export function attemptBreakthrough(save: LivingSave, rng: Rng): BreakthroughOutcome {
   const { life, meta } = save;
   if (!canBreakthrough(life)) throw new Error('尚未達到突破條件');
   const preview = previewBreakthrough(life);
   const target = stageName(preview.targetStage);
 
+  // 金丹品級看突破前的累積，先算好再清掉
+  const foundation = coreScore(life);
   // 沉澱與丹藥只助這一次突破，不論成敗
   life.settledMonths = 0;
   life.breakthroughAid = 0;
@@ -209,10 +237,11 @@ export function attemptBreakthrough(save: LivingSave, rng: Rng): BreakthroughOut
       life.lifespanMonths += gained * 12;
       life.lifespanWarned = false;
     }
+    const core = life.stage === GOLDEN_STAGE ? formCore(life, rng, foundation) : '';
     const text = rng.pick(texts.breakthroughSuccess);
-    addLog(life, `${text}你已是${target}。`, 'good');
-    addChronicle(life, `突破至${target}。`, preview.major ? 'milestone' : 'good');
-    return { type: 'success', title: target, text };
+    addLog(life, `${text}你已是${target}。${core && `結成${core}。`}`, 'good');
+    addChronicle(life, `突破至${target}${core && `，結成${core}`}。`, preview.major ? 'milestone' : 'good');
+    return { type: 'success', title: target, text: core ? `${text}丹田之中，一枚${core}緩緩成形。` : text };
   }
 
   life.cultivation *= 1 - rng.range(...preview.loss);

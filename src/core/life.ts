@@ -1,9 +1,12 @@
-import { balance, byId, consequences, elements, locations, origins, rootGrades, type RootGrade } from './data';
+import { balance, byId, consequences, elements, locations, origins, ranks, rootGrades, sects, type RootGrade } from './data';
 import { perkCombat } from './perks';
 import { LAST_STAGE, realmIndex, realmOf, requiredCultivation, subMultiplier } from './stages';
 import type { CombatId, EntryKind, Life } from './types';
 
 const LOG_LIMIT = 60;
+
+/** 這一世服過丹藥 */
+export const PILL = 'pill';
 
 export function clampAttribute(value: number): number {
   return Math.min(balance.attributeMax, Math.max(balance.attributeMin, value));
@@ -21,8 +24,11 @@ export function rootName(roots: string[]): string {
   return `${chars}．${rootGrade(roots).name}`;
 }
 
+export const goldenCoreOf = (life: Life) =>
+  life.goldenCore ? byId(balance.goldenCore.grades, life.goldenCore) : null;
+
 export function combatStats(life: Life): Record<CombatId, number> {
-  return stageStats(life.stage, perkCombat(life, byId(origins, life.originId).combat));
+  return stageStats(life.stage, perkCombat(life, byId(origins, life.originId).combat), goldenCoreOf(life)?.combat);
 }
 
 /** 某階段的基礎戰鬥屬性，乘上各項倍率 */
@@ -47,6 +53,7 @@ export function stageStats(
 /** 靈根、悟性與身上後果合計的修練倍率 */
 export function cultivationMultiplier(life: Life): number {
   const base =
+    (goldenCoreOf(life)?.cultivation ?? 1) *
     rootGrade(life.roots).multiplier *
     (1 + (life.attributes.insight - 5) * balance.cultivation.insightPerPoint);
   return life.afflictions.reduce(
@@ -56,12 +63,19 @@ export function cultivationMultiplier(life: Life): number {
   );
 }
 
+/** 所在地的打坐倍率；在自家山門依階級另有加成，外人只能在山腳打坐 */
+export function auraOf(life: Life): number {
+  const { aura, kind, id } = byId(locations, life.location);
+  if (kind !== 'sect') return aura;
+  if (!life.sect || byId(sects, life.sect.id).location !== id) return 1;
+  return aura + ranks[life.sect.rank]!.aura;
+}
+
 /** 打坐一個月的平均修為 */
 export function monthlyGain(life: Life): number {
   const realm = realmOf(life.stage);
   const sit = realm.sitGain * (byId(origins, life.originId).sitMultiplier ?? 1);
-  const { aura } = byId(locations, life.location);
-  return (sit * aura + realm.passiveGain) * cultivationMultiplier(life);
+  return (sit * auraOf(life) + realm.passiveGain) * cultivationMultiplier(life);
 }
 
 export function remainingMonths(life: Life): number {

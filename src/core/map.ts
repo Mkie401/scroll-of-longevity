@@ -5,16 +5,18 @@ export const locationOf = (life: Life): Location => byId(locations, life.locatio
 
 export const isOpenTo = (life: Life, location: Location): boolean => life.stage >= location.minStage;
 
-/** 只走境界允許的地點，回傳到達目的地要花的月數；走不到則為 null。每段路一個月。 */
+/** 只走境界允許的地點，回傳到達目的地最少要花的月數；走不到則為 null。 */
 export function travelMonths(life: Life, to: string): number | null {
   const distance = new Map([[life.location, 0]]);
   const queue = [life.location];
+  // 找到更短的路就重新排入，直到沒有路程可以再縮短
   for (const current of queue) {
-    for (const road of map.roads) {
-      if (!road.includes(current)) continue;
-      const next = road.find((id) => id !== current)!;
-      if (distance.has(next) || !isOpenTo(life, byId(locations, next))) continue;
-      distance.set(next, distance.get(current)! + 1);
+    for (const [a, b, months = 1] of map.roads) {
+      if (a !== current && b !== current) continue;
+      const next = a === current ? b : a;
+      const total = distance.get(current)! + months;
+      if (total >= (distance.get(next) ?? Infinity) || !isOpenTo(life, byId(locations, next))) continue;
+      distance.set(next, total);
       queue.push(next);
     }
   }

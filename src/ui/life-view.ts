@@ -3,12 +3,14 @@ import { choiceCost } from '../core/adventure';
 import { adventures, balance, byId, consequences, elements, enemies, map, origins } from '../core/data';
 import type { Action } from '../core/game';
 import {
-  combatStats, isAtCap, isFull, monthlyGain, remainingMonths, rootGrade, rootName,
+  combatStats, goldenCoreOf, isAtCap, isFull, monthlyGain, remainingMonths, rootGrade, rootName,
 } from '../core/life';
 import { locationOf, realmSchedule } from '../core/map';
 import { requiredCultivation, stageName } from '../core/stages';
 import type { Affliction, Encounter, Life, LivingSave } from '../core/types';
 import { ALLY, activeTalents, estimateWinRate } from '../core/travel';
+import { rankOf, sectAt, sectOf } from '../core/sect';
+import { openSect, sectNote } from './sect-view';
 import type { AppContext } from './app';
 import { openDialog } from './dialog';
 import { h } from './dom';
@@ -71,7 +73,7 @@ export class LifeView {
     );
 
     const adventure = life.adventure ? byId(adventures, life.adventure) : null;
-    const [speaker, role] = adventure ? [adventure.speaker ?? adventure.name, '奇遇'] : [life.name, '散修'];
+    const [speaker, role] = adventure ? [adventure.speaker ?? adventure.name, '奇遇'] : [life.name, standing(life)];
     this.speaker.replaceChildren(h('div', { class: 'portrait', 'aria-hidden': 'true' }, speaker.slice(0, 1)), h('b', {}, speaker), h('span', {}, role));
     this.dialogue.hidden = !adventure;
     this.log.hidden = Boolean(adventure);
@@ -156,11 +158,12 @@ export class LifeView {
       });
     }
     if (life.encounter) {
-      const { deadly } = life.encounter;
+      const { deadly, kind } = life.encounter;
+      const bout = kind === 'tournament';
       return [
-        { id: 'fight', label: '迎戰', note: deadly ? '敗則此世終結' : '敗則受傷損修為', primary: true, onClick: run({ type: 'fight' }) },
+        { id: 'fight', label: '迎戰', note: deadly ? '敗則此世終結' : bout ? '點到為止，敗亦無傷' : '敗則受傷損修為', primary: true, onClick: run({ type: 'fight' }) },
         prepare,
-        { id: 'avoid', label: deadly ? '逃離' : '避開', note: deadly ? `損失修為 ${percent(balance.travel.escapeDeadly.cultivationLoss)}，心神不寧` : '沒有損失', onClick: run({ type: 'avoid' }) },
+        { id: 'avoid', label: deadly ? '逃離' : bout ? '認輸' : '避開', note: deadly ? `損失修為 ${percent(balance.travel.escapeDeadly.cultivationLoss)}，心神不寧` : bout ? '以目前名次結算' : '沒有損失', onClick: run({ type: 'avoid' }) },
       ];
     }
     if (life.delve) {
@@ -173,7 +176,10 @@ export class LifeView {
     }
     const location = locationOf(life);
     const schedule = realmSchedule(save.worldMonths);
-    const explore: ActionButton = location.kind === 'secretRealm'
+    const sect = sectAt(location.id);
+    const explore: ActionButton = sect
+      ? { id: 'sect', label: sect.name, note: sectNote(save, sect), onClick: () => openSect(this.context) }
+      : location.kind === 'secretRealm'
       ? {
         id: 'delve', label: '入秘境', note: realmStatus(save),
         disabled: !schedule.open || life.lastOpening === schedule.opening, onClick: run({ type: 'delve' }),
@@ -192,7 +198,7 @@ export class LifeView {
       : [
         { id: 'sit1', label: '打坐', note: '一個月', disabled: full, onClick: run({ type: 'sit', months: 1 }) },
         { id: 'sit12', label: '久坐', note: '一年', disabled: full, onClick: run({ type: 'sit', months: 12 }) },
-        { id: 'sitFull', label: '坐至瓶頸', note: full ? (isAtCap(life) ? '修為已滿' : '沉澱已極') : `約${duration(Math.ceil((requiredCultivation(life.stage) - life.cultivation) / monthlyGain(life)))}`, disabled: full, onClick: run({ type: 'sitUntilFull' }) },
+        { id: 'sitFull', label: '坐至瓶頸', note: full ? (isAtCap(life) ? '修為已滿' : '沉澱已極') : roughly(Math.ceil((requiredCultivation(life.stage) - life.cultivation) / monthlyGain(life))), disabled: full, onClick: run({ type: 'sitUntilFull' }) },
       ];
     const buttons: ActionButton[] = [
       ...sitting,
@@ -230,6 +236,7 @@ export class LifeView {
           ['失敗', `損失修為 ${percent(preview.loss[0])} 至 ${percent(preview.loss[1])}，心境減一`],
           ['後果', `輕度 ${percent(light)}，中度 ${percent(medium)}，重度 ${percent(severe)}`],
         ]),
+        ...(preview.targetStage === 6 ? [h('p', { class: 'note' }, '金丹有品級之分，品級愈高，往後修練與戰力愈強。根骨、悟性、心境、沉澱與丹藥都會影響。')] : []),
         h('p', { class: 'note' }, '修為圓滿後繼續打坐可沉澱根基，提高這一次突破的成功率，突破後不論成敗都歸零。'),
         ...(severe > 0 ? [h('p', { class: 'warning' }, '重度後果不可逆，最壞會身死道消。')] : []),
         ...(preview.lifespanRisk ? [h('p', { class: 'warning' }, '壽元所剩無幾，可能在閉關途中耗盡。')] : []),
@@ -265,6 +272,8 @@ export class LifeView {
           ['心境', `${life.attributes.mood}，影響突破，靜養最多回復到 ${Math.min(balance.attributeMax, life.birthMood + balance.rest.moodCapAboveBirth)}`],
           ['運氣', `${life.attributes.luck}，影響修為起伏、戰鬥發揮與遊歷際遇`],
           ['戰鬥', `攻擊 ${stats.attack}，防禦 ${stats.defense}，速度 ${stats.speed}，神識 ${stats.spirit}`],
+          ['身份', standing(life)],
+          ...(goldenCoreOf(life) ? [['金丹', `${goldenCoreOf(life)!.name}，修練倍率 ${goldenCoreOf(life)!.cultivation}，戰鬥屬性倍率 ${goldenCoreOf(life)!.combat}`] as [string, string]] : []),
           ...activeTalents(life).map((t): [string, string] => ['天賦', `${t.name}，${t.description}`]),
           ...(life.perks.length ? [['輪迴樹', activePerkNames(life.perks)] as [string, string]] : []),
           ...life.afflictions.map((a): [string, string] => {
@@ -287,11 +296,23 @@ export class LifeView {
   }
 }
 
+/** 十年以上只說整年，按鈕才放得下 */
+const roughly = (months: number): string => `約${duration(months >= 120 ? Math.round(months / 12) * 12 : months)}`;
+
+/** 散修，或宗門與階級 */
+function standing(life: Life): string {
+  if (life.sect) return `${sectOf(life)!.name} ${rankOf(life)!.name}`;
+  return life.pursuit ? '叛門之人' : '散修';
+}
+
+const ENCOUNTER_TITLES = { war: '宗門戰爭', tournament: '宗門大比', leaving: '離宗比試', pursuit: '宗門追兵' } as const;
+
 function encounterCard(life: Life, encounter: Encounter): Node[] {
   const enemy = byId(enemies, encounter.enemyId);
   const rate = estimateWinRate(life, encounter);
   return [
     ...(life.delve ? [h('p', { class: 'note' }, `秘境第${['一', '二', '三'][life.delve.floor]}層，${map.secretRealm.floors[life.delve.floor]?.name}`)] : []),
+    ...(encounter.kind ? [h('p', { class: 'note' }, `${ENCOUNTER_TITLES[encounter.kind]}${life.tournament === null ? '' : `，第${['一', '二', '三'][life.tournament]}場`}`)] : []),
     h('h2', {}, enemy.name),
     h('p', {}, `${stageName(encounter.stage)}，${byId(elements, enemy.element).name}屬性`),
     h('p', { class: 'odds' }, h('span', {}, '勝算'), h('b', {}, oddsWord(rate)), h('span', {}, `約 ${percent(rate)}`)),

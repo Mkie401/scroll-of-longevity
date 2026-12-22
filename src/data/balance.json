@@ -33,6 +33,8 @@
     }
   },
   "travel": {
+    "gainByRealm": [1, 1, 2.5, 5],
+    "strengthByRealm": [1, 1.03, 1.1, 1.16],
     "months": 3,
     "adventureChance": 0.3,
     "deadlyChance": 0.1,
@@ -46,9 +48,26 @@
     "defeat": { "cultivationLoss": 0.05, "injuryChance": 0.4 },
     "escapeDeadly": { "cultivationLoss": 0.15 }
   },
-  "stones": { "realmScale": [1, 2.5], "win": { "normal": [1, 5], "deadly": [8, 15] } },
+  "stones": { "realmScale": [1, 2.5, 6, 15], "win": { "normal": [1, 5], "deadly": [8, 15] } },
   "adventure": { "favorPerPoint": 0.15, "fallbackMonths": 8, "rescueCultivationLoss": 0.3 },
+  "goldenCore": {
+    "rootWeight": 3,
+    "attributeWeight": 0.3,
+    "settledWeight": 2,
+    "aidWeight": 1,
+    "chance": 3,
+    "grades": [
+      { "id": "lower", "name": "下品金丹", "minScore": -99, "cultivation": 1, "combat": 1 },
+      { "id": "middle", "name": "中品金丹", "minScore": 3, "cultivation": 1.1, "combat": 1.04 },
+      { "id": "upper", "name": "上品金丹", "minScore": 5, "cultivation": 1.2, "combat": 1.08 },
+      { "id": "supreme", "name": "極品金丹", "minScore": 7, "cultivation": 1.35, "combat": 1.15 }
+    ]
+  },
+  "secondArt": { "minStage": 9, "factor": 0.5 },
+  "deviationArtFactor": { "righteous": 0.5, "demonic": 1.2 },
   "battle": {
+    "pursuitPower": 0.5,
+    "heavyCooldown": 5,
     "maxRounds": 30,
     "variance": 0.15,
     "formVariance": 0.12,
@@ -62,7 +81,7 @@
   "points": {
     "perMajorRealm": 10,
     "minimum": 5,
-    "firstRealmByRoot": { "foundation": 1 },
+    "firstRealmByRoot": { "foundation": 1, "golden": 2, "nascent": 3 },
     "specialRootMultiplier": 1.5
   }
 }

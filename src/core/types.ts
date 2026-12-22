@@ -2,7 +2,7 @@ export type AttributeId = 'insight' | 'mood' | 'luck';
 export type CombatId = 'hp' | 'qi' | 'attack' | 'defense' | 'speed' | 'spirit';
 export type Tier = 'light' | 'medium' | 'severe';
 export type EnemyKind = 'beast' | 'human';
-export type DeathCause = 'lifespan' | 'daoDeath' | 'retire' | 'secretRealm' | EnemyKind;
+export type DeathCause = 'lifespan' | 'daoDeath' | 'retire' | 'secretRealm' | 'sectWar' | EnemyKind;
 export type EntryKind = 'normal' | 'good' | 'bad' | 'milestone';
 
 export interface Entry {
@@ -23,6 +23,9 @@ export interface Affliction {
 }
 
 /** 遊歷遇上、尚未決定迎戰或避開的敵人 */
+/** 宗門帶來的戰鬥：戰爭、大比、離宗比試與追殺 */
+export type EncounterKind = 'war' | 'tournament' | 'leaving' | 'pursuit';
+
 export interface Encounter {
   enemyId: string;
   stage: number;
@@ -32,6 +35,25 @@ export interface Encounter {
   deadly: boolean;
   /** 奇遇引發的戰鬥，得勝後額外給予的戰利品 */
   spoils?: string;
+  kind?: EncounterKind;
+  /** 宗門任務，得勝後給予的貢獻 */
+  merit?: number;
+}
+
+export interface Membership {
+  id: string;
+  /** 0 起算：外門、內門、真傳、長老 */
+  rank: number;
+  /** 可用來兌換的貢獻 */
+  merit: number;
+  /** 累計貢獻，決定能否晉升，兌換不會減少 */
+  totalMerit: number;
+}
+
+/** 叛門後的追殺 */
+export interface Pursuit {
+  sect: string;
+  huntersLeft: number;
 }
 
 /** 秘境探險的進度 */
@@ -44,6 +66,8 @@ export interface Delve {
 
 export interface Loadout {
   art: string | null;
+  /** 元嬰起可輔修的第二門功法，效果打折 */
+  second: string | null;
   /** 依施放優先順序排列 */
   skills: string[];
 }
@@ -82,6 +106,18 @@ export interface Life {
   delve: Delve | null;
   /** 最近一次進入的是秘境第幾次開啟，沒進過為 -1 */
   lastOpening: number;
+  sect: Membership | null;
+  /** 離開過的宗門，這一世不再收留 */
+  formerSects: string[];
+  /** 離宗後，鎮派功法停留在當時的層數 */
+  artLimits: Record<string, number>;
+  pursuit: Pursuit | null;
+  /** 宗門大比進行到第幾場，0 起算 */
+  tournament: number | null;
+  /** 最近一次參加的是第幾屆大比，沒參加過為 -1 */
+  lastTournament: number;
+  /** 金丹品級，結丹前為 null */
+  goldenCore: string | null;
   /** 這一世曾擊敗高一個大境界的敵人 */
   overcameRealm: boolean;
   /** 這一世生效的輪迴樹節點，投胎時定下，之後開關只影響下一世 */
@@ -120,6 +156,8 @@ export interface Meta {
   timesSlain: number;
   /** 輪迴樹上已點亮的節點 */
   perks: string[];
+  /** 加入過的宗門 */
+  sectsJoined: string[];
   /** 奇遇圖鑑 */
   adventuresSeen: string[];
   /** 已點亮但被玩家關閉的節點 */
@@ -127,7 +165,7 @@ export interface Meta {
 }
 
 interface SaveBase {
-  version: 4;
+  version: 5;
   /** 亂數狀態一併存檔，重新整理也無法改變結果 */
   rng: number;
   worldMonths: number;
