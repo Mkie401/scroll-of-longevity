@@ -183,6 +183,16 @@ describe('遊歷', () => {
     expect(Math.abs(wins / 1000 - estimateWinRate(save.life, save.life.encounter!))).toBeLessThan(0.12);
   });
 
+  it('戰鬥結果記錄開戰當下的配置，不含戰後習得的功法', () => {
+    const won = search((seed) => {
+      const result = act(facing({ strength: 0.1, deadly: true }, {}, seed), { type: 'fight' });
+      return living(result.save).life.knownArts.length ? result : undefined;
+    });
+    expect(living(won.save).life.loadout.art).not.toBeNull();
+    expect(won.battle?.arts).toEqual([]);
+    expect(won.battle?.skills).toHaveLength(1);
+  });
+
   it('整備只接受已習得且不超過欄位的配置', () => {
     const save = born(1, { knownSkills: ['fireball', 'earthSpike', 'swordQi'], knownArts: ['galeStep'] });
     const equip = (list: string[], art: string | null = null) =>

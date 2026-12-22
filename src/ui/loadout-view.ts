@@ -28,7 +28,7 @@ function describeEffect(effect: SkillEffect): string {
   }
 }
 
-function describeSkill(skill: Skill): string {
+export function describeSkill(skill: Skill): string {
   return `${skill.effects.map(describeEffect).join('，')}。冷卻${skill.cooldown}回合，耗靈力 ${percent(skill.qiCost)}`;
 }
 

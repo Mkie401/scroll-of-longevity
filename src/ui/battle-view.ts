@@ -1,9 +1,10 @@
 import type { BattleLine, Side } from '../core/battle';
-import { byId, enemies, type Look } from '../core/data';
+import { arts, byId, elements, enemies, skills, talents, type Look } from '../core/data';
 import { stageName } from '../core/stages';
 import type { BattleResult } from '../core/travel';
 import { h } from './dom';
 import { chineseNumber } from './format';
+import { describeSkill } from './loadout-view';
 import { createBackdrop } from './landscape';
 import { finale, perform } from './battle/choreography';
 import { Stage } from './battle/stage';
@@ -12,6 +13,8 @@ const PLAYER_LOOK: Look = {
   robe: '#f0e8d4', trim: '#1f5474', skin: '#e3c7a0', feature: 'human', scale: 1, bulk: 1,
 };
 const SPEEDS = [1, 2, 3];
+/** 戰報一行的高度，與 style.css 的 --report-line 相同 */
+const REPORT_LINE = 28;
 /** 倍速是操作偏好，與遊戲存檔分開保存 */
 const SPEED_KEY = 'scroll-of-longevity.battle-speed';
 
@@ -32,6 +35,14 @@ function storeSpeed(speed: number): void {
   }
 }
 
+function chip(name: string, description: string): HTMLElement {
+  return h('span', { class: 'chip', title: description }, name);
+}
+
+function chipGroup(label: string, chips: HTMLElement[]): HTMLElement {
+  return h('div', { class: 'chip-group' }, h('b', {}, label), ...(chips.length ? chips : [h('span', { class: 'none' }, '無')]));
+}
+
 /** 像格鬥遊戲般播放戰報。勝負在播放前已決定並存檔，跳過或關閉都不影響結果。 */
 export function showBattle(result: BattleResult, onClose: () => void): void {
   const { report, deadly, notes } = result;
@@ -45,19 +56,29 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
     enemy: createGauge('enemy', enemy.name, stageName(result.enemyStage)),
   };
   const roundNumber = h('b', {}, '一');
-  const reportBox = h('div', { class: 'report', tabindex: 0, role: 'log', 'aria-label': '戰報' });
+  const reportBox = h('div', { class: 'report-lines', tabindex: 0, role: 'log', 'aria-label': '戰報' });
   const verdict = h('p', { class: 'verdict' });
   const main = h('button', { type: 'button', class: 'button primary' }, '直接看結果');
   const speedButtons = SPEEDS.map((value) =>
-    h('button', { type: 'button', class: 'button', onClick: () => chooseSpeed(value) }, `${chineseNumber(value)}倍`));
+    h('button', { type: 'button', class: 'button', onClick: () => chooseSpeed(value) }, `${value}x`));
+  const skillChips = new Map(result.skills.map((id) => {
+    const skill = byId(skills, id);
+    return [id, chip(`${skill.name}（${byId(elements, skill.element).name}）`, describeSkill(skill))];
+  }));
+  const passives = [
+    ...result.arts.map((id) => byId(arts, id)),
+    ...result.talents.map((id) => byId(talents, id)),
+  ].map((passive) => chip(passive.name, passive.description));
   const dialog = h(
     'dialog',
     { class: 'slip battle', 'aria-label': deadly ? '死鬥' : '交鋒' },
     h('div', { class: deadly ? 'stage deadly' : 'stage' },
       createBackdrop(), stage.canvas,
       h('div', { class: 'hud' }, gauges.player.element, h('div', { class: 'round' }, h('span', {}, '回合'), roundNumber), gauges.enemy.element)),
-    h('div', { class: 'speeds', role: 'group', 'aria-label': '戰鬥倍速' }, h('span', {}, '倍速'), ...speedButtons),
-    reportBox,
+    h('div', { class: 'battle-bar' },
+      h('div', { class: 'chips' }, chipGroup('被動', passives), chipGroup('技能', [...skillChips.values()])),
+      h('div', { class: 'speeds', role: 'group', 'aria-label': '戰鬥倍速' }, ...speedButtons)),
+    h('div', { class: 'report' }, reportBox),
     h('div', { class: 'slip-choices' }, main, verdict),
   );
 
@@ -97,6 +118,17 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
   const scrollToEnd = () => {
     reportBox.scrollTop = reportBox.scrollHeight;
   };
+  // 手動捲動停下後對齊整行，最上面的字才不會被切掉一半
+  reportBox.addEventListener('scrollend', () => {
+    reportBox.scrollTop = Math.round(reportBox.scrollTop / REPORT_LINE) * REPORT_LINE;
+  });
+
+  /** 施放技法時點亮對應的技能 */
+  function highlight({ side, action }: BattleLine): void {
+    for (const [id, element] of skillChips) {
+      element.classList.toggle('casting', side === 'player' && action.type === 'skill' && action.skillId === id);
+    }
+  }
 
   async function play(): Promise<void> {
     stage.banner(deadly ? '死鬥' : '交鋒', 900, 104, deadly ? '#a5321f' : undefined);
@@ -108,6 +140,7 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
       const { line } = item;
       writeLine(item);
       scrollToEnd();
+      highlight(line);
       next += 1;
       await perform(stage, line, next, (ratio) => showGauges(line, before, ratio));
       hp = { ...line.hp };
@@ -123,6 +156,7 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
     scrollToEnd();
     const last = lines.at(-1)?.line;
     if (last) showGauges(last, last.hp, 1);
+    skillChips.forEach((element) => element.classList.remove('casting'));
 
     const won = report.winner === 'player';
     const reason = report.timeout ? '久戰未決，以剩餘氣血論勝負。' : '';

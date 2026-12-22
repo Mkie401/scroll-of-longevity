@@ -226,11 +226,28 @@ button:disabled { cursor: not-allowed; }
 .round { display: flex; flex-direction: column; align-items: center; padding: 4px 0; background: var(--ink); color: var(--silk); line-height: 1.25; }
 .round span { font-size: 0.78rem; }
 .round b { font-size: 1.2rem; font-weight: normal; white-space: nowrap; }
-.speeds { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 16px 0; }
-.speeds .button { min-width: 84px; padding: 3px 18px; }
+.battle-bar { display: flex; align-items: center; gap: 20px; margin: 18px 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.chip-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.chip-group b { font-weight: normal; color: var(--ink-soft); }
+.chip { padding: 2px 12px; border: 1px solid var(--ink-soft); background: #f8f0da; transition: background 200ms, color 200ms; }
+.chip.casting { background: var(--cinnabar); border-color: var(--cinnabar); color: #f8ecd2; }
+.speeds { display: flex; flex-shrink: 0; gap: 8px; margin-left: auto; }
+.speeds .button { min-width: 52px; padding: 2px 10px; }
 .speeds .button[aria-pressed='true'] { background: var(--azurite); border-color: var(--azurite); color: #f8ecd2; }
-.report { height: clamp(96px, 20vh, 170px); overflow-y: auto; padding: 8px 20px; background: #f8f0da; scrollbar-width: thin; scrollbar-color: var(--wood) transparent; }
-.report h4 { margin: 6px 0 0; font-size: 0.95rem; font-weight: normal; color: var(--ink-soft); }
+/* 每行等高、可視範圍是行高的整數倍，捲到底時最上面一行就不會被切掉 */
+.report { --report-line: 28px; padding: 8px 6px 8px 20px; background: #f8f0da; }
+.report-lines { height: calc(var(--report-line) * 5); overflow-y: auto; line-height: var(--report-line); scrollbar-width: thin; scrollbar-color: var(--wood) transparent; }
+.report h4 { margin: 0; font-size: 0.95rem; font-weight: normal; line-height: inherit; color: var(--ink-soft); }
+@media (max-height: 760px) {
+  .report-lines { height: calc(var(--report-line) * 4); }
+  .battle-bar { gap: 12px; margin: 14px 0; font-size: 0.92rem; }
+  .chips { gap: 6px 14px; }
+  .chip-group { gap: 6px; }
+  .chip { padding: 1px 8px; }
+  .speeds { gap: 6px; }
+  .speeds .button { min-width: 44px; padding: 1px 6px; }
+}
 .report .player { color: #174a68; }
 .report .enemy { color: #7e2a1a; }
 .battle .slip-choices { align-items: center; margin-top: 20px; }

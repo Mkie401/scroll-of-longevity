@@ -17,6 +17,10 @@ export interface BattleResult {
   playerName: string;
   playerStage: number;
   deadly: boolean;
+  /** 開戰當下的配置；戰後習得的功法不算在內 */
+  arts: string[];
+  talents: string[];
+  skills: string[];
   /** 戰後的收穫與損失 */
   notes: string[];
   /** 死鬥落敗時的敵人類型 */
@@ -164,6 +168,9 @@ export function fightEncounter(save: LivingSave, rng: Rng): BattleResult {
   const result: BattleResult = {
     report, deadly, enemyId: enemy.id, enemyStage: encounter.stage,
     playerName: life.name, playerStage: life.stage, notes: [],
+    arts: life.loadout.art ? [life.loadout.art] : [],
+    talents: activeTalents(life).map((talent) => talent.id),
+    skills: life.loadout.skills.slice(0, skillSlots(life)),
   };
   const { notes } = result;
   const foe = `${stageName(encounter.stage)}的${enemy.name}`;
