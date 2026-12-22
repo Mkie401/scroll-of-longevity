@@ -16,8 +16,8 @@
 
 ## 結構
 
-- `src/data/*.json`：所有內容與數值（境界、出身、靈根、後果、技法、功法、靈根天賦、體質、輪迴樹、地圖、奇遇、坊市、破境丹藥、宗門、召喚物、敵人、裝備、結局、成就、文案）
-- `src/core/`：遊戲規則，不碰 DOM。`game.ts` 的 `act(save, action)` 是改變狀態的唯一入口；`battle.ts` 是不碰存檔的戰鬥模擬，`travel.ts` 處理移動、遊歷、遇敵、秘境與坊市；`adventure.ts` 處理奇遇的觸發與選擇；`rewards.ts` 的 `applyEffects` 統一套用奇遇、商品與戰利品的效果
+- `src/data/*.json`：所有內容與數值（境界、出身、靈根、後果、技法、功法、靈根天賦、體質、輪迴樹、地圖、奇遇、秘境、坊市、破境丹藥、宗門、召喚物、敵人、裝備、飾品、結局、成就、文案）
+- `src/core/`：遊戲規則，不碰 DOM。`game.ts` 的 `act(save, action)` 是改變狀態的唯一入口；`battle.ts` 是不碰存檔的戰鬥模擬，`travel.ts` 處理移動、遊歷、遇敵與坊市；`expedition.ts` 是秘境的入口；`adventure.ts` 處理奇遇的觸發與選擇；`rewards.ts` 的 `applyEffects` 統一套用奇遇、商品與戰利品的效果
 - 宗門（`sects.json`）：`sect.ts` 是身份、入門、晉升與離開，`sect-hall.ts` 是差事、兌換、大比與敵宗。鎮派功法用 `layers`，每層寫當時的完整效果；`arts.ts` 決定目前生效的功法與能用的技法。十八宗都已開放。新增宗門只加資料：宗門、地點、功法、三門技法、弟子，圖示在 `map-view.ts`
 - 流派（`roots.json` 的 `schools`：體、丹、神識、魂、血、魅、屍、無相）：借用技法的 `element` 欄位但不是靈根，不參與相剋；流派技法學會就能用，只由宗門傳授。`anyRoot` 的技法不看靈根
 - 召喚物（`minions.json`）：丹靈、屍傀、怨魂，跟在主人之後出手；沒有 `ethereal` 的會替主人擋招。新增戰鬥效果要同時改 `battle.ts`、`mastery.ts` 的 `strengthen`、`skill-text.ts` 與 `choreography.ts`
@@ -28,6 +28,9 @@
 - 內門與真傳技法只由宗門傳授，`rank: "wander"` 的技法只由奇遇與秘境取得
 - 地圖分州（`regions`），道路第三項是月數。遊歷的地點用 `foes` 寫敵人境界的上下限，敵人以玩家修為加減後不超出它（`map.ts` 的 `foeStage`），地圖標籤與難易也由此而來；打太弱的對手所得遞減（`balance.travel.gapReward`）。新增地點要有自己的敵人、奇遇，圖示與州的底圖在 `map-view.ts`，且 `foes` 下限的境界至少要有一種敵人出得來
 - 體質（`physiques.json`、`physique.ts`）：只管防禦、氣血、壽元；進攻與修練歸靈根（`roots.json` 倍率、`talents.json` 天賦，愈駁雜愈淡，看 `talentFactor`）。投胎抽三選一，待選清單在 `life.physiqueDraw`，選定後寫進 `life.physique`。路線相合時被動乘 `matchFactor`，壽元與神通不變。神通以 `innateSkills` 進入戰鬥，每場一次、不佔出手，查技法用 `anySkill`
+- 秘境（`expeditions.json`、`expedition.ts`）：地點的 `realm` 決定玩法，每個一世只能去一次（`life.realmsVisited`）。`cave` 雲夢古洞逐層戰鬥（樓層在 `map.secretRealm`）、`tower.ts` 高塔三選一、`maze.ts` 沙海迷宮、`voyage.ts` 燈火航程；進度在 `life.delve`。途中所得先進行囊 `haul`，離開時才由 `haul.ts` 套用。畫面在 `realm-view.ts`。改數值後用 `npm run simulate` 看圓滿率
+- 飾品（`relics.json`、`relics.ts`）：秘境最深處的獎勵，每件只會得到一次，記在 `meta.relics` 並複製到 `life.relics`，全部同時生效。單件效果要保守，因為會一直累積
+- 跨世加成（`boons.ts`）：輪迴樹節點與飾品共用 `BoonEffects`，規則一律用 `boonSum`、`boonFactor` 讀取，不要分開算
 - `src/core/perks.ts`：輪迴樹（`perks.json`）。節點在投胎時寫進 `life.perks`，之後的調整只影響下一世。數值節點可升級：`costs` 每級一項，同一個 id 在 `perks` 清單中出現幾次就是幾級；可開關與改變玩法的節點只有一級。介面上「天賦」專指戰鬥中的靈根天賦，不要用來稱呼輪迴樹節點
 - 奇遇（`adventures.json`）：連鎖以 `flags` 串接，宗門專屬的用 `only` 限定，每個有選項的奇遇至少要有一個不花靈石的選項。主線真相未定，主線類只埋懸念
 - `src/ui/`：畫面，只讀取狀態並送出 action

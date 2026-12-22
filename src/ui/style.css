@@ -232,7 +232,7 @@ button:disabled { cursor: not-allowed; }
 .beads { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 2px; }
 .beads i { width: 13px; height: 13px; border: 1px solid var(--ink-soft); border-radius: 50%; }
 .beads .on { background: var(--qi); }
-.tower .beads .on { background: var(--malachite); }
+.tower .beads .on { background: var(--malachite-line); }
 .voyage .beads .on { background: var(--hp-lost); }
 .supply.low b, .supply.low span { color: var(--cinnabar); }
 .supply.low .beads .on { background: var(--hp); }
@@ -643,7 +643,7 @@ button:disabled { cursor: not-allowed; }
 /* 輪迴樹：由下往上生長 */
 .perk-summary { display: flex; flex-direction: column; gap: 10px; }
 .relics { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px 16px; margin: 0; padding: 0; list-style: none; text-align: left; }
-.relics li { display: flex; align-items: center; gap: 10px; padding: 0; border: 0; }
+.relics.relics li { display: flex; align-items: center; justify-content: flex-start; gap: 10px; padding: 0; border: 0; }
 .relics .icon { flex: none; width: 36px; height: 36px; }
 .relics div { display: flex; flex-direction: column; }
 .relics span { color: var(--ink-soft); font-size: 0.9rem; }

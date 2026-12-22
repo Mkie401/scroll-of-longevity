@@ -94,11 +94,11 @@ export function enterMaze(life: Life, rng: Rng): MazeDelve {
 }
 
 /** 水用盡便昏倒在沙裡，被商隊救回，行囊遺落一半 */
-function thirst(save: LivingSave, rng: Rng, delve: MazeDelve): string[] {
+function thirst(save: LivingSave, rng: Rng, delve: MazeDelve, told: boolean): string[] {
   if (delve.water > 0) return [];
   save.life.encounter = null;
   const injury = inflict(save, rng, 'meridian');
-  return [...(injury ? [injury] : []), ...leaveWith(save, rng, { text: rules.texts.thirst, half: true })];
+  return [...(injury ? [injury] : []), ...leaveWith(save, rng, { text: rules.texts.thirst, half: true, told })];
 }
 
 function drink(delve: MazeDelve, change: number): string {
@@ -161,7 +161,7 @@ export function crossMaze(save: LivingSave, rng: Rng, delve: MazeDelve, target: 
   lookAround(life, rng, delve);
   addLog(life, `${text}${notes.length ? `${notes.join('，')}。` : ''}`, notes.length && real ? 'good' : 'normal');
   // 剛好走到真正的宮殿或水源，就不算渴倒
-  if (!(real && kind === 'palace')) thirst(save, rng, delve);
+  if (!(real && kind === 'palace')) thirst(save, rng, delve, false);
 }
 
 export function winInMaze(save: LivingSave, rng: Rng, delve: MazeDelve): string[] {
@@ -169,7 +169,7 @@ export function winInMaze(save: LivingSave, rng: Rng, delve: MazeDelve): string[
   const notes = pack(delve.haul, loot);
   delve.fight = null;
   delve.cells[delve.at]!.kind = 'sand';
-  return boss ? [...notes, ...leaveWith(save, rng, { text: rules.texts.triumph, triumph: true })] : notes;
+  return boss ? [...notes, ...leaveWith(save, rng, { text: rules.texts.triumph, triumph: true, told: true })] : notes;
 }
 
 /** 敗退或避開都退回上一處，守著的東西還在那裡 */
@@ -181,5 +181,5 @@ export function retreatInMaze(save: LivingSave, rng: Rng, delve: MazeDelve, fled
     delve.at = from;
   }
   delve.fight = null;
-  return [drink(delve, -(fled ? rules.fleeCost : rules.defeatCost)), ...thirst(save, rng, delve)];
+  return [drink(delve, -(fled ? rules.fleeCost : rules.defeatCost)), ...thirst(save, rng, delve, true)];
 }

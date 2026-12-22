@@ -59,7 +59,7 @@ describe('問天塔', () => {
   it('一路登頂可得飾品與整個行囊', () => {
     let save = enter('tower', 3);
     for (let i = 0; i < 40 && save.life.delve; i++) {
-      tower(save).vigor = 5;
+      tower(save).vigor = 4;
       save = save.life.encounter ? win(save) : living(explore(save, 0));
     }
     expect(save.meta.relics).toHaveLength(1);
@@ -74,12 +74,12 @@ describe('問天塔', () => {
       return index < 0 ? undefined : living(explore(save, index));
     });
     const beaten = living(lose(facing));
-    expect(tower(beaten)).toMatchObject({ floor: 0, vigor: 3, chosen: null });
+    expect(tower(beaten)).toMatchObject({ floor: 0, vigor: 2, chosen: null });
     tower(facing).vigor = 1;
     tower(facing).haul = ['stones', 'stones', 'stones', 'stones'];
     const fallen = living(lose(facing));
     expect(fallen.life.delve).toBeNull();
-    expect(fallen.life.log.at(-2)?.text).toContain('2 樣東西遺落');
+    expect(fallen.life.log.at(-1)?.text).toContain('2 樣東西遺落');
     expect(fallen.life.afflictions.map(({ id }) => id)).toContain('meridian');
   });
 

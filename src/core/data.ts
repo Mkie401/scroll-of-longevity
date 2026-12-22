@@ -557,6 +557,8 @@ export interface Expeditions {
     vigor: number;
     fightCost: number; fleeCost: number; trialCost: number;
     attributePerPoint: number;
+    /** 每高一層，考驗通過的機率減少多少 */
+    trialHarder: number;
     rooms: TowerRoom[];
     guardians: TowerRoom[];
   };

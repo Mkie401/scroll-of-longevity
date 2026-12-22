@@ -17,9 +17,11 @@ export const isSummit = (delve: TowerDelve): boolean => nextFloor(delve) === rul
 /** 站在平臺上才能帶著整個行囊離開 */
 export const isLanding = (delve: TowerDelve): boolean => delve.floor % rules.landing === 0;
 
-export function trialChance(life: Life, { trial }: TowerRoom): number {
+/** 考驗愈往上愈難；沒有考驗的路一定能過 */
+export function trialChance(life: Life, delve: TowerDelve, { trial }: TowerRoom): number {
   if (!trial) return 1;
-  return Math.min(0.95, trial.base + (life.attributes[trial.attribute] - 5) * rules.attributePerPoint);
+  const chance = trial.base + (life.attributes[trial.attribute] - 5) * rules.attributePerPoint - delve.floor * rules.trialHarder;
+  return Math.min(0.95, Math.max(0.05, chance));
 }
 
 function rollOptions(floor: number, rng: Rng): string[] {
@@ -45,7 +47,7 @@ function tire(save: LivingSave, rng: Rng, delve: TowerDelve, cost: number): stri
   delve.vigor = Math.max(0, delve.vigor - cost);
   if (delve.vigor > 0) return [`氣力 -${cost}`];
   const injury = inflict(save, rng, 'meridian');
-  return [...(injury ? [injury] : []), ...leaveWith(save, rng, { text: rules.texts.fall, half: true })];
+  return [...(injury ? [injury] : []), ...leaveWith(save, rng, { text: rules.texts.fall, half: true, told: true })];
 }
 
 export function climbTower(save: LivingSave, rng: Rng, delve: TowerDelve, index: number): void {
@@ -59,7 +61,7 @@ export function climbTower(save: LivingSave, rng: Rng, delve: TowerDelve, index:
     addLog(life, `第${nextFloor(delve)}層，${room.name}。${room.text}化作${name}模樣，攔住去路。`);
     return;
   }
-  const passed = !room.trial || rng.chance(trialChance(life, room));
+  const passed = !room.trial || rng.chance(trialChance(life, delve, room));
   const floor = nextFloor(delve);
   climb(delve, rng, passed ? room.climb : 1);
   const notes = passed ? pack(delve.haul, room.loot) : [];
@@ -75,7 +77,7 @@ export function climbTower(save: LivingSave, rng: Rng, delve: TowerDelve, index:
 export function winInTower(save: LivingSave, rng: Rng, delve: TowerDelve): string[] {
   const notes = pack(delve.haul, towerRoom(delve.chosen!).loot);
   delve.chosen = null;
-  if (isSummit(delve)) return [...notes, ...leaveWith(save, rng, { text: rules.texts.triumph, triumph: true })];
+  if (isSummit(delve)) return [...notes, ...leaveWith(save, rng, { text: rules.texts.triumph, triumph: true, told: true })];
   climb(delve, rng);
   return notes;
 }

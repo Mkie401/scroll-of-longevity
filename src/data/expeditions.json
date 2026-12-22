@@ -18,8 +18,8 @@
       "fall": "你力竭鬆手，從塔上跌了下來。",
       "triumph": "塔頂沒有門，只有一片很近的天。"
     },
-    "floors": 9, "landing": 3, "vigor": 5,
-    "fightCost": 2, "fleeCost": 1, "trialCost": 1, "attributePerPoint": 0.07,
+    "floors": 9, "landing": 3, "vigor": 4,
+    "fightCost": 2, "fleeCost": 1, "trialCost": 1, "attributePerPoint": 0.07, "trialHarder": 0.03,
     "rooms": [
       {"id": "puppet", "name": "石門傀儡", "text": "一具缺了半邊臉的傀儡坐在門前，膝上橫著鐵尺。", "floors": [1, 4], "weight": 10, "fight": {"offset": -1, "strength": 1}, "loot": ["qiStone"]},
       {"id": "stairGuard", "name": "守階人", "text": "有人背對著你掃階，掃到第三遍時停下了手。", "floors": [1, 8], "weight": 10, "fight": {"offset": 0, "strength": 0.95}, "loot": ["marrow"]},
@@ -35,9 +35,9 @@
       {"id": "cabinet", "name": "塵封藥櫃", "text": "抽屜大多空了，只剩幾格還貼著封條。", "floors": [1, 8], "weight": 8, "loot": ["stones"]}
     ],
     "guardians": [
-      {"id": "strongest", "name": "持岳者", "text": "它托著塔頂，站了不知多少年，只空出一隻手來對付你。", "fight": {"offset": 0, "strength": 1.15}, "loot": ["gear"]},
-      {"id": "eldest", "name": "守夜人", "text": "他提著燈問你：外面，天亮了沒有？", "fight": {"offset": 1, "strength": 0.95}, "loot": ["greatPill"]},
-      {"id": "quietest", "name": "抄經人", "text": "他沒有抬頭，只把寫滿的那一頁翻了過去。", "fight": {"offset": 1, "strength": 0.92}, "loot": ["marrow"]}
+      {"id": "strongest", "name": "持岳者", "text": "它托著塔頂，站了不知多少年，只空出一隻手來對付你。", "fight": {"offset": 0, "strength": 1.25}, "loot": ["gear"]},
+      {"id": "eldest", "name": "守夜人", "text": "他提著燈問你：外面，天亮了沒有？", "fight": {"offset": 1, "strength": 1.04}, "loot": ["greatPill"]},
+      {"id": "quietest", "name": "抄經人", "text": "他沒有抬頭，只把寫滿的那一頁翻了過去。", "fight": {"offset": 1, "strength": 1}, "loot": ["marrow"]}
     ]
   },
   "maze": {

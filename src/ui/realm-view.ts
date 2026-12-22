@@ -33,13 +33,13 @@ const wayCard = (way: Way, onClick: () => void, index: number): HTMLElement =>
 
 const rank = (offset: number): string => (offset > 0 ? '對手比你高一階' : offset < 0 ? '對手比你低一階' : '對手與你同階');
 
-function towerWay(life: Life, room: TowerRoom): Way {
+function towerWay(life: Life, delve: TowerDelve, room: TowerRoom): Way {
   const { fightCost, trialCost } = expeditions.tower;
   const { name, text, fight, trial, climb, vigor, loot } = room;
   const gains = [...loot.map(lootName), ...(climb ? [`一次登上${chineseNumber(climb)}層`] : []), ...(vigor ? [`氣力 +${vigor}`] : [])];
   const gain = `可得：${gains.join('、')}`;
   if (fight) return { name, text, tag: '交戰', tone: fight.offset > 0 ? 'deadly' : fight.offset < 0 ? 'even' : 'hard', facts: [`${rank(fight.offset)}，敗則氣力 -${fightCost}`, gain] };
-  if (trial) return { name, text, tag: '考驗', tone: 'even', facts: [`考驗${ATTRIBUTES[trial.attribute]}，約 ${percent(trialChance(life, room))} 通過，失敗氣力 -${trialCost}`, gain] };
+  if (trial) return { name, text, tag: '考驗', tone: 'even', facts: [`考驗${ATTRIBUTES[trial.attribute]}，約 ${percent(trialChance(life, delve, room))} 通過，失敗氣力 -${trialCost}`, gain] };
   return { name, text, tag: '無險', tone: 'easy', facts: [gain] };
 }
 
@@ -57,12 +57,12 @@ function towerScene(life: Life, delve: TowerDelve, run: Run): Node[] {
   });
   const place = isSummit(delve) ? '最後一層。選一位守塔人，擊敗它就能得到飾品。'
     : isLanding(delve) && delve.floor ? `第${chineseNumber(delve.floor)}層平臺。現在離開，行囊全數保留。`
-      : `已登上${delve.floor ? `第${chineseNumber(delve.floor)}層` : '塔前石階'}。每${chineseNumber(landing)}層有一處平臺，只有在平臺上才能帶著整個行囊離開。`;
+      : `${delve.floor ? `已登上第${chineseNumber(delve.floor)}層` : '你站在塔前'}。每${chineseNumber(landing)}層有一處平臺，只有在平臺上才能帶著整個行囊離開。`;
   return [
     svg('svg', { viewBox: '0 0 160 345', class: 'tower', 'aria-hidden': 'true' }, ...storeys, svg('path', { d: 'M80 30V6M72 30Q80 18 88 30', class: 'landing' })),
     h('div', { class: 'choices' },
       h('h2', {}, `問天塔，第${chineseNumber(delve.floor + 1)}層`), h('p', { class: 'note' }, place),
-      h('div', { class: 'ways' }, ...delve.options.map((id, index) => wayCard(towerWay(life, towerRoom(id)), run({ type: 'explore', index }), index)))),
+      h('div', { class: 'ways' }, ...delve.options.map((id, index) => wayCard(towerWay(life, delve, towerRoom(id)), run({ type: 'explore', index }), index)))),
   ];
 }
 

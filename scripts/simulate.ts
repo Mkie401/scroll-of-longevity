@@ -96,7 +96,7 @@ function inRealm(life: Life, delve: Delve): Action {
     case 'cave': return delve.cleared ? { type: 'explore', index: 0 } : { type: 'leaveRealm' };
     case 'tower': {
       if (delve.vigor <= 2 && isLanding(delve) && delve.floor) return { type: 'leaveRealm' };
-      return best(delve.options.map(towerRoom).map((room) => (room.fight ? 0.75 - room.fight.offset * 0.2 + (1 - room.fight.strength) : trialChance(life, room)) + room.loot.length * 0.1 + (room.climb ?? 0) * 0.1));
+      return best(delve.options.map(towerRoom).map((room) => (room.fight ? 0.75 - room.fight.offset * 0.2 + (1 - room.fight.strength) : trialChance(life, delve, room)) + room.loot.length * 0.1 + (room.climb ?? 0) * 0.1));
     }
     case 'maze': {
       if (delve.water <= 2) return { type: 'leaveRealm' };

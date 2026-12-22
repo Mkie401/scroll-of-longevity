@@ -55,7 +55,9 @@ export function foesMet(life: Life, location: Location): [number, number] | null
   const offsets = location.realm
     ? REALM_OFFSETS[location.realm]
     : [...balance.travel.stageOffsets.normal, ...(location.dangerFactor ? balance.travel.stageOffsets.deadly : [])];
-  const stages = offsets.map((offset) => foeStage(life, location, offset));
+  // 秘境的對手跟著玩家走，還進不去時以門檻的境界估算
+  const visitor = location.realm ? { ...life, stage: Math.max(life.stage, location.minStage) } : life;
+  const stages = offsets.map((offset) => foeStage(visitor, location, offset));
   return [Math.min(...stages), Math.max(...stages)];
 }
 

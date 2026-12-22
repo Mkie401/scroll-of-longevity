@@ -103,7 +103,7 @@ export function winAtSea(save: LivingSave, rng: Rng, delve: VoyageDelve): string
   const { loot, boss } = delve.fight!;
   const notes = pack(delve.haul, loot);
   delve.fight = null;
-  return boss ? [...notes, ...leaveWith(save, rng, { text: rules.texts.triumph, triumph: true })] : notes;
+  return boss ? [...notes, ...leaveWith(save, rng, { text: rules.texts.triumph, triumph: true, told: true })] : notes;
 }
 
 export function retreatAtSea(save: LivingSave, delve: VoyageDelve, fled: boolean): { notes: string[]; died: boolean } {
