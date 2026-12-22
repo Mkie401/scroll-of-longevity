@@ -96,10 +96,10 @@ function upgradeFromV1(save: Json): void {
   save.version = 2;
 }
 
-/** 第 2 版的輪迴強化只對一世有效；第 3 版改為輪迴樹，點數原樣保留，進行中的一世維持當時的數值 */
+/** 第 2 版的輪迴強化只對一世有效；第 3 版改為輪迴樹並加入突破前的沉澱，點數原樣保留，進行中的一世維持當時的數值 */
 function upgradeFromV2(save: Json): void {
   Object.assign(requireObject(save.meta, 'meta'), { perks: [], perksOff: [] });
-  if (save.phase === 'life') requireObject(save.life, 'life').perks = [];
+  if (save.phase === 'life') Object.assign(requireObject(save.life, 'life'), { perks: [], settledMonths: 0 });
   save.version = 3;
 }
 
@@ -131,7 +131,7 @@ export function parseSave(text: string): Save {
   if (save.phase === 'life') {
     const life = requireObject(save.life, 'life');
     checkCharacter(life);
-    requireNumbers(life, ['birthMood', 'lifespanMonths', 'stage', 'cultivation']);
+    requireNumbers(life, ['birthMood', 'lifespanMonths', 'stage', 'cultivation', 'settledMonths']);
     checkStage(life.stage);
     requireNumbers(requireObject(life.attributes, 'attributes'), ['insight', 'mood', 'luck']);
     requireArrays(life, ['afflictions', 'log']);

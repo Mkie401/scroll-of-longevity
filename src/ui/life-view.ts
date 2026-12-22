@@ -1,4 +1,4 @@
-import { canBreakthrough, previewBreakthrough } from '../core/breakthrough';
+import { canBreakthrough, previewBreakthrough, settledBonus, settlingMonthsLeft } from '../core/breakthrough';
 import { balance, byId, consequences, elements, enemies, origins } from '../core/data';
 import type { Action } from '../core/game';
 import {
@@ -10,7 +10,7 @@ import { activeTalents, estimateWinRate } from '../core/travel';
 import type { AppContext } from './app';
 import { openDialog } from './dialog';
 import { h } from './dom';
-import { ageYears, duration, percent, signedPercent, worldDate } from './format';
+import { ageYears, duration, finePercent, percent, worldDate } from './format';
 import { openLoadout } from './loadout-view';
 import { createLandscape } from './landscape';
 import { activePerkNames, openPerkTree } from './perk-tree-view';
@@ -59,7 +59,7 @@ export class LifeView {
 
     this.colophon.replaceChildren(
       h('h1', {}, stageName(life.stage)),
-      h('p', {}, isAtCap(life) ? '此卷暫止於此' : isFull(life) ? '修為已滿，待破關' : `每月約得 ${monthlyGain(life).toFixed(2)}`),
+      h('p', {}, isAtCap(life) ? '此卷暫止於此' : isFull(life) ? `修為已滿，沉澱 +${finePercent(settledBonus(life))}` : `每月約得 ${monthlyGain(life).toFixed(2)}`),
       h('div', { class: 'cultivation' }, h('b', {}, String(Math.floor(life.cultivation))), h('span', {}, `/ ${required}`)),
     );
 
@@ -136,10 +136,22 @@ export class LifeView {
       ];
     }
     const full = isFull(life);
+    const settling = settlingMonthsLeft(life);
+    const settleNote = (months: number) =>
+      `成功率 +${finePercent(Math.min(months, settling) * balance.breakthrough.settling.perMonth)}`;
+    const sitting: ActionButton[] = full && settling > 0
+      ? [
+        { id: 'sit1', label: '沉澱一月', note: settleNote(1), onClick: run({ type: 'sit', months: 1 }) },
+        { id: 'sit12', label: '沉澱一年', note: settleNote(12), onClick: run({ type: 'sit', months: 12 }) },
+        { id: 'sitFull', label: '沉澱至極', note: `${duration(settling)}，+${finePercent(settling * balance.breakthrough.settling.perMonth)}`, onClick: run({ type: 'sitUntilFull' }) },
+      ]
+      : [
+        { id: 'sit1', label: '打坐', note: '一個月', disabled: full, onClick: run({ type: 'sit', months: 1 }) },
+        { id: 'sit12', label: '久坐', note: '一年', disabled: full, onClick: run({ type: 'sit', months: 12 }) },
+        { id: 'sitFull', label: '坐至瓶頸', note: full ? (isAtCap(life) ? '修為已滿' : '沉澱已極') : `約${duration(Math.ceil((requiredCultivation(life.stage) - life.cultivation) / monthlyGain(life)))}`, disabled: full, onClick: run({ type: 'sitUntilFull' }) },
+      ];
     const buttons: ActionButton[] = [
-      { id: 'sit1', label: '打坐', note: '一個月', disabled: full, onClick: run({ type: 'sit', months: 1 }) },
-      { id: 'sit12', label: '久坐', note: '一年', disabled: full, onClick: run({ type: 'sit', months: 12 }) },
-      { id: 'sitFull', label: '坐至瓶頸', note: full ? '修為已滿' : `約${duration(Math.ceil((requiredCultivation(life.stage) - life.cultivation) / monthlyGain(life)))}`, disabled: full, onClick: run({ type: 'sitUntilFull' }) },
+      ...sitting,
       { id: 'rest', label: '靜養', note: '半年，養心療傷', onClick: run({ type: 'rest' }) },
       { id: 'travel', label: '遊歷', note: '三個月，或遇敵', onClick: run({ type: 'travel' }) },
       prepare,
@@ -168,11 +180,12 @@ export class LifeView {
       body: [
         h('p', { class: 'rate' }, h('span', {}, '成功率'), h('b', {}, percent(preview.rate))),
         facts([
-          ['構成', preview.factors.map((f, i) => `${f.label} ${i ? signedPercent(f.value) : percent(f.value)}`).join('，')],
+          ['構成', preview.factors.map((f, i) => `${f.label} ${i && f.value >= 0 ? '+' : ''}${finePercent(f.value)}`).join('，')],
           ['閉關', `${duration(minMonths)}至${duration(maxMonths)}`],
           ['失敗', `損失修為 ${percent(preview.loss[0])} 至 ${percent(preview.loss[1])}，心境減一`],
           ['後果', `輕度 ${percent(light)}，中度 ${percent(medium)}，重度 ${percent(severe)}`],
         ]),
+        h('p', { class: 'note' }, '修為圓滿後繼續打坐可沉澱根基，提高這一次突破的成功率，突破後不論成敗都歸零。'),
         ...(severe > 0 ? [h('p', { class: 'warning' }, '重度後果不可逆，最壞會身死道消。')] : []),
         ...(preview.lifespanRisk ? [h('p', { class: 'warning' }, '壽元所剩無幾，可能在閉關途中耗盡。')] : []),
       ],

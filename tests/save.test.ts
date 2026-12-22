@@ -39,7 +39,7 @@ describe('舊版存檔', () => {
     delete old.meta.perks;
     delete old.meta.perksOff;
     if (old.life) {
-      for (const key of ['knownArts', 'knownSkills', 'loadout', 'encounter', 'overcameRealm', 'perks']) delete old.life[key];
+      for (const key of ['knownArts', 'knownSkills', 'loadout', 'encounter', 'overcameRealm', 'perks', 'settledMonths']) delete old.life[key];
     }
     return JSON.stringify(old);
   };
@@ -64,6 +64,7 @@ describe('舊版存檔', () => {
     delete old.meta.perks;
     delete old.meta.perksOff;
     delete old.life.perks;
+    delete old.life.settledMonths;
     expect(parseSave(JSON.stringify(old))).toEqual(save);
   });
 

@@ -51,10 +51,9 @@ describe('打坐', () => {
     expect(life.cultivation).toBeLessThanOrEqual(average * 1.15);
   });
 
-  it('坐至瓶頸時修為剛好等於需求，之後不能再打坐', () => {
+  it('坐至瓶頸時修為剛好等於需求', () => {
     const save = living(run(born(5, { ...neutral, roots: ['fire'] }), { type: 'sitUntilFull' }));
-    expect(save.life.cultivation).toBe(100);
-    expect(() => act(save, { type: 'sit', months: 1 })).toThrow();
+    expect(save.life).toMatchObject({ cultivation: 100, settledMonths: 0 });
   });
 
   it('不修改傳入的存檔，相同存檔得到相同結果', () => {
@@ -113,6 +112,36 @@ describe('突破', () => {
       if (act(ready(2, seed), { type: 'breakthrough' }).outcome?.type === 'success') wins += 1;
     }
     expect(wins / total).toBeCloseTo(rate, 1);
+  });
+
+  it('修為圓滿後打坐會沉澱，提高成功率並花費壽元，到上限為止', () => {
+    const save = ready(2, 1);
+    const year = living(run(save, { type: 'sit', months: 12 }));
+    expect(year.life.ageMonths).toBe(save.life.ageMonths + 12);
+    expect(previewBreakthrough(year.life).rate - previewBreakthrough(save.life).rate).toBeCloseTo(0.06);
+    const most = living(run(year, { type: 'sitUntilFull' }));
+    expect(most.life.settledMonths).toBe(30);
+    expect(previewBreakthrough(most.life).rate - previewBreakthrough(save.life).rate).toBeCloseTo(0.15);
+    expect(() => act(most, { type: 'sit', months: 1 })).toThrow('修為已滿，打坐無益');
+  });
+
+  it('成功率達到上限就不能再沉澱', () => {
+    const save = ready(0, 1, { roots: ['fire'], attributes: { insight: 10, mood: 5, luck: 5 } });
+    const most = living(run(save, { type: 'sitUntilFull' }));
+    expect(previewBreakthrough(most.life).rate).toBeCloseTo(0.95);
+    expect(most.life.settledMonths).toBeLessThan(30);
+    expect(() => act(most, { type: 'sit', months: 1 })).toThrow();
+  });
+
+  it('只有打坐會沉澱，突破後不論成敗都歸零', () => {
+    expect(living(run(ready(2, 1), { type: 'rest' })).life.settledMonths).toBe(0);
+    for (const type of ['success', 'failure']) {
+      const save = search((seed) => {
+        const result = act(ready(2, seed, { settledMonths: 30 }), { type: 'breakthrough' });
+        return result.outcome?.type === type ? living(result.save) : undefined;
+      });
+      expect(save.life.settledMonths).toBe(0);
+    }
   });
 
   it('築基成功會提高壽元上限一百年', () => {
@@ -179,6 +208,7 @@ describe('突破', () => {
   it('築基圓滿是目前的終點，可以閉門終老', () => {
     const save = ready(LAST_STAGE, 1);
     expect(() => act(save, { type: 'breakthrough' })).toThrow();
+    expect(() => act(save, { type: 'sit', months: 1 })).toThrow();
     expect(run(save, { type: 'awaitEnd' }).phase).toBe('settlement');
   });
 });

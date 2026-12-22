@@ -1,5 +1,5 @@
 import { createLife } from './birth';
-import { attemptBreakthrough, type BreakthroughOutcome } from './breakthrough';
+import { attemptBreakthrough, settlingMonthsLeft, type BreakthroughOutcome } from './breakthrough';
 import { balance, texts } from './data';
 import { addChronicle, addLog, clampAttribute, isAtCap, isFull } from './life';
 import { activePerks, togglePerk, unlockPerk } from './perks';
@@ -150,15 +150,22 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
 
 function sit(save: LivingSave, rng: Rng, months: number): ActionResult {
   const { life } = save;
-  if (isFull(life)) throw new Error('修為已滿，打坐無益');
   if (!(months > 0)) throw new Error('打坐時間不合法');
+  // 修為圓滿後再打坐是沉澱，累積的是下一次突破的成功率
+  const settling = isFull(life);
+  const limit = settling ? Math.min(months, settlingMonthsLeft(life)) : months;
+  if (limit === 0) throw new Error('修為已滿，打坐無益');
   const warnedBefore = life.lifespanWarned;
   let elapsed = 0;
-  while (elapsed < months && !isFull(life)) {
+  while (elapsed < limit && (settling || !isFull(life))) {
     elapsed += 1;
     if (advanceMonth(save, rng, 'sit')) return end(save, 'lifespan');
     // 長時間打坐遇到壽元警示時停下，讓玩家決定最後的安排
     if (!warnedBefore && life.lifespanWarned) break;
+  }
+  if (settling) {
+    addLog(life, pickFresh(life, rng, texts.settle));
+    return { save };
   }
   addLog(life, pickFresh(life, rng, elapsed >= 12 ? texts.sitLong : texts.sit));
   announceFull(life);

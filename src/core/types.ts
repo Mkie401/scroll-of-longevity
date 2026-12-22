@@ -50,6 +50,8 @@ export interface Life {
   stage: number;
   maxStage: number;
   cultivation: number;
+  /** 修為圓滿後繼續打坐的月數，提高下一次突破的成功率，突破後不論成敗都歸零 */
+  settledMonths: number;
   afflictions: Affliction[];
   lifespanWarned: boolean;
   knownArts: string[];

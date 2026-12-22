@@ -65,6 +65,7 @@ export function createLife(rng: Rng, active: string[]): Life {
     stage: 0,
     maxStage: 0,
     cultivation: 0,
+    settledMonths: 0,
     afflictions: [],
     lifespanWarned: false,
     ...startingKit(rng.pick(skills.filter((s) => s.starter && roots.includes(s.element))).id),

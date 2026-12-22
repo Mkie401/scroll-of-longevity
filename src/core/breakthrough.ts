@@ -50,24 +50,44 @@ export function canBreakthrough(life: Life): boolean {
   return life.stage < LAST_STAGE && isFull(life);
 }
 
-export function previewBreakthrough(life: Life): BreakthroughPreview {
-  const targetStage = life.stage + 1;
-  const major = isMajorStage(targetStage);
-  const rules = balance.breakthrough;
-  const kind = major ? rules.major : rules.minor;
+/** 沉澱累積的突破成功率 */
+export function settledBonus(life: Life): number {
+  return life.settledMonths * balance.breakthrough.settling.perMonth;
+}
 
-  const factors: RateFactor[] = [
-    { label: '基礎', value: baseBreakthroughRate(targetStage) },
+/** 還能再沉澱幾個月；累積到上限，或成功率已達上限時為 0 */
+export function settlingMonthsLeft(life: Life): number {
+  if (!canBreakthrough(life)) return 0;
+  const { settling, maxRate } = balance.breakthrough;
+  const untilMaxRate = Math.ceil((maxRate - rawRate(breakthroughFactors(life))) / settling.perMonth - 1e-6);
+  return Math.max(0, Math.min(settling.maxMonths - life.settledMonths, untilMaxRate));
+}
+
+const rawRate = (factors: RateFactor[]): number => factors.reduce((sum, factor) => sum + factor.value, 0);
+
+function breakthroughFactors(life: Life): RateFactor[] {
+  const rules = balance.breakthrough;
+  return [
+    { label: '基礎', value: baseBreakthroughRate(life.stage + 1) },
     { label: '根骨', value: rootGrade(life.roots).breakthroughBonus },
     { label: '心境', value: (life.attributes.mood - 5) * rules.moodPerPoint },
     { label: '悟性', value: (life.attributes.insight - 5) * rules.insightPerPoint },
+    { label: '沉澱', value: settledBonus(life) },
     { label: '輪迴樹', value: perkSum(life.perks, 'breakthroughBonus') },
     ...life.afflictions.map((affliction) => {
       const data = byId(consequences, affliction.id);
       return { label: data.name, value: data.breakthroughBonus ?? 0 };
     }),
   ].filter((factor) => factor.value !== 0);
-  const total = factors.reduce((sum, factor) => sum + factor.value, 0);
+}
+
+export function previewBreakthrough(life: Life): BreakthroughPreview {
+  const targetStage = life.stage + 1;
+  const major = isMajorStage(targetStage);
+  const rules = balance.breakthrough;
+  const kind = major ? rules.major : rules.minor;
+
+  const factors = breakthroughFactors(life);
 
   // 某一級沒有可觸發的後果時，機率併入較輕的一級，預覽才會與實際一致
   const severity: Record<Tier, number> = { ...kind.severity };
@@ -86,7 +106,7 @@ export function previewBreakthrough(life: Life): BreakthroughPreview {
   return {
     targetStage,
     major,
-    rate: Math.min(rules.maxRate, Math.max(rules.minRate, total)),
+    rate: Math.min(rules.maxRate, Math.max(rules.minRate, rawRate(factors))),
     factors,
     severity,
     loss: [kind.loss[0]!, kind.loss[1]!],
@@ -161,6 +181,9 @@ export function attemptBreakthrough(save: LivingSave, rng: Rng): BreakthroughOut
   if (!canBreakthrough(life)) throw new Error('尚未達到突破條件');
   const preview = previewBreakthrough(life);
   const target = stageName(preview.targetStage);
+
+  // 沉澱只助這一次突破，不論成敗
+  life.settledMonths = 0;
 
   const months = rng.int(...preview.months);
   for (let i = 0; i < months; i++) {

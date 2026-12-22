@@ -1,5 +1,5 @@
 import { balance, texts } from './data';
-import { addLog, cultivationMultiplier, monthlyGain, remainingMonths } from './life';
+import { addLog, cultivationMultiplier, isFull, monthlyGain, remainingMonths } from './life';
 import type { Rng } from './rng';
 import { realmOf, requiredCultivation } from './stages';
 import type { LivingSave } from './types';
@@ -9,6 +9,7 @@ export type Activity = 'sit' | 'rest' | 'seclusion' | 'travel';
 /** 推進一個月。所有會花時間的行動都經過這裡，回傳壽元是否已盡。 */
 export function advanceMonth(save: LivingSave, rng: Rng, activity: Activity): boolean {
   const { life } = save;
+  if (activity === 'sit' && isFull(life)) life.settledMonths += 1;
   const gain =
     activity === 'sit'
       ? monthlyGain(life)

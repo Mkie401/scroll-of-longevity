@@ -44,6 +44,7 @@ export function percent(value: number): string {
   return `${Math.round(value * 100)}%`;
 }
 
-export function signedPercent(value: number): string {
-  return `${value >= 0 ? '+' : '-'}${percent(Math.abs(value))}`;
+/** 保留小數的比例，例如 0.25% */
+export function finePercent(value: number): string {
+  return `${Number((value * 100).toFixed(2))}%`;
 }
