@@ -1,0 +1,37 @@
+{
+  "branches": [
+    { "id": "root", "name": "根骨", "column": 0.5 },
+    { "id": "heart", "name": "心性", "column": 2.5 },
+    { "id": "body", "name": "體魄", "column": 4.5 },
+    { "id": "fate", "name": "命數", "column": 6.5 }
+  ],
+  "nodes": [
+    { "id": "spark", "name": "一點靈明", "description": "壽元 +5 年", "cost": 5, "requires": [], "at": [3.5, 0], "effects": { "lifespanYears": 5 } },
+
+    { "id": "root1", "name": "洗練根骨", "description": "單、雙與特殊靈根更容易出現", "cost": 15, "requires": ["spark"], "at": [0.5, 1], "effects": { "rootQuality": 1 } },
+    { "id": "root2", "name": "脫胎", "description": "單、雙與特殊靈根更容易出現，與洗練根骨疊加", "cost": 25, "requires": ["root1"], "at": [0, 2], "effects": { "rootQuality": 1 } },
+    { "id": "manyRoots", "name": "五行同源", "description": "四靈根與五靈根更容易出現，會蓋過其他根骨節點。適合收集各靈根的首次獎勵", "cost": 20, "requires": ["root1"], "at": [1, 2], "toggle": true, "effects": { "rootQuality": -5 } },
+    { "id": "root3", "name": "換骨", "description": "單、雙與特殊靈根更容易出現，與前兩級疊加", "cost": 40, "requires": ["root2"], "at": [0, 3], "effects": { "rootQuality": 1 } },
+    { "id": "specialRoot", "name": "天眷異稟", "description": "雷、冰、毒、劍四種特殊靈根的出現權重變為 2.5 倍", "cost": 45, "requires": ["root2"], "at": [1, 3], "toggle": true, "effects": { "specialRootFactor": 2.5 } },
+
+    { "id": "insight1", "name": "宿慧未泯", "description": "悟性 +1", "cost": 15, "requires": ["spark"], "at": [2, 1], "effects": { "attributes": { "insight": 1 } } },
+    { "id": "mood1", "name": "靜水照心", "description": "心境 +1", "cost": 15, "requires": ["spark"], "at": [3, 1], "effects": { "attributes": { "mood": 1 } } },
+    { "id": "insight2", "name": "一點即通", "description": "悟性再 +1", "cost": 25, "requires": ["insight1"], "at": [2, 2], "effects": { "attributes": { "insight": 1 } } },
+    { "id": "mood2", "name": "古井無波", "description": "心境再 +1", "cost": 25, "requires": ["mood1"], "at": [3, 2], "effects": { "attributes": { "mood": 1 } } },
+    { "id": "steadfast", "name": "道心不移", "description": "突破成功率 +3%", "cost": 30, "requires": ["insight2", "mood2"], "at": [2.5, 3], "effects": { "breakthroughBonus": 0.03 } },
+    { "id": "allIn", "name": "破釜沉舟", "description": "突破成功率 +8%，但失敗時出現中度後果的機率 +10%", "cost": 40, "requires": ["steadfast"], "at": [2.5, 4], "toggle": true, "effects": { "breakthroughBonus": 0.08, "mediumSeverity": 0.1 } },
+
+    { "id": "body1", "name": "銅皮鐵骨", "description": "氣血 +10%", "cost": 12, "requires": ["spark"], "at": [4.5, 1], "effects": { "combat": { "hp": 0.1 } } },
+    { "id": "strength", "name": "力能扛鼎", "description": "攻擊 +10%", "cost": 18, "requires": ["body1"], "at": [4, 2], "effects": { "combat": { "attack": 0.1 } } },
+    { "id": "swift", "name": "身輕如燕", "description": "速度 +10%", "cost": 18, "requires": ["body1"], "at": [5, 2], "effects": { "combat": { "speed": 0.1 } } },
+    { "id": "startingArt", "name": "宿世武學", "description": "開局就會一門隨機功法，並自動主修", "cost": 35, "requires": ["strength"], "at": [4, 3], "effects": { "startingArts": 1 } },
+    { "id": "longevity", "name": "延年益壽", "description": "壽元 +10 年", "cost": 25, "requires": ["swift"], "at": [5, 3], "effects": { "lifespanYears": 10 } },
+    { "id": "startingSkill", "name": "前塵絕學", "description": "開局多會一門符合靈根的技法，並自動裝上", "cost": 45, "requires": ["startingArt", "longevity"], "at": [4.5, 4], "effects": { "startingSkills": 1 } },
+
+    { "id": "luck1", "name": "積攢福緣", "description": "運氣 +1", "cost": 12, "requires": ["spark"], "at": [6.5, 1], "effects": { "attributes": { "luck": 1 } } },
+    { "id": "luck2", "name": "福澤綿長", "description": "運氣再 +1", "cost": 20, "requires": ["luck1"], "at": [6, 2], "effects": { "attributes": { "luck": 1 } } },
+    { "id": "seclusion", "name": "避世清修", "description": "遊歷遇上死鬥的機率減半，但得勝時的修為少四分之一", "cost": 20, "requires": ["luck1"], "at": [7, 2], "toggle": true, "effects": { "deadlyFactor": 0.5, "winGainFactor": 0.75 } },
+    { "id": "comprehend", "name": "觸類旁通", "description": "戰勝後領悟功法或技法的機率提高三成", "cost": 25, "requires": ["luck2"], "at": [6, 3], "effects": { "lootFactor": 1.3 } },
+    { "id": "daring", "name": "險中求道", "description": "遊歷遇上死鬥的機率加倍，得勝時的修為多一半", "cost": 30, "requires": ["luck2", "seclusion"], "at": [7, 3], "toggle": true, "effects": { "deadlyFactor": 2, "winGainFactor": 1.5 } }
+  ]
+}

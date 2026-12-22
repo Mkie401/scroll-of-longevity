@@ -1,5 +1,5 @@
 import { startingKit } from './birth';
-import { arts, byId, consequences, elements, endings, enemies, origins, skills } from './data';
+import { arts, byId, consequences, elements, endings, enemies, origins, perks, skills } from './data';
 import { newSave } from './game';
 import { rootGrade } from './life';
 import { LAST_STAGE } from './stages';
@@ -96,6 +96,18 @@ function upgradeFromV1(save: Json): void {
   save.version = 2;
 }
 
+/** 第 2 版的輪迴強化只對一世有效；第 3 版改為輪迴樹，點數原樣保留，進行中的一世維持當時的數值 */
+function upgradeFromV2(save: Json): void {
+  Object.assign(requireObject(save.meta, 'meta'), { perks: [], perksOff: [] });
+  if (save.phase === 'life') requireObject(save.life, 'life').perks = [];
+  save.version = 3;
+}
+
+function checkPerks(value: Json, keys: string[]): void {
+  requireArrays(value, keys);
+  for (const key of keys) (value[key] as string[]).forEach((id) => byId(perks, id));
+}
+
 /** 驗證外來存檔的結構，並把舊版本轉換成目前版本。 */
 export function parseSave(text: string): Save {
   let data: unknown;
@@ -106,13 +118,15 @@ export function parseSave(text: string): Save {
   }
   const save = requireObject(data, 'save');
   if (save.version === 1) upgradeFromV1(save);
-  if (save.version !== 2) throw new Error('不支援這個存檔版本');
+  if (save.version === 2) upgradeFromV2(save);
+  if (save.version !== 3) throw new Error('不支援這個存檔版本');
   requireNumbers(save, ['rng', 'worldMonths']);
 
   const meta = requireObject(save.meta, 'meta');
   requireNumbers(meta, ['points', 'lives', 'timesSlain']);
   requireArrays(meta, ['achievements', 'rootRealms', 'endingsSeen', 'severeSeen']);
   requireObject(meta.originCounts, 'originCounts');
+  checkPerks(meta, ['perks', 'perksOff']);
 
   if (save.phase === 'life') {
     const life = requireObject(save.life, 'life');
@@ -123,6 +137,7 @@ export function parseSave(text: string): Save {
     requireArrays(life, ['afflictions', 'log']);
     checkEntries(life.log);
     checkCombat(life);
+    checkPerks(life, ['perks']);
     for (const affliction of life.afflictions as unknown[]) {
       byId(consequences, String(requireObject(affliction, 'affliction').id));
     }

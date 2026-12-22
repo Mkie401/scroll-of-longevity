@@ -5,6 +5,7 @@ import {
   type Art, type Enemy, type Skill, type Talent,
 } from './data';
 import { addChronicle, addLog, combatStats, monthlyGain, stageStats } from './life';
+import { perkFactor } from './perks';
 import { Rng } from './rng';
 import { LAST_STAGE, realmIndex, realmOf, requiredCultivation, stageName } from './stages';
 import { advanceMonth } from './time';
@@ -100,7 +101,7 @@ export function travel(save: LivingSave, rng: Rng): boolean {
   }
 
   // 運氣越高，機緣越多，也越兇險
-  const deadly = rng.chance(rules.deadlyChance * luckFactor(life));
+  const deadly = rng.chance(rules.deadlyChance * luckFactor(life) * perkFactor(life.perks, 'deadlyFactor'));
   const offset = rng.pick(rules.stageOffsets[deadly ? 'deadly' : 'normal']);
   const stage = Math.min(LAST_STAGE, Math.max(0, life.stage + offset));
   const enemy = rng.weighted(enemies.filter((e) => e.minRealm <= realmIndex(stage)), (e: Enemy) => e.weight);
@@ -178,9 +179,9 @@ export function fightEncounter(save: LivingSave, rng: Rng): BattleResult {
 
   if (report.winner === 'player') {
     const reward = balance.travel.win[deadly ? 'deadly' : 'normal'];
-    const gained = gainCultivation(life, reward.gainMonths);
+    const gained = gainCultivation(life, reward.gainMonths * perkFactor(life.perks, 'winGainFactor'));
     if (gained >= 0.05) notes.push(`修為增加 ${gained.toFixed(1)}`);
-    if (rng.chance(reward.lootChance * luckFactor(life))) {
+    if (rng.chance(reward.lootChance * luckFactor(life) * perkFactor(life.perks, 'lootFactor'))) {
       const learned = learnSomething(life, rng, reward.innerWeight);
       if (learned) {
         notes.push(learned);

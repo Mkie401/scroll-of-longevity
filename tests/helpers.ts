@@ -2,7 +2,7 @@ import { act, newSave, type Action } from '../src/core/game';
 import type { Life, LivingSave, Save } from '../src/core/types';
 
 export function born(seed = 1, change: Partial<Life> = {}): LivingSave {
-  const { save } = act(newSave(seed), { type: 'reincarnate', levels: {} });
+  const { save } = act(newSave(seed), { type: 'reincarnate' });
   if (save.phase !== 'life') throw new Error('投胎失敗');
   Object.assign(save.life, change);
   return save;

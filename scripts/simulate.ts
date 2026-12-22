@@ -1,7 +1,8 @@
 /** 以固定策略自動玩大量輪迴，檢查數值平衡：npm run simulate */
-import { byId, rootGrades, skills } from '../src/core/data';
+import { byId, perks, rootGrades, skills } from '../src/core/data';
 import { act, newSave, type Action } from '../src/core/game';
 import { isAtCap, isFull, rootGrade } from '../src/core/life';
+import { isReachable } from '../src/core/perks';
 import { estimateWinRate, skillSlots } from '../src/core/travel';
 import type { Life, Save } from '../src/core/types';
 
@@ -34,7 +35,7 @@ function choose(life: Life, wander: boolean): Action {
 function simulate(wander: boolean, total: number): void {
   const rows = new Map<string, Row>();
   for (let seed = 0; seed < total; seed++) {
-    let save: Save = act(newSave(seed * 7919), { type: 'reincarnate', levels: {} }).save;
+    let save: Save = act(newSave(seed * 7919), { type: 'reincarnate' }).save;
     if (save.phase !== 'life') throw new Error('投胎失敗');
     const grade = rootGrade(save.life.roots).id;
     const row = rows.get(grade) ?? {
@@ -85,5 +86,50 @@ function simulate(wander: boolean, total: number): void {
   }));
 }
 
+/** 同一份存檔連續輪迴，有點數就點亮最便宜的節點，檢查輪迴樹的節奏 */
+function growTree(wander: boolean, players: number, lives: number): void {
+  const total = Array.from({ length: lives }, () => ({ lit: 0, points: 0, foundation: 0, cap: 0, slain: 0 }));
+  const finished: number[] = [];
+  for (let player = 0; player < players; player++) {
+    let save: Save = newSave(player * 104729 + 1);
+    let done = false;
+    for (const row of total) {
+      for (;;) {
+        const { meta }: Save = save;
+        const next = perks
+          .filter((perk) => !perk.toggle && !meta.perks.includes(perk.id) && isReachable(meta, perk))
+          .sort((a, b) => a.cost - b.cost)[0];
+        if (!next || next.cost > meta.points) break;
+        save = act(save, { type: 'unlockPerk', id: next.id }).save;
+      }
+      row.lit += save.meta.perks.length;
+      if (!done && save.meta.perks.length === perks.filter((perk) => !perk.toggle).length) {
+        done = true;
+        finished.push(save.meta.lives);
+      }
+      save = act(save, { type: 'reincarnate' }).save;
+      let capped = false;
+      while (save.phase === 'life') {
+        capped ||= isAtCap(save.life);
+        save = act(save, choose(save.life, wander)).save;
+      }
+      if (save.phase !== 'settlement') throw new Error('沒有結算');
+      row.points += save.settlement.total;
+      if (save.settlement.maxStage >= 3) row.foundation += 1;
+      if (capped) row.cap += 1;
+      if (save.settlement.endingId.endsWith('Slain')) row.slain += 1;
+      save = act(save, { type: 'nextLife' }).save;
+    }
+  }
+  const share = (n: number) => `${((n / players) * 100).toFixed(0)}%`;
+  console.log(`\n輪迴樹，${wander ? '遊歷為主' : '只打坐'}。${finished.length}/${players} 人在 ${lives} 世內點完非開關節點，平均第 ${(finished.reduce((a, b) => a + b, 0) / finished.length).toFixed(0)} 世`);
+  console.table(Object.fromEntries(total.flatMap((row, i) => (i === 0 || (i + 1) % 5 === 0 ? [[`第 ${i + 1} 世`, {
+    已點亮: (row.lit / players).toFixed(1), 該世點數: (row.points / players).toFixed(0),
+    築基: share(row.foundation), 圓滿: share(row.cap), 死鬥身亡: share(row.slain),
+  }]] : []))));
+}
+
 simulate(false, 1500);
 simulate(true, 150);
+growTree(false, 200, 40);
+growTree(true, 20, 30);

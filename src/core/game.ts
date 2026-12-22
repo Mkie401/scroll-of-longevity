@@ -1,7 +1,8 @@
-import { assertValidLevels, createLife, upgradeCost, type UpgradeLevels } from './birth';
+import { createLife } from './birth';
 import { attemptBreakthrough, type BreakthroughOutcome } from './breakthrough';
 import { balance, texts } from './data';
 import { addChronicle, addLog, clampAttribute, isAtCap, isFull } from './life';
+import { activePerks, togglePerk, unlockPerk } from './perks';
 import { Rng } from './rng';
 import { settle } from './settlement';
 import { avoidEncounter, equip, fightEncounter, travel, type BattleResult } from './travel';
@@ -10,7 +11,9 @@ import { advanceMonth } from './time';
 import type { DeathCause, Life, LivingSave, Loadout, Save } from './types';
 
 export type Action =
-  | { type: 'reincarnate'; levels: UpgradeLevels }
+  | { type: 'reincarnate' }
+  | { type: 'unlockPerk'; id: string }
+  | { type: 'togglePerk'; id: string }
   | { type: 'rename'; name: string }
   | { type: 'sit'; months: number }
   | { type: 'sitUntilFull' }
@@ -34,7 +37,7 @@ export const NAME_MAX = 8;
 
 export function newSave(seed: number): Save {
   return {
-    version: 2,
+    version: 3,
     rng: seed | 0,
     worldMonths: 0,
     phase: 'birth',
@@ -47,6 +50,8 @@ export function newSave(seed: number): Save {
       endingsSeen: [],
       severeSeen: [],
       timesSlain: 0,
+      perks: [],
+      perksOff: [],
     },
   };
 }
@@ -64,13 +69,14 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
   const { version, worldMonths, meta } = save;
   const base = { version, rng: save.rng, worldMonths, meta };
 
+  // 輪迴樹跨世保留，任何階段都能調整，下次投胎時生效
+  if (action.type === 'unlockPerk' || action.type === 'togglePerk') {
+    (action.type === 'unlockPerk' ? unlockPerk : togglePerk)(meta, action.id);
+    return { save };
+  }
   if (action.type === 'reincarnate') {
     if (save.phase !== 'birth') throw new Error('現在不能投胎');
-    assertValidLevels(action.levels);
-    const cost = upgradeCost(action.levels);
-    if (cost > meta.points) throw new Error('輪迴點數不足');
-    meta.points -= cost;
-    return { save: { ...base, phase: 'life', life: createLife(rng, action.levels) } };
+    return { save: { ...base, phase: 'life', life: createLife(rng, activePerks(meta)) } };
   }
   if (action.type === 'nextLife') {
     if (save.phase !== 'settlement') throw new Error('這一世尚未結束');

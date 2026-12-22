@@ -1,4 +1,5 @@
 import { balance, byId, consequences, elements, origins, rootGrades, type RootGrade } from './data';
+import { perkCombat } from './perks';
 import { LAST_STAGE, realmIndex, realmOf, requiredCultivation, subMultiplier } from './stages';
 import type { CombatId, EntryKind, Life } from './types';
 
@@ -21,7 +22,7 @@ export function rootName(roots: string[]): string {
 }
 
 export function combatStats(life: Life): Record<CombatId, number> {
-  return stageStats(life.stage, byId(origins, life.originId).combat);
+  return stageStats(life.stage, perkCombat(life, byId(origins, life.originId).combat));
 }
 
 /** 某階段的基礎戰鬥屬性，乘上各項倍率 */

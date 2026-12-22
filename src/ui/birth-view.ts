@@ -1,57 +1,16 @@
-import { upgradeCost, type UpgradeLevels } from '../core/birth';
-import { byId, origins, upgrades } from '../core/data';
+import { byId, origins } from '../core/data';
 import { NAME_MAX } from '../core/game';
 import { rootGrade, rootName } from '../core/life';
 import type { Life, Save } from '../core/types';
 import type { AppContext } from './app';
 import { h } from './dom';
 import { chineseNumber, duration } from './format';
+import { perkSummary } from './perk-tree-view';
 import { themeButton } from './theme';
 
-export function birthView(save: Save, { dispatch, openSaveMenu }: AppContext): HTMLElement {
+export function birthView(save: Save, context: AppContext): HTMLElement {
+  const { dispatch, openSaveMenu } = context;
   const { meta } = save;
-  const levels: UpgradeLevels = {};
-  const list = h('ul', { class: 'upgrades' });
-  const balanceText = h('strong', {});
-
-  function change(id: keyof UpgradeLevels, delta: number): void {
-    levels[id] = (levels[id] ?? 0) + delta;
-    renderUpgrades();
-    // 重繪後把焦點放回原按鈕，若已停用則移到同列的另一顆
-    const buttons = [...list.querySelectorAll<HTMLButtonElement>(`[data-upgrade="${id}"]`)];
-    const same = buttons[delta > 0 ? 1 : 0];
-    (same?.disabled ? buttons.find((b) => !b.disabled) : same)?.focus();
-  }
-
-  function renderUpgrades(): void {
-    const left = meta.points - upgradeCost(levels);
-    balanceText.textContent = String(left);
-    list.replaceChildren(
-      ...upgrades.map((upgrade) => {
-        const level = levels[upgrade.id] ?? 0;
-        const step = (delta: number, label: string, disabled: boolean) =>
-          h('button', {
-            type: 'button', class: 'step', disabled, 'data-upgrade': upgrade.id,
-            'aria-label': `${upgrade.name}${delta > 0 ? '增加' : '減少'}`,
-            onClick: () => change(upgrade.id, delta),
-          }, label);
-        return h(
-          'li',
-          {},
-          h('div', {}, h('b', {}, upgrade.name), h('span', {}, `${upgrade.description}，每級 ${upgrade.cost} 點`)),
-          h(
-            'div',
-            { class: 'stepper' },
-            step(-1, '減', level === 0),
-            h('output', {}, `${level} / ${upgrade.max}`),
-            step(1, '增', level >= upgrade.max || upgrade.cost > left),
-          ),
-        );
-      }),
-    );
-  }
-  renderUpgrades();
-
   const firstLife = meta.lives === 0;
   return h(
     'main',
@@ -60,17 +19,11 @@ export function birthView(save: Save, { dispatch, openSaveMenu }: AppContext): H
     h('p', { class: 'lead' }, firstLife
       ? '傳說時代之後，再無一人渡過仙劫。你在混沌中聽見一聲鐘響，該去人間走一遭了。'
       : `鐘聲又響。這將是你的第${chineseNumber(meta.lives + 1)}世，出身與靈根皆由天定。`),
-    !firstLife && h(
-      'section',
-      {},
-      h('h2', {}, '以輪迴點數強化下一世'),
-      h('p', { class: 'balance' }, '剩餘 ', balanceText, ' 點，只對下一世有效，沒用完會保留。'),
-      list,
-    ),
+    (!firstLife || meta.points > 0) && perkSummary(meta, context),
     h(
       'div',
       { class: 'row' },
-      h('button', { type: 'button', class: 'button primary large', onClick: () => dispatch({ type: 'reincarnate', levels }) }, '投胎'),
+      h('button', { type: 'button', class: 'button primary large', onClick: () => dispatch({ type: 'reincarnate' }) }, '投胎'),
       h('button', { type: 'button', class: 'button', onClick: openSaveMenu }, '存檔'),
       themeButton(),
     ),

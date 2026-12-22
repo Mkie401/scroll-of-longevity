@@ -23,6 +23,7 @@
   --primary-hover: #8d2818;
   --selected: var(--azurite);
   --on-accent: #f8ecd2;
+  --malachite-line: var(--malachite);
   --good: #245a42;
   --report-player: #174a68;
   --report-enemy: #7e2a1a;
@@ -64,6 +65,7 @@
   --primary-hover: #483d3a;
   --selected: #2d3a42;
   --on-accent: #bdb5ab;
+  --malachite-line: #55705f;
   --good: #82a08d;
   --report-player: #8aa3b1;
   --report-enemy: #b08d84;
@@ -163,7 +165,7 @@ button:disabled { cursor: not-allowed; }
 .bar.hp i { background: var(--hp); }
 .bar.qi i { background: var(--qi); }
 .bar span:last-child { font-variant-numeric: tabular-nums; }
-.quick-row { display: flex; gap: 8px; margin-top: 10px; }
+.quick-row { display: flex; gap: 6px; width: max-content; margin-top: 10px; }
 .quick { padding: 2px 14px; border: 1px solid var(--ink-soft); border-radius: 2px; background: var(--paper-veil); }
 .quick:hover { background: var(--paper-hover); }
 .afflictions { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-top: 10px; }
@@ -356,15 +358,6 @@ button:disabled { cursor: not-allowed; }
 .birth section { display: flex; flex-direction: column; gap: 10px; }
 .balance strong { color: var(--cinnabar); font-size: 1.3rem; }
 
-.upgrades li { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--line); }
-.upgrades b { display: block; }
-.upgrades span { font-size: 0.92rem; color: var(--ink-soft); }
-.stepper { display: flex; align-items: center; gap: 8px; }
-.stepper output { min-width: 3.2em; text-align: center; }
-.step { width: 36px; height: 36px; padding: 0; border: 1px solid var(--ink-soft); border-radius: 2px; background: transparent; }
-.step:hover:not(:disabled) { background: var(--hover); }
-.step:disabled { opacity: 0.35; }
-
 .facts > div { display: grid; grid-template-columns: 5em 1fr; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line); }
 .facts dt { color: var(--ink-soft); }
 .destiny input { width: 9em; padding: 6px 10px; border: 0; border-bottom: 2px solid var(--ink); background: transparent; }
@@ -377,6 +370,41 @@ button:disabled { cursor: not-allowed; }
 .points th, .points td { padding: 4px 0; }
 .points tfoot tr:first-child > * { border-top: 1px solid var(--ink); }
 .points tfoot td { font-size: 1.2rem; color: var(--cinnabar); }
+
+/* 輪迴樹：由下往上生長 */
+.perk-summary { display: flex; flex-direction: column; gap: 10px; }
+.perk-summary .balance { font-size: 1.05rem; }
+.slip.perks { width: min(1120px, 100% - 32px); max-width: none; padding: 20px 28px; }
+.perks header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; }
+.perks header .button { margin-left: auto; padding: 2px 18px; }
+.perk-branches { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 8px; text-align: center; color: var(--ink-soft); }
+.perk-tree { position: relative; height: clamp(320px, 100vh - 330px, 440px); }
+.perk-tree svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.perk-tree path { fill: none; stroke: var(--line); stroke-width: 3; vector-effect: non-scaling-stroke; }
+.perk-tree path.lit { stroke: var(--malachite-line); stroke-width: 5; }
+.perk {
+  position: absolute;
+  width: min(11.6%, 124px);
+  padding: 4px 2px;
+  transform: translate(-50%, -50%);
+  border: 1px solid var(--ink-soft);
+  border-radius: 2px;
+  background: var(--paper-light);
+  line-height: 1.3;
+}
+.perk b { display: block; font-weight: normal; white-space: nowrap; }
+.perk span { font-size: 0.82rem; color: var(--ink-soft); }
+/* 可開關的節點用圓角外框區分 */
+.perk.toggle { border-radius: 24px; }
+.perk:hover { background: var(--paper-hover); }
+.perk.on { background: var(--malachite); border-color: var(--malachite); color: var(--on-accent); }
+.perk.off { border: 2px solid var(--malachite-line); }
+.perk.on span { color: inherit; }
+.perk.locked { border-style: dashed; background: var(--paper); color: var(--ink-soft); }
+.perk[aria-pressed='true'] { outline: 2px solid var(--ink); outline-offset: 3px; }
+.perk-detail { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 76px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.perk-detail b { margin-right: 12px; font-size: 1.15rem; }
+.perk-detail > :last-child { flex-shrink: 0; }
 
 /* 對話框：信箋 */
 .slip {
@@ -415,6 +443,7 @@ button:disabled { cursor: not-allowed; }
 @media (max-width: 1100px) {
   .handscroll { height: auto; grid-template-rows: 460px auto; }
   .desk { grid-template-columns: 104px minmax(0, 1fr); }
+  .perk b { font-size: 0.92rem; }
   .actions { grid-column: 1 / -1; min-height: 132px; }
 }
 @media (prefers-reduced-motion: reduce) {

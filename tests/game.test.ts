@@ -22,17 +22,6 @@ describe('投胎', () => {
     }
   });
 
-  it('強化會扣點數並生效，點數不足或超過上限則拒絕', () => {
-    const save = newSave(3);
-    expect(() => act(save, { type: 'reincarnate', levels: { luck: 1 } })).toThrow('輪迴點數不足');
-    save.meta.points = 100;
-    expect(() => act(save, { type: 'reincarnate', levels: { luck: 3 } })).toThrow();
-    const plain = living(act(save, { type: 'reincarnate', levels: {} }).save);
-    const lucky = living(act(save, { type: 'reincarnate', levels: { luck: 2 } }).save);
-    expect(lucky.meta.points).toBe(84);
-    expect(lucky.life.attributes.luck).toBe(Math.min(10, plain.life.attributes.luck + 2));
-  });
-
   it('種田人家多十年壽元', () => {
     const { life } = search((seed) => {
       const save = born(seed);
@@ -199,7 +188,7 @@ describe('輪迴結算', () => {
     const change = { roots: ['fire', 'wood'], stage: 3, maxStage: 3, ageMonths: 2399, lifespanMonths: 2400 };
     const first = run(born(1, change), { type: 'sit', months: 1 });
     expect(first.phase === 'settlement' && first.settlement.total).toBe(10 + 20 + 2 + 10);
-    const again = living(run(first, { type: 'nextLife' }, { type: 'reincarnate', levels: {} }));
+    const again = living(run(first, { type: 'nextLife' }, { type: 'reincarnate' }));
     Object.assign(again.life, change);
     const second = run(again, { type: 'sit', months: 1 });
     expect(second.phase === 'settlement' && second.settlement.total).toBe(30);
@@ -216,7 +205,7 @@ describe('輪迴結算', () => {
   it('輪迴五世解鎖成就', () => {
     let save = newSave(8);
     for (let i = 0; i < 5; i++) {
-      save = run(save, { type: 'reincarnate', levels: {} }, { type: 'retire' }, { type: 'nextLife' });
+      save = run(save, { type: 'reincarnate' }, { type: 'retire' }, { type: 'nextLife' });
     }
     expect(save.meta.achievements).toContain('lives5');
   });

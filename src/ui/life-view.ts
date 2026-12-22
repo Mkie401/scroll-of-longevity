@@ -13,6 +13,7 @@ import { h } from './dom';
 import { ageYears, duration, percent, signedPercent, worldDate } from './format';
 import { openLoadout } from './loadout-view';
 import { createLandscape } from './landscape';
+import { activePerkNames, openPerkTree } from './perk-tree-view';
 import { themeButton } from './theme';
 
 interface ActionButton {
@@ -100,6 +101,7 @@ export class LifeView {
         { class: 'quick-row' },
         quick('命格', () => this.showAttributes(life)),
         quick('年譜', () => this.showChronicle(life)),
+        quick('輪迴樹', () => openPerkTree(this.context)),
         quick('存檔', this.context.openSaveMenu),
         themeButton('quick'),
       ),
@@ -206,6 +208,7 @@ export class LifeView {
           ['運氣', `${life.attributes.luck}，影響修為起伏、戰鬥發揮與遊歷際遇`],
           ['戰鬥', `攻擊 ${stats.attack}，防禦 ${stats.defense}，速度 ${stats.speed}，神識 ${stats.spirit}`],
           ...activeTalents(life).map((t): [string, string] => ['天賦', `${t.name}，${t.description}`]),
+          ...(life.perks.length ? [['輪迴樹', activePerkNames(life.perks)] as [string, string]] : []),
           ...life.afflictions.map((a): [string, string] => {
             const data = byId(consequences, a.id);
             return [data.name, data.effect];

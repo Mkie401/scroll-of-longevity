@@ -1,29 +1,16 @@
-import { balance, byId, elements, names, origins, realms, rootGrades, skills, upgrades, type Origin } from './data';
+import { arts, balance, byId, elements, names, origins, realms, rootGrades, skills, type Origin } from './data';
 import { addChronicle, addLog, clampAttribute, rootName } from './life';
 import type { Rng } from './rng';
-import type { AttributeId, Life, UpgradeId } from './types';
+import { perkAttribute, perkFactor, perkSum } from './perks';
+import type { AttributeId, Life } from './types';
 
-export type UpgradeLevels = Partial<Record<UpgradeId, number>>;
-
-export function upgradeCost(levels: UpgradeLevels): number {
-  return upgrades.reduce((sum, upgrade) => sum + upgrade.cost * (levels[upgrade.id] ?? 0), 0);
-}
-
-export function assertValidLevels(levels: UpgradeLevels): void {
-  for (const upgrade of upgrades) {
-    const level = levels[upgrade.id] ?? 0;
-    if (!Number.isInteger(level) || level < 0 || level > upgrade.max) {
-      throw new Error(`強化等級不合法：${upgrade.name}`);
-    }
-  }
-}
-
-function rollRoots(rng: Rng, origin: Origin, qualityUpgrade: number): string[] {
-  const quality = qualityUpgrade + (origin.rootQuality ?? 0);
+function rollRoots(rng: Rng, origin: Origin, active: string[]): string[] {
+  const quality = perkSum(active, 'rootQuality') + (origin.rootQuality ?? 0);
+  const specialFactor = perkFactor(active, 'specialRootFactor') * (origin.specialRootFactor ?? 1);
   const grade = rng.weighted(
     rootGrades,
     (g) =>
-      g.weight * g.qualityFactor ** quality * (g.special ? (origin.specialRootFactor ?? 1) : 1),
+      g.weight * g.qualityFactor ** quality * (g.special ? specialFactor : 1),
   );
   const pool = elements.filter((element) => element.special === grade.special);
   const chosen = new Set(rng.sample(pool, grade.count).map((element) => element.id));
@@ -42,12 +29,27 @@ export function startingKit(
   };
 }
 
-export function createLife(rng: Rng, levels: UpgradeLevels): Life {
+/** 前世留下的功法與技法 */
+function grantLegacy(life: Life, rng: Rng): void {
+  const artCount = perkSum(life.perks, 'startingArts');
+  if (artCount > 0) {
+    life.knownArts = rng.sample(arts, Math.min(arts.length, artCount)).map((art) => art.id);
+    life.loadout.art = life.knownArts[0] ?? null;
+  }
+  const slots = realms[0]?.skillSlots ?? 0;
+  const pool = skills.filter((s) => life.roots.includes(s.element) && !life.knownSkills.includes(s.id));
+  for (const { id } of rng.sample(pool, Math.min(pool.length, perkSum(life.perks, 'startingSkills')))) {
+    life.knownSkills.push(id);
+    if (life.loadout.skills.length < slots) life.loadout.skills.push(id);
+  }
+}
+
+export function createLife(rng: Rng, active: string[]): Life {
   const origin = rng.pick(origins);
-  const roots = rollRoots(rng, origin, levels.rootQuality ?? 0);
+  const roots = rollRoots(rng, origin, active);
   const { min, max } = balance.attributeRoll;
   const roll = (id: AttributeId) =>
-    clampAttribute(rng.int(min, max) + (origin.attributes?.[id] ?? 0) + (levels[id] ?? 0));
+    clampAttribute(rng.int(min, max) + (origin.attributes?.[id] ?? 0) + perkAttribute(active, id));
   const attributes = { insight: roll('insight'), mood: roll('mood'), luck: roll('luck') };
   const firstRealm = realms[0];
   if (!firstRealm) throw new Error('缺少境界資料');
@@ -59,16 +61,18 @@ export function createLife(rng: Rng, levels: UpgradeLevels): Life {
     attributes,
     birthMood: attributes.mood,
     ageMonths: balance.startAgeYears * 12,
-    lifespanMonths: (firstRealm.lifespanYears + (origin.lifespanYears ?? 0)) * 12,
+    lifespanMonths: (firstRealm.lifespanYears + (origin.lifespanYears ?? 0) + perkSum(active, 'lifespanYears')) * 12,
     stage: 0,
     maxStage: 0,
     cultivation: 0,
     afflictions: [],
     lifespanWarned: false,
     ...startingKit(rng.pick(skills.filter((s) => s.starter && roots.includes(s.element))).id),
+    perks: [...active],
     chronicle: [],
     log: [],
   };
+  grantLegacy(life, rng);
   addChronicle(life, `生為${byId(origins, origin.id).name}，身具${rootName(roots)}，踏入仙途。`, 'milestone');
   addLog(life, origin.intro);
   return life;

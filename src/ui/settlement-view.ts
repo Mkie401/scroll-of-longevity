@@ -5,12 +5,14 @@ import type { Save } from '../core/types';
 import type { AppContext } from './app';
 import { h } from './dom';
 import { ageYears } from './format';
+import { perkSummary } from './perk-tree-view';
 import { themeButton } from './theme';
 
 export function settlementView(
   save: Extract<Save, { phase: 'settlement' }>,
-  { dispatch, openSaveMenu }: AppContext,
+  context: AppContext,
 ): HTMLElement {
+  const { dispatch, openSaveMenu } = context;
   const { settlement, meta } = save;
   const ending = byId(endings, settlement.endingId);
   return h(
@@ -34,9 +36,9 @@ export function settlementView(
       h('tbody', {}, ...settlement.lines.map((line) =>
         h('tr', {}, h('th', { scope: 'row' }, line.label), h('td', {}, `+${line.points}`)))),
       h('tfoot', {},
-        h('tr', {}, h('th', { scope: 'row' }, '本世所得'), h('td', {}, String(settlement.total))),
-        h('tr', {}, h('th', { scope: 'row' }, '目前持有'), h('td', {}, String(meta.points)))),
+        h('tr', {}, h('th', { scope: 'row' }, '本世所得'), h('td', {}, String(settlement.total)))),
     ),
+    perkSummary(meta, context),
     h(
       'div',
       { class: 'row' },

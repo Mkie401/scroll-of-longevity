@@ -23,6 +23,7 @@ describe('存檔', () => {
       { ...life, life: { ...life.life, originId: 'nobody' } },
       { ...life, life: { ...life.life, roots: ['fire', 'sword'] } },
       { ...life, life: { ...life.life, stage: 99 } },
+      { ...life, meta: { ...life.meta, perks: ['nothing'] } },
       { ...life, life: { ...life.life, log: [{}] } },
     ];
     for (const data of broken) expect(() => parseSave(JSON.stringify(data))).toThrow();
@@ -35,8 +36,10 @@ describe('舊版存檔', () => {
     const old = JSON.parse(JSON.stringify(save));
     old.version = 1;
     delete old.meta.timesSlain;
+    delete old.meta.perks;
+    delete old.meta.perksOff;
     if (old.life) {
-      for (const key of ['knownArts', 'knownSkills', 'loadout', 'encounter', 'overcameRealm']) delete old.life[key];
+      for (const key of ['knownArts', 'knownSkills', 'loadout', 'encounter', 'overcameRealm', 'perks']) delete old.life[key];
     }
     return JSON.stringify(old);
   };
@@ -46,15 +49,26 @@ describe('舊版存檔', () => {
     save.meta.points = 77;
     const upgraded = parseSave(toV1(save));
     expect(upgraded).toMatchObject({
-      version: 2,
+      version: 3,
       meta: { points: 77, timesSlain: 0 },
       life: { cultivation: 42, knownSkills: ['rejuvenate'], loadout: { art: null, skills: ['rejuvenate'] }, encounter: null },
     });
     expect(run(upgraded, { type: 'travel' }).phase).toBe('life');
   });
 
+  it('第 2 版的點數與進行中的一世原樣保留，輪迴樹從空白開始', () => {
+    const save = born(4);
+    save.meta.points = 63;
+    const old = JSON.parse(JSON.stringify(save));
+    old.version = 2;
+    delete old.meta.perks;
+    delete old.meta.perksOff;
+    delete old.life.perks;
+    expect(parseSave(JSON.stringify(old))).toEqual(save);
+  });
+
   it('第 1 版的投胎與結算階段也能讀取', () => {
-    expect(parseSave(toV1(newSave(1))).version).toBe(2);
+    expect(parseSave(toV1(newSave(1))).version).toBe(3);
     expect(parseSave(toV1(run(born(1), { type: 'retire' }))).phase).toBe('settlement');
   });
 });

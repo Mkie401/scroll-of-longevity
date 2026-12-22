@@ -1,7 +1,6 @@
 export type AttributeId = 'insight' | 'mood' | 'luck';
 export type CombatId = 'hp' | 'qi' | 'attack' | 'defense' | 'speed' | 'spirit';
 export type Tier = 'light' | 'medium' | 'severe';
-export type UpgradeId = 'rootQuality' | 'luck' | 'insight' | 'mood';
 export type EnemyKind = 'beast' | 'human';
 export type DeathCause = 'lifespan' | 'daoDeath' | 'retire' | EnemyKind;
 export type EntryKind = 'normal' | 'good' | 'bad' | 'milestone';
@@ -59,6 +58,8 @@ export interface Life {
   encounter: Encounter | null;
   /** 這一世曾擊敗高一個大境界的敵人 */
   overcameRealm: boolean;
+  /** 這一世生效的輪迴樹節點，投胎時定下，之後開關只影響下一世 */
+  perks: string[];
   chronicle: Entry[];
   log: Entry[];
 }
@@ -91,10 +92,14 @@ export interface Meta {
   severeSeen: string[];
   /** 累計死於死鬥的次數 */
   timesSlain: number;
+  /** 輪迴樹上已點亮的節點 */
+  perks: string[];
+  /** 已點亮但被玩家關閉的節點 */
+  perksOff: string[];
 }
 
 interface SaveBase {
-  version: 2;
+  version: 3;
   /** 亂數狀態一併存檔，重新整理也無法改變結果 */
   rng: number;
   worldMonths: number;

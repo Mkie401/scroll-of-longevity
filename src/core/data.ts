@@ -6,13 +6,13 @@ import enemiesJson from '../data/enemies.json';
 import endingsJson from '../data/endings.json';
 import names from '../data/names.json';
 import originsJson from '../data/origins.json';
+import perksJson from '../data/perks.json';
 import realmsJson from '../data/realms.json';
 import rootsJson from '../data/roots.json';
 import skillsJson from '../data/skills.json';
 import talentsJson from '../data/talents.json';
 import texts from '../data/texts.json';
-import upgradesJson from '../data/upgrades.json';
-import type { AttributeId, CombatId, DeathCause, EnemyKind, Tier, UpgradeId } from './types';
+import type { AttributeId, CombatId, DeathCause, EnemyKind, Tier } from './types';
 
 export interface Realm {
   id: string;
@@ -99,12 +99,42 @@ export interface Achievement {
   condition: AchievementCondition;
 }
 
-export interface Upgrade {
-  id: UpgradeId;
+export interface PerkEffects {
+  attributes?: Partial<Record<AttributeId, number>>;
+  /** 加成比例，0.1 為 +10% */
+  combat?: Partial<Record<CombatId, number>>;
+  lifespanYears?: number;
+  rootQuality?: number;
+  specialRootFactor?: number;
+  breakthroughBonus?: number;
+  /** 突破失敗時，中度後果增加的機率 */
+  mediumSeverity?: number;
+  startingArts?: number;
+  startingSkills?: number;
+  deadlyFactor?: number;
+  winGainFactor?: number;
+  lootFactor?: number;
+}
+
+/** 輪迴樹的節點。與戰鬥中的 Talent（靈根天賦）是兩回事 */
+export interface Perk {
+  id: string;
   name: string;
   description: string;
   cost: number;
-  max: number;
+  /** 前置節點，點亮任一個即可 */
+  requires: string[];
+  /** 畫面位置：第幾欄、由下往上第幾層 */
+  at: [number, number];
+  /** 點亮後可由玩家開啟或關閉 */
+  toggle?: boolean;
+  effects: PerkEffects;
+}
+
+export interface PerkBranch {
+  id: string;
+  name: string;
+  column: number;
 }
 
 export type SkillEffect =
@@ -189,7 +219,8 @@ export const skills = skillsJson as Skill[];
 export const arts: Art[] = artsJson;
 export const talents = talentsJson as Talent[];
 export const enemies = enemiesJson as Enemy[];
-export const upgrades = upgradesJson as Upgrade[];
+export const perks = perksJson.nodes as Perk[];
+export const perkBranches: PerkBranch[] = perksJson.branches;
 
 export function byId<T extends { id: string }>(items: readonly T[], id: string): T {
   const item = items.find((candidate) => candidate.id === id);

@@ -16,8 +16,9 @@
 
 ## 結構
 
-- `src/data/*.json`：所有內容與數值（境界、出身、靈根、後果、技法、功法、天賦、敵人、結局、成就、文案）
+- `src/data/*.json`：所有內容與數值（境界、出身、靈根、後果、技法、功法、靈根天賦、輪迴樹、敵人、結局、成就、文案）
 - `src/core/`：遊戲規則，不碰 DOM。`game.ts` 的 `act(save, action)` 是改變狀態的唯一入口；`battle.ts` 是不碰存檔的戰鬥模擬，`travel.ts` 處理遊歷、遇敵與獎懲
+- `src/core/perks.ts`：輪迴樹（`perks.json`）。節點在投胎時寫進 `life.perks`，之後的調整只影響下一世。介面上「天賦」專指戰鬥中的靈根天賦，不要用來稱呼輪迴樹節點
 - `src/ui/`：畫面，只讀取狀態並送出 action
 - 色系：深淺兩套都用 `style.css` 開頭的 CSS 變數，新增畫面不要寫死顏色。切換與記憶在 `theme.ts`
 - `src/ui/battle/`：格鬥式戰鬥畫面。`rig.ts` 是小人骨架與動作，`stage.ts` 是舞台、時鐘與特效，`choreography.ts` 把戰報逐行演成動作；敵人造型在 `enemies.json` 的 `look`

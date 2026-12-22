@@ -1,6 +1,0 @@
-[
-  { "id": "rootQuality", "name": "洗練根骨", "description": "單、雙與特殊靈根更容易出現", "cost": 15, "max": 3 },
-  { "id": "luck", "name": "積攢福緣", "description": "運氣加一", "cost": 8, "max": 2 },
-  { "id": "insight", "name": "宿慧未泯", "description": "悟性加一", "cost": 10, "max": 2 },
-  { "id": "mood", "name": "靜水照心", "description": "心境加一", "cost": 10, "max": 2 }
-]
