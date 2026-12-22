@@ -18,9 +18,18 @@ export interface Fighter {
   attackName: string;
 }
 
+/** 這一行發生的事，供畫面決定動作與特效 */
+export type BattleAction =
+  | { type: 'attack'; critical: boolean }
+  | { type: 'skill'; skillId: string; hits: number; critical: boolean }
+  | { type: 'disabled' }
+  | { type: 'ailment'; status: 'burn' | 'chill' | 'poison' }
+  | { type: 'recover'; side: Side };
+
 export interface BattleLine {
   /** 行動者；null 為回合結算 */
   side: Side | null;
+  action: BattleAction;
   text: string;
   /** 本行造成的傷害，供畫面顯示 */
   hit?: { target: Side; amount: number };
@@ -44,7 +53,7 @@ export interface BattleReport {
 
 interface Strike { amount: number; critical: boolean }
 interface Modifier { source: string; stat: CombatId; value: number; roundsLeft: number }
-interface Dot { source: string; name: string; amount: number; roundsLeft: number }
+interface Dot { source: string; status: 'burn' | 'chill'; amount: number; roundsLeft: number }
 
 interface Unit extends Fighter {
   side: Side;
@@ -113,9 +122,9 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
   const rounds: BattleRound[] = [];
   let lines: BattleLine[] = [];
 
-  const say = (side: Side | null, text: string, hit?: BattleLine['hit']) =>
+  const say = (side: Side | null, action: BattleAction, text: string, hit?: BattleLine['hit']) =>
     lines.push({
-      side, text, hit,
+      side, action, text, hit,
       hp: { player: player.hp, enemy: enemy.hp },
       qi: { player: player.qi, enemy: enemy.qi },
     });
@@ -175,7 +184,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
       case 'dot':
         target.dots = target.dots.filter((dot) => dot.source !== skill.id);
         target.dots.push({
-          source: skill.id, name: STATUS_NAMES[effect.status],
+          source: skill.id, status: effect.status,
           amount: statOf(actor, 'attack') * effect.power, roundsLeft: effect.rounds,
         });
         return `${target.name}陷入${STATUS_NAMES[effect.status]}。`;
@@ -229,7 +238,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     const notes = target.hp > 0
       ? skill.effects.map((effect) => applyEffect(actor, target, skill, effect)).join('')
       : '';
-    say(actor.side, `${parts.join('')}。${notes}`, hits > 0 ? { target: target.side, amount: total } : undefined);
+    say(actor.side, { type: 'skill', skillId: skill.id, hits, critical }, `${parts.join('')}。${notes}`, hits > 0 ? { target: target.side, amount: total } : undefined);
   }
 
   function normalAttack(actor: Unit, target: Unit): void {
@@ -244,12 +253,12 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
         }
       }
     }
-    say(actor.side, `${actor.name}以${actor.attackName}攻擊${critical ? '，正中要害' : ''}，造成${damage}點傷害。${note}`, { target: target.side, amount: damage });
+    say(actor.side, { type: 'attack', critical }, `${actor.name}以${actor.attackName}攻擊${critical ? '，正中要害' : ''}，造成${damage}點傷害。${note}`, { target: target.side, amount: damage });
   }
 
   function takeTurn(actor: Unit): void {
     if (actor.control) {
-      say(actor.side, `${actor.name}因${actor.control.name}無法行動。`);
+      say(actor.side, { type: 'disabled' }, `${actor.name}因${actor.control.name}無法行動。`);
       actor.control.turns -= 1;
       if (actor.control.turns <= 0) actor.control = null;
       return;
@@ -275,20 +284,20 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     for (const dot of unit.dots) {
       if (over()) return;
       const amount = hurt(unit, dot.amount);
-      say(null, `${unit.name}受${dot.name}侵蝕，損失${amount}點氣血。`, { target: unit.side, amount });
+      say(null, { type: 'ailment', status: dot.status }, `${unit.name}受${STATUS_NAMES[dot.status]}侵蝕，損失${amount}點氣血。`, { target: unit.side, amount });
       dot.roundsLeft -= 1;
     }
     if (over()) return;
     if (unit.poison.stacks > 0) {
       const amount = hurt(unit, unit.poison.stacks * unit.poison.amount);
-      say(null, `${unit.name}體內${unit.poison.stacks}層毒發作，損失${amount}點氣血。`, { target: unit.side, amount });
+      say(null, { type: 'ailment', status: 'poison' }, `${unit.name}體內${unit.poison.stacks}層毒發作，損失${amount}點氣血。`, { target: unit.side, amount });
       if (over()) return;
     }
     const regen = unit.passives.reduce((sum, passive) => sum + (passive.regen ?? 0), 0);
     const healed = Math.min(unit.stats.hp - unit.hp, Math.round(unit.stats.hp * regen));
     if (healed > 0) {
       unit.hp += healed;
-      say(null, `${unit.name}調勻氣息，回復${healed}點氣血。`);
+      say(null, { type: 'recover', side: unit.side }, `${unit.name}調勻氣息，回復${healed}點氣血。`);
     }
     unit.dots = unit.dots.filter((dot) => dot.roundsLeft > 0);
     unit.modifiers = unit.modifiers.filter((modifier) => (modifier.roundsLeft -= 1) > 0);

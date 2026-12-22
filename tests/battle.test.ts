@@ -54,6 +54,18 @@ describe('戰鬥規則', () => {
     }
   });
 
+  it('每行戰報都附有與內容相符的動作，供畫面演出', () => {
+    for (const a of skills) {
+      const lines = linesOf(fighter({ skills: [a] }), fighter({ skills: [skill('petrify')], passives: [{ regen: 0.02 }] })).flat();
+      for (const { action, side, hit, text } of lines) {
+        const damaging = action.type === 'attack' || action.type === 'ailment' || (action.type === 'skill' && action.hits > 0);
+        expect(hit !== undefined).toBe(damaging);
+        expect(side === null).toBe(action.type === 'ailment' || action.type === 'recover');
+        if (action.type === 'skill') expect(text).toContain(skill(action.skillId).name);
+      }
+    }
+  });
+
   it('速度高者先出手', () => {
     const fast = fighter({ stats: { ...stageStats(0), speed: 50 } });
     for (let seed = 0; seed < 20; seed++) {

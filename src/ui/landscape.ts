@@ -104,6 +104,23 @@ function meditator(): SVGGElement {
   );
 }
 
+const pigments = () => [
+  gradient('pigment0', [[0, '#4f7f93'], [0.45, '#8fae9f'], [1, '#d8c79c']]),
+  gradient('pigment1', [[0, '#2c6486'], [0.4, '#4c8a72'], [1, '#c9b683']]),
+  gradient('pigment2', [[0, '#1f5474'], [0.35, '#38775b'], [1, '#a9955c']]),
+];
+
+/** 戰鬥舞台的遠景：已設色的山水與落日 */
+export function createBackdrop(): SVGSVGElement {
+  return svg(
+    'svg',
+    { viewBox: `0 0 ${WIDTH} ${HEIGHT}`, preserveAspectRatio: 'xMidYMax slice', class: 'backdrop', 'aria-hidden': 'true' },
+    svg('defs', {}, ...pigments()),
+    svg('circle', { cx: 800, cy: 150, r: 62, class: 'ls-sun' }),
+    mountains(true),
+  );
+}
+
 export interface Landscape {
   element: SVGSVGElement;
   setProgress: (ratio: number) => void;
@@ -120,9 +137,7 @@ export function createLandscape(): Landscape {
     svg(
       'defs',
       {},
-      gradient('pigment0', [[0, '#4f7f93'], [0.45, '#8fae9f'], [1, '#d8c79c']]),
-      gradient('pigment1', [[0, '#2c6486'], [0.4, '#4c8a72'], [1, '#c9b683']]),
-      gradient('pigment2', [[0, '#1f5474'], [0.35, '#38775b'], [1, '#a9955c']]),
+      ...pigments(),
       gradient('wash0', [[0, '#b9ae92'], [1, '#dfd1ad']]),
       gradient('wash1', [[0, '#a69c83'], [1, '#d9cba7']]),
       gradient('wash2', [[0, '#8f866f'], [1, '#cfc09b']]),

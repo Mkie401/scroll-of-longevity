@@ -1,121 +1,143 @@
 import type { BattleLine, Side } from '../core/battle';
-import { byId, enemies } from '../core/data';
+import { byId, enemies, type Look } from '../core/data';
 import { stageName } from '../core/stages';
 import type { BattleResult } from '../core/travel';
 import { h } from './dom';
 import { chineseNumber } from './format';
+import { createBackdrop } from './landscape';
+import { finale, perform } from './battle/choreography';
+import { Stage } from './battle/stage';
 
-const LINE_DELAY = 520;
-const LUNGE = 26;
+const PLAYER_LOOK: Look = {
+  robe: '#f0e8d4', trim: '#1f5474', skin: '#e3c7a0', feature: 'human', scale: 1, bulk: 1,
+};
+const SPEEDS = [1, 2, 3];
+/** 記住這次開啟遊戲期間選過的倍速 */
+let speedIndex = 0;
 
-const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-/** 逐行播放戰報。勝負在播放前已決定並存檔，跳過或關閉都不影響結果。 */
+/** 像格鬥遊戲般播放戰報。勝負在播放前已決定並存檔，跳過或關閉都不影響結果。 */
 export function showBattle(result: BattleResult, onClose: () => void): void {
   const { report, deadly, notes } = result;
   const enemy = byId(enemies, result.enemyId);
+  const stage = new Stage({ player: PLAYER_LOOK, enemy: enemy.look });
+  const lines = report.rounds.flatMap((round) =>
+    round.lines.map((line, index) => ({ line, round: index === 0 ? round.number : null })));
 
-  const player = createFighter('player', result.playerName, stageName(result.playerStage));
-  const foe = createFighter('enemy', enemy.name, stageName(result.enemyStage));
-  const fighters = { player, enemy: foe };
-  const reportBox = h('div', { class: 'report', tabindex: 0, role: 'log' });
-  const verdict = h('div', { class: 'verdict' });
-  const button = h('button', { type: 'button', class: 'button primary' }, '直接看結果');
+  const gauges = {
+    player: createGauge('player', result.playerName, stageName(result.playerStage)),
+    enemy: createGauge('enemy', enemy.name, stageName(result.enemyStage)),
+  };
+  const roundNumber = h('b', {}, '一');
+  const reportBox = h('div', { class: 'report', tabindex: 0, role: 'log', 'aria-label': '戰報' });
+  const verdict = h('p', { class: 'verdict' });
+  const main = h('button', { type: 'button', class: 'button primary' }, '直接看結果');
+  const speed = h('button', { type: 'button', class: 'button' });
   const dialog = h(
     'dialog',
-    { class: 'slip battle', 'aria-labelledby': 'battle-title' },
-    h('h2', { id: 'battle-title' }, deadly ? '死鬥' : '交鋒'),
-    h('div', { class: 'slip-body' },
-      h('div', { class: 'arena' }, player.element, h('b', {}, '對'), foe.element),
-      reportBox, verdict),
-    h('div', { class: 'slip-choices' }, button),
+    { class: 'slip battle', 'aria-label': deadly ? '死鬥' : '交鋒' },
+    h('div', { class: deadly ? 'stage deadly' : 'stage' },
+      createBackdrop(), stage.canvas,
+      h('div', { class: 'hud' }, gauges.player.element, h('div', { class: 'round' }, h('span', {}, '回合'), roundNumber), gauges.enemy.element)),
+    reportBox,
+    h('div', { class: 'slip-choices' }, main, speed, verdict),
   );
 
-  const queue = report.rounds.flatMap((round) =>
-    round.lines.map((line, index) => ({ line, heading: index === 0 ? round.number : null })));
+  let finished = false;
   let next = 0;
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  let hp: Record<Side, number> = { ...report.maxHp };
 
-  function createFighter(side: Side, name: string, stage: string) {
-    const bars = (['hp', 'qi'] as const).map((kind) => {
-      const max = kind === 'hp' ? report.maxHp[side] : report.maxQi[side];
-      const value = h('span', {}, `${max} / ${max}`);
-      const track = h('i', {});
-      return {
-        kind,
-        element: h('div', { class: `bar ${kind}` }, h('span', {}, kind === 'hp' ? '氣血' : '靈力'), track, value),
-        set: (current: number) => {
-          value.textContent = `${current} / ${max}`;
-          track.style.setProperty('--ratio', String(current / max));
-        },
-      };
-    });
-    const portrait = h('div', { class: 'portrait', 'aria-hidden': 'true' }, name.slice(0, 1));
-    const element = h(
-      'section',
-      { class: `fighter ${side}` },
-      portrait,
-      h('h3', {}, name, ' ', h('span', {}, stage)),
-      h('div', {}, ...bars.map((bar) => bar.element)),
-    );
-    return { element, portrait, set: (line: BattleLine) => bars.forEach((bar) => bar.set(line[bar.kind][side])) };
+  function createGauge(side: Side, name: string, stageLabel: string) {
+    const track = (kind: 'hp' | 'qi') => h('i', { class: kind });
+    const [hpTrack, qiTrack] = [track('hp'), track('qi')];
+    const value = h('span', {}, String(report.maxHp[side]));
+    return {
+      element: h('section', { class: `gauge ${side}` },
+        h('div', { class: 'gauge-name' }, h('b', {}, name), h('span', {}, stageLabel), value), hpTrack, qiTrack),
+      setHp: (current: number) => {
+        value.textContent = String(Math.round(current));
+        hpTrack.style.setProperty('--ratio', String(current / report.maxHp[side]));
+      },
+      setQi: (current: number) => qiTrack.style.setProperty('--ratio', String(current / report.maxQi[side])),
+    };
   }
 
-  function show(animate: boolean): void {
-    const item = queue[next];
-    if (!item) return;
-    next += 1;
-    const { line, heading } = item;
-    if (heading !== null) reportBox.append(h('h4', {}, `第${chineseNumber(heading)}回合`));
+  function showGauges(line: BattleLine, from: Record<Side, number>, ratio: number): void {
+    for (const side of ['player', 'enemy'] as const) {
+      gauges[side].setHp(from[side] + (line.hp[side] - from[side]) * ratio);
+      gauges[side].setQi(line.qi[side]);
+    }
+  }
+
+  function writeLine({ line, round }: (typeof lines)[number]): void {
+    if (round !== null) {
+      roundNumber.textContent = chineseNumber(round);
+      reportBox.append(h('h4', {}, `第${chineseNumber(round)}回合`));
+    }
     reportBox.append(h('p', { class: line.side ?? undefined }, line.text));
-    if (!animate) return;
-    player.set(line);
-    foe.set(line);
+  }
+  const scrollToEnd = () => {
     reportBox.scrollTop = reportBox.scrollHeight;
-    if (!line.hit || reducedMotion()) return;
-    const mark = h('span', { class: 'hit', 'aria-hidden': 'true' }, `-${line.hit.amount}`);
-    mark.addEventListener('animationend', () => mark.remove());
-    fighters[line.hit.target].element.append(mark);
-    if (line.side) {
-      const distance = line.side === 'player' ? LUNGE : -LUNGE;
-      fighters[line.side].portrait.animate(
-        [{ transform: 'none' }, { transform: `translateX(${distance}px)` }, { transform: 'none' }],
-        { duration: 260, easing: 'ease-out' },
-      );
+  };
+
+  async function play(): Promise<void> {
+    stage.banner(deadly ? '死鬥' : '交鋒', 900, 104, deadly ? '#a5321f' : undefined);
+    await stage.wait(850);
+    // 跳過時舞台會清掉等待中的動作，這個迴圈就停在原處，不會再往下執行
+    while (next < lines.length) {
+      const item = lines[next]!;
+      const before = hp;
+      const { line } = item;
+      writeLine(item);
+      scrollToEnd();
+      next += 1;
+      await perform(stage, line, next, (ratio) => showGauges(line, before, ratio));
+      hp = { ...line.hp };
     }
+    await finish();
   }
 
-  function play(): void {
-    show(true);
-    timer = setTimeout(next < queue.length ? play : finish, LINE_DELAY);
-  }
+  async function finish(): Promise<void> {
+    if (finished) return;
+    finished = true;
+    stage.clear();
+    while (next < lines.length) writeLine(lines[next++]!);
+    scrollToEnd();
+    const last = lines.at(-1)?.line;
+    if (last) showGauges(last, last.hp, 1);
 
-  function finish(): void {
-    clearTimeout(timer);
-    while (next < queue.length) show(false);
-    const last = queue.at(-1)?.line;
-    if (last) {
-      player.set(last);
-      foe.set(last);
-    }
-    reportBox.scrollTop = reportBox.scrollHeight;
     const won = report.winner === 'player';
     const reason = report.timeout ? '久戰未決，以剩餘氣血論勝負。' : '';
     const ending = won ? '你勝了。' : deadly ? '你倒在了這裡。' : '你敗了。';
     verdict.className = won ? 'verdict good' : 'verdict bad';
-    verdict.replaceChildren(h('p', {}, `${reason}${ending}${notes.length ? `${notes.join('，')}。` : ''}`));
-    button.textContent = result.slainBy ? '回首此生' : '繼續修行';
-    button.onclick = () => dialog.close();
+    verdict.textContent = `${reason}${ending}${notes.length ? `${notes.join('，')}。` : ''}`;
+    main.textContent = result.slainBy ? '回首此生' : '繼續修行';
+    main.onclick = () => dialog.close();
+    speed.hidden = true;
+    stage.speed = 1;
+    stage.banner(won ? '勝' : '敗', Infinity, 150, won ? '#a5321f' : '#241f18');
+    await finale(stage, report.winner, !report.timeout);
   }
 
-  button.onclick = finish;
+  function applySpeed(): void {
+    stage.speed = SPEEDS[speedIndex] ?? 1;
+    speed.textContent = `${chineseNumber(stage.speed)}倍速`;
+  }
+  speed.onclick = () => {
+    speedIndex = (speedIndex + 1) % SPEEDS.length;
+    applySpeed();
+  };
+  applySpeed();
+
+  main.onclick = () => void finish();
   dialog.addEventListener('close', () => {
-    clearTimeout(timer);
+    stage.clear();
+    stage.stop();
     dialog.remove();
     onClose();
   });
   document.body.append(dialog);
   dialog.showModal();
-  button.focus();
-  play();
+  main.focus();
+  stage.start();
+  void play();
 }

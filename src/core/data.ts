@@ -152,6 +152,17 @@ export interface Talent extends Art {
   root: string;
 }
 
+/** 戰鬥小人的造型 */
+export interface Look {
+  robe: string;
+  trim: string;
+  skin: string;
+  feature: 'human' | 'masked' | 'fox' | 'bear' | 'python' | 'ape' | 'eagle' | 'spider';
+  scale: number;
+  bulk: number;
+  weapon?: 'sword' | 'blade';
+}
+
 export interface Enemy {
   id: string;
   name: string;
@@ -163,6 +174,7 @@ export interface Enemy {
   skills: string[];
   stats: Partial<Record<CombatId, number>>;
   intro: string;
+  look: Look;
 }
 
 export { balance, names, texts };

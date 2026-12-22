@@ -19,9 +19,10 @@
 - `src/data/*.json`：所有內容與數值（境界、出身、靈根、後果、技法、功法、天賦、敵人、結局、成就、文案）
 - `src/core/`：遊戲規則，不碰 DOM。`game.ts` 的 `act(save, action)` 是改變狀態的唯一入口；`battle.ts` 是不碰存檔的戰鬥模擬，`travel.ts` 處理遊歷、遇敵與獎懲
 - `src/ui/`：畫面，只讀取狀態並送出 action
+- `src/ui/battle/`：格鬥式戰鬥畫面。`rig.ts` 是小人骨架與動作，`stage.ts` 是舞台、時鐘與特效，`choreography.ts` 把戰報逐行演成動作；敵人造型在 `enemies.json` 的 `look`
 - `tests/`：規則與存檔的測試
 
-技術：TypeScript、Vite、Vitest，不使用前端框架。戰鬥畫面目前用 CSS 動畫，需要更複雜的演出時再引入 PixiJS。
+技術：TypeScript、Vite、Vitest，不使用前端框架。戰鬥畫面用 Canvas 2D。
 
 ## 規則
 
