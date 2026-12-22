@@ -1,10 +1,10 @@
 /** 以固定策略自動玩大量輪迴，檢查數值平衡：npm run simulate */
 import { choiceCost } from '../src/core/adventure';
-import { adventures, byId, gearItems, missions, perks, physiqueGrades, physiques, rootGrades, sects, skills } from '../src/core/data';
+import { adventures, byId, gearItems, locations, missions, perks, physiqueGrades, physiques, rootGrades, sects, skills, type Location } from '../src/core/data';
 import { wornItem } from '../src/core/gear';
 import { act, newSave, type Action } from '../src/core/game';
 import { isAtCap, isFull, rootGrade } from '../src/core/life';
-import { locationOf, realmSchedule, travelMonths } from '../src/core/map';
+import { locationOf, realmSchedule, threatOf, travelMonths } from '../src/core/map';
 import { redrawCost } from '../src/core/physique';
 import { pillFor } from '../src/core/pills';
 import { isReachable, nextCost } from '../src/core/perks';
@@ -24,6 +24,18 @@ interface Row {
 /** 裝上會造成傷害的技法，召喚與疊毒也算 */
 const ATTACKING = ['damage', 'summon', 'poison', 'detonate', 'burst'];
 
+/** 還合適就留在原地，否則挑走得到、敵人與自己相當的野外，路近的優先 */
+function hunt(life: Life): string {
+  const suits = (place: Location) => place.kind === 'wild' && threatOf(life, place) === 'even';
+  if (suits(locationOf(life))) return life.location;
+  const near = locations.filter(suits)
+    .map(({ id }) => ({ id, months: travelMonths(life, id) ?? Infinity }))
+    .sort((a, b) => a.months - b.months);
+  // 同樣近的地點輪流去，讓每一處都有人走過
+  const closest = near.filter(({ months }) => months <= near[0]!.months + 1);
+  return closest[life.ageMonths % closest.length]!.id;
+}
+
 /** 靈石夠就去坊市補給，秘境開了就去探，平時待在境界容許的好地方 */
 function roaming(save: LivingSave): Action | undefined {
   const { life } = save;
@@ -36,7 +48,7 @@ function roaming(save: LivingSave): Action | undefined {
     return go('secretRealm') ?? { type: 'delve' };
   }
   const own = sectOf(life);
-  if (life.stage < 3 && !own) return life.stones >= 120 ? go('market') : go('ridge');
+  if (life.stage < 3 && !own) return life.stones >= 120 ? go('market') : go(hunt(life));
   if (!own) {
     // 依姓名分散到各個收留他的宗門，靈根相合的優先
     const open = sects.filter((s) => whyCannotJoin(life, s) === null).flatMap((s) => s.element ? [s, s, s] : [s]);
@@ -61,9 +73,8 @@ function roaming(save: LivingSave): Action | undefined {
       return undefined;
     }
   }
-  if (life.stage < 3) return go('ridge');
-  if (life.stones >= 300) return go('city');
-  return go(life.stage >= 9 ? 'plain' : life.stage >= 6 ? 'sea' : 'qixia');
+  if (life.stage >= 3 && life.stones >= 300) return go('city');
+  return go(hunt(life));
 }
 
 /** 有合用的丹藥就服下再突破 */

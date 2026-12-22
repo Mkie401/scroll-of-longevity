@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { isEligible } from '../src/core/adventure';
 import { adventureCategories, adventures, arts, byId, consequences, enemies, goods, locations, map, spoils, type Effect } from '../src/core/data';
 import { act } from '../src/core/game';
+import { stageName, stageRange } from '../src/core/stages';
+import { gapReward } from '../src/core/travel';
 import { monthlyGain } from '../src/core/life';
-import { realmSchedule, travelMonths } from '../src/core/map';
+import { foesMet, realmSchedule, threatOf, travelMonths } from '../src/core/map';
 import type { Life, LivingSave } from '../src/core/types';
 import { born, living, run, search } from './helpers';
 
@@ -39,6 +41,44 @@ describe('地圖', () => {
         if (dangerFactor === 0) expect(life.encounter.deadly).toBe(false);
       }
     }
+  });
+});
+
+describe('敵人境界', () => {
+  const wanderable = locations.filter(({ kind }) => kind !== 'sect' && kind !== 'secretRealm');
+
+  it('遊歷的地點都標了範圍，遇到的敵人不會超出範圍，也不會超出畫面上寫的', () => {
+    for (const place of wanderable) {
+      const [low, high] = place.foes!;
+      expect(low, place.name).toBeLessThanOrEqual(high);
+      for (const stage of new Set([place.minStage, low, high, 11])) {
+        for (let seed = 0; seed < 80; seed++) {
+          const { life } = living(act(at(place.id, { stage: Math.max(stage, place.minStage), roots: ['fire'] }, seed), { type: 'travel' }).save);
+          if (!life.encounter) continue;
+          const met = foesMet(life, place)!;
+          expect(life.encounter.stage, place.name).toBeGreaterThanOrEqual(Math.max(low, met[0]));
+          expect(life.encounter.stage, place.name).toBeLessThanOrEqual(Math.min(high, met[1]));
+        }
+      }
+    }
+  });
+
+  it('每個境界至少有三處敵人相當的地點可去', () => {
+    for (let stage = 0; stage < 12; stage++) {
+      const { life } = at('village', { stage });
+      const even = wanderable.filter((place) => place.minStage <= stage && threatOf(life, place) === 'even');
+      expect(even.length, stageName(stage)).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('對手愈弱所得愈少，越階取勝所得更多', () => {
+    const { life } = at('village', { stage: 6 });
+    expect([0, 3, 4, 5, 6, 7, 8, 11].map((stage) => gapReward(life, stage))).toEqual([0.2, 0.4, 0.6, 1, 1, 1, 1.25, 2]);
+  });
+
+  it('境界範圍的寫法', () => {
+    expect([[3, 5], [1, 2], [0, 1], [4, 4], [4, 6], [3, 8]].map(([a, b]) => stageRange(a!, b!)))
+      .toEqual(['築基期', '練氣中後期', '練氣前中期', '築基中期', '築基中至金丹前', '築基至金丹']);
   });
 });
 

@@ -26,7 +26,7 @@
 - 宗門出身（`bornInSect`）從練氣期就住在山門；修為還到不了自家山門的弟子由 `map.ferry` 的宗門飛舟接送，見 `map.ts` 的 `ferryHome`
 - 破境丹藥（`pills.json`、`pills.ts`）：收在 `life.pills`，突破時選一枚服用，每次限一枚。來源只有奇遇、秘境與宗門，坊市不賣。成功率上限在 `balance.breakthrough.maxRate`
 - 內門與真傳技法只由宗門傳授，`rank: "wander"` 的技法只由奇遇與秘境取得
-- 地圖分州（`regions`），道路第三項是月數
+- 地圖分州（`regions`），道路第三項是月數。遊歷的地點用 `foes` 寫敵人境界的上下限，敵人以玩家修為加減後不超出它（`map.ts` 的 `foeStage`），地圖標籤與難易也由此而來；打太弱的對手所得遞減（`balance.travel.gapReward`）。新增地點要有自己的敵人、奇遇，圖示與州的底圖在 `map-view.ts`，且 `foes` 下限的境界至少要有一種敵人出得來
 - 體質（`physiques.json`、`physique.ts`）：只管防禦、氣血、壽元；進攻與修練歸靈根（`roots.json` 倍率、`talents.json` 天賦，愈駁雜愈淡，看 `talentFactor`）。投胎抽三選一，待選清單在 `life.physiqueDraw`，選定後寫進 `life.physique`。路線相合時被動乘 `matchFactor`，壽元與神通不變。神通以 `innateSkills` 進入戰鬥，每場一次、不佔出手，查技法用 `anySkill`
 - `src/core/perks.ts`：輪迴樹（`perks.json`）。節點在投胎時寫進 `life.perks`，之後的調整只影響下一世。數值節點可升級：`costs` 每級一項，同一個 id 在 `perks` 清單中出現幾次就是幾級；可開關與改變玩法的節點只有一級。介面上「天賦」專指戰鬥中的靈根天賦，不要用來稱呼輪迴樹節點
 - 奇遇（`adventures.json`）：連鎖以 `flags` 串接，宗門專屬的用 `only` 限定，每個有選項的奇遇至少要有一個不花靈石的選項。主線真相未定，主線類只埋懸念

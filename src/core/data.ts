@@ -468,6 +468,8 @@ export interface Location {
   /** 死鬥機率的倍率 */
   dangerFactor: number;
   enemies: string[];
+  /** 遊歷所遇敵人的境界上下限；宗門與秘境沒有固定範圍 */
+  foes?: [number, number];
   description: string;
 }
 

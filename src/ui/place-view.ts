@@ -1,8 +1,8 @@
 import { adventureCategories, adventures, byId, enemies, goods, locations, map, type Location } from '../core/data';
-import { ferryHome, isOpenTo, locationOf, realmSchedule, travelMonths } from '../core/map';
+import { ferryHome, foesMet, isOpenTo, locationOf, realmSchedule, threatOf, travelMonths } from '../core/map';
 import { priceOf } from '../core/rewards';
 import { sectAt } from '../core/sect';
-import { stageName } from '../core/stages';
+import { stageName, stageRange } from '../core/stages';
 import { whyCannotBuy } from '../core/travel';
 import type { LivingSave } from '../core/types';
 import type { Story } from '../core/adventure';
@@ -10,7 +10,7 @@ import { sectFacts } from './sect-view';
 import type { AppContext } from './app';
 import { openDialog } from './dialog';
 import { h } from './dom';
-import { duration } from './format';
+import { duration, THREATS } from './format';
 
 const level = (value: number, steps: [number, string][], top: string) =>
   steps.find(([limit]) => value < limit)?.[1] ?? top;
@@ -38,6 +38,11 @@ export function openPlace(location: Location, save: LivingSave, { dispatch }: Ap
       ['死鬥', location.dangerFactor === 0 ? '不會發生' : level(location.dangerFactor, [[0.8, '罕見'], [1.2, '偶有']], '須當心')],
     );
   }
+  const met = foesMet(life, location);
+  const threat = threatOf(life, location);
+  if (location.foes) rows.push(['境界', stageRange(...location.foes)]);
+  if (met && threat) rows.push(['如今', `會遇到${stageRange(...met)}，${THREATS[threat].text}`]);
+  if (sect) rows.push(['差事', '對手與你同階']);
   if (!sect) rows.push(['出沒', location.enemies.map((id) => byId(enemies, id).name).join('、')]);
   const blocked = here ? '你正在這裡。'
     : !isOpenTo(life, location) ? `修為達${stageName(location.minStage)}才能前往。`

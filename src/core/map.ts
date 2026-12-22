@@ -1,4 +1,5 @@
-import { byId, locations, map, sects, type Location } from './data';
+import { balance, byId, locations, map, sects, type Location } from './data';
+import { LAST_STAGE } from './stages';
 import type { Life } from './types';
 
 export const locationOf = (life: Life): Location => byId(locations, life.location);
@@ -50,4 +51,32 @@ export function realmSchedule(worldMonths: number): RealmSchedule {
     open,
     months: (open ? openMonths : periodMonths) - phase,
   };
+}
+
+const clamp = (value: number, [low, high]: [number, number]) => Math.min(high, Math.max(low, value));
+
+/** 敵人的境界以自己的修為為準，但不會超出當地的範圍 */
+export const foeStage = (life: Life, location: Location, offset: number): number =>
+  clamp(clamp(life.stage + offset, location.foes ?? [0, LAST_STAGE]), [0, LAST_STAGE]);
+
+/** 以目前的修為，在這裡實際會遇到的最低與最高境界；宗門內不遊歷，為 null */
+export function foesMet(life: Life, location: Location): [number, number] | null {
+  if (location.kind === 'sect') return null;
+  const offsets = location.kind === 'secretRealm'
+    ? map.secretRealm.floors.map(({ offset }) => offset)
+    : [...balance.travel.stageOffsets.normal, ...(location.dangerFactor ? balance.travel.stageOffsets.deadly : [])];
+  const stages = offsets.map((offset) => foeStage(life, location, offset));
+  return [Math.min(...stages), Math.max(...stages)];
+}
+
+export type Threat = 'trivial' | 'easy' | 'even' | 'hard' | 'deadly';
+
+/** 與自己同階的對手換到這裡會高或低幾階，據此分出難易 */
+export function threatOf(life: Life, location: Location): Threat | null {
+  if (location.kind === 'sect') return null;
+  const gap = foeStage(life, location, 0) - life.stage;
+  if (gap <= -2) return 'trivial';
+  if (gap < 0) return 'easy';
+  if (gap === 0) return 'even';
+  return gap === 1 ? 'hard' : 'deadly';
 }

@@ -41,6 +41,13 @@
   --grade-3: #7a2f63;
   --grade-chaos: #a5321f;
   --on-grade: #f8ecd2;
+  /* 地圖上敵人由弱到強 */
+  --threat-0: #7a725f;
+  --threat-1: #38775b;
+  --threat-2: #1f5474;
+  --threat-3: #9a5a12;
+  --threat-4: #a5321f;
+  --on-threat: #f8ecd2;
   --kai: 'LXGW WenKai TC', 'DFKai-SB', 'BiauKai', 'KaiTi', serif;
   font: 18px/1.7 var(--kai);
   color: var(--ink);
@@ -89,6 +96,12 @@
   --grade-3: #56404f;
   --grade-chaos: #6b3a34;
   --on-grade: #bdb5ab;
+  --threat-0: #3a3a38;
+  --threat-1: #2f4a3c;
+  --threat-2: #2f4452;
+  --threat-3: #5a4526;
+  --threat-4: #5e3029;
+  --on-threat: #bdb5ab;
 }
 /* 山水與對戰畫面照原色作畫，再整層壓暗，人物、招式與閃光都會跟著變暗 */
 :root[data-theme='dark'] :is(.map-art, .backdrop) { --ink: #2a251d; --cinnabar: #a5321f; }
@@ -162,13 +175,19 @@ button:disabled { cursor: not-allowed; }
 .ls-sun { fill: var(--cinnabar); opacity: 0.75; }
 
 /* 地圖 */
-.map-tabs { position: absolute; left: 24px; bottom: 14px; display: flex; gap: 6px; }
+.map-tabs { position: absolute; left: 24px; bottom: 14px; display: flex; flex-direction: column; gap: 5px; }
+@media (max-height: 760px), (max-width: 1100px) {
+  .map-tabs { display: grid; grid-template-columns: 1fr 1fr; left: 14px; gap: 4px; }
+  .map-tabs .quick { padding: 0 5px; font-size: 0.78rem; }
+}
 .map-tabs .quick[aria-pressed='true'] { background: var(--malachite); color: var(--on-accent); }
 .map, .map-art, .map-nodes { position: absolute; inset: 0; width: 100%; height: 100%; }
 .map-ridge { fill: none; stroke: var(--ink); stroke-width: 1.5; opacity: 0.7; }
 .map-texture { fill: none; stroke: var(--ink); stroke-width: 1; opacity: 0.25; }
 .map-bank { fill: none; stroke: #6d8f8c; stroke-width: 30; opacity: 0.45; }
 .map-river { fill: none; stroke: #a9c6c0; stroke-width: 24; }
+.map-sea { fill: #a9c6c0; stroke: #6d8f8c; stroke-width: 5; }
+.map-waves { fill: none; stroke: #6d8f8c; stroke-width: 2; stroke-linecap: round; opacity: 0.6; }
 .map-road { fill: none; stroke: #6b4a2c; stroke-width: 3.5; stroke-dasharray: 2 10; stroke-linecap: round; }
 .map-mist { fill: #f3ead2; opacity: 0.55; }
 .place {
@@ -185,11 +204,18 @@ button:disabled { cursor: not-allowed; }
 .place-icon { width: 54px; height: 40px; overflow: visible; fill: var(--paper); stroke: var(--ink); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
 .place b { padding: 1px 10px; background: var(--malachite); color: var(--on-accent); font-weight: normal; white-space: nowrap; }
 .place span { margin-top: 2px; padding: 0 6px; background: var(--paper-veil); font-size: 0.78rem; white-space: nowrap; }
+.place .foes { display: flex; align-items: center; gap: 4px; padding-right: 2px; }
+.foes i { padding: 0 3px; background: var(--threat); color: var(--on-threat); font-style: normal; line-height: 1.25; }
+.foes[data-threat='trivial'] { --threat: var(--threat-0); }
+.foes[data-threat='easy'] { --threat: var(--threat-1); }
+.foes[data-threat='even'] { --threat: var(--threat-2); }
+.foes[data-threat='hard'] { --threat: var(--threat-3); }
+.foes[data-threat='deadly'] { --threat: var(--threat-4); }
 .place:hover b { outline: 2px solid var(--ink); }
 .place.here b { background: var(--primary); }
 .place.sealed .place-icon { opacity: 0.45; }
 .place.sealed b { background: var(--paper-veil); color: var(--ink-soft); outline: 1px dashed var(--ink-soft); }
-.place.awake span { background: var(--primary); color: var(--on-accent); }
+.place.awake span:not(.foes) { background: var(--primary); color: var(--on-accent); }
 .traveler { position: absolute; top: -20px; width: 22px; height: 28px; fill: var(--cinnabar); stroke: var(--paper); stroke-width: 1.5; }
 
 .character, .calendar { position: absolute; top: 20px; }
@@ -617,6 +643,7 @@ button:disabled { cursor: not-allowed; }
 @keyframes stamp { from { transform: scale(1.7); opacity: 0; } }
 
 @media (max-width: 1100px) {
+  .place { transform: translate(-50%, -60%) scale(0.84); }
   .handscroll { height: auto; grid-template-rows: 460px auto; }
   .desk { grid-template-columns: 104px minmax(0, 1fr); }
   .perk b { font-size: 0.92rem; }

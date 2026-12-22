@@ -4,7 +4,7 @@ import { activeArts, canStudySecond, canUseSkill, describeArt } from './arts';
 import { arts, balance, byId, enemies, gearRules, goods, innateSkills, map, sects, skills, talents, texts, type Art, type Enemy, type Passive, type Skill, type Talent } from './data';
 import { describePassive, wornGear, wornItem } from './gear';
 import { addChronicle, addLog, combatStats, rootGrade, stageStats } from './life';
-import { locationOf, realmSchedule, travelMonths } from './map';
+import { foeStage, locationOf, realmSchedule, travelMonths } from './map';
 import { enemyMastery, ownSkill, practise, refineSkill, masteryLevel } from './mastery';
 import { scalePassive } from './passive';
 import { physiqueOf, physiquePassive } from './physique';
@@ -16,7 +16,7 @@ import {
 import { Rng } from './rng';
 import { addMerit, departSect } from './sect';
 import { finishBout, rollSectEnemy } from './sect-hall';
-import { LAST_STAGE, realmIndex, realmOf, stageName } from './stages';
+import { realmIndex, realmOf, stageName } from './stages';
 import { advanceMonth } from './time';
 import type { DeathCause, Encounter, Life, LivingSave, Loadout } from './types';
 
@@ -164,7 +164,7 @@ export function travel(save: LivingSave, rng: Rng): TravelResult {
 }
 
 function meetEnemy(life: Life, rng: Rng, offset: number, strength: number, deadly: boolean): Enemy {
-  const stage = Math.min(LAST_STAGE, Math.max(0, life.stage + offset));
+  const stage = foeStage(life, locationOf(life), offset);
   const pool = locationOf(life).enemies.map((id) => byId(enemies, id));
   const enemy = rng.weighted(pool.filter((e) => e.minRealm <= realmIndex(stage)), (e) => e.weight);
   life.encounter = { enemyId: enemy.id, stage, strength, deadly };
@@ -234,6 +234,14 @@ export function whyCannotBuy(life: Life, id: string): string | null {
   return priceOf(life, good.price) > life.stones ? '靈石不足' : null;
 }
 
+/** 對手比自己弱太多時所得漸少，越階取勝則更多 */
+export function gapReward(life: Life, enemyStage: number): number {
+  const { weaker, strongerPerStage, strongest } = balance.travel.gapReward;
+  const gap = enemyStage - life.stage;
+  if (gap <= 0) return weaker[Math.min(-gap, weaker.length - 1)]!;
+  return Math.min(strongest, 1 + (gap - 1) * strongerPerStage);
+}
+
 function requireEncounter(life: Life): Encounter {
   if (!life.encounter) throw new Error('眼前沒有敵人');
   return life.encounter;
@@ -295,11 +303,12 @@ export function fightEncounter(save: LivingSave, rng: Rng): BattleResult {
 
   if (report.winner === 'player') {
     const reward = balance.travel.win[deadly ? 'deadly' : 'normal'];
-    const gained = gainCultivation(life, reward.gainMonths * perkFactor(life.perks, 'winGainFactor'));
+    const worth = gapReward(life, encounter.stage);
+    const gained = gainCultivation(life, reward.gainMonths * worth * perkFactor(life.perks, 'winGainFactor'));
     if (gained >= 0.05) notes.push(`修為增加 ${gained.toFixed(1)}`);
     const [fewest, most] = balance.stones.win[deadly ? 'deadly' : 'normal'];
-    notes.push(...applyEffects(save, rng, [{ type: 'stones', value: rng.int(fewest!, most!) }]).notes);
-    if (rng.chance(reward.lootChance * luckFactor(life) * perkFactor(life.perks, 'lootFactor'))) {
+    notes.push(...applyEffects(save, rng, [{ type: 'stones', value: rng.int(fewest!, most!) * worth }]).notes);
+    if (rng.chance(reward.lootChance * worth * luckFactor(life) * perkFactor(life.perks, 'lootFactor'))) {
       const learned = learnSomething(life, rng, reward.innerWeight);
       if (learned) {
         notes.push(learned);
@@ -313,7 +322,7 @@ export function fightEncounter(save: LivingSave, rng: Rng): BattleResult {
     } else if (deadly) {
       addChronicle(life, `死鬥中擊敗${foe}。`, 'milestone');
     }
-    if (encounter.gearChance && rng.chance(encounter.gearChance * luckFactor(life))) notes.push(...applyEffects(save, rng, [{ type: 'gear' }]).notes);
+    if (encounter.gearChance && rng.chance(encounter.gearChance * worth * luckFactor(life))) notes.push(...applyEffects(save, rng, [{ type: 'gear' }]).notes);
     if (encounter.spoils) notes.push(...applyEffects(save, rng, spoilEffects(encounter.spoils)).notes);
     const earned = encounter.merit && addMerit(life, encounter.merit);
     if (earned) notes.push(earned);

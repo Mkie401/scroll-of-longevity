@@ -37,3 +37,15 @@ export function baseBreakthroughRate(stage: number): number {
   if (rate == null) throw new Error(`階段 ${stage} 沒有設定突破成功率`);
   return rate;
 }
+
+/** 一段境界範圍的簡短寫法，例如「築基期」、「練氣中後期」、「築基後至金丹中」 */
+export function stageRange(low: number, high: number): string {
+  if (low === high) return stageName(low);
+  const [from, to] = [low % SUBS, high % SUBS];
+  const whole = from === 0 && to === SUBS - 1;
+  if (realmIndex(low) !== realmIndex(high)) {
+    return whole ? `${realmOf(low).name}至${realmOf(high).name}` : [low, high].map((stage) => realmOf(stage).name + SUB_NAMES[stage % SUBS]![0]).join('至');
+  }
+  if (whole) return `${realmOf(low).name}期`;
+  return `${realmOf(low).name}${SUB_NAMES[from]![0]}${SUB_NAMES[to]}`;
+}
