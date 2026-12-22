@@ -40,6 +40,9 @@ export function describePassive(passive: Passive): string {
   add(passive.regen, (v) => `每回合回復 ${v.slice(1)} 氣血`);
   add(passive.guard, (v) => `受到的攻擊傷害 -${v.slice(1)}`);
   add(passive.thrift, (v) => `技法靈力消耗 -${v.slice(1)}`);
+  if (passive.attackSlow) parts.push(`普通攻擊使對方速度 ${signed(passive.attackSlow.value)}，持續 ${passive.attackSlow.rounds} 回合`);
+  if (passive.poisonImmune) parts.push('免疫中毒');
+  if (passive.attackPoison) parts.push(`普通攻擊疊加 ${passive.attackPoison} 層毒`);
   if (passive.ward) parts.push('開戰時抵擋對方第一次攻擊');
   return parts.join('，');
 }

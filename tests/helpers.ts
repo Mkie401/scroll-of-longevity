@@ -8,6 +8,8 @@ export function born(seed = 1, change: Partial<Life> = {}): LivingSave {
   // 自帶宗門、靈石、功法或仇家的出身會干擾其他測試，換一個種子重抽
   const { bornInSect, startingArts, stones, flags } = byId(origins, save.life.originId);
   if (bornInSect || startingArts || stones || flags) return born(seed + 100_003, change);
+  // 體質的加成也會干擾，需要時由測試自己指定
+  save.life.physiqueDraw = null;
   Object.assign(save.life, change);
   return save;
 }

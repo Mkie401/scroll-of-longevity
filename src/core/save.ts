@@ -1,12 +1,14 @@
 import { sectlessStart, startingKit, wanderingStart } from './birth';
 import {
-  adventures, arts, balance, byId, consequences, elements, endings, enemies, gearItems, gearRules, locations, map, origins, perks, pills, ranks, sectRules, sects, skills, spoils,
+  adventures, arts, balance, byId, consequences, elements, endings, enemies, gearItems, gearRules, locations, map, origins, perks, physiques, pills, ranks, sectRules, sects, skills, spoils,
 } from './data';
 import { bareHands } from './gear';
 import { newSave } from './game';
 import { rootGrade } from './life';
 import { pillFor } from './pills';
+import { drawPhysiques } from './physique';
 import { perkLevel } from './perks';
+import { Rng } from './rng';
 import { LAST_STAGE } from './stages';
 import type { Save } from './types';
 
@@ -159,6 +161,26 @@ function upgradeFromV7(save: Json): void {
   save.version = 8;
 }
 
+/** 第 9 版加入體質：進行中的一世補抽一次，由玩家自己決定何時覺醒 */
+function upgradeFromV8(save: Json): void {
+  // 另起一組亂數，不影響這一世原本的走向
+  if (save.phase === 'life') {
+    Object.assign(requireObject(save.life, 'life'), {
+      physique: null, physiqueDraw: { options: drawPhysiques(new Rng(Number(save.rng) ^ 0x5bd1e995)), redraws: 0 },
+    });
+  }
+  save.version = 9;
+}
+
+function checkPhysique(life: Json): void {
+  if (life.physique !== null) byId(physiques, String(life.physique));
+  if (life.physiqueDraw === null) return;
+  const draw = requireObject(life.physiqueDraw, 'physiqueDraw');
+  requireArrays(draw, ['options']);
+  requireNumbers(draw, ['redraws']);
+  (draw.options as string[]).forEach((id) => byId(physiques, id));
+}
+
 function checkGear(life: Json): void {
   const gear = requireObject(life.gear, 'gear');
   requireArrays(gear, ['owned']);
@@ -231,7 +253,8 @@ export function parseSave(text: string): Save {
   if (save.version === 5) upgradeFromV5(save);
   if (save.version === 6) upgradeFromV6(save);
   if (save.version === 7) upgradeFromV7(save);
-  if (save.version !== 8) throw new Error('不支援這個存檔版本');
+  if (save.version === 8) upgradeFromV8(save);
+  if (save.version !== 9) throw new Error('不支援這個存檔版本');
   requireNumbers(save, ['rng', 'worldMonths']);
 
   const meta = requireObject(save.meta, 'meta');
@@ -256,6 +279,7 @@ export function parseSave(text: string): Save {
     checkWandering(life);
     checkSect(life);
     checkGear(life);
+    checkPhysique(life);
     for (const affliction of life.afflictions as unknown[]) {
       byId(consequences, String(requireObject(affliction, 'affliction').id));
     }

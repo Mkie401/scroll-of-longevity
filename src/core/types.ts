@@ -104,6 +104,10 @@ export interface Life {
   mastery: Record<string, number>;
   loadout: Loadout;
   gear: Gear;
+  /** 體質，尚未覺醒為 null */
+  physique: string | null;
+  /** 等待選擇的體質；選定後為 null */
+  physiqueDraw: { options: string[]; redraws: number } | null;
   encounter: Encounter | null;
   /** 目前所在地點 */
   location: string;
@@ -178,7 +182,7 @@ export interface Meta {
 }
 
 interface SaveBase {
-  version: 8;
+  version: 9;
   /** 亂數狀態一併存檔，重新整理也無法改變結果 */
   rng: number;
   worldMonths: number;

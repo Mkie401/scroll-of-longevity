@@ -3,7 +3,7 @@ import { newSave } from '../src/core/game';
 import { parseSave } from '../src/core/save';
 import type { Save } from '../src/core/types';
 import { chineseNumber, duration, worldDate } from '../src/ui/format';
-import { born, run } from './helpers';
+import { born, living, run } from './helpers';
 
 describe('存檔', () => {
   it('三個階段都能存入再讀出', () => {
@@ -43,6 +43,9 @@ describe('存檔', () => {
 const SECT = ['sect', 'formerSects', 'artLimits', 'pursuit', 'tournament', 'lastTournament', 'goldenCore'];
 const WANDERING = ['location', 'stones', 'adventure', 'adventures', 'flags', 'pills', 'delve', 'lastOpening'];
 
+/** 舊存檔升級後，進行中的一世會多出一次待選的體質 */
+const awaiting = (save: { life: object }) => ({ ...save, life: { ...save.life, physiqueDraw: { options: expect.any(Array), redraws: 0 } } });
+
 describe('舊版存檔', () => {
   const toV1 = (save: Save) => {
     const old = JSON.parse(JSON.stringify(save));
@@ -64,7 +67,7 @@ describe('舊版存檔', () => {
     save.meta.points = 77;
     const upgraded = parseSave(toV1(save));
     expect(upgraded).toMatchObject({
-      version: 8,
+      version: 9,
       meta: { points: 77, timesSlain: 0 },
       life: { cultivation: 42, knownSkills: ['rejuvenate'], loadout: { art: null, second: null, skills: ['rejuvenate'] }, encounter: null },
     });
@@ -83,7 +86,7 @@ describe('舊版存檔', () => {
     if (old.life?.loadout) delete old.life.loadout.second;
     delete old.life.perks;
     for (const key of ['settledMonths', ...WANDERING, ...SECT, 'gear']) delete old.life[key];
-    expect(parseSave(JSON.stringify(old))).toEqual(save);
+    expect(parseSave(JSON.stringify(old))).toEqual(awaiting(save));
   });
 
   it('第 3 版進行中的一世依境界安置到地圖上，其他進度不變', () => {
@@ -95,7 +98,7 @@ describe('舊版存檔', () => {
     delete old.meta.sectsJoined;
     if (old.life?.loadout) delete old.life.loadout.second;
       for (const key of [...WANDERING, ...SECT, 'gear']) delete old.life[key];
-      expect(parseSave(JSON.stringify(old))).toEqual(save);
+      expect(parseSave(JSON.stringify(old))).toEqual(awaiting(save));
     }
   });
 
@@ -107,7 +110,7 @@ describe('舊版存檔', () => {
     delete old.meta.sectsJoined;
     delete old.life.loadout.second;
     for (const key of [...SECT, 'gear']) delete old.life[key];
-    expect(parseSave(JSON.stringify(old))).toEqual(save);
+    expect(parseSave(JSON.stringify(old))).toEqual(awaiting(save));
   });
 
   it('第 5 版進行中的一世保留原有進度，從沒有裝備開始', () => {
@@ -115,7 +118,7 @@ describe('舊版存檔', () => {
     const old = JSON.parse(JSON.stringify(save));
     old.version = 5;
     delete old.life.gear;
-    expect(parseSave(JSON.stringify(old))).toEqual(save);
+    expect(parseSave(JSON.stringify(old))).toEqual(awaiting(save));
   });
 
   it('第 6 版已服下的藥力換成下一次突破用得上的丹藥', () => {
@@ -125,12 +128,27 @@ describe('舊版存檔', () => {
       old.version = 6;
       delete old.life.pills;
       old.life.breakthroughAid = aid;
-      expect(parseSave(JSON.stringify(old))).toEqual({ ...save, life: { ...save.life, pills } });
+      expect(parseSave(JSON.stringify(old))).toEqual(awaiting({ ...save, life: { ...save.life, pills } }));
     }
   });
 
+  it('第 8 版進行中的一世補上待選的體質，不改動原本的進度', () => {
+    const save = born(4, { stage: 5, maxStage: 5, ageMonths: 500 });
+    const old = JSON.parse(JSON.stringify(save));
+    old.version = 8;
+    delete old.life.physique;
+    delete old.life.physiqueDraw;
+    const upgraded = living(parseSave(JSON.stringify(old)));
+    expect(upgraded).toEqual(awaiting(save));
+    expect(new Set(upgraded.life.physiqueDraw!.options).size).toBe(3);
+    // 同一份舊存檔反覆載入，抽到的都一樣
+    expect(parseSave(JSON.stringify(old))).toEqual(upgraded);
+    // 不選也能照常過日子
+    expect(run(upgraded, { type: 'sit', months: 1 }).phase).toBe('life');
+  });
+
   it('第 1 版的投胎與結算階段也能讀取', () => {
-    expect(parseSave(toV1(newSave(1))).version).toBe(8);
+    expect(parseSave(toV1(newSave(1))).version).toBe(9);
     expect(parseSave(toV1(run(born(1), { type: 'retire' }))).phase).toBe('settlement');
   });
 });
@@ -150,7 +168,7 @@ describe('第 7 版存檔', () => {
     old.version = 7;
     delete old.life.mastery;
     const save = parseSave(JSON.stringify(old));
-    expect(save).toMatchObject({ version: 8, life: { mastery: {} } });
+    expect(save).toMatchObject({ version: 9, life: { mastery: {} } });
     expect(() => parseSave(JSON.stringify({ ...born(1), life: { ...born(1).life, knownSkills: [], loadout: { art: null, second: null, skills: [] }, mastery: { fireball: 3 } } }))).toThrow('mastery');
   });
 });

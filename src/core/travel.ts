@@ -1,11 +1,13 @@
 import { simulateBattle, type BattleReport, type Fighter } from './battle';
 import { meetAdventure, type Story } from './adventure';
 import { activeArts, canStudySecond, canUseSkill, describeArt } from './arts';
-import { arts, balance, byId, enemies, gearRules, goods, map, sects, skills, talents, texts, type Art, type Enemy, type Skill, type Talent } from './data';
-import { wornGear, wornItem } from './gear';
-import { addChronicle, addLog, combatStats, stageStats } from './life';
+import { arts, balance, byId, enemies, gearRules, goods, innateSkills, map, sects, skills, talents, texts, type Art, type Enemy, type Passive, type Skill, type Talent } from './data';
+import { describePassive, wornGear, wornItem } from './gear';
+import { addChronicle, addLog, combatStats, rootGrade, stageStats } from './life';
 import { locationOf, realmSchedule, travelMonths } from './map';
 import { enemyMastery, ownSkill, practise, refineSkill, masteryLevel } from './mastery';
+import { scalePassive } from './passive';
+import { physiqueOf, physiquePassive } from './physique';
 import { takePill } from './pills';
 import { perkFactor } from './perks';
 import {
@@ -27,9 +29,11 @@ export interface BattleResult {
   deadly: boolean;
   /** 開戰當下的配置；戰後習得的功法不算在內 */
   arts: { name: string; description: string }[];
-  talents: string[];
+  talents: { name: string; description: string }[];
   skills: { id: string; mastery: number }[];
   gear: string[];
+  /** 體質與當時的加成 */
+  physique: { id: string; passive: Passive } | null;
   /** 戰後的收穫與損失 */
   notes: string[];
   /** 落敗身亡時的死因 */
@@ -42,7 +46,10 @@ export interface BattleResult {
 export const ALLY = 'ally';
 
 export function activeTalents(life: Life): Talent[] {
-  return talents.filter((talent) => life.roots.includes(talent.root));
+  // 靈根愈駁雜，每一種天賦愈淡
+  const { talentFactor } = rootGrade(life.roots);
+  return talents.filter((talent) => life.roots.includes(talent.root))
+    .map((talent) => ({ ...talent, passive: scalePassive(talent.passive, talentFactor) }));
 }
 
 export function skillSlots(life: Life): number {
@@ -55,6 +62,9 @@ const usableSkills = (life: Life): string[] =>
 
 export function playerFighter(life: Life): Fighter {
   const passives = activeTalents(life).map((talent) => talent.passive);
+  const born = physiqueOf(life);
+  const bodily = physiquePassive(life);
+  if (bodily) passives.push(bodily);
   passives.push(...activeArts(life).map(({ passive }) => passive), ...wornGear(life).map(({ passive }) => passive));
   return {
     name: life.name,
@@ -65,6 +75,7 @@ export function playerFighter(life: Life): Fighter {
     realm: realmIndex(life.stage),
     luck: life.attributes.luck,
     attackName: wornItem(life, 'sword')?.name ?? '拳掌',
+    ...(born && { innate: { skill: byId(innateSkills, born.innate.id), when: born.innate.when } }),
   };
 }
 
@@ -272,9 +283,10 @@ export function fightEncounter(save: LivingSave, rng: Rng): BattleResult {
     arts: activeArts(life).map(({ art, second }) => ({
       name: second ? `${art.name}（輔修）` : art.name, description: describeArt(life, art),
     })),
-    talents: activeTalents(life).map((talent) => talent.id),
+    talents: activeTalents(life).map(({ name, passive }) => ({ name, description: describePassive(passive) })),
     skills: usableSkills(life).map((id) => ({ id, mastery: masteryLevel(life, id) })),
     gear: wornGear(life).map((item) => item.id),
+    physique: life.physique ? { id: life.physique, passive: physiquePassive(life)! } : null,
   };
   const { notes } = result;
   const foe = `${stageName(encounter.stage)}的${enemy.name}`;

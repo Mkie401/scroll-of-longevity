@@ -1,6 +1,7 @@
 import { arts, balance, byId, elements, map, names, origins, realms, rootGrades, sects, skills, type Origin } from './data';
 import { bareHands } from './gear';
 import { addChronicle, addLog, clampAttribute, rootName } from './life';
+import { drawPhysiques } from './physique';
 import type { Rng } from './rng';
 import { enterSect } from './sect';
 import { perkAttribute, perkFactor, perkSum } from './perks';
@@ -101,6 +102,8 @@ export function createLife(rng: Rng, active: string[], meta: Meta): Life {
     ...wanderingStart(map.start),
     ...sectlessStart(),
     gear: bareHands(),
+    physique: null,
+    physiqueDraw: null,
     afflictions: [],
     lifespanWarned: false,
     ...startingKit(rng.pick(skills.filter((s) => s.starter && roots.includes(s.element))).id),
@@ -112,5 +115,6 @@ export function createLife(rng: Rng, active: string[], meta: Meta): Life {
   addChronicle(life, `生為${byId(origins, origin.id).name}，身具${rootName(roots)}，踏入仙途。`, 'milestone');
   if (origin.bornInSect) bornInSect(life, meta, rng);
   addLog(life, origin.intro);
+  life.physiqueDraw = { options: drawPhysiques(rng), redraws: 0 };
   return life;
 }

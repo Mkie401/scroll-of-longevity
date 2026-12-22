@@ -1,16 +1,18 @@
 import { canBreakthrough, previewBreakthrough, settledBonus, settlingMonthsLeft } from '../core/breakthrough';
+import { boostedStats } from '../core/battle';
 import { choiceCost } from '../core/adventure';
 import { adventures, balance, byId, consequences, elements, enemies, map, origins, pills } from '../core/data';
 import { describePassive, slotName, wornGear } from '../core/gear';
 import { describePill, pillCount, pillFor } from '../core/pills';
 import type { Action } from '../core/game';
 import {
-  combatStats, goldenCoreOf, isAtCap, isFull, monthlyGain, remainingMonths, rootGrade, rootName,
+  goldenCoreOf, isAtCap, isFull, monthlyGain, remainingMonths, rootGrade, rootName,
 } from '../core/life';
+import { physiqueOf } from '../core/physique';
 import { locationOf, realmSchedule } from '../core/map';
 import { requiredCultivation, stageName } from '../core/stages';
 import type { Affliction, Encounter, Life, LivingSave } from '../core/types';
-import { ALLY, activeTalents, estimateWinRate } from '../core/travel';
+import { ALLY, activeTalents, estimateWinRate, playerFighter } from '../core/travel';
 import { rankOf, sectAt, sectOf } from '../core/sect';
 import { openSect, sectNote } from './sect-view';
 import type { AppContext } from './app';
@@ -21,6 +23,7 @@ import { openLoadout } from './loadout-view';
 import { createMap } from './map-view';
 import { activePerkNames, openPerkTree } from './perk-tree-view';
 import { openCodex, openPlace, openShop, realmStatus } from './place-view';
+import { describePhysique, innateText, openPhysique } from './physique-view';
 import { themeButton } from './theme';
 
 interface ActionButton {
@@ -106,7 +109,7 @@ export class LifeView {
 
   private renderCharacter(save: LivingSave): void {
     const { life } = save;
-    const stats = combatStats(life);
+    const stats = boostedStats(playerFighter(life));
     const bar = (label: string, value: number, kind: string) =>
       h('div', { class: `bar ${kind}` }, h('span', {}, label), h('i', {}), h('span', {}, `${value} / ${value}`));
     const quick = (label: string, onClick: () => void) =>
@@ -126,6 +129,7 @@ export class LifeView {
         quick('存檔', this.context.openSaveMenu),
         themeButton('quick'),
       ),
+      ...(life.physiqueDraw ? [h('button', { type: 'button', class: 'quick awaken', onClick: () => openPhysique(this.context) }, '體質待覺醒')] : []),
       h('div', { class: 'afflictions' }, ...life.afflictions.map((affliction) =>
         h('span', { title: byId(consequences, affliction.id).effect }, describeAffliction(affliction)))),
     );
@@ -282,7 +286,7 @@ export class LifeView {
   }
 
   private showAttributes(life: Life): void {
-    const stats = combatStats(life);
+    const stats = boostedStats(playerFighter(life));
     const origin = byId(origins, life.originId);
     openDialog({
       title: '命格',
@@ -290,13 +294,14 @@ export class LifeView {
         facts([
           ['出身', `${origin.name}，${origin.trait}`],
           ['靈根', `${rootName(life.roots)}，倍率 ${rootGrade(life.roots).multiplier}`],
+          ...(life.physique ? [['體質', describePhysique(life)], ['神通', innateText(physiqueOf(life)!)]] as [string, string][] : []),
           ['悟性', `${life.attributes.insight}，影響修練速度與突破`],
           ['心境', `${life.attributes.mood}，影響突破，靜養最多回復到 ${Math.min(balance.attributeMax, life.birthMood + balance.rest.moodCapAboveBirth)}`],
           ['運氣', `${life.attributes.luck}，影響修為起伏、戰鬥發揮與遊歷際遇`],
           ['戰鬥', `攻擊 ${stats.attack}，防禦 ${stats.defense}，速度 ${stats.speed}，神識 ${stats.spirit}`],
           ['身份', standing(life)],
           ...(goldenCoreOf(life) ? [['金丹', `${goldenCoreOf(life)!.name}，修練倍率 ${goldenCoreOf(life)!.cultivation}，戰鬥屬性倍率 ${goldenCoreOf(life)!.combat}`] as [string, string]] : []),
-          ...activeTalents(life).map((t): [string, string] => ['天賦', `${t.name}，${t.description}`]),
+          ...activeTalents(life).map((t): [string, string] => ['天賦', `${t.name}，${describePassive(t.passive)}`]),
           ...wornGear(life).map((item): [string, string] => [slotName(item.slot), `${item.name}，${describePassive(item.passive)}`]),
           ...pills.filter((pill) => pillCount(life, pill.id)).map((pill): [string, string] => ['丹藥', `${pill.name} ${pillCount(life, pill.id)} 枚，${describePill(pill)}`]),
           ...(life.perks.length ? [['輪迴樹', activePerkNames(life.perks)] as [string, string]] : []),

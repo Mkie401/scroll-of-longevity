@@ -6,6 +6,7 @@ import type { AppContext } from './app';
 import { h } from './dom';
 import { chineseNumber, duration } from './format';
 import { perkSummary } from './perk-tree-view';
+import { physiquePicker } from './physique-view';
 import { themeButton } from './theme';
 
 export function birthView(save: Save, context: AppContext): HTMLElement {
@@ -18,7 +19,7 @@ export function birthView(save: Save, context: AppContext): HTMLElement {
     h('h1', { class: 'game-title' }, '長生卷'),
     h('p', { class: 'lead' }, firstLife
       ? '傳說時代之後，再無一人渡過仙劫。你在混沌中聽見一聲鐘響，該去人間走一遭了。'
-      : `鐘聲又響。這將是你的第${chineseNumber(meta.lives + 1)}世，出身與靈根皆由天定。`),
+      : `鐘聲又響。這將是你的第${chineseNumber(meta.lives + 1)}世，出身與靈根皆由天定，體質則由你從緣分裡挑一種。`),
     (!firstLife || meta.points > 0) && perkSummary(meta, context),
     h(
       'div',
@@ -30,9 +31,19 @@ export function birthView(save: Save, context: AppContext): HTMLElement {
   );
 }
 
-export function destinyView(life: Life, onStart: (name: string) => void): HTMLElement {
+export function destinyView(life: Life, context: AppContext, onStart: () => void): HTMLElement {
   const origin = byId(origins, life.originId);
   const input = h('input', { id: 'name', value: life.name, maxlength: NAME_MAX, autocomplete: 'off', spellcheck: 'false' });
+  // 已經覺醒過的存檔不必再選
+  let physique: string | null = life.physique;
+  const start = h('button', { class: 'button primary large', disabled: life.physiqueDraw !== null }, life.physiqueDraw ? '請先選擇體質' : '踏入仙途');
+  // 重抽會重建畫面，先記下輸入到一半的姓名
+  const keepName = () => context.dispatch({ type: 'rename', name: input.value });
+  const picker = life.physiqueDraw && physiquePicker({ ...context, dispatch: (action) => { keepName(); context.dispatch(action); } }, (id) => {
+    physique = id;
+    start.disabled = id === null;
+    start.textContent = id ? '踏入仙途' : '請先選擇體質';
+  });
   const fact = (label: string, value: string) => h('div', {}, h('dt', {}, label), h('dd', {}, value));
   return h(
     'main',
@@ -49,18 +60,21 @@ export function destinyView(life: Life, onStart: (name: string) => void): HTMLEl
       fact('運氣', String(life.attributes.luck)),
       fact('壽元', duration(life.lifespanMonths)),
     ),
+    picker,
     h(
       'form',
       {
         class: 'row',
         onSubmit: (event) => {
           event.preventDefault();
-          onStart(input.value);
+          if (life.physiqueDraw && physique) context.dispatch({ type: 'choosePhysique', id: physique });
+          keepName();
+          onStart();
         },
       },
       h('label', { for: 'name' }, '姓名'),
       input,
-      h('button', { class: 'button primary large' }, '踏入仙途'),
+      start,
       themeButton(),
     ),
   );

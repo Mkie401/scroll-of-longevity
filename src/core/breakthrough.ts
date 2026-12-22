@@ -12,6 +12,7 @@ import {
 import { isOpenTo, locationOf } from './map';
 import { pillCount, pillFor, swallow } from './pills';
 import { perkSum } from './perks';
+import { physiqueLifespan } from './physique';
 import type { Rng } from './rng';
 import {
   LAST_STAGE,
@@ -240,7 +241,7 @@ export function attemptBreakthrough(save: LivingSave, rng: Rng, pill?: string): 
     if (preview.major) {
       // 以增加量計算，保留出身加成與壽元大損的影響
       const gained = realmOf(life.stage).lifespanYears - previousRealm.lifespanYears;
-      life.lifespanMonths += gained * 12;
+      life.lifespanMonths += Math.round(gained * 12 * physiqueLifespan(life));
       life.lifespanWarned = false;
     }
     const core = life.stage === GOLDEN_STAGE ? formCore(life, rng, foundation) : '';

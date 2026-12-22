@@ -1,0 +1,62 @@
+import { arts, byId, physiqueGrades, physiqueRules, physiques, routes, sects, skills, type Passive, type Physique, type Route } from './data';
+import { addChronicle, addLog } from './life';
+import { scalePassive } from './passive';
+import type { Rng } from './rng';
+import type { Life, Meta } from './types';
+
+export const physiqueOf = (life: Life): Physique | null => (life.physique ? byId(physiques, life.physique) : null);
+
+/** 目前的修行路線：主修的鎮派功法決定；沒有時，看排在最前面、有屬性的技法 */
+export function routeOf(life: Life): Route | null {
+  const { art, skills: equipped } = life.loadout;
+  const sect = art && byId(arts, art).sect;
+  if (sect) return routes.find((route) => route.sects.includes(byId(sects, sect).id)) ?? null;
+  const element = equipped.map((id) => byId(skills, id).element).find((id) => id !== 'none');
+  return routes.find((route) => element && route.elements.includes(element)) ?? null;
+}
+
+export const isMatched = (life: Life, physique: Physique): boolean =>
+  physique.route !== undefined && routeOf(life)?.id === physique.route;
+
+/** 體質在戰鬥中的被動，路線相合時放大 */
+export function physiquePassive(life: Life): Passive | null {
+  const physique = physiqueOf(life);
+  return physique && scalePassive(physique.passive, isMatched(life, physique) ? physiqueRules.matchFactor : 1);
+}
+
+export const physiqueLifespan = (life: Life): number => physiqueOf(life)?.lifespanFactor ?? 1;
+
+/** 抽出幾種互不相同的體質：先定品階，再從該品階中挑一種 */
+export function drawPhysiques(rng: Rng): string[] {
+  const drawn: string[] = [];
+  while (drawn.length < physiqueRules.choices) {
+    const left = physiques.filter(({ id }) => !drawn.includes(id));
+    const grade = rng.weighted(physiqueGrades.filter(({ id }) => left.some((p) => p.grade === id)), ({ weight }) => weight);
+    drawn.push(rng.pick(left.filter((p) => p.grade === grade.id)).id);
+  }
+  return drawn;
+}
+
+/** 下一次重抽的花費，不能再抽時為 null */
+export const redrawCost = (life: Life): number | null =>
+  life.physiqueDraw ? physiqueRules.redrawCosts[life.physiqueDraw.redraws] ?? null : null;
+
+export function redrawPhysiques(life: Life, meta: Meta, rng: Rng): void {
+  const cost = redrawCost(life);
+  if (!life.physiqueDraw || cost === null) throw new Error('不能再重抽體質');
+  if (cost > meta.points) throw new Error('輪迴點數不足');
+  meta.points -= cost;
+  life.physiqueDraw = { options: drawPhysiques(rng), redraws: life.physiqueDraw.redraws + 1 };
+}
+
+/** 選定這一世的體質，之後不能更換 */
+export function choosePhysique(life: Life, id: string): void {
+  if (!life.physiqueDraw?.options.includes(id)) throw new Error('不能選擇這種體質');
+  const physique = byId(physiques, id);
+  life.physique = id;
+  life.physiqueDraw = null;
+  // 只影響還沒過完的日子，中途覺醒也不會當場耗盡壽元
+  life.lifespanMonths = life.ageMonths + Math.max(1, Math.round((life.lifespanMonths - life.ageMonths) * physiqueLifespan(life)));
+  addChronicle(life, `覺醒${physique.name}（${byId(physiqueGrades, physique.grade).name}）。`, 'milestone');
+  addLog(life, `你覺醒了${physique.name}。${physique.lore}`, 'good');
+}

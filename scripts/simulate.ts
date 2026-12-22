@@ -1,10 +1,11 @@
 /** 以固定策略自動玩大量輪迴，檢查數值平衡：npm run simulate */
 import { choiceCost } from '../src/core/adventure';
-import { adventures, byId, gearItems, missions, perks, rootGrades, sects, skills } from '../src/core/data';
+import { adventures, byId, gearItems, missions, perks, physiqueGrades, physiques, rootGrades, sects, skills } from '../src/core/data';
 import { wornItem } from '../src/core/gear';
 import { act, newSave, type Action } from '../src/core/game';
 import { isAtCap, isFull, rootGrade } from '../src/core/life';
 import { locationOf, realmSchedule, travelMonths } from '../src/core/map';
+import { redrawCost } from '../src/core/physique';
 import { pillFor } from '../src/core/pills';
 import { isReachable, nextCost } from '../src/core/perks';
 import { LAST_STAGE } from '../src/core/stages';
@@ -69,6 +70,12 @@ function advance(life: Life): Action {
 /** 只打坐的保守玩法，與能遊歷就遊歷、看勝算決定迎戰的玩法 */
 function choose(save: LivingSave, wander: boolean): Action {
   const { life } = save;
+  if (life.physiqueDraw) {
+    // 挑品階最高的；都是靈體時用掉免費的重抽
+    const gradeOf = (id: string) => physiqueGrades.findIndex((g) => g.id === byId(physiques, id).grade);
+    const best = life.physiqueDraw.options.reduce((a, b) => (gradeOf(b) > gradeOf(a) ? b : a));
+    return gradeOf(best) === 0 && redrawCost(life) === 0 ? { type: 'redrawPhysique' } : { type: 'choosePhysique', id: best };
+  }
   if (life.adventure) {
     // 在付得起的選項中輪流挑，讓每種結果都有機會出現
     const options = byId(adventures, life.adventure).choices!.flatMap((choice, i) => (choiceCost(save, choice) <= life.stones ? [i] : []));

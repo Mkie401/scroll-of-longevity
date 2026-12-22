@@ -35,8 +35,10 @@ function describeEffect(effect: SkillEffect): string {
   }
 }
 
+export const describeEffects = (skill: Skill): string => skill.effects.map(describeEffect).join('，');
+
 export function describeSkill(skill: Skill): string {
-  return `${skill.effects.map(describeEffect).join('，')}。冷卻${skill.cooldown}回合，耗靈力 ${percent(skill.qiCost)}`;
+  return `${describeEffects(skill)}。冷卻${skill.cooldown}回合，耗靈力 ${percent(skill.qiCost)}`;
 }
 
 /** 技法名稱附上屬性 */

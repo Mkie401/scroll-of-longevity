@@ -33,7 +33,7 @@
   },
   "travel": {
     "gainByRealm": [1, 1, 2.5, 5],
-    "strengthByRealm": [1, 1.07, 1.15, 1.22],
+    "strengthByRealm": [1.07, 1.18, 1.28, 1.37],
     "months": 3,
     "adventureChance": 0.3,
     "deadlyChance": 0.1,
@@ -78,6 +78,7 @@
   "battle": {
     "pursuitPower": 0.5,
     "heavyCooldown": 5,
+    "maxWards": 2,
     "maxRounds": 30,
     "variance": 0.15,
     "formVariance": 0.12,

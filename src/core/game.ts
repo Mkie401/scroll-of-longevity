@@ -5,6 +5,7 @@ import { balance, texts } from './data';
 import { wear } from './gear';
 import { addChronicle, addLog, clampAttribute, isAtCap, isFull } from './life';
 import { activePerks, togglePerk, unlockPerk } from './perks';
+import { choosePhysique, redrawPhysiques } from './physique';
 import { Rng } from './rng';
 import { joinSect, promote } from './sect';
 import { doMission, donate, enterTournament, exchange, leaveSect, type LeavingWay } from './sect-hall';
@@ -16,6 +17,8 @@ import type { DeathCause, GearSlot, Life, LivingSave, Loadout, Save } from './ty
 
 export type Action =
   | { type: 'reincarnate' }
+  | { type: 'choosePhysique'; id: string }
+  | { type: 'redrawPhysique' }
   | { type: 'unlockPerk'; id: string }
   | { type: 'togglePerk'; id: string }
   | { type: 'rename'; name: string }
@@ -52,13 +55,13 @@ export interface ActionResult {
 }
 
 /** 遇敵、奇遇與秘境中也能做的事 */
-const ANYTIME: Action['type'][] = ['equip', 'wear', 'rename'];
+const ANYTIME: Action['type'][] = ['equip', 'wear', 'rename', 'choosePhysique', 'redrawPhysique'];
 
 export const NAME_MAX = 8;
 
 export function newSave(seed: number): Save {
   return {
-    version: 8,
+    version: 9,
     rng: seed | 0,
     worldMonths: 0,
     phase: 'birth',
@@ -118,6 +121,12 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
   switch (action.type) {
     case 'equip':
       equip(life, action.loadout);
+      return { save };
+    case 'choosePhysique':
+      choosePhysique(life, action.id);
+      return { save };
+    case 'redrawPhysique':
+      redrawPhysiques(life, meta, rng);
       return { save };
     case 'wear':
       wear(life, action.slot, action.id);

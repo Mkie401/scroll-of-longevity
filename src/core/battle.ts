@@ -1,4 +1,4 @@
-import { balance, byId, elements, type Passive, type Skill, type SkillEffect } from './data';
+import { balance, byId, elements, physiqueRules, type Innate, type Passive, type Skill, type SkillEffect } from './data';
 import { STAT_NAMES } from './gear';
 import type { Rng } from './rng';
 import type { CombatId } from './types';
@@ -17,6 +17,8 @@ export interface Fighter {
   realm: number;
   luck: number;
   attackName: string;
+  /** 體質的神通 */
+  innate?: { skill: Skill; when: Innate['when'] };
 }
 
 /** 這一行發生的事，供畫面決定動作與特效 */
@@ -67,8 +69,10 @@ interface Unit extends Fighter {
   poison: { stacks: number; amount: number };
   control: { name: string; turns: number } | null;
   goesFirst: boolean;
-  warded: boolean;
+  /** 尚能擋下幾次攻擊 */
+  wards: number;
   freeCasts: number;
+  innateUsed: boolean;
   /** 上一門造成傷害的技法屬性 */
   lastElement: string | null;
   /** 臨場發揮，整場固定的傷害倍率 */
@@ -114,7 +118,7 @@ function createUnit(side: Side, fighter: Fighter, opponentRealm: number, rng: Rn
     ...fighter, side, stats, hp: stats.hp, qi: stats.qi,
     cooldowns: new Map(), seals: new Map(), modifiers: [], dots: [],
     poison: { stacks: 0, amount: 0 }, control: null, goesFirst: false,
-    warded: fighter.passives.some((passive) => passive.ward), freeCasts: 0, lastElement: null,
+    wards: fighter.passives.some((passive) => passive.ward) ? 1 : 0, freeCasts: 0, innateUsed: false, lastElement: null,
     form: rng.vary(balance.battle.formVariance, luckBias(fighter)),
   };
 }
@@ -235,7 +239,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
         actor.seals.clear();
         return '負面狀態一掃而空。';
       case 'ward':
-        actor.warded = true;
+        actor.wards = Math.min(balance.battle.maxWards, actor.wards + 1);
         return '下一次攻擊將由替身承受。';
       case 'freeCast':
         actor.freeCasts = effect.count;
@@ -256,8 +260,8 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
 
   /** 替身擋下整次攻擊後碎裂 */
   function blocked(actor: Unit, target: Unit, name: string, action: BattleAction): boolean {
-    if (!target.warded) return false;
-    target.warded = false;
+    if (target.wards === 0) return false;
+    target.wards -= 1;
     say(actor.side, action, `${actor.name}以${name}攻來，護身靈光為${target.name}擋下這一擊，應聲碎裂。`);
     return true;
   }
@@ -275,7 +279,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
 
   function useSkill(actor: Unit, target: Unit, skill: Skill): void {
     actor.qi -= costOf(actor, skill);
-    actor.freeCasts = Math.max(0, actor.freeCasts - 1);
+    if (skill !== actor.innate?.skill) actor.freeCasts = Math.max(0, actor.freeCasts - 1);
     const cooldown = Math.max(0, skill.cooldown - Math.floor(passiveSum(actor, 'haste')));
     actor.cooldowns.set(skill.id, cooldown + 1);
     const offensive = skill.effects.some((effect) => effect.type === 'damage');
@@ -336,6 +340,13 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
       return;
     }
     const target = opponent(actor);
+    const { innate } = actor;
+    if (innate && !actor.innateUsed && (innate.when === 'opening' || actor.hp <= actor.stats.hp * physiqueRules.desperateRatio)) {
+      // 神通不佔出手機會
+      actor.innateUsed = true;
+      useSkill(actor, target, innate.skill);
+      if (over()) return;
+    }
     const skill = actor.skills.find(
       (s) =>
         !actor.cooldowns.has(s.id) && !actor.seals.has(s.id) &&

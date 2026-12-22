@@ -39,6 +39,7 @@
   --grade-1: #94620f;
   --grade-2: #1f5474;
   --grade-3: #7a2f63;
+  --grade-chaos: #a5321f;
   --on-grade: #f8ecd2;
   --kai: 'LXGW WenKai TC', 'DFKai-SB', 'BiauKai', 'KaiTi', serif;
   font: 18px/1.7 var(--kai);
@@ -86,6 +87,7 @@
   --grade-1: #5f5134;
   --grade-2: #34495a;
   --grade-3: #56404f;
+  --grade-chaos: #6b3a34;
   --on-grade: #bdb5ab;
 }
 /* 山水與對戰畫面照原色作畫，再整層壓暗，人物、招式與閃光都會跟著變暗 */
@@ -487,6 +489,43 @@ button:disabled { cursor: not-allowed; }
 
 .facts > div { display: grid; grid-template-columns: 5em 1fr; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line); }
 .facts dt { color: var(--ink-soft); }
+/* 體質 */
+:is(.destiny, .awakening) .button.primary:disabled { border-color: var(--line); background: transparent; color: var(--ink-soft); cursor: default; }
+.hanging.destiny:has(.physiques) { width: min(1040px, 100% - 64px); }
+.physiques { display: flex; flex-direction: column; gap: 10px; }
+.physiques-head { display: flex; align-items: center; gap: 16px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.physiques-head h2 { margin-right: auto; border: 0; font-size: 1.3rem; font-weight: normal; }
+.physiques .note { font-size: 0.9rem; color: var(--ink-soft); }
+.physique-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.physique {
+  --tone: var(--grade-2);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--line);
+  border-top: 5px solid var(--tone);
+  border-radius: 2px;
+  background: var(--paper);
+  text-align: left;
+  line-height: 1.6;
+}
+.physique.dao { --tone: var(--grade-3); }
+.physique.saint { --tone: var(--grade-1); }
+.physique.chaos { --tone: var(--grade-chaos); }
+.physique:hover { background: var(--paper-hover); }
+.physique[aria-pressed='true'] { background: var(--paper-hover); outline: 2px solid var(--ink); outline-offset: 1px; }
+.physique-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.physique-head b { font-size: 1.25rem; }
+.physique-head em { padding: 0 8px; border-radius: 2px; background: var(--tone); color: var(--on-block); font-size: 0.85rem; font-style: normal; }
+.physique-lore { color: var(--ink-soft); font-size: 0.9rem; }
+.physique-row { display: grid; grid-template-columns: 2.4em 1fr; font-size: 0.92rem; }
+.physique-row i { color: var(--ink-soft); font-style: normal; }
+.physique-row.cost > span { color: var(--cinnabar); }
+.slip.awakening { width: min(1040px, 100% - 48px); }
+.awakening .slip-body > .row { justify-content: flex-end; }
+.quick.awaken { margin-top: 10px; border-color: var(--cinnabar); color: var(--cinnabar); }
+
 .destiny input { width: 9em; padding: 6px 10px; border: 0; border-bottom: 2px solid var(--ink); background: transparent; }
 
 .eyebrow, .summary { color: var(--ink-soft); }

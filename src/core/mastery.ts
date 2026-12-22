@@ -59,6 +59,8 @@ export function practise(life: Life, report: BattleReport): string[] {
   for (const { side, action } of report.rounds.flatMap((round) => round.lines)) {
     if (side !== 'player' || action.type !== 'skill') continue;
     const { skillId } = action;
+    // 體質的神通與生俱來，不必練
+    if (!life.knownSkills.includes(skillId)) continue;
     gains.set(skillId, (gains.get(skillId) ?? 0) + 1 + byId(skills, skillId).cooldown);
   }
   return [...gains].flatMap(([id, gain]) => {

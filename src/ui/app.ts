@@ -40,7 +40,7 @@ export function startApp(root: HTMLElement): void {
   function dispatch(action: Action): void {
     const result = act(save, action);
     save = result.save;
-    revealing = action.type === 'reincarnate' || (revealing && action.type === 'rename');
+    revealing = action.type === 'reincarnate' || (revealing && ['rename', 'choosePhysique', 'redrawPhysique'].includes(action.type));
     persist();
     if (result.battle) showBattle(result.battle, render);
     else if (result.outcome) showOutcome(result.outcome, render);
@@ -58,11 +58,13 @@ export function startApp(root: HTMLElement): void {
       return;
     }
     lifeView = undefined;
+    // 重抽體質時停在原處
+    const top = save.phase === 'life' && root.querySelector('.destiny') ? window.scrollY : 0;
     if (save.phase === 'life') {
       root.replaceChildren(
-        destinyView(save.life, (name) => {
+        destinyView(save.life, context, () => {
           revealing = false;
-          dispatch({ type: 'rename', name });
+          render();
         }),
       );
     } else if (save.phase === 'birth') {
@@ -70,7 +72,7 @@ export function startApp(root: HTMLElement): void {
     } else {
       root.replaceChildren(settlementView(save, context));
     }
-    window.scrollTo(0, 0);
+    window.scrollTo(0, top);
   }
 
   function replaceSave(next: Save): void {

@@ -1,11 +1,12 @@
 import type { BattleLine, Side } from '../core/battle';
-import { byId, enemies, gearItems, skills, talents } from '../core/data';
+import { byId, enemies, gearItems, physiques, skills } from '../core/data';
 import { describePassive, slotName } from '../core/gear';
 import { masteryName, refineSkill } from '../core/mastery';
 import { stageName } from '../core/stages';
 import type { BattleResult } from '../core/travel';
 import { h } from './dom';
 import { chineseNumber } from './format';
+import { innateText, physiqueGrade } from './physique-view';
 import { describeSkill, skillLabel } from './skill-text';
 import { createBackdrop } from './landscape';
 import { playerLook } from './battle/look';
@@ -66,10 +67,18 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
     const skill = refineSkill(byId(skills, id), mastery);
     return [id, chip(`${skillLabel(skill)}${masteryName(mastery)}`, describeSkill(skill))];
   }));
+  const born = result.physique && byId(physiques, result.physique.id);
   const passives = [
     ...result.arts,
-    ...result.talents.map((id) => byId(talents, id)),
+    ...result.talents,
+    ...(born ? [{ name: born.name, description: `${physiqueGrade(born)}，${describePassive(result.physique!.passive)}` }] : []),
   ].map((passive) => chip(passive.name, passive.description));
+  const learned = [...skillChips.values()];
+  if (born) {
+    const innate = chip(`神通．${born.innate.name}`, innateText(born));
+    passives.push(innate);
+    skillChips.set(born.innate.id, innate);
+  }
   const gear = result.gear.map((id) => byId(gearItems, id))
     .map((item) => chip(item.name, `${slotName(item.slot)}，${describePassive(item.passive)}`));
   const dialog = h(
@@ -79,7 +88,7 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
       createBackdrop(), stage.canvas,
       h('div', { class: 'hud' }, gauges.player.element, h('div', { class: 'round' }, h('span', {}, '回合'), roundNumber), gauges.enemy.element)),
     h('div', { class: 'battle-bar' },
-      h('div', { class: 'chips' }, chipGroup('被動', passives), chipGroup('技能', [...skillChips.values()]), chipGroup('裝備', gear)),
+      h('div', { class: 'chips' }, chipGroup('被動', passives), chipGroup('技能', learned), chipGroup('裝備', gear)),
       h('div', { class: 'speeds', role: 'group', 'aria-label': '戰鬥倍速' }, ...speedButtons)),
     h('div', { class: 'report' }, reportBox),
     h('div', { class: 'slip-choices' }, main, verdict, themeButton()),

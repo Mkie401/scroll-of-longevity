@@ -1,5 +1,5 @@
 import type { BattleLine, Side } from '../../core/battle';
-import { byId, skills, type Skill } from '../../core/data';
+import { anySkill, type Skill } from '../../core/data';
 import { FIGURE_SCALE, type PoseName } from './rig';
 import type { Actor, EffectStyle, Stage } from './stage';
 
@@ -73,7 +73,7 @@ export async function perform(stage: Stage, line: BattleLine, index: number, onP
     }
     await stage.wait(action.critical ? 130 : 80);
   } else {
-    const skill = byId(skills, action.skillId);
+    const skill = anySkill(action.skillId);
     const style = ELEMENT_STYLES[skill.element] ?? 'spark';
     stage.callout(actor, skill.name, style);
     if (action.hits > 0) {

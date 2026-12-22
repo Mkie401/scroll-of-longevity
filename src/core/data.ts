@@ -10,6 +10,7 @@ import mapJson from '../data/map.json';
 import names from '../data/names.json';
 import originsJson from '../data/origins.json';
 import perksJson from '../data/perks.json';
+import physiquesJson from '../data/physiques.json';
 import pillsJson from '../data/pills.json';
 import realmsJson from '../data/realms.json';
 import rootsJson from '../data/roots.json';
@@ -70,6 +71,8 @@ export interface RootGrade {
   breakthroughBonus: number;
   /** 每級「根骨」強化對權重的倍率 */
   qualityFactor: number;
+  /** 靈根天賦的強弱 */
+  talentFactor: number;
 }
 
 export interface Consequence {
@@ -265,7 +268,6 @@ export interface Art {
 export interface Talent {
   id: string;
   name: string;
-  description: string;
   root: string;
   passive: Passive;
 }
@@ -394,6 +396,38 @@ export interface RealmFloor {
 }
 
 /** 破境丹藥，得到後收著，突破時選一枚服用 */
+/** 修行路線，體質相合時加成放大 */
+export interface Route {
+  id: string;
+  name: string;
+  elements: string[];
+  sects: string[];
+}
+
+/** 體質的天賦神通：每場戰鬥自動施放一次，不佔出手機會 */
+export interface Innate {
+  id: string;
+  name: string;
+  /** opening 為第一次出手時，desperate 為氣血過低時 */
+  when: 'opening' | 'desperate';
+  element: string;
+  effects: SkillEffect[];
+}
+
+/** 體質管防禦、氣血與壽元；進攻與修練屬於靈根 */
+export interface Physique {
+  id: string;
+  name: string;
+  grade: string;
+  /** 適合的路線，省略為不拘 */
+  route?: string;
+  lore: string;
+  passive: Passive;
+  /** 餘下壽元與日後突破所增壽元的倍率 */
+  lifespanFactor?: number;
+  innate: Innate;
+}
+
 export interface Pill {
   id: string;
   name: string;
@@ -526,6 +560,13 @@ export const map = mapJson as unknown as {
   secretRealm: { periodMonths: number; openMonths: number; floors: RealmFloor[] };
 };
 export const { locations } = map;
+export const physiques = physiquesJson.physiques as Physique[];
+export const physiqueGrades: { id: string; name: string; weight: number }[] = physiquesJson.grades;
+export const routes: Route[] = physiquesJson.routes;
+export const physiqueRules = physiquesJson.rules;
+/** 神通以技法的形式進入戰鬥 */
+export const innateSkills: Skill[] = physiques.map(({ innate: { id, name, element, effects } }) =>
+  ({ id, name, element, effects, rank: 'wander', cooldown: 0, qiCost: 0 }));
 export const goods = shopJson as Good[];
 export const perkBranches: PerkBranch[] = perksJson.branches;
 
@@ -534,3 +575,6 @@ export function byId<T extends { id: string }>(items: readonly T[], id: string):
   if (!item) throw new Error(`找不到資料：${id}`);
   return item;
 }
+
+/** 包含體質神通在內的技法 */
+export const anySkill = (id: string): Skill => byId([...skills, ...innateSkills], id);
