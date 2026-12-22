@@ -1,19 +1,22 @@
 import { canBreakthrough, previewBreakthrough, settledBonus, settlingMonthsLeft } from '../core/breakthrough';
-import { balance, byId, consequences, elements, enemies, origins } from '../core/data';
+import { choiceCost } from '../core/adventure';
+import { adventures, balance, byId, consequences, elements, enemies, map, origins } from '../core/data';
 import type { Action } from '../core/game';
 import {
   combatStats, isAtCap, isFull, monthlyGain, remainingMonths, rootGrade, rootName,
 } from '../core/life';
-import { realmOf, requiredCultivation, stageName } from '../core/stages';
+import { locationOf, realmSchedule } from '../core/map';
+import { requiredCultivation, stageName } from '../core/stages';
 import type { Affliction, Encounter, Life, LivingSave } from '../core/types';
-import { activeTalents, estimateWinRate } from '../core/travel';
+import { ALLY, activeTalents, estimateWinRate } from '../core/travel';
 import type { AppContext } from './app';
 import { openDialog } from './dialog';
 import { h } from './dom';
 import { ageYears, duration, finePercent, percent, worldDate } from './format';
 import { openLoadout } from './loadout-view';
-import { createLandscape } from './landscape';
+import { createMap } from './map-view';
 import { activePerkNames, openPerkTree } from './perk-tree-view';
+import { openCodex, openPlace, openShop, realmStatus } from './place-view';
 import { themeButton } from './theme';
 
 interface ActionButton {
@@ -28,15 +31,19 @@ interface ActionButton {
 const facts = (rows: [string, string][]) =>
   h('dl', { class: 'facts' }, ...rows.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v))));
 
-/** 主畫面。骨架只建立一次，更新時替換各區內容，山水設色才能平滑推進。 */
+/** 主畫面：中央是地圖，下方是對話與行動。骨架只建立一次，更新時替換各區內容。 */
 export class LifeView {
   readonly element: HTMLElement;
-  private readonly landscape = createLandscape();
+  private readonly map = createMap((location) => {
+    const save = this.context.currentSave();
+    if (save.phase === 'life') openPlace(location, save, this.context);
+  });
   private readonly character = h('section', { class: 'character', 'aria-label': '角色' });
   private readonly calendar = h('section', { class: 'calendar', 'aria-label': '時間與地點' });
   private readonly colophon = h('section', { class: 'colophon', 'aria-label': '修為' });
   private readonly encounter = h('section', { class: 'encounter', 'aria-live': 'polite', 'aria-label': '遇敵' });
   private readonly log = h('ol', { class: 'log', 'aria-live': 'polite' });
+  private readonly dialogue = h('section', { class: 'dialogue', 'aria-live': 'polite', 'aria-label': '奇遇' });
   private readonly speaker = h('div', { class: 'speaker' });
   private readonly actions = h('div', { class: 'actions' });
 
@@ -44,8 +51,8 @@ export class LifeView {
     this.element = h(
       'main',
       { class: 'handscroll' },
-      h('div', { class: 'painting' }, this.landscape.element, this.character, this.calendar, this.colophon, this.encounter),
-      h('div', { class: 'desk' }, this.speaker, this.log, this.actions),
+      h('div', { class: 'painting' }, this.map.element, this.character, this.calendar, this.colophon, this.encounter),
+      h('div', { class: 'desk' }, this.speaker, this.log, this.dialogue, this.actions),
     );
   }
 
@@ -53,8 +60,8 @@ export class LifeView {
     const { life } = save;
     const focused = document.activeElement?.getAttribute('data-action');
     const required = requiredCultivation(life.stage);
-    this.landscape.setProgress(life.cultivation / required);
-    this.renderCharacter(life);
+    this.map.update(save);
+    this.renderCharacter(save);
     this.renderCalendar(save);
 
     this.colophon.replaceChildren(
@@ -63,7 +70,12 @@ export class LifeView {
       h('div', { class: 'cultivation' }, h('b', {}, String(Math.floor(life.cultivation))), h('span', {}, `/ ${required}`)),
     );
 
-    this.speaker.replaceChildren(h('div', { class: 'portrait', 'aria-hidden': 'true' }, life.name.slice(0, 1)), h('b', {}, life.name), h('span', {}, '散修'));
+    const adventure = life.adventure ? byId(adventures, life.adventure) : null;
+    const [speaker, role] = adventure ? [adventure.speaker ?? adventure.name, '奇遇'] : [life.name, '散修'];
+    this.speaker.replaceChildren(h('div', { class: 'portrait', 'aria-hidden': 'true' }, speaker.slice(0, 1)), h('b', {}, speaker), h('span', {}, role));
+    this.dialogue.hidden = !adventure;
+    this.log.hidden = Boolean(adventure);
+    this.dialogue.replaceChildren(...(adventure ? [h('h2', {}, adventure.name), h('p', {}, adventure.text ?? '')] : []));
     this.log.replaceChildren(
       ...life.log.map((entry) => h('li', { class: entry.kind }, h('span', {}, ageYears(entry.age)), h('p', {}, entry.text))),
     );
@@ -72,8 +84,10 @@ export class LifeView {
     this.encounter.hidden = !life.encounter;
     this.encounter.replaceChildren(...(life.encounter ? encounterCard(life, life.encounter) : []));
 
-    this.actions.classList.toggle('facing', life.encounter !== null);
-    this.actions.replaceChildren(...this.actionButtons(life).map((button) =>
+    this.actions.classList.toggle('facing', Boolean(life.encounter || life.adventure || life.delve));
+    const buttons = this.actionButtons(save);
+    this.actions.classList.toggle('crowded', buttons.length > 8);
+    this.actions.replaceChildren(...buttons.map((button) =>
       h(
         'button',
         {
@@ -86,7 +100,8 @@ export class LifeView {
     if (focused) this.actions.querySelector<HTMLButtonElement>(`[data-action="${focused}"]`)?.focus();
   }
 
-  private renderCharacter(life: Life): void {
+  private renderCharacter(save: LivingSave): void {
+    const { life } = save;
     const stats = combatStats(life);
     const bar = (label: string, value: number, kind: string) =>
       h('div', { class: `bar ${kind}` }, h('span', {}, label), h('i', {}), h('span', {}, `${value} / ${value}`));
@@ -96,11 +111,13 @@ export class LifeView {
       h('div', { class: 'identity' }, h('b', {}, life.name), h('span', {}, rootName(life.roots))),
       bar('氣血', stats.hp, 'hp'),
       bar('靈力', stats.qi, 'qi'),
+      h('p', { class: 'stones' }, h('span', {}, '靈石'), h('b', {}, String(life.stones))),
       h(
         'div',
         { class: 'quick-row' },
         quick('命格', () => this.showAttributes(life)),
         quick('年譜', () => this.showChronicle(life)),
+        quick('圖鑑', () => openCodex(save)),
         quick('輪迴樹', () => openPerkTree(this.context)),
         quick('存檔', this.context.openSaveMenu),
         themeButton('quick'),
@@ -113,7 +130,7 @@ export class LifeView {
   private renderCalendar({ life, worldMonths }: LivingSave): void {
     this.calendar.replaceChildren(
       h('span', {}, worldDate(worldMonths)),
-      h('span', {}, realmOf(life.stage).location),
+      h('span', {}, locationOf(life).name),
       h(
         'span',
         { class: life.lifespanWarned ? 'lifespan short' : 'lifespan' },
@@ -122,11 +139,22 @@ export class LifeView {
     );
   }
 
-  private actionButtons(life: Life): ActionButton[] {
+  private actionButtons(save: LivingSave): ActionButton[] {
+    const { life } = save;
     const run = (action: Action) => () => this.context.dispatch(action);
     const prepare: ActionButton = {
-      id: 'loadout', label: '整備', note: '配置功法技法', onClick: () => openLoadout(this.context),
+      id: 'loadout', label: '整備', note: '功法技法', onClick: () => openLoadout(this.context),
     };
+    if (life.adventure) {
+      return (byId(adventures, life.adventure).choices ?? []).map((choice, index) => {
+        const cost = choiceCost(save, choice);
+        const price = cost ? `${cost} 靈石${cost > life.stones ? '，不足' : ''}` : '';
+        return {
+          id: `choice${index}`, label: choice.label, disabled: cost > life.stones,
+          note: [price, choice.hint].filter(Boolean).join('，'), onClick: run({ type: 'choose', index }),
+        };
+      });
+    }
     if (life.encounter) {
       const { deadly } = life.encounter;
       return [
@@ -135,6 +163,22 @@ export class LifeView {
         { id: 'avoid', label: deadly ? '逃離' : '避開', note: deadly ? `損失修為 ${percent(balance.travel.escapeDeadly.cultivationLoss)}，心神不寧` : '沒有損失', onClick: run({ type: 'avoid' }) },
       ];
     }
+    if (life.delve) {
+      const next = map.secretRealm.floors[life.delve.floor + 1];
+      return [
+        ...(next ? [{ id: 'delve', label: `深入${next.name}`, note: next.deadly ? '守關者強橫，敗則葬身' : '敗則受傷退出', primary: true, onClick: run({ type: 'delve' }) }] : []),
+        prepare,
+        { id: 'leaveRealm', label: '離開秘境', note: '帶著所得離去', onClick: run({ type: 'leaveRealm' }) },
+      ];
+    }
+    const location = locationOf(life);
+    const schedule = realmSchedule(save.worldMonths);
+    const explore: ActionButton = location.kind === 'secretRealm'
+      ? {
+        id: 'delve', label: '入秘境', note: realmStatus(save),
+        disabled: !schedule.open || life.lastOpening === schedule.opening, onClick: run({ type: 'delve' }),
+      }
+      : { id: 'travel', label: '遊歷', note: '三個月', onClick: run({ type: 'travel' }) };
     const full = isFull(life);
     const settling = settlingMonthsLeft(life);
     const settleNote = (months: number) =>
@@ -152,8 +196,9 @@ export class LifeView {
       ];
     const buttons: ActionButton[] = [
       ...sitting,
-      { id: 'rest', label: '靜養', note: '半年，養心療傷', onClick: run({ type: 'rest' }) },
-      { id: 'travel', label: '遊歷', note: '三個月，或遇敵', onClick: run({ type: 'travel' }) },
+      { id: 'rest', label: '靜養', note: '半年，療傷', onClick: run({ type: 'rest' }) },
+      explore,
+      ...(location.kind === 'market' ? [{ id: 'shop', label: '坊市', note: '買丹藥殘卷', onClick: () => openShop(this.context) }] : []),
       prepare,
     ];
     if (isAtCap(life)) {
@@ -246,11 +291,15 @@ function encounterCard(life: Life, encounter: Encounter): Node[] {
   const enemy = byId(enemies, encounter.enemyId);
   const rate = estimateWinRate(life, encounter);
   return [
+    ...(life.delve ? [h('p', { class: 'note' }, `秘境第${['一', '二', '三'][life.delve.floor]}層，${map.secretRealm.floors[life.delve.floor]?.name}`)] : []),
     h('h2', {}, enemy.name),
     h('p', {}, `${stageName(encounter.stage)}，${byId(elements, enemy.element).name}屬性`),
     h('p', { class: 'odds' }, h('span', {}, '勝算'), h('b', {}, oddsWord(rate)), h('span', {}, `約 ${percent(rate)}`)),
     ...(encounter.deadly
       ? [h('p', { class: 'warning' }, '這是一場死鬥，戰敗這一世會直接結束。')]
+      : []),
+    ...(encounter.deadly && !life.delve && life.flags.includes(ALLY)
+      ? [h('p', { class: 'note' }, '柳青禾的信符還在懷中，落敗時可保住性命一次。')]
       : []),
   ];
 }

@@ -1,0 +1,8 @@
+[
+  { "id": "gather", "name": "聚氣丹", "description": "約抵八個月打坐的修為", "price": 25, "effects": [{ "type": "cultivation", "months": 8 }] },
+  { "id": "nourish", "name": "養元丹", "description": "治癒經脈受損與心神不寧", "price": 20, "effects": [{ "type": "heal" }] },
+  { "id": "barrier", "name": "破障丹", "description": "下一次突破成功率 +5%", "price": 40, "effects": [{ "type": "aid", "value": 0.05 }] },
+  { "id": "skillScroll", "name": "技法殘卷", "description": "習得一門符合靈根的技法", "price": 50, "effects": [{ "type": "skill" }] },
+  { "id": "artCopy", "name": "功法抄本", "description": "習得一門坊間流傳的功法", "price": 60, "effects": [{ "type": "art" }] },
+  { "id": "longevity", "name": "延壽丹", "description": "壽元 +3 年，每世只能服用一次", "price": 80, "once": true, "effects": [{ "type": "lifespan", "years": 3 }] }
+]

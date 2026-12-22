@@ -1,4 +1,4 @@
-import { balance, byId, consequences, elements, origins, rootGrades, type RootGrade } from './data';
+import { balance, byId, consequences, elements, locations, origins, rootGrades, type RootGrade } from './data';
 import { perkCombat } from './perks';
 import { LAST_STAGE, realmIndex, realmOf, requiredCultivation, subMultiplier } from './stages';
 import type { CombatId, EntryKind, Life } from './types';
@@ -60,7 +60,8 @@ export function cultivationMultiplier(life: Life): number {
 export function monthlyGain(life: Life): number {
   const realm = realmOf(life.stage);
   const sit = realm.sitGain * (byId(origins, life.originId).sitMultiplier ?? 1);
-  return (sit + realm.passiveGain) * cultivationMultiplier(life);
+  const { aura } = byId(locations, life.location);
+  return (sit * aura + realm.passiveGain) * cultivationMultiplier(life);
 }
 
 export function remainingMonths(life: Life): number {

@@ -2,7 +2,7 @@ export type AttributeId = 'insight' | 'mood' | 'luck';
 export type CombatId = 'hp' | 'qi' | 'attack' | 'defense' | 'speed' | 'spirit';
 export type Tier = 'light' | 'medium' | 'severe';
 export type EnemyKind = 'beast' | 'human';
-export type DeathCause = 'lifespan' | 'daoDeath' | 'retire' | EnemyKind;
+export type DeathCause = 'lifespan' | 'daoDeath' | 'retire' | 'secretRealm' | EnemyKind;
 export type EntryKind = 'normal' | 'good' | 'bad' | 'milestone';
 
 export interface Entry {
@@ -30,6 +30,16 @@ export interface Encounter {
   strength: number;
   /** 死鬥：落敗則這一世直接結束 */
   deadly: boolean;
+  /** 奇遇引發的戰鬥，得勝後額外給予的戰利品 */
+  spoils?: string;
+}
+
+/** 秘境探險的進度 */
+export interface Delve {
+  /** 0 起算的樓層 */
+  floor: number;
+  /** 這一層的守關者已被擊敗 */
+  cleared: boolean;
 }
 
 export interface Loadout {
@@ -58,6 +68,20 @@ export interface Life {
   knownSkills: string[];
   loadout: Loadout;
   encounter: Encounter | null;
+  /** 目前所在地點 */
+  location: string;
+  stones: number;
+  /** 等待玩家選擇的奇遇 */
+  adventure: string | null;
+  /** 這一世遇過的奇遇 */
+  adventures: string[];
+  /** 奇遇連鎖留下的線頭 */
+  flags: string[];
+  /** 丹藥等外物提供的下次突破成功率，突破後歸零 */
+  breakthroughAid: number;
+  delve: Delve | null;
+  /** 最近一次進入的是秘境第幾次開啟，沒進過為 -1 */
+  lastOpening: number;
   /** 這一世曾擊敗高一個大境界的敵人 */
   overcameRealm: boolean;
   /** 這一世生效的輪迴樹節點，投胎時定下，之後開關只影響下一世 */
@@ -96,12 +120,14 @@ export interface Meta {
   timesSlain: number;
   /** 輪迴樹上已點亮的節點 */
   perks: string[];
+  /** 奇遇圖鑑 */
+  adventuresSeen: string[];
   /** 已點亮但被玩家關閉的節點 */
   perksOff: string[];
 }
 
 interface SaveBase {
-  version: 3;
+  version: 4;
   /** 亂數狀態一併存檔，重新整理也無法改變結果 */
   rng: number;
   worldMonths: number;

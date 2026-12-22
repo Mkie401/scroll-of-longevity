@@ -1,15 +1,16 @@
 import { simulateBattle, type BattleReport, type Fighter } from './battle';
-import { applyConsequence } from './breakthrough';
-import {
-  arts, balance, byId, consequences, enemies, skills, talents, texts,
-  type Art, type Enemy, type Skill, type Talent,
-} from './data';
-import { addChronicle, addLog, combatStats, monthlyGain, stageStats } from './life';
+import { meetAdventure, type Story } from './adventure';
+import { arts, balance, byId, enemies, goods, map, skills, talents, texts, type Art, type Enemy, type Skill, type Talent } from './data';
+import { addChronicle, addLog, combatStats, isFull, stageStats } from './life';
+import { locationOf, realmSchedule, travelMonths } from './map';
 import { perkFactor } from './perks';
+import {
+  applyEffects, gainCultivation, inflict, learnArt, learnSkill, learnableArts, learnableSkills, scaleStones, spoilEffects,
+} from './rewards';
 import { Rng } from './rng';
-import { LAST_STAGE, realmIndex, realmOf, requiredCultivation, stageName } from './stages';
+import { LAST_STAGE, realmIndex, realmOf, stageName } from './stages';
 import { advanceMonth } from './time';
-import type { Encounter, EnemyKind, Life, LivingSave, Loadout } from './types';
+import type { DeathCause, Encounter, Life, LivingSave, Loadout } from './types';
 
 export interface BattleResult {
   report: BattleReport;
@@ -24,9 +25,14 @@ export interface BattleResult {
   skills: string[];
   /** 戰後的收穫與損失 */
   notes: string[];
-  /** 死鬥落敗時的敵人類型 */
-  slainBy?: EnemyKind;
+  /** 落敗身亡時的死因 */
+  slainBy?: DeathCause;
+  /** 死鬥落敗但被救過的道友救下 */
+  rescued?: boolean;
 }
+
+/** 救下柳青禾後得到的信符 */
+export const ALLY = 'ally';
 
 export function activeTalents(life: Life): Talent[] {
   return talents.filter((talent) => life.roots.includes(talent.root));
@@ -81,34 +87,117 @@ function luckFactor(life: Life): number {
   return 1 + (life.attributes.luck - 5) * balance.travel.luckPerPoint;
 }
 
-function gainCultivation(life: Life, months: number): number {
-  const before = life.cultivation;
-  life.cultivation = Math.min(requiredCultivation(life.stage), before + monthlyGain(life) * months);
-  return life.cultivation - before;
+export interface TravelResult {
+  /** 壽元在途中耗盡 */
+  died: boolean;
+  story?: Story;
 }
 
-/** 遊歷一趟，回傳壽元是否在途中耗盡 */
-export function travel(save: LivingSave, rng: Rng): boolean {
+/** 在目前地點遊歷一趟：可能觸發奇遇、遇敵，或平靜度過 */
+export function travel(save: LivingSave, rng: Rng): TravelResult {
   const { life } = save;
   const rules = balance.travel;
+  const location = locationOf(life);
+  if (location.kind === 'secretRealm') throw new Error('秘境須由洞口進入');
   for (let i = 0; i < rules.months; i++) {
-    if (advanceMonth(save, rng, 'travel')) return true;
+    if (advanceMonth(save, rng, 'travel')) return { died: true };
   }
-  if (!rng.chance(rules.encounterChance)) {
+  // 運氣越高，機緣越多，也越兇險
+  if (rng.chance(rules.adventureChance * luckFactor(life) * perkFactor(life.perks, 'adventureFactor'))) {
+    return { died: false, story: meetAdventure(save, rng) };
+  }
+  if (!rng.chance(location.enemyChance)) {
     const gained = gainCultivation(life, rules.calmGainMonths);
     addLog(life, rng.pick(texts.travelCalm) + (gained >= 0.05 ? `修為增加${gained.toFixed(1)}。` : ''));
-    return false;
+    return { died: false };
   }
-
-  // 運氣越高，機緣越多，也越兇險
-  const deadly = rng.chance(rules.deadlyChance * luckFactor(life) * perkFactor(life.perks, 'deadlyFactor'));
+  const deadly = rng.chance(
+    rules.deadlyChance * luckFactor(life) * location.dangerFactor * perkFactor(life.perks, 'deadlyFactor'),
+  );
   const offset = rng.pick(rules.stageOffsets[deadly ? 'deadly' : 'normal']);
-  const stage = Math.min(LAST_STAGE, Math.max(0, life.stage + offset));
-  const enemy = rng.weighted(enemies.filter((e) => e.minRealm <= realmIndex(stage)), (e: Enemy) => e.weight);
   const [weakest, strongest] = rules.enemyStrength[deadly ? 'deadly' : 'normal'];
-  life.encounter = { enemyId: enemy.id, stage, strength: rng.range(weakest!, strongest!), deadly };
+  const enemy = meetEnemy(life, rng, offset, rng.range(weakest!, strongest!), deadly);
   addLog(life, enemy.intro, deadly ? 'bad' : 'normal');
+  return { died: false };
+}
+
+function meetEnemy(life: Life, rng: Rng, offset: number, strength: number, deadly: boolean): Enemy {
+  const stage = Math.min(LAST_STAGE, Math.max(0, life.stage + offset));
+  const pool = locationOf(life).enemies.map((id) => byId(enemies, id));
+  const enemy = rng.weighted(pool.filter((e) => e.minRealm <= realmIndex(stage)), (e) => e.weight);
+  life.encounter = { enemyId: enemy.id, stage, strength, deadly };
+  return enemy;
+}
+
+/** 沿路前往另一個地點，每段路一個月，回傳壽元是否在途中耗盡 */
+export function moveTo(save: LivingSave, rng: Rng, to: string): boolean {
+  const { life } = save;
+  const months = travelMonths(life, to);
+  if (!months) throw new Error('無法前往這個地點');
+  for (let i = 0; i < months; i++) {
+    if (advanceMonth(save, rng, 'travel')) return true;
+  }
+  life.location = to;
+  addLog(life, `你來到${locationOf(life).name}。${locationOf(life).description}`);
   return false;
+}
+
+/** 進入秘境，或在清空一層後往更深處走 */
+export function delve(save: LivingSave, rng: Rng): void {
+  const { life, worldMonths } = save;
+  const { floors } = map.secretRealm;
+  if (life.delve) {
+    if (!life.delve.cleared || life.delve.floor + 1 >= floors.length) throw new Error('不能再往深處走');
+    life.delve = { floor: life.delve.floor + 1, cleared: false };
+  } else {
+    const schedule = realmSchedule(worldMonths);
+    if (locationOf(life).kind !== 'secretRealm') throw new Error('這裡沒有秘境');
+    if (!schedule.open) throw new Error('秘境尚未開啟');
+    if (life.lastOpening === schedule.opening) throw new Error('這次開啟已經進去過了');
+    life.lastOpening = schedule.opening;
+    life.delve = { floor: 0, cleared: false };
+  }
+  const floor = floors[life.delve.floor]!;
+  const enemy = meetEnemy(life, rng, floor.offset, floor.strength, floor.deadly);
+  addLog(life, `${byId(map.locations, life.location).name}，${floor.name}。${enemy.name}守在路中央。`, floor.deadly ? 'bad' : 'normal');
+}
+
+export function leaveRealm(life: Life): void {
+  if (!life.delve?.cleared) throw new Error('現在不能離開秘境');
+  life.delve = null;
+  addLog(life, texts.realmLeave);
+}
+
+export function buy(save: LivingSave, rng: Rng, id: string): void {
+  const { life } = save;
+  const good = byId(goods, id);
+  if (locationOf(life).kind !== 'market') throw new Error('這裡沒有坊市');
+  const reason = whyCannotBuy(life, id);
+  if (reason) throw new Error(reason);
+  life.stones -= scaleStones(life, good.price);
+  if (good.once) life.flags.push(boughtFlag(id));
+  const { notes } = applyEffects(save, rng, good.effects);
+  addLog(life, `你買下${good.name}。${notes.length ? `${notes.join('，')}。` : ''}`, 'good');
+}
+
+const boughtFlag = (id: string) => `bought:${id}`;
+
+/** 不能購買的原因，可以購買時為 null。避免玩家花錢買到沒有作用的東西。 */
+export function whyCannotBuy(life: Life, id: string): string | null {
+  const good = byId(goods, id);
+  if (life.flags.includes(boughtFlag(id))) return '已經用過';
+  const useless = good.effects.every((effect) => {
+    switch (effect.type) {
+      case 'cultivation': return isFull(life);
+      case 'heal': return !life.afflictions.some((a) => a.id === 'meridian' || a.id === 'unsettled');
+      case 'aid': return life.breakthroughAid >= balance.breakthrough.aidMax - 1e-9;
+      case 'skill': return learnableSkills(life).length === 0;
+      case 'art': return learnableArts(life).length === 0;
+      default: return false;
+    }
+  });
+  if (useless) return '目前用不上';
+  return scaleStones(life, good.price) > life.stones ? '靈石不足' : null;
 }
 
 function requireEncounter(life: Life): Encounter {
@@ -116,17 +205,11 @@ function requireEncounter(life: Life): Encounter {
   return life.encounter;
 }
 
-function inflict(save: LivingSave, rng: Rng, id: string): string | undefined {
-  if (save.life.afflictions.some((affliction) => affliction.id === id)) return undefined;
-  const consequence = byId(consequences, id);
-  applyConsequence(save.life, save.meta, rng, consequence);
-  return `${consequence.name}：${consequence.effect}`;
-}
-
 export function avoidEncounter(save: LivingSave, rng: Rng): void {
   const { life } = save;
   const { deadly } = requireEncounter(life);
   life.encounter = null;
+  life.delve = null;
   if (!deadly) {
     addLog(life, texts.travelAvoid);
     return;
@@ -141,23 +224,13 @@ function learnSomething(life: Life, rng: Rng, innerWeight: number): string | und
   const { outerWeight, artWeight } = balance.travel;
   type Loot = { kind: 'skill'; item: Skill } | { kind: 'art'; item: Art };
   const pool: Loot[] = [
-    ...skills
-      .filter((s) => life.roots.includes(s.element) && !life.knownSkills.includes(s.id))
-      .map((item): Loot => ({ kind: 'skill', item })),
-    ...arts.filter((a) => !life.knownArts.includes(a.id)).map((item): Loot => ({ kind: 'art', item })),
+    ...learnableSkills(life).map((item): Loot => ({ kind: 'skill', item })),
+    ...learnableArts(life).map((item): Loot => ({ kind: 'art', item })),
   ];
   if (pool.length === 0) return undefined;
   const loot = rng.weighted(pool, (l) =>
     l.kind === 'art' ? artWeight : l.item.rank === 'inner' ? innerWeight : outerWeight);
-
-  if (loot.kind === 'skill') {
-    life.knownSkills.push(loot.item.id);
-    // 不自動裝上：輔助技法佔去出手機會，未必讓戰力提升，交給玩家在整備時決定
-    return `習得技法「${loot.item.name}」，可在整備中裝上`;
-  }
-  life.knownArts.push(loot.item.id);
-  life.loadout.art ??= loot.item.id;
-  return `習得功法「${loot.item.name}」`;
+  return loot.kind === 'skill' ? learnSkill(life, loot.item) : learnArt(life, loot.item);
 }
 
 export function fightEncounter(save: LivingSave, rng: Rng): BattleResult {
@@ -181,6 +254,8 @@ export function fightEncounter(save: LivingSave, rng: Rng): BattleResult {
     const reward = balance.travel.win[deadly ? 'deadly' : 'normal'];
     const gained = gainCultivation(life, reward.gainMonths * perkFactor(life.perks, 'winGainFactor'));
     if (gained >= 0.05) notes.push(`修為增加 ${gained.toFixed(1)}`);
+    const [fewest, most] = balance.stones.win[deadly ? 'deadly' : 'normal'];
+    notes.push(...applyEffects(save, rng, [{ type: 'stones', value: rng.int(fewest!, most!) }]).notes);
     if (rng.chance(reward.lootChance * luckFactor(life) * perkFactor(life.perks, 'lootFactor'))) {
       const learned = learnSomething(life, rng, reward.innerWeight);
       if (learned) {
@@ -195,13 +270,36 @@ export function fightEncounter(save: LivingSave, rng: Rng): BattleResult {
     } else if (deadly) {
       addChronicle(life, `死鬥中擊敗${foe}。`, 'milestone');
     }
+    if (encounter.spoils) notes.push(...applyEffects(save, rng, spoilEffects(encounter.spoils)).notes);
+    if (life.delve) {
+      const floor = map.secretRealm.floors[life.delve.floor]!;
+      notes.push(...applyEffects(save, rng, floor.rewards).notes);
+      life.delve.cleared = true;
+      if (life.delve.floor === map.secretRealm.floors.length - 1) {
+        life.delve = null;
+        addChronicle(life, `走到${locationOf(life).name}最深處，全身而退。`, 'milestone');
+      }
+    }
     addLog(life, `${rng.pick(texts.travelWin)}${notes.length ? `${notes.join('，')}。` : ''}`, 'good');
     return result;
   }
 
+  const inRealm = life.delve !== null;
+  life.delve = null;
+  if (deadly && !inRealm && life.flags.includes(ALLY)) {
+    // 救過的道友趕來相助，人情只能用一次
+    const { rescueCultivationLoss: ratio } = balance.adventure;
+    notes.push(...applyEffects(save, rng, [
+      { type: 'clearFlag', id: ALLY }, { type: 'loseCultivation', ratio }, { type: 'affliction', id: 'meridian' },
+    ]).notes);
+    result.rescued = true;
+    addLog(life, texts.rescued, 'bad');
+    addChronicle(life, `死鬥中敗於${foe}，為柳青禾所救。`, 'milestone');
+    return result;
+  }
   if (deadly) {
-    addChronicle(life, `死鬥中敗於${foe}。`, 'bad');
-    result.slainBy = enemy.kind;
+    addChronicle(life, `${inRealm ? `在${locationOf(life).name}中` : '死鬥中'}敗於${foe}。`, 'bad');
+    result.slainBy = inRealm ? 'secretRealm' : enemy.kind;
     return result;
   }
 

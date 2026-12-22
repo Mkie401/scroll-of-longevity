@@ -32,6 +32,10 @@
     { "id": "luck2", "name": "福澤綿長", "description": "運氣再 +1", "cost": 20, "requires": ["luck1"], "at": [6, 2], "effects": { "attributes": { "luck": 1 } } },
     { "id": "seclusion", "name": "避世清修", "description": "遊歷遇上死鬥的機率減半，但得勝時的修為少四分之一", "cost": 20, "requires": ["luck1"], "at": [7, 2], "toggle": true, "effects": { "deadlyFactor": 0.5, "winGainFactor": 0.75 } },
     { "id": "comprehend", "name": "觸類旁通", "description": "戰勝後領悟功法或技法的機率提高三成", "cost": 25, "requires": ["luck2"], "at": [6, 3], "effects": { "lootFactor": 1.3 } },
-    { "id": "daring", "name": "險中求道", "description": "遊歷遇上死鬥的機率加倍，得勝時的修為多一半", "cost": 30, "requires": ["luck2", "seclusion"], "at": [7, 3], "toggle": true, "effects": { "deadlyFactor": 2, "winGainFactor": 1.5 } }
+    { "id": "daring", "name": "險中求道", "description": "遊歷遇上死鬥的機率加倍，得勝時的修為多一半", "cost": 30, "requires": ["luck2", "seclusion"], "at": [7, 3], "toggle": true, "effects": { "deadlyFactor": 2, "winGainFactor": 1.5 } },
+
+    { "id": "purse", "name": "囊中有物", "description": "開局帶著 30 靈石", "cost": 12, "requires": ["spark"], "at": [5.5, 1], "effects": { "startingStones": 30 } },
+    { "id": "destined", "name": "塵緣未盡", "description": "遊歷時觸發奇遇的機率提高三成", "cost": 35, "requires": ["comprehend"], "at": [6, 4], "effects": { "adventureFactor": 1.3 } },
+    { "id": "demonFate", "name": "魔緣纏身", "description": "魔道相關的奇遇出現機率變為 4 倍", "cost": 20, "requires": ["daring"], "at": [7, 4], "toggle": true, "effects": { "demonicFactor": 4 } }
   ]
 }

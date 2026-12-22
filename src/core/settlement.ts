@@ -66,7 +66,7 @@ export function settle(life: Life, meta: Meta, cause: DeathCause): Settlement {
   addChronicle(life, `${ending.name}。`, 'milestone');
 
   meta.lives += 1;
-  if (cause === 'beast' || cause === 'human') meta.timesSlain += 1;
+  if (cause === 'beast' || cause === 'human' || cause === 'secretRealm') meta.timesSlain += 1;
   meta.originCounts[life.originId] = (meta.originCounts[life.originId] ?? 0) + 1;
   if (!meta.endingsSeen.includes(ending.id)) meta.endingsSeen.push(ending.id);
 

@@ -24,12 +24,17 @@ describe('存檔', () => {
       { ...life, life: { ...life.life, roots: ['fire', 'sword'] } },
       { ...life, life: { ...life.life, stage: 99 } },
       { ...life, meta: { ...life.meta, perks: ['nothing'] } },
+      { ...life, life: { ...life.life, location: 'nowhere' } },
+      { ...life, life: { ...life.life, adventure: 'nothing' } },
+      { ...life, life: { ...life.life, delve: { floor: 9, cleared: false } } },
       { ...life, life: { ...life.life, log: [{}] } },
     ];
     for (const data of broken) expect(() => parseSave(JSON.stringify(data))).toThrow();
     expect(() => parseSave('不是 JSON')).toThrow('這不是有效的存檔檔案');
   });
 });
+
+const WANDERING = ['location', 'stones', 'adventure', 'adventures', 'flags', 'breakthroughAid', 'delve', 'lastOpening'];
 
 describe('舊版存檔', () => {
   const toV1 = (save: Save) => {
@@ -38,8 +43,9 @@ describe('舊版存檔', () => {
     delete old.meta.timesSlain;
     delete old.meta.perks;
     delete old.meta.perksOff;
+    delete old.meta.adventuresSeen;
     if (old.life) {
-      for (const key of ['knownArts', 'knownSkills', 'loadout', 'encounter', 'overcameRealm', 'perks', 'settledMonths']) delete old.life[key];
+      for (const key of ['knownArts', 'knownSkills', 'loadout', 'encounter', 'overcameRealm', 'perks', 'settledMonths', ...WANDERING]) delete old.life[key];
     }
     return JSON.stringify(old);
   };
@@ -49,7 +55,7 @@ describe('舊版存檔', () => {
     save.meta.points = 77;
     const upgraded = parseSave(toV1(save));
     expect(upgraded).toMatchObject({
-      version: 3,
+      version: 4,
       meta: { points: 77, timesSlain: 0 },
       life: { cultivation: 42, knownSkills: ['rejuvenate'], loadout: { art: null, skills: ['rejuvenate'] }, encounter: null },
     });
@@ -63,13 +69,25 @@ describe('舊版存檔', () => {
     old.version = 2;
     delete old.meta.perks;
     delete old.meta.perksOff;
+    delete old.meta.adventuresSeen;
     delete old.life.perks;
-    delete old.life.settledMonths;
+    for (const key of ['settledMonths', ...WANDERING]) delete old.life[key];
     expect(parseSave(JSON.stringify(old))).toEqual(save);
   });
 
+  it('第 3 版進行中的一世依境界安置到地圖上，其他進度不變', () => {
+    for (const [stage, location] of [[1, 'village'], [3, 'qixia']] as const) {
+      const save = born(4, { stage, maxStage: stage, location, perks: ['spark'], settledMonths: 3 });
+      const old = JSON.parse(JSON.stringify(save));
+      old.version = 3;
+      delete old.meta.adventuresSeen;
+      for (const key of WANDERING) delete old.life[key];
+      expect(parseSave(JSON.stringify(old))).toEqual(save);
+    }
+  });
+
   it('第 1 版的投胎與結算階段也能讀取', () => {
-    expect(parseSave(toV1(newSave(1))).version).toBe(3);
+    expect(parseSave(toV1(newSave(1))).version).toBe(4);
     expect(parseSave(toV1(run(born(1), { type: 'retire' }))).phase).toBe('settlement');
   });
 });

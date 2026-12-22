@@ -1,4 +1,4 @@
-import { arts, balance, byId, elements, names, origins, realms, rootGrades, skills, type Origin } from './data';
+import { arts, balance, byId, elements, map, names, origins, realms, rootGrades, skills, type Origin } from './data';
 import { addChronicle, addLog, clampAttribute, rootName } from './life';
 import type { Rng } from './rng';
 import { perkAttribute, perkFactor, perkSum } from './perks';
@@ -29,11 +29,21 @@ export function startingKit(
   };
 }
 
+/** 地圖、奇遇與秘境的起始狀態 */
+export function wanderingStart(
+  location: string,
+): Pick<Life, 'location' | 'stones' | 'adventure' | 'adventures' | 'flags' | 'breakthroughAid' | 'delve' | 'lastOpening'> {
+  return {
+    location, stones: 0, adventure: null, adventures: [], flags: [], breakthroughAid: 0, delve: null, lastOpening: -1,
+  };
+}
+
 /** 前世留下的功法與技法 */
 function grantLegacy(life: Life, rng: Rng): void {
+  life.stones = perkSum(life.perks, 'startingStones');
   const artCount = perkSum(life.perks, 'startingArts');
   if (artCount > 0) {
-    life.knownArts = rng.sample(arts, Math.min(arts.length, artCount)).map((art) => art.id);
+    life.knownArts = rng.sample(arts.filter((art) => !art.secret), artCount).map((art) => art.id);
     life.loadout.art = life.knownArts[0] ?? null;
   }
   const slots = realms[0]?.skillSlots ?? 0;
@@ -66,6 +76,7 @@ export function createLife(rng: Rng, active: string[]): Life {
     maxStage: 0,
     cultivation: 0,
     settledMonths: 0,
+    ...wanderingStart(map.start),
     afflictions: [],
     lifespanWarned: false,
     ...startingKit(rng.pick(skills.filter((s) => s.starter && roots.includes(s.element))).id),

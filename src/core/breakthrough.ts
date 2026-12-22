@@ -73,6 +73,7 @@ function breakthroughFactors(life: Life): RateFactor[] {
     { label: '心境', value: (life.attributes.mood - 5) * rules.moodPerPoint },
     { label: '悟性', value: (life.attributes.insight - 5) * rules.insightPerPoint },
     { label: '沉澱', value: settledBonus(life) },
+    { label: '丹藥', value: life.breakthroughAid },
     { label: '輪迴樹', value: perkSum(life.perks, 'breakthroughBonus') },
     ...life.afflictions.map((affliction) => {
       const data = byId(consequences, affliction.id);
@@ -182,8 +183,9 @@ export function attemptBreakthrough(save: LivingSave, rng: Rng): BreakthroughOut
   const preview = previewBreakthrough(life);
   const target = stageName(preview.targetStage);
 
-  // 沉澱只助這一次突破，不論成敗
+  // 沉澱與丹藥只助這一次突破，不論成敗
   life.settledMonths = 0;
+  life.breakthroughAid = 0;
 
   const months = rng.int(...preview.months);
   for (let i = 0; i < months; i++) {

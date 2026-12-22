@@ -19,6 +19,7 @@
     "moodPerPoint": 0.03,
     "insightPerPoint": 0.01,
     "failureMoodLoss": 1,
+    "aidMax": 0.1,
     "settling": { "perMonth": 0.005, "maxMonths": 30 },
     "minor": {
       "months": [12, 24],
@@ -33,7 +34,7 @@
   },
   "travel": {
     "months": 3,
-    "encounterChance": 0.7,
+    "adventureChance": 0.3,
     "deadlyChance": 0.1,
     "luckPerPoint": 0.05,
     "stageOffsets": { "normal": [-1, 0, 0], "deadly": [0, 0, 1] },
@@ -45,6 +46,8 @@
     "defeat": { "cultivationLoss": 0.05, "injuryChance": 0.4 },
     "escapeDeadly": { "cultivationLoss": 0.15 }
   },
+  "stones": { "realmScale": [1, 2.5], "win": { "normal": [1, 5], "deadly": [8, 15] } },
+  "adventure": { "favorPerPoint": 0.15, "fallbackMonths": 8, "rescueCultivationLoss": 0.3 },
   "battle": {
     "maxRounds": 30,
     "variance": 0.15,

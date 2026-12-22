@@ -7,6 +7,7 @@ import { openDialog } from './dialog';
 import { h } from './dom';
 import { LifeView } from './life-view';
 import { showOutcome } from './outcome';
+import { showStory } from './place-view';
 import { settlementView } from './settlement-view';
 import { themeButton } from './theme';
 
@@ -43,6 +44,7 @@ export function startApp(root: HTMLElement): void {
     persist();
     if (result.battle) showBattle(result.battle, render);
     else if (result.outcome) showOutcome(result.outcome, render);
+    else if (result.story) showStory(result.story, render);
     else render();
   }
 

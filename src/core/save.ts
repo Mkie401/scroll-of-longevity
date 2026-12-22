@@ -1,5 +1,7 @@
-import { startingKit } from './birth';
-import { arts, byId, consequences, elements, endings, enemies, origins, perks, skills } from './data';
+import { startingKit, wanderingStart } from './birth';
+import {
+  adventures, arts, byId, consequences, elements, endings, enemies, locations, map, origins, perks, skills, spoils,
+} from './data';
 import { newSave } from './game';
 import { rootGrade } from './life';
 import { LAST_STAGE } from './stages';
@@ -78,6 +80,7 @@ function checkCombat(life: Json): void {
     byId(enemies, String(encounter.enemyId));
     checkStage(encounter.stage);
     requireNumbers(encounter, ['strength']);
+    if (encounter.spoils !== undefined) byId(spoils, String(encounter.spoils));
   }
 }
 
@@ -103,6 +106,28 @@ function upgradeFromV2(save: Json): void {
   save.version = 3;
 }
 
+/** 第 4 版加入地圖與奇遇：築基以上安置在原本所在的棲霞山，其餘在青石村 */
+function upgradeFromV3(save: Json): void {
+  requireObject(save.meta, 'meta').adventuresSeen = [];
+  if (save.phase === 'life') {
+    const life = requireObject(save.life, 'life');
+    Object.assign(life, wanderingStart(Number(life.stage) >= byId(locations, 'qixia').minStage ? 'qixia' : map.start));
+  }
+  save.version = 4;
+}
+
+function checkWandering(life: Json): void {
+  byId(locations, String(life.location));
+  requireNumbers(life, ['stones', 'breakthroughAid', 'lastOpening']);
+  requireArrays(life, ['adventures', 'flags']);
+  (life.adventures as string[]).forEach((id) => byId(adventures, id));
+  if (life.adventure !== null) byId(adventures, String(life.adventure));
+  if (life.delve !== null) {
+    const { floor } = requireObject(life.delve, 'delve');
+    if (!map.secretRealm.floors[floor as number]) throw new Error('存檔欄位有誤：delve');
+  }
+}
+
 function checkPerks(value: Json, keys: string[]): void {
   requireArrays(value, keys);
   for (const key of keys) (value[key] as string[]).forEach((id) => byId(perks, id));
@@ -119,7 +144,8 @@ export function parseSave(text: string): Save {
   const save = requireObject(data, 'save');
   if (save.version === 1) upgradeFromV1(save);
   if (save.version === 2) upgradeFromV2(save);
-  if (save.version !== 3) throw new Error('不支援這個存檔版本');
+  if (save.version === 3) upgradeFromV3(save);
+  if (save.version !== 4) throw new Error('不支援這個存檔版本');
   requireNumbers(save, ['rng', 'worldMonths']);
 
   const meta = requireObject(save.meta, 'meta');
@@ -127,6 +153,8 @@ export function parseSave(text: string): Save {
   requireArrays(meta, ['achievements', 'rootRealms', 'endingsSeen', 'severeSeen']);
   requireObject(meta.originCounts, 'originCounts');
   checkPerks(meta, ['perks', 'perksOff']);
+  requireArrays(meta, ['adventuresSeen']);
+  (meta.adventuresSeen as string[]).forEach((id) => byId(adventures, id));
 
   if (save.phase === 'life') {
     const life = requireObject(save.life, 'life');
@@ -138,6 +166,7 @@ export function parseSave(text: string): Save {
     checkEntries(life.log);
     checkCombat(life);
     checkPerks(life, ['perks']);
+    checkWandering(life);
     for (const affliction of life.afflictions as unknown[]) {
       byId(consequences, String(requireObject(affliction, 'affliction').id));
     }

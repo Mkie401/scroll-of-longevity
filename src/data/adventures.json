@@ -1,0 +1,296 @@
+{
+  "categories": [
+    { "id": "daily", "name": "日常小奇遇" },
+    { "id": "legacy", "name": "傳承" },
+    { "id": "mentor", "name": "收徒" },
+    { "id": "treasure", "name": "寶物" },
+    { "id": "people", "name": "人物" },
+    { "id": "peril", "name": "凶險" },
+    { "id": "mainline", "name": "主線" }
+  ],
+  "spoils": [
+    { "id": "swordMaster", "effects": [{ "type": "skill", "rank": "inner" }, { "type": "cultivation", "months": 10 }] },
+    { "id": "robber", "effects": [{ "type": "stones", "value": 25 }] },
+    { "id": "herb", "effects": [{ "type": "aid", "value": 0.05 }, { "type": "cultivation", "months": 6 }] },
+    { "id": "mine", "effects": [{ "type": "stones", "value": 35 }] },
+    { "id": "feud", "effects": [{ "type": "clearFlag", "id": "feud" }, { "type": "stones", "value": 20 }] },
+    { "id": "hunters", "effects": [{ "type": "clearFlag", "id": "demon" }, { "type": "stones", "value": 20 }] },
+    { "id": "omen", "effects": [{ "type": "aid", "value": 0.08 }, { "type": "skill" }] },
+    { "id": "soul", "effects": [{ "type": "attribute", "id": "insight", "value": 1 }, { "type": "cultivation", "months": 24 }] },
+    { "id": "spar", "effects": [{ "type": "skill" }] }
+  ],
+  "adventures": [
+    { "id": "inspiration", "name": "靈光乍現", "category": "daily", "weight": 8, "repeat": true,
+      "outcomes": [
+        { "text": "你看著溪水繞過石頭，忽然明白了一個困了許久的行氣關節。", "effects": [{ "type": "cultivation", "months": 5 }] },
+        { "text": "半夢半醒之間，一段口訣自己走完了周天。你不敢睜眼，怕它跑掉。", "effects": [{ "type": "cultivation", "months": 5 }] },
+        { "text": "你讀了一百遍的那句心法，今天第一百零一遍，忽然讀懂了。", "effects": [{ "type": "cultivation", "months": 5 }] },
+        { "text": "劈柴時斧頭落得格外順手。你愣在原地，把那股力道在經脈裡重走了一遍。", "effects": [{ "type": "cultivation", "months": 5 }] },
+        { "text": "一陣雷雨過後，天地間乾淨得像剛洗過。你深吸一口氣，靈氣自己湧了進來。", "effects": [{ "type": "cultivation", "months": 5 }] },
+        { "text": "你看螞蟻搬家看了半日，起身時發現周天已自行運轉了三圈。", "effects": [{ "type": "cultivation", "months": 5 }] }
+      ] },
+    { "id": "gift", "name": "道友相贈", "category": "daily", "weight": 7, "repeat": true,
+      "outcomes": [
+        { "text": "同行三日的道友在岔路口塞給你一只布袋，說帶著沉，不如你替他花了。", "effects": [{ "type": "stones", "value": 9 }] },
+        { "text": "一位丹師煉多了一爐，硬要你嚐嚐。味道不好，藥力卻是真的。", "effects": [{ "type": "cultivation", "months": 4 }] },
+        { "text": "論道會上，一位前輩見你聽得認真，把他的筆記借你抄了一夜。", "effects": [{ "type": "cultivation", "months": 4 }] },
+        { "text": "你替人看了一夜行李，那人回來時塞給你一把靈石，跑得比來時還快。", "effects": [{ "type": "stones", "value": 9 }] },
+        { "text": "同住客棧的琴師彈了一整晚。你沒聽懂曲子，心卻靜得像一面鏡子。", "effects": [{ "type": "cultivation", "months": 4 }] },
+        { "text": "有人認錯了你，熱情地還了你一筆不存在的債。你追著解釋了三條街，他死活不肯收回。", "effects": [{ "type": "stones", "value": 8 }] }
+      ] },
+    { "id": "roadside", "name": "路邊靈石", "category": "daily", "weight": 6, "repeat": true,
+      "outcomes": [
+        { "text": "雨後的泥地裡有什麼亮了一下。你四下看看，彎腰撿了起來。", "effects": [{ "type": "stones", "value": 5 }] },
+        { "text": "你坐下歇腳，覺得石頭格外硌人。挖出來一看，竟是一塊靈石。", "effects": [{ "type": "stones", "value": 6 }] },
+        { "text": "喜鵲在你頭頂叫了半天，丟下一塊亮晶晶的東西。你向牠道了謝。", "effects": [{ "type": "stones", "value": 5 }] },
+        { "text": "清理溪溝時，淤泥裡滾出兩塊被水磨圓的靈石。", "effects": [{ "type": "stones", "value": 6 }] },
+        { "text": "你在舊衣的夾層裡摸到一塊靈石，完全想不起是什麼時候縫進去的。", "effects": [{ "type": "stones", "value": 5 }] }
+      ] },
+    { "id": "teahouse", "name": "茶攤閒話", "category": "daily", "weight": 6, "repeat": true, "locations": ["village", "market", "ridge"],
+      "outcomes": [
+        { "text": "說書人講到仙人渡劫，總在最後一道雷前收了扇子。聽眾鬨笑，你卻沒有笑。", "effects": [{ "type": "cultivation", "months": 2 }] },
+        { "text": "鄰桌在爭論哪家宗門的飯好吃。你聽了半個時辰，心情大好。", "effects": [{ "type": "cultivation", "months": 2 }] },
+        { "text": "茶錢有人替你付了。你追出去，只看見一個牽驢的背影。", "effects": [{ "type": "stones", "value": 3 }] },
+        { "text": "老闆娘說你眉間鬱氣太重，多送了一碟花生。你吃完，確實好些了。", "effects": [{ "type": "cultivation", "months": 2 }] },
+        { "text": "兩個孩子在爭誰當仙人誰當妖怪，最後決定兩個都當仙人，讓你當妖怪。", "effects": [{ "type": "cultivation", "months": 2 }] },
+        { "text": "有人說北邊又有修士閉關不出。眾人安靜了一會兒，隨即聊起了今年的收成。", "effects": [{ "type": "cultivation", "months": 2 }] }
+      ] },
+    { "id": "elder", "name": "老者指點", "category": "daily", "weight": 4,
+      "outcomes": [{ "text": "釣魚的老者頭也不回：你的氣走得太急，像趕著去投胎。你依言放慢，果然通暢。", "effects": [{ "type": "attribute", "id": "insight", "value": 1 }] }] },
+    { "id": "stargazing", "name": "夜觀天象", "category": "daily", "weight": 4,
+      "outcomes": [{ "text": "你躺在屋脊上看了一夜的星。它們走得那麼慢，你忽然覺得自己也不必太急。", "effects": [{ "type": "attribute", "id": "mood", "value": 1 }] }] },
+    { "id": "gratitude", "name": "凡人謝禮", "category": "daily", "weight": 4, "locations": ["village", "market", "bamboo", "marsh"],
+      "outcomes": [{ "text": "你順手趕走了糾纏賣菜婆婆的惡犬。她從籃底摸出一枚祖上傳下的丹藥，說放著也是放著。", "effects": [{ "type": "aid", "value": 0.03 }] }] },
+    { "id": "cub", "name": "山中幼獸", "category": "daily", "weight": 4, "locations": ["bamboo", "ridge", "pool", "qixia"],
+      "outcomes": [{ "text": "一隻巴掌大的靈獸幼崽跟了你半座山，最後在你掌心打了個滾，跑回林子裡。", "effects": [{ "type": "attribute", "id": "luck", "value": 1 }] }] },
+
+    { "id": "ruinCave", "name": "山腹遺府", "category": "legacy", "weight": 5, "locations": ["ridge", "qixia"], "speaker": "石門",
+      "text": "山崩之後，石壁上露出半扇門。門內一具枯骨盤坐，膝上放著一卷書，身後的禁制還亮著微光。",
+      "choices": [
+        { "label": "叩首取書", "hint": "只取膝上那一卷", "outcomes": [{ "text": "你恭敬地磕了三個頭。枯骨的手指鬆開，書卷滑落到你面前。", "effects": [{ "type": "art" }] }] },
+        { "label": "破開禁制", "hint": "寶物更多，也更險", "outcomes": [
+          { "weight": 5, "favors": "insight", "text": "你尋到了陣眼。光幕熄滅，後室的匣子一只只向你敞開。", "effects": [{ "type": "skill", "rank": "inner" }, { "type": "stones", "value": 25 }] },
+          { "weight": 5, "text": "禁制反震，你被掀出洞外。回頭時，山石已將門重新封死。", "effects": [{ "type": "affliction", "id": "meridian" }] }
+        ] },
+        { "label": "封好石門", "hint": "不擾亡者", "outcomes": [{ "text": "你搬來山石，把門一塊塊堵好。離開時，心裡格外踏實。", "effects": [{ "type": "attribute", "id": "mood", "value": 1 }] }] }
+      ] },
+    { "id": "soulJade", "name": "殘魂寄宿．玉佩", "category": "legacy", "weight": 6, "locations": ["temple"], "speaker": "玉佩",
+      "text": "佛像底座裡嵌著一枚溫熱的玉佩。你剛碰到它，腦中便響起一個蒼老的聲音：小友，借你識海暫住幾年，我教你本事，如何？",
+      "choices": [
+        { "label": "答應他", "hint": "立刻學得技法，後事難料", "outcomes": [{ "text": "他笑得很開心，隨即將一門技法一字一句刻進你的記憶裡。", "effects": [{ "type": "skill", "rank": "inner" }, { "type": "flag", "id": "soul" }] }] },
+        { "label": "把玉佩放回去", "outcomes": [{ "text": "聲音嘆了口氣，沒有再說話。你走出寺門，發現掌心全是汗。", "effects": [{ "type": "attribute", "id": "mood", "value": 1 }] }] }
+      ] },
+    { "id": "soulBlood", "name": "殘魂寄宿．借血", "category": "legacy", "weight": 14, "minStage": 3, "flags": ["soul"], "without": ["soulFed", "soulWary"], "speaker": "殘魂",
+      "text": "築基之後，識海裡的老人愈來愈常說話。這一夜他說：我快散了。給我三滴精血，我把畢生所學都給你。",
+      "choices": [
+        { "label": "給他精血", "hint": "損及經脈，換一門功法", "outcomes": [{ "text": "血滲進玉中，轉眼不見。他的聲音年輕了許多，教你時也更加盡心。", "effects": [{ "type": "affliction", "id": "meridian" }, { "type": "art" }, { "type": "flag", "id": "soulFed" }] }] },
+        { "label": "婉拒", "hint": "他會不會記在心上", "outcomes": [{ "text": "他沉默了很久，說了一句：謹慎是好事。此後，你夜裡總覺得有人在看你。", "effects": [{ "type": "flag", "id": "soulWary" }] }] }
+      ] },
+    { "id": "soulEnd", "name": "殘魂寄宿．去留", "category": "legacy", "weight": 16, "minStage": 4, "flags": ["soul"], "anyFlags": ["soulFed", "soulWary"], "speaker": "殘魂",
+      "text": "識海深處忽然起了風。老人站在你面前，第一次有了清楚的面目：緣分到頭了。是我走，還是你走？",
+      "choices": [
+        { "label": "送他一程", "hint": "賭他的本心", "outcomes": [
+          { "weight": 6, "favors": "mood", "text": "他愣了一下，隨即大笑，把最後一點修為渡給了你：教了一輩子徒弟，到死才收到一個好的。", "effects": [{ "type": "cultivation", "months": 30 }, { "type": "attribute", "id": "insight", "value": 1 }, { "type": "clearFlag", "id": "soul" }] },
+          { "weight": 4, "text": "他的手穿過你的胸口。你拼死守住靈台，將他逼出體外，自己也去了半條命。", "effects": [{ "type": "affliction", "id": "deviation" }, { "type": "loseCultivation", "ratio": 0.4 }, { "type": "clearFlag", "id": "soul" }] }
+        ] },
+        { "label": "先下手為強", "hint": "死鬥，勝則盡得所學", "outcomes": [{ "text": "你捏碎玉佩。霜氣自裂縫中湧出，凝成一個你從未見過的人。", "effects": [{ "type": "clearFlag", "id": "soul" }, { "type": "fight", "enemyId": "iceCultivator", "offset": 0, "strength": 1, "deadly": true, "spoils": "soul" }] }] }
+      ] },
+    { "id": "epiphany", "name": "竹下頓悟", "category": "legacy", "weight": 5, "locations": ["bamboo", "qixia"], "speaker": "竹聲",
+      "text": "風停的一瞬，整片竹林同時靜了下來。你站在這片寂靜中央，覺得有什麼近在眼前。",
+      "choices": [
+        { "label": "靜觀其變", "hint": "或有所悟", "outcomes": [
+          { "weight": 5, "favors": "insight", "text": "一片竹葉落在你肩上。你看清了它落下的每一寸路。", "effects": [{ "type": "attribute", "id": "insight", "value": 1 }, { "type": "cultivation", "months": 4 }] },
+          { "weight": 5, "text": "風又起了。你什麼也沒抓住，卻也不覺得可惜。", "effects": [{ "type": "cultivation", "months": 4 }] }
+        ] },
+        { "label": "趁機吐納", "hint": "穩穩拿下這份靈氣", "outcomes": [{ "text": "你席地而坐，把這一刻的靈氣盡數納入丹田。", "effects": [{ "type": "cultivation", "months": 10 }] }] }
+      ] },
+
+    { "id": "swordMaster", "name": "崖上老劍客", "category": "mentor", "weight": 7, "locations": ["cliff"], "speaker": "老劍客",
+      "text": "老人坐在崖邊磨一柄斷劍。他說自己不收徒弟，但若有人接得住他三招，教一手也無妨。",
+      "choices": [
+        { "label": "接他三招", "hint": "切磋，勝則得他傳授", "outcomes": [{ "text": "他站起來，順手從崖壁上拔了一柄還算完整的劍。", "effects": [{ "type": "fight", "enemyId": "swordsman", "offset": 0, "strength": 1.08, "deadly": false, "spoils": "swordMaster" }] }] },
+        { "label": "陪他磨劍", "hint": "花三個月", "outcomes": [
+          { "weight": 6, "favors": "mood", "text": "三個月裡他只說了一句話：急什麼。你想了很久，忽然覺得夠了。", "effects": [{ "type": "wait", "months": 3 }, { "type": "attribute", "id": "mood", "value": 1 }, { "type": "cultivation", "months": 6 }] },
+          { "weight": 4, "text": "劍磨好了，他起身就走，連句謝也沒有。你的手倒是穩了不少。", "effects": [{ "type": "wait", "months": 3 }, { "type": "cultivation", "months": 6 }] }
+        ] },
+        { "label": "拱手告辭", "outcomes": [{ "text": "他擺擺手，沒有抬頭。", "effects": [] }] }
+      ] },
+    { "id": "demonOffer", "name": "黑袍人的提議", "category": "mentor", "weight": 5, "minStage": 1, "locations": ["temple", "marsh", "market"], "demonic": true, "speaker": "黑袍人",
+      "text": "黑袍人把一枚血色丹丸放在你面前：苦修十年，不如吞此一粒。正道給不了你的，我們給得起。",
+      "choices": [
+        { "label": "吞下丹丸", "hint": "修為暴漲，代價不明", "outcomes": [
+          { "weight": 6, "text": "熱流衝進丹田，你忍不住笑出聲來，笑聲卻不太像自己的。黑袍人已經不見了。", "effects": [{ "type": "cultivation", "months": 24 }, { "type": "attribute", "id": "mood", "value": -2 }, { "type": "flag", "id": "demon" }] },
+          { "weight": 4, "text": "藥力在經脈裡橫衝直撞。你壓住了它，卻沒能把它全趕出去。", "effects": [{ "type": "cultivation", "months": 24 }, { "type": "affliction", "id": "deviation" }, { "type": "flag", "id": "demon" }] }
+        ] },
+        { "label": "當面拒絕", "hint": "他未必肯罷休", "outcomes": [
+          { "weight": 5, "text": "他收起丹丸，語氣依然客氣：不急，我們的路長得很。", "effects": [{ "type": "attribute", "id": "mood", "value": 1 }] },
+          { "weight": 5, "text": "他嘆了口氣，袖中刀光已至。", "effects": [{ "type": "fight", "enemyId": "bandit", "offset": 0, "strength": 1, "deadly": false, "spoils": "robber" }] }
+        ] },
+        { "label": "收下但不吃", "hint": "轉手賣給坊市", "outcomes": [{ "text": "你說要考慮考慮，轉身就把它賣了。買家的眼神讓你有些後悔。", "effects": [{ "type": "stones", "value": 25 }, { "type": "attribute", "id": "mood", "value": -1 }] }] }
+      ] },
+    { "id": "demonHunt", "name": "正道盤查", "category": "people", "weight": 14, "minStage": 2, "flags": ["demon"], "speaker": "巡山修士",
+      "text": "兩名巡山修士攔住你，手中的銅鏡映出你眉心一縷暗紅。為首的那人握緊了劍：道友，這魔氣從何而來？",
+      "choices": [
+        { "label": "據實以告", "hint": "請他們驅除魔氣，折損修為", "outcomes": [{ "text": "他們以符火燒了三天三夜。你痛得幾度昏死，醒來時眉心只剩一道淺疤。", "effects": [{ "type": "loseCultivation", "ratio": 0.3 }, { "type": "attribute", "id": "mood", "value": 2 }, { "type": "clearFlag", "id": "demon" }] }] },
+        { "label": "設法搪塞", "hint": "看運氣", "outcomes": [
+          { "weight": 5, "favors": "luck", "text": "你說是除魔時沾上的，還編了個名字。他們信了，臨走還囑咐你小心。", "effects": [{ "type": "clearFlag", "id": "demon" }] },
+          { "weight": 5, "text": "銅鏡忽然大亮。沒有人再說話，只有劍出鞘的聲音。", "effects": [{ "type": "fight", "enemyId": "swordsman", "offset": 0, "strength": 1, "deadly": true, "spoils": "hunters" }] }
+        ] },
+        { "label": "搶先出手", "hint": "死鬥", "outcomes": [{ "text": "你沒有等他問完。", "effects": [{ "type": "fight", "enemyId": "swordsman", "offset": 0, "strength": 0.92, "deadly": true, "spoils": "hunters" }] }] }
+      ] },
+    { "id": "sectEnvoy", "name": "山門來客", "category": "mentor", "weight": 5, "minStage": 2, "locations": ["market", "village", "qixia"], "speaker": "宗門執事",
+      "text": "宗門的執事在路邊擺了一塊測靈石，隊伍排得很長。輪到你時，他多看了石頭兩眼：你這樣的散修，倒不多見。",
+      "choices": [
+        { "label": "請教修行", "hint": "他或許願意多說兩句", "outcomes": [
+          { "weight": 6, "favors": "insight", "text": "他指出你行功的三處錯漏，末了道：山門尚未到開的時候，日後有緣再見。", "effects": [{ "type": "cultivation", "months": 10 }, { "type": "flag", "id": "sectNoticed" }] },
+          { "weight": 4, "text": "他說了一堆場面話。不過那塊測靈石，讓你更清楚自己的根底。", "effects": [{ "type": "cultivation", "months": 5 }, { "type": "flag", "id": "sectNoticed" }] }
+        ] },
+        { "label": "替他維持隊伍", "hint": "換些酬勞", "outcomes": [{ "text": "你站了一整天，嗓子都啞了。執事付帳倒是很爽快。", "effects": [{ "type": "stones", "value": 15 }] }] }
+      ] },
+
+    { "id": "spiritHerb", "name": "未熟的靈草", "category": "treasure", "weight": 6, "locations": ["pool", "bamboo", "marsh"], "speaker": "靈草",
+      "text": "石縫裡長著一株靈草，七片葉子已紅了六片。再等些時日，藥力便大不相同。",
+      "choices": [
+        { "label": "現在就採", "hint": "藥力有限，但穩妥", "outcomes": [{ "text": "你小心地連根取下，就著溪水嚼了。微苦，回甘很長。", "effects": [{ "type": "cultivation", "months": 9 }] }] },
+        { "label": "守到它成熟", "hint": "花半年，可能有人來搶", "outcomes": [
+          { "weight": 6, "favors": "luck", "text": "最後一片葉子在黎明時紅透。你守了半年，等的就是這一刻。", "effects": [{ "type": "wait", "months": 6 }, { "type": "aid", "value": 0.05 }, { "type": "cultivation", "months": 14 }] },
+          { "weight": 4, "text": "葉子紅透的那夜，潭邊也有另一雙眼睛在等。", "effects": [{ "type": "wait", "months": 6 }, { "type": "fight", "enemyId": "ape", "offset": 0, "strength": 1.05, "deadly": false, "spoils": "herb" }] }
+        ] }
+      ] },
+    { "id": "auction", "name": "拍賣會撿漏", "category": "treasure", "weight": 7, "locations": ["market"], "speaker": "拍賣師",
+      "text": "最後一件拍品是只打不開的鐵匣。拍賣師自己也說不清來歷，底價低得可疑。",
+      "choices": [
+        { "label": "買下鐵匣", "hint": "真假難料", "stones": 20, "outcomes": [
+          { "weight": 4, "favors": "luck", "text": "匣子在你手中自己開了。裡面是一卷保存完好的功法。", "effects": [{ "type": "art" }] },
+          { "weight": 3, "text": "夾層裡藏著一枚丹藥，封蠟尚在。", "effects": [{ "type": "aid", "value": 0.06 }] },
+          { "weight": 3, "text": "匣子裡是另一只打不開的鐵匣。你開始懷疑這是什麼人的玩笑。", "effects": [] }
+        ] },
+        { "label": "只看不買", "outcomes": [{ "text": "鐵匣最後被一位姑娘買走。她當場打開，臉色變了又變，匆匆離去。", "effects": [] }] }
+      ] },
+    { "id": "mine", "name": "無主礦脈", "category": "treasure", "weight": 5, "locations": ["ridge", "marsh"], "speaker": "礦洞",
+      "text": "你追一隻野兔追進了山縫，抬頭時，滿壁靈石映出你的影子。洞底有巨大的爪痕，看起來很新。",
+      "choices": [
+        { "label": "能挖多少是多少", "hint": "洞主可能回來", "outcomes": [
+          { "weight": 5, "favors": "luck", "text": "你挖到天黑，洞主始終沒有出現。野兔倒是一直看著你。", "effects": [{ "type": "stones", "value": 35 }] },
+          { "weight": 5, "text": "洞口的光被一個龐大的身影擋住了。", "effects": [{ "type": "fight", "enemyId": "bear", "offset": 0, "strength": 1.05, "deadly": false, "spoils": "mine" }] }
+        ] },
+        { "label": "把消息賣給坊市", "hint": "少賺一些，但平安", "outcomes": [{ "text": "掌櫃聽完，數了錢給你，連夜收拾了鋤頭。", "effects": [{ "type": "stones", "value": 15 }] }] }
+      ] },
+    { "id": "deadRing", "name": "亡者的戒指", "category": "treasure", "weight": 5, "minStage": 1, "locations": ["ridge", "pool", "temple", "cliff"], "speaker": "無名屍骨",
+      "text": "路旁倒著一名修士，已死去多日。他的手仍緊握著，指間露出儲物戒的一角，戒面刻著陌生的族徽。",
+      "choices": [
+        { "label": "取走戒指", "hint": "所得不少，或有人來尋", "outcomes": [{ "text": "戒指裡有靈石，也有一封沒寄出的家書。你把信看完，才想起該把它放回去。", "effects": [{ "type": "stones", "value": 35 }, { "type": "flag", "id": "feud" }] }] },
+        { "label": "將他安葬", "outcomes": [{ "text": "你挖了一個時辰的土，立了一塊沒有名字的碑。山風忽然變得很輕。", "effects": [{ "type": "attribute", "id": "mood", "value": 1 }] }] }
+      ] },
+    { "id": "feudArrive", "name": "族徽的主人", "category": "peril", "weight": 14, "flags": ["feud"], "speaker": "尋仇者",
+      "text": "連著幾日，你都覺得有人跟在身後。今天他終於走到你面前，袖口繡著你見過的那個族徽：那枚戒指，是我兄長的。",
+      "choices": [
+        { "label": "歸還並賠罪", "hint": "破財消災", "stones": 30, "outcomes": [{ "text": "你把東西連同那封家書一併交還。他讀完信，坐在路邊哭了很久，沒有再看你一眼。", "effects": [{ "type": "clearFlag", "id": "feud" }, { "type": "attribute", "id": "mood", "value": 1 }] }] },
+        { "label": "拔足就逃", "hint": "折損修為", "outcomes": [{ "text": "你燃了修為遁走。他在身後喊的那個名字，你記了很多年。", "effects": [{ "type": "loseCultivation", "ratio": 0.2 }, { "type": "clearFlag", "id": "feud" }] }] },
+        { "label": "一戰了斷", "hint": "死鬥", "outcomes": [{ "text": "他點點頭，像是早就料到。", "effects": [{ "type": "fight", "enemyId": "bandit", "offset": 0, "strength": 1.02, "deadly": true, "spoils": "feud" }] }] }
+      ] },
+
+    { "id": "wounded", "name": "竹林傷者", "category": "people", "weight": 6, "locations": ["bamboo", "pool", "village"], "speaker": "柳青禾",
+      "text": "少女靠在竹下，肩上的傷口泛黑。她看見你，第一句話是：你走吧，追我的人就快到了。",
+      "choices": [
+        { "label": "背她離開", "hint": "花兩個月照料", "outcomes": [{ "text": "你們在山洞裡躲了兩個月。臨別時她給你一枚信符：我叫柳青禾，欠你一條命。", "effects": [{ "type": "wait", "months": 2 }, { "type": "flag", "id": "ally" }, { "type": "attribute", "id": "mood", "value": 1 }] }] },
+        { "label": "留下傷藥就走", "hint": "花些靈石", "stones": 8, "outcomes": [{ "text": "她愣愣地接過藥瓶。你走出很遠，還聽見她在後面喊謝謝。", "effects": [{ "type": "cultivation", "months": 3 }] }] },
+        { "label": "當作沒看見", "outcomes": [{ "text": "你繞了路。那天夜裡你運功三次，三次都走岔了氣。", "effects": [{ "type": "attribute", "id": "mood", "value": -1 }] }] }
+      ] },
+    { "id": "allyVisit", "name": "故人來訪", "category": "people", "weight": 9, "minStage": 1, "flags": ["ally"], "speaker": "柳青禾",
+      "text": "柳青禾提著一壺酒找到你，說是路過。她的劍換了新的，人也比從前愛笑。",
+      "choices": [
+        { "label": "徹夜論道", "outcomes": [{ "text": "酒喝完了，話還沒說完。你們對修行的看法處處不同，偏偏都覺得對方有理。", "effects": [{ "type": "cultivation", "months": 12 }] }] },
+        { "label": "切磋一場", "hint": "點到為止，勝則她傳你一手", "outcomes": [{ "text": "她把酒壺放穩，笑著說：輸了可別賴帳。", "effects": [{ "type": "fight", "enemyId": "rogue", "offset": 0, "strength": 1, "deadly": false, "spoils": "spar" }] }] }
+      ] },
+    { "id": "oldFriend", "name": "舊友白頭", "category": "people", "weight": 8, "minAge": 60, "locations": ["village"], "speaker": "舊友",
+      "text": "村口有人喊你的小名。你回頭，看見一個拄拐的老人，好一會兒才認出是兒時一起掏鳥窩的玩伴。",
+      "choices": [
+        { "label": "陪他坐一下午", "outcomes": [{ "text": "他說自己有七個孫子，又說你一點都沒變。你們把當年的事從頭到尾講了一遍。", "effects": [{ "type": "attribute", "id": "mood", "value": 2 }] }] },
+        { "label": "裝作認錯人", "hint": "塵緣已斷，不如專心修行", "outcomes": [{ "text": "他連聲道歉，慢慢走遠了。你站了很久，然後回去打坐，坐得很深。", "effects": [{ "type": "cultivation", "months": 8 }, { "type": "attribute", "id": "mood", "value": -1 }] }] }
+      ] },
+    { "id": "chess", "name": "寺前殘局", "category": "people", "weight": 5, "locations": ["temple", "market", "village"], "speaker": "擺棋人",
+      "text": "擺棋人指著一局殘棋：破了它，彩頭歸你。破不了，留下賭注。旁邊看熱鬧的人都在搖頭。",
+      "choices": [
+        { "label": "下場破局", "hint": "悟性越高越有把握", "stones": 10, "outcomes": [
+          { "weight": 4, "favors": "insight", "text": "你棄了一整條大龍。滿場譁然，擺棋人盯著棋盤，緩緩起身向你行禮。", "effects": [{ "type": "stones", "value": 30 }, { "type": "cultivation", "months": 6 }] },
+          { "weight": 6, "text": "你差了一著。擺棋人收起靈石，好心告訴你差在哪裡。", "effects": [{ "type": "cultivation", "months": 3 }] }
+        ] },
+        { "label": "在旁觀棋", "outcomes": [{ "text": "看了三天，你終於明白這局棋根本無解。擺棋人對你眨了眨眼。", "effects": [{ "type": "cultivation", "months": 3 }] }] }
+      ] },
+    { "id": "escort", "name": "押送貨隊", "category": "people", "weight": 6, "locations": ["market"], "speaker": "商隊管事",
+      "text": "管事急得團團轉：說好的護衛跑了，貨卻不能等。道友若肯走一趟，酬勞好說。",
+      "choices": [
+        { "label": "接下這趟", "hint": "花三個月，或遇劫修", "outcomes": [
+          { "weight": 6, "text": "一路平安得有些無聊。管事卻很高興，酬勞一分沒少。", "effects": [{ "type": "wait", "months": 3 }, { "type": "stones", "value": 22 }] },
+          { "weight": 4, "text": "第十九天，路中央多了一棵倒下的樹，樹後站著一個人。", "effects": [{ "type": "wait", "months": 3 }, { "type": "stones", "value": 15 }, { "type": "fight", "enemyId": "bandit", "offset": 0, "strength": 0.95, "deadly": false, "spoils": "robber" }] }
+        ] },
+        { "label": "另有要事", "outcomes": [{ "text": "管事失望地去問下一個人。", "effects": [] }] }
+      ] },
+    { "id": "foxScholar", "name": "尾巴沒藏好的書生", "category": "people", "weight": 5, "locations": ["bamboo", "temple"], "speaker": "書生",
+      "text": "書生邀你對飲，談吐不凡，只是衣襬底下露出一截赤紅的尾巴，正隨著話音輕輕搖晃。",
+      "choices": [
+        { "label": "不拆穿，陪他喝", "outcomes": [
+          { "weight": 6, "favors": "luck", "text": "天亮時人已不見，石桌上留著一撮紅毛和一袋靈石，還有一行字：與君飲，甚樂。", "effects": [{ "type": "stones", "value": 18 }, { "type": "cultivation", "months": 4 }] },
+          { "weight": 4, "text": "你醉了三天。醒來時頭很痛，錢袋倒是還在。", "effects": [{ "type": "cultivation", "months": 2 }] }
+        ] },
+        { "label": "提醒他尾巴露了", "outcomes": [{ "text": "他大驚失色，手忙腳亂地遮掩，最後索性變回狐狸，衝你作了個揖才跑。", "effects": [{ "type": "attribute", "id": "luck", "value": 1 }] }] },
+        { "label": "除妖", "hint": "與他一戰", "outcomes": [{ "text": "書生放下酒杯，眼神有些難過。", "effects": [{ "type": "attribute", "id": "mood", "value": -1 }, { "type": "fight", "enemyId": "fox", "offset": 0, "strength": 1, "deadly": false, "spoils": "robber" }] }] }
+      ] },
+    { "id": "plague", "name": "村中時疫", "category": "people", "weight": 5, "locations": ["village", "marsh"], "speaker": "村正",
+      "text": "一場怪病在村裡蔓延。凡間的大夫束手無策，村正跪在你面前，不肯起來。",
+      "choices": [
+        { "label": "以靈力救治", "hint": "花三個月，折損些修為", "outcomes": [{ "text": "你一戶一戶地走。最後一個孩子退燒時，全村的燈都亮著。", "effects": [{ "type": "wait", "months": 3 }, { "type": "loseCultivation", "ratio": 0.08 }, { "type": "attribute", "id": "mood", "value": 2 }] }] },
+        { "label": "買藥相贈", "stones": 15, "outcomes": [{ "text": "你從坊市運來兩車藥材。村正記下了你的名字，說要刻在祠堂裡。", "effects": [{ "type": "attribute", "id": "mood", "value": 1 }, { "type": "attribute", "id": "luck", "value": 1 }] }] },
+        { "label": "愛莫能助", "outcomes": [{ "text": "你扶起他，搖了搖頭。走出村口時，你沒有回頭。", "effects": [{ "type": "attribute", "id": "mood", "value": -1 }] }] }
+      ] },
+
+    { "id": "ambush", "name": "林間伏擊", "category": "peril", "weight": 6, "minStage": 1, "locations": ["ridge", "marsh", "cliff", "pool"], "speaker": "蒙面人",
+      "text": "鳥聲忽然停了。你停下腳步的同時，四面的樹後都響起了弓弦聲。蒙面人笑道：留下靈石，不留下命。",
+      "choices": [
+        { "label": "交出靈石", "stones": 18, "outcomes": [{ "text": "他掂了掂錢袋，揮手放行，居然還說了聲多謝。", "effects": [] }] },
+        { "label": "燃修為突圍", "hint": "折損修為", "outcomes": [{ "text": "你化作一道流光衝出包圍，背上仍中了一箭。好在不深。", "effects": [{ "type": "loseCultivation", "ratio": 0.12 }] }] },
+        { "label": "殺出去", "hint": "死鬥", "outcomes": [{ "text": "你直取為首的那人。其餘的人看清勢頭，都沒有上前。", "effects": [{ "type": "fight", "enemyId": "bandit", "offset": 0, "strength": 1, "deadly": true, "spoils": "robber" }] }] }
+      ] },
+    { "id": "forbidden", "name": "霧中禁地", "category": "peril", "weight": 6, "locations": ["marsh", "temple"], "speaker": "殘碑",
+      "text": "霧裡立著一塊殘碑，只剩兩個字還看得清：止步。碑後的路卻平整得像是昨天才有人掃過。",
+      "choices": [
+        { "label": "繼續往前", "hint": "吉凶各半", "outcomes": [
+          { "weight": 5, "favors": "luck", "text": "路的盡頭是一間空屋，牆上刻滿了技法的圖樣。你看完最後一幅，發現自己已站在霧外。", "effects": [{ "type": "skill", "rank": "inner" }] },
+          { "weight": 5, "text": "你走了很久，再抬頭時仍在碑前，只是鬢邊多了幾根白髮。", "effects": [{ "type": "wait", "months": 12 }, { "type": "affliction", "id": "unsettled" }] }
+        ] },
+        { "label": "聽碑上的話", "outcomes": [{ "text": "你對著殘碑拱了拱手，轉身離開。身後彷彿有人鬆了一口氣。", "effects": [{ "type": "cultivation", "months": 3 }] }] }
+      ] },
+    { "id": "omenLight", "name": "霞光墜地", "category": "peril", "weight": 6, "minStage": 2, "locations": ["cliff", "ridge", "qixia"], "speaker": "霞光",
+      "text": "一道霞光墜入山谷，方圓百里都看得見。等你趕到時，已有人先到了一步，正回頭看你。",
+      "choices": [
+        { "label": "上前爭奪", "hint": "死鬥，勝者全拿", "outcomes": [{ "text": "誰也沒有開口。霞光照著兩個人的影子，愈來愈近。", "effects": [{ "type": "fight", "enemyId": "eagle", "offset": 0, "strength": 1.08, "deadly": true, "spoils": "omen" }] }] },
+        { "label": "遠遠觀望", "outcomes": [
+          { "weight": 5, "favors": "insight", "text": "他們打了三天。你在山頭看了三天，勝過自己練三年。", "effects": [{ "type": "cultivation", "months": 12 }] },
+          { "weight": 5, "text": "霞光散去，谷中只剩焦土。你撿了幾塊碎靈石回家。", "effects": [{ "type": "stones", "value": 8 }] }
+        ] }
+      ] },
+
+    { "id": "mural", "name": "剝落的壁畫", "category": "mainline", "weight": 5, "locations": ["temple"], "speaker": "壁畫",
+      "text": "寺後的牆上畫著無數修士御空而上。畫的最高處原本還有些什麼，卻被人一刀一刀刮去了，刮痕很深，像是帶著怒氣。",
+      "choices": [
+        { "label": "細看刮痕", "outcomes": [{ "text": "刮痕底下露出半筆殘墨，看不出是山，是門，還是別的什麼。你把它記在心裡，總覺得日後還會再見。", "effects": [{ "type": "attribute", "id": "insight", "value": 1 }] }] },
+        { "label": "臨摹一份", "hint": "花一個月", "outcomes": [{ "text": "你一筆一筆描下那些飛昇的人。畫到最後才發覺，他們沒有一個在笑。", "effects": [{ "type": "wait", "months": 1 }, { "type": "cultivation", "months": 10 }] }] }
+      ] },
+    { "id": "stele", "name": "斷在中間的名錄", "category": "mainline", "weight": 5, "minStage": 3, "locations": ["qixia", "cliff"], "speaker": "石碑",
+      "text": "石室深處有一塊刻滿名字的碑，每個名字旁都註著渡劫的年月。刻到某一年便戛然而止，底下還留著大片空白。",
+      "choices": [
+        { "label": "撫過最後一個名字", "outcomes": [{ "text": "那個名字只刻了一半。石匠的鑿子還插在石縫裡，已和石頭長在了一起。", "effects": [{ "type": "cultivation", "months": 10 }] }] },
+        { "label": "在空白處坐下", "outcomes": [{ "text": "你背靠著那片空白坐了一夜，想不通是從此無人渡劫，還是從此無人敢刻。", "effects": [{ "type": "attribute", "id": "mood", "value": 1 }] }] }
+      ] },
+    { "id": "bell", "name": "似曾聽過的鐘聲", "category": "mainline", "weight": 4, "minLives": 1, "speaker": "鐘聲",
+      "text": "暮色裡傳來一聲鐘響。四周沒有寺廟，也沒有鐘，你卻清楚地記得，自己在什麼地方聽過它。",
+      "choices": [
+        { "label": "循聲而去", "outcomes": [
+          { "weight": 5, "favors": "luck", "text": "你走了一夜，鐘聲始終在前方不遠處。天亮時它停了，你腳邊放著一只舊錢袋，繩結的打法和你一模一樣。", "effects": [{ "type": "stones", "value": 25 }] },
+          { "weight": 5, "text": "你走了一夜，什麼也沒找到。只是忽然很想念一個叫不出名字的人。", "effects": [{ "type": "cultivation", "months": 6 }] }
+        ] },
+        { "label": "閉目細聽", "outcomes": [{ "text": "第二聲始終沒有來。你在等待中入了定，醒來時已是另一個黃昏。", "effects": [{ "type": "cultivation", "months": 10 }] }] }
+      ] }
+  ]
+}

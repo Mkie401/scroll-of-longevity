@@ -1,0 +1,222 @@
+import { describe, expect, it } from 'vitest';
+import { isEligible } from '../src/core/adventure';
+import { previewBreakthrough } from '../src/core/breakthrough';
+import { adventureCategories, adventures, arts, byId, consequences, enemies, goods, locations, map, spoils, type Effect } from '../src/core/data';
+import { act } from '../src/core/game';
+import { requiredCultivation } from '../src/core/stages';
+import { monthlyGain } from '../src/core/life';
+import { realmSchedule, travelMonths } from '../src/core/map';
+import type { Life, LivingSave } from '../src/core/types';
+import { born, living, run, search } from './helpers';
+
+const calm = { attributes: { insight: 5, mood: 5, luck: 5 }, birthMood: 5, lifespanMonths: 6000 };
+const at = (location: string, change: Partial<Life> = {}, seed = 1) => born(seed, { ...calm, location, ...change });
+
+describe('地圖', () => {
+  it('道路相連，每個地點都走得到', () => {
+    const { life } = at('village', { stage: 3 });
+    for (const { id } of locations) expect(travelMonths(life, id)).toBeGreaterThanOrEqual(0);
+  });
+
+  it('移動依路程花費時間，境界不足的地點不能去也不能穿越', () => {
+    const save = at('village');
+    const moved = living(run(save, { type: 'move', to: 'ridge' }));
+    expect(moved.life).toMatchObject({ location: 'ridge', ageMonths: save.life.ageMonths + 2 });
+    expect(() => act(save, { type: 'move', to: 'qixia' })).toThrow('無法前往');
+    expect(() => act(save, { type: 'move', to: 'village' })).toThrow('無法前往');
+    expect(travelMonths(at('village', { stage: 2 }).life, 'secretRealm')).toBe(3);
+  });
+
+  it('打坐速度受靈氣影響', () => {
+    expect(monthlyGain(at('bamboo').life)).toBeCloseTo(monthlyGain(at('village').life) * 1.05);
+  });
+
+  it('遊歷只會遇到當地的敵人，青石村沒有死鬥', () => {
+    for (const { id, enemies: pool, kind, dangerFactor } of locations) {
+      if (kind === 'secretRealm') continue;
+      for (let seed = 0; seed < 300; seed++) {
+        const { life } = living(act(at(id, { stage: 3 }, seed), { type: 'travel' }).save);
+        if (!life.encounter) continue;
+        expect(pool).toContain(life.encounter.enemyId);
+        if (dangerFactor === 0) expect(life.encounter.deadly).toBe(false);
+      }
+    }
+  });
+});
+
+describe('坊市', () => {
+  it('買賣扣靈石並立即生效，用不上或買不起則拒絕', () => {
+    const rich = at('market', { stones: 200, stage: 2, cultivation: 0 });
+    const bought = living(run(rich, { type: 'buy', id: 'gather' }));
+    expect(bought.life.stones).toBe(175);
+    expect(bought.life.cultivation).toBeGreaterThan(0);
+    expect(() => act(rich, { type: 'buy', id: 'nourish' })).toThrow('目前用不上');
+    expect(() => act(at('market'), { type: 'buy', id: 'gather' })).toThrow('靈石不足');
+    expect(() => act(at('village', { stones: 200 }), { type: 'buy', id: 'gather' })).toThrow('這裡沒有坊市');
+    const older = living(run(rich, { type: 'buy', id: 'longevity' }));
+    expect(older.life.lifespanMonths).toBe(rich.life.lifespanMonths + 36);
+    expect(() => act(older, { type: 'buy', id: 'longevity' })).toThrow('已經用過');
+  });
+
+  it('破障丹有上限，突破後失效', () => {
+    const ready = at('market', { stones: 200, stage: 2, maxStage: 2, cultivation: requiredCultivation(2) });
+    const aided = living(run(ready, { type: 'buy', id: 'barrier' }, { type: 'buy', id: 'barrier' }));
+    expect(previewBreakthrough(aided.life).rate - previewBreakthrough(ready.life).rate).toBeCloseTo(0.1);
+    expect(() => act(aided, { type: 'buy', id: 'barrier' })).toThrow('目前用不上');
+    const after = act(aided, { type: 'breakthrough' }).save;
+    if (after.phase === 'life') expect(after.life.breakthroughAid).toBe(0);
+  });
+});
+
+describe('奇遇', () => {
+  const facing = (id: string, change: Partial<Life> = {}, seed = 1) => {
+    const { locations: places, minStage = 0 } = byId(adventures, id);
+    return at(places?.[0] ?? 'village', { adventure: id, stage: minStage, cultivation: 50, stones: 500, ...change }, seed);
+  };
+
+  it('每個奇遇的每個選項都能順利結算，並引用存在的資料', () => {
+    const check = (effect: Effect) => {
+      if (effect.type === 'fight') {
+        byId(enemies, effect.enemyId);
+        if (effect.spoils) byId(spoils, effect.spoils);
+      }
+      if (effect.type === 'affliction') byId(consequences, effect.id);
+      if (effect.type === 'art' && effect.id) byId(arts, effect.id);
+    };
+    [...spoils, ...goods].forEach(({ effects }) => effects.forEach(check));
+    map.secretRealm.floors.forEach(({ rewards }) => rewards.forEach(check));
+    for (const adventure of adventures) {
+      byId(adventureCategories, adventure.category);
+      adventure.locations?.forEach((id) => byId(locations, id));
+      expect(Boolean(adventure.choices) !== Boolean(adventure.outcomes)).toBe(true);
+      // 至少有一個不花靈石的選項，玩家才不會卡住
+      if (adventure.choices) expect(adventure.choices.some((choice) => !choice.stones)).toBe(true);
+      for (const [index, choice] of (adventure.choices ?? []).entries()) {
+        choice.outcomes.forEach(({ effects }) => effects.forEach(check));
+        for (let seed = 0; seed < 20; seed++) {
+          const { save, story } = act(facing(adventure.id, {}, seed), { type: 'choose', index });
+          expect(story?.text).toBeTruthy();
+          expect(living(save).life.adventure).toBeNull();
+        }
+      }
+    }
+  });
+
+  it('連鎖用到的線頭都有奇遇會給', () => {
+    const effects = adventures.flatMap((a) => (a.choices ?? []).flatMap((c) => c.outcomes)).flatMap((o) => o.effects);
+    const given = new Set(effects.flatMap((e) => (e.type === 'flag' ? [e.id] : [])));
+    for (const a of adventures) {
+      for (const flag of [...(a.flags ?? []), ...(a.anyFlags ?? []), ...(a.without ?? [])]) expect(given).toContain(flag);
+    }
+  });
+
+  it('依地點、境界、輪迴次數與前因決定能不能遇到', () => {
+    const can = (save: LivingSave, id: string) => isEligible(save, byId(adventures, id));
+    expect(can(at('temple'), 'soulJade')).toBe(true);
+    expect(can(at('village'), 'soulJade')).toBe(false);
+    expect(can(at('temple', { adventures: ['soulJade'] }), 'soulJade')).toBe(false);
+    expect(can(at('village', { stage: 3 }), 'soulBlood')).toBe(false);
+    expect(can(at('village', { stage: 3, flags: ['soul'] }), 'soulBlood')).toBe(true);
+    expect(can(at('village', { stage: 4, flags: ['soul'] }), 'soulEnd')).toBe(false);
+    expect(can(at('village', { stage: 4, flags: ['soul', 'soulWary'] }), 'soulEnd')).toBe(true);
+    expect(can(at('village'), 'bell')).toBe(false);
+    const again = at('village');
+    again.meta.lives = 1;
+    expect(can(again, 'bell')).toBe(true);
+  });
+
+  it('遊歷會觸發奇遇，記入跨世圖鑑；選擇前不能做別的事', () => {
+    const met = search((seed) => {
+      const save = living(act(at('ridge', {}, seed), { type: 'travel' }).save);
+      return save.life.adventure ? save : undefined;
+    });
+    expect(met.meta.adventuresSeen).toEqual([met.life.adventure]);
+    expect(() => act(met, { type: 'sit', months: 1 })).toThrow('奇遇當前');
+    expect(() => act(met, { type: 'choose', index: 9 })).toThrow('沒有這個選項');
+  });
+
+  it('需要靈石的選項付得起才能選', () => {
+    expect(() => act(facing('auction', { stones: 5 }), { type: 'choose', index: 0 })).toThrow('靈石不足');
+    expect(living(act(facing('auction', { stones: 20 }), { type: 'choose', index: 0 }).save).life.stones).toBe(0);
+  });
+
+  it('奇遇引發的戰鬥得勝後有額外戰利品，並了結前因', () => {
+    const duel = living(act(facing('feudArrive', { flags: ['feud'] }), { type: 'choose', index: 2 }).save);
+    expect(duel.life.encounter).toMatchObject({ deadly: true, spoils: 'feud' });
+    duel.life.encounter!.strength = 0.1;
+    const won = living(act(duel, { type: 'fight' }).save);
+    expect(won.life.flags).toEqual([]);
+    expect(won.life.stones).toBeGreaterThanOrEqual(duel.life.stones + 20);
+  });
+
+  it('救過的道友能在死鬥落敗時相助一次', () => {
+    const lost = { enemyId: 'fox', stage: 0, strength: 10, deadly: true };
+    const { save, battle } = act(at('ridge', { flags: ['ally'], cultivation: 50, encounter: lost }), { type: 'fight' });
+    expect(battle).toMatchObject({ rescued: true });
+    expect(living(save).life).toMatchObject({ flags: [], cultivation: 35 });
+    living(save).life.encounter = lost;
+    expect(act(save, { type: 'fight' }).save.phase).toBe('settlement');
+  });
+
+  it('等待途中壽盡會進入結算', () => {
+    const save = facing('plague', { ageMonths: 5999 });
+    expect(act(save, { type: 'choose', index: 0 }).save.phase).toBe('settlement');
+  });
+});
+
+describe('秘境', () => {
+  const entered = (seed = 1, change: Partial<Life> = {}) => {
+    const save = at('secretRealm', { stage: 2, ...change }, seed);
+    save.worldMonths = 120;
+    return living(run(save, { type: 'delve' }));
+  };
+  const win = (save: LivingSave) => {
+    save.life.encounter!.strength = 0.05;
+    return living(run(save, { type: 'fight' }));
+  };
+
+  it('每十年開兩年，每次開啟只能進去一回', () => {
+    expect(realmSchedule(0)).toEqual({ opening: 0, open: true, months: 24 });
+    expect(realmSchedule(24)).toEqual({ opening: 0, open: false, months: 96 });
+    const closed = at('secretRealm', { stage: 2 });
+    closed.worldMonths = 60;
+    expect(() => act(closed, { type: 'delve' })).toThrow('秘境尚未開啟');
+    const left = living(run(win(entered()), { type: 'leaveRealm' }));
+    expect(() => act(left, { type: 'delve' })).toThrow('已經進去過');
+    left.worldMonths = 240;
+    expect(living(run(left, { type: 'delve' })).life.delve).toEqual({ floor: 0, cleared: false });
+  });
+
+  it('逐層深入，打通三層取得雲夢心經', () => {
+    let save = win(entered());
+    expect(save.life).toMatchObject({ delve: { floor: 0, cleared: true } });
+    expect(save.life.stones).toBeGreaterThanOrEqual(20);
+    expect(() => act(save, { type: 'travel' })).toThrow('身在秘境');
+    save = win(living(run(save, { type: 'delve' })));
+    save = living(run(save, { type: 'delve' }));
+    expect(save.life.encounter?.deadly).toBe(true);
+    save = win(save);
+    expect(save.life.delve).toBeNull();
+    expect(save.life.knownArts).toContain('cloudDream');
+  });
+
+  it('前兩層落敗只會受傷退出，最深處落敗則葬身秘境，信符也救不了', () => {
+    const lose = (save: LivingSave) => {
+      save.life.encounter!.strength = 20;
+      return act(save, { type: 'fight' }).save;
+    };
+    expect(living(lose(entered())).life.delve).toBeNull();
+    let save = win(entered(1, { flags: ['ally'] }));
+    save = win(living(run(save, { type: 'delve' })));
+    const dead = lose(living(run(save, { type: 'delve' })));
+    expect(dead.phase === 'settlement' && dead.settlement.endingId).toBe('realmSlain');
+  });
+
+  it('雲夢心經不會從其他途徑取得', () => {
+    for (let seed = 0; seed < 200; seed++) {
+      const save = at('market', { stones: 1000 }, seed);
+      const { life } = living(run(save, { type: 'buy', id: 'artCopy' }, { type: 'buy', id: 'artCopy' }));
+      expect(life.knownArts).not.toContain('cloudDream');
+    }
+  });
+});

@@ -161,7 +161,7 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
 
     const won = report.winner === 'player';
     const reason = report.timeout ? '久戰未決，以剩餘氣血論勝負。' : '';
-    const ending = won ? '你勝了。' : deadly ? '你倒在了這裡。' : '你敗了。';
+    const ending = won ? '你勝了。' : result.slainBy ? '你倒在了這裡。' : result.rescued ? '你敗了，千鈞一髮之際，柳青禾趕來救下了你。' : '你敗了。';
     verdict.className = won ? 'verdict good' : 'verdict bad';
     verdict.textContent = `${reason}${ending}${notes.length ? `${notes.join('，')}。` : ''}`;
     main.textContent = result.slainBy ? '回首此生' : '繼續修行';

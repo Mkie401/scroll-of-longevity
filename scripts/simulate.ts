@@ -1,23 +1,47 @@
 /** 以固定策略自動玩大量輪迴，檢查數值平衡：npm run simulate */
-import { byId, perks, rootGrades, skills } from '../src/core/data';
+import { choiceCost } from '../src/core/adventure';
+import { adventures, byId, perks, rootGrades, skills } from '../src/core/data';
 import { act, newSave, type Action } from '../src/core/game';
 import { isAtCap, isFull, rootGrade } from '../src/core/life';
+import { locationOf, realmSchedule } from '../src/core/map';
 import { isReachable } from '../src/core/perks';
-import { estimateWinRate, skillSlots } from '../src/core/travel';
-import type { Life, Save } from '../src/core/types';
+import { estimateWinRate, skillSlots, whyCannotBuy } from '../src/core/travel';
+import type { LivingSave, Save } from '../src/core/types';
 
 
 interface Row {
   lives: number; foundation: number; cap: number; daoDeath: number; slain: number;
-  ageAtFoundation: number; points: number; fights: number; wins: number; skills: number;
+  ageAtFoundation: number; points: number; adventures: number; fights: number; wins: number; skills: number;
+}
+
+/** 靈石夠就去坊市補給，秘境開了就去探，平時待在境界容許的好地方 */
+function roaming(save: LivingSave): Action | undefined {
+  const { life } = save;
+  const schedule = realmSchedule(save.worldMonths);
+  const wanted = life.stage % 3 === 2 && isFull(life) ? 'barrier' : 'gather';
+  const canBuy = (id: string) => whyCannotBuy(life, id) === null;
+  if (locationOf(life).kind === 'market' && canBuy(wanted)) return { type: 'buy', id: wanted };
+  const go = (to: string): Action | undefined => (life.location === to ? undefined : { type: 'move', to });
+  if (life.stage >= 2 && schedule.open && schedule.months > 4 && life.lastOpening !== schedule.opening) {
+    return go('secretRealm') ?? { type: 'delve' };
+  }
+  if (life.stones >= 120) return go('market');
+  return go(life.stage >= 3 ? 'qixia' : 'ridge');
 }
 
 /** 只打坐的保守玩法，與能遊歷就遊歷、看勝算決定迎戰的玩法 */
-function choose(life: Life, wander: boolean): Action {
+function choose(save: LivingSave, wander: boolean): Action {
+  const { life } = save;
+  if (life.adventure) {
+    // 在付得起的選項中輪流挑，讓每種結果都有機會出現
+    const options = byId(adventures, life.adventure).choices!.flatMap((choice, i) => (choiceCost(save, choice) <= life.stones ? [i] : []));
+    return { type: 'choose', index: options[save.worldMonths % options.length]! };
+  }
   if (life.encounter) {
     const threshold = life.encounter.deadly ? 0.75 : 0.5;
     return { type: estimateWinRate(life, life.encounter, 10) >= threshold ? 'fight' : 'avoid' };
   }
+  if (life.delve) return { type: life.delve.cleared && life.delve.floor < 1 ? 'delve' : 'leaveRealm' };
   const spare = life.knownSkills.find(
     (id) => !life.loadout.skills.includes(id) && byId(skills, id).effects.some((e) => e.type === 'damage'),
   );
@@ -25,6 +49,10 @@ function choose(life: Life, wander: boolean): Action {
     return { type: 'equip', loadout: { ...life.loadout, skills: [...life.loadout.skills, spare] } };
   }
   if (isAtCap(life)) return { type: 'awaitEnd' };
+  if (wander) {
+    const roam = roaming(save);
+    if (roam) return roam;
+  }
   const hurt = life.afflictions.some((a) => a.id === 'meridian');
   const canCalm = life.attributes.mood < Math.min(10, life.birthMood + 3);
   if (hurt || (isFull(life) && canCalm)) return { type: 'rest' };
@@ -40,7 +68,7 @@ function simulate(wander: boolean, total: number): void {
     const grade = rootGrade(save.life.roots).id;
     const row = rows.get(grade) ?? {
       lives: 0, foundation: 0, cap: 0, daoDeath: 0, slain: 0,
-      ageAtFoundation: 0, points: 0, fights: 0, wins: 0, skills: 0,
+      ageAtFoundation: 0, points: 0, adventures: 0, fights: 0, wins: 0, skills: 0,
     };
     rows.set(grade, row);
     row.lives += 1;
@@ -48,7 +76,7 @@ function simulate(wander: boolean, total: number): void {
     let capped = false;
     let known = 0;
     while (save.phase === 'life') {
-      const life: Life = save.life;
+      const { life }: LivingSave = save;
       known = life.knownSkills.length + life.knownArts.length;
       if (!reached && life.stage >= 3) {
         reached = true;
@@ -59,8 +87,9 @@ function simulate(wander: boolean, total: number): void {
         capped = true;
         row.cap += 1;
       }
-      const result = act(save, choose(life, wander));
+      const result = act(save, choose(save, wander));
       save = result.save;
+      if (result.story) row.adventures += 1;
       if (result.battle) {
         row.fights += 1;
         if (result.battle.report.winner === 'player') row.wins += 1;
@@ -81,7 +110,7 @@ function simulate(wander: boolean, total: number): void {
       靈根: name, 世數: r.lives, 築基: percent(r.foundation, r.lives), 圓滿: percent(r.cap, r.lives),
       身死道消: percent(r.daoDeath, r.lives), 死鬥身亡: percent(r.slain, r.lives),
       築基年齡: (r.ageAtFoundation / r.foundation).toFixed(0), 平均點數: (r.points / r.lives).toFixed(0),
-      每世戰鬥: (r.fights / r.lives).toFixed(0), 勝率: percent(r.wins, r.fights), 所學: (r.skills / r.lives).toFixed(1),
+      每世奇遇: (r.adventures / r.lives).toFixed(0), 每世戰鬥: (r.fights / r.lives).toFixed(0), 勝率: percent(r.wins, r.fights), 所學: (r.skills / r.lives).toFixed(1),
     }] : [];
   }));
 }
@@ -111,7 +140,7 @@ function growTree(wander: boolean, players: number, lives: number): void {
       let capped = false;
       while (save.phase === 'life') {
         capped ||= isAtCap(save.life);
-        save = act(save, choose(save.life, wander)).save;
+        save = act(save, choose(save, wander)).save;
       }
       if (save.phase !== 'settlement') throw new Error('沒有結算');
       row.points += save.settlement.total;

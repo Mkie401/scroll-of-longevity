@@ -57,7 +57,7 @@ function texture(points: Point[], seed: number, base: number): string {
   return path;
 }
 
-function mountains(coloured: boolean): SVGGElement {
+function mountains(): SVGGElement {
   const group = svg('g');
   for (const ridge of RIDGES) {
     const points = ridgeLine(ridge);
@@ -65,7 +65,7 @@ function mountains(coloured: boolean): SVGGElement {
     group.append(
       svg('path', {
         d: `${line}L${WIDTH + 20} ${HEIGHT}L-20 ${HEIGHT}Z`,
-        fill: coloured ? `url(#pigment${ridge.tone})` : `url(#wash${ridge.tone})`,
+        fill: `url(#pigment${ridge.tone})`,
       }),
       svg('path', { d: texture(points, ridge.seed, ridge.base), class: 'ls-texture' }),
       svg('path', { d: line, class: 'ls-ridge' }),
@@ -74,33 +74,11 @@ function mountains(coloured: boolean): SVGGElement {
   return group;
 }
 
-function gradient(id: string, stops: [number, string][]): SVGLinearGradientElement {
+export function gradient(id: string, stops: [number, string][]): SVGLinearGradientElement {
   return svg(
     'linearGradient',
     { id, x1: 0, y1: 0, x2: 0, y2: 1 },
     ...stops.map(([offset, color]) => svg('stop', { offset, 'stop-color': color })),
-  );
-}
-
-function pine(x: number, y: number, scale: number): SVGGElement {
-  return svg(
-    'g',
-    { transform: `translate(${x} ${y}) scale(${scale})` },
-    svg('path', { d: 'M0 0C6 -28 -8 -48 4 -84M0 -40C14 -46 22 -50 34 -50M0 -56C-12 -60 -20 -64 -30 -62', class: 'ls-trunk' }),
-    ...[[4, -88, 30], [36, -54, 24], [-32, -66, 22]].map(([cx, cy, rx]) =>
-      svg('ellipse', { cx, cy, rx, ry: 9, class: 'ls-needles' })),
-  );
-}
-
-function meditator(): SVGGElement {
-  return svg(
-    'g',
-    { transform: 'translate(800 448)' },
-    svg('path', { d: 'M-88 46C-80 22 -52 12 -8 10C46 8 78 20 92 46Z', class: 'ls-rock' }),
-    svg('circle', { cx: 0, cy: -24, r: 52, class: 'ls-aura' }),
-    svg('path', { d: 'M-34 12C-30 0 -18 -4 -14 -10C-12 -24 -8 -32 0 -32C8 -32 12 -24 14 -10C18 -4 30 0 34 12C16 18 -16 18 -34 12Z', class: 'ls-robe' }),
-    svg('circle', { cx: 0, cy: -41, r: 8.5, class: 'ls-head' }),
-    svg('circle', { cx: 0, cy: -52, r: 4, class: 'ls-hair' }),
   );
 }
 
@@ -117,43 +95,6 @@ export function createBackdrop(): SVGSVGElement {
     { viewBox: `0 0 ${WIDTH} ${HEIGHT}`, preserveAspectRatio: 'xMidYMax slice', class: 'backdrop', 'aria-hidden': 'true' },
     svg('defs', {}, ...pigments()),
     svg('circle', { cx: 800, cy: 150, r: 62, class: 'ls-sun' }),
-    mountains(true),
+    mountains(),
   );
-}
-
-export interface Landscape {
-  element: SVGSVGElement;
-  setProgress: (ratio: number) => void;
-}
-
-/**
- * 主畫面的山水長卷。修為越高，青綠設色自右而左（手卷的閱讀方向）鋪滿水墨底稿。
- */
-export function createLandscape(): Landscape {
-  const clip = svg('rect', { x: 0, y: 0, width: WIDTH, height: HEIGHT, class: 'ls-reveal' });
-  const element = svg(
-    'svg',
-    { viewBox: `0 0 ${WIDTH} ${HEIGHT}`, preserveAspectRatio: 'xMidYMax slice', class: 'landscape', 'aria-hidden': 'true' },
-    svg(
-      'defs',
-      {},
-      ...pigments(),
-      gradient('wash0', [[0, '#b9ae92'], [1, '#dfd1ad']]),
-      gradient('wash1', [[0, '#a69c83'], [1, '#d9cba7']]),
-      gradient('wash2', [[0, '#8f866f'], [1, '#cfc09b']]),
-      svg('clipPath', { id: 'reveal' }, clip),
-    ),
-    svg('circle', { cx: 905, cy: 96, r: 36, class: 'ls-sun' }),
-    mountains(false),
-    svg('g', { 'clip-path': 'url(#reveal)' }, mountains(true)),
-    pine(560, 478, 1),
-    pine(1060, 486, 0.8),
-    meditator(),
-  );
-  return {
-    element,
-    setProgress: (ratio) => {
-      clip.style.transform = `translateX(${(1 - Math.min(1, Math.max(0, ratio))) * WIDTH}px)`;
-    },
-  };
 }

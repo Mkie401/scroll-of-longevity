@@ -2,8 +2,8 @@ import { byId, perks, type Perk, type PerkEffects } from './data';
 import type { CombatId, AttributeId, Life, Meta } from './types';
 
 /** 可加總的效果；倍率類另外以相乘計算 */
-type SumKey = 'lifespanYears' | 'rootQuality' | 'breakthroughBonus' | 'mediumSeverity' | 'startingArts' | 'startingSkills';
-type FactorKey = 'specialRootFactor' | 'deadlyFactor' | 'winGainFactor' | 'lootFactor';
+type SumKey = 'lifespanYears' | 'rootQuality' | 'breakthroughBonus' | 'mediumSeverity' | 'startingStones' | 'startingArts' | 'startingSkills';
+type FactorKey = 'specialRootFactor' | 'deadlyFactor' | 'winGainFactor' | 'adventureFactor' | 'demonicFactor' | 'lootFactor';
 
 const effectsOf = (ids: string[]): PerkEffects[] => ids.map((id) => byId(perks, id).effects);
 
