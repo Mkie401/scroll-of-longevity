@@ -175,7 +175,7 @@ function choose(save: LivingSave, wander: boolean): Action {
   }
   // 秘傳要求某門技法的熟練度時，把它放在第一格來練
   const trained = heirloomOf(life)?.requires.find((r) => r.type === 'mastery');
-  if (trained?.type === 'mastery' && life.knownSkills.includes(trained.skill) && !life.loadout.skills.includes(trained.skill)) {
+  if (trained?.type === 'mastery' && life.knownSkills.includes(trained.skill) && canUseSkill(life, byId(skills, trained.skill)) && !life.loadout.skills.includes(trained.skill)) {
     return { type: 'equip', loadout: { ...life.loadout, skills: [trained.skill, ...life.loadout.skills].slice(0, skillSlots(life)) } };
   }
   const studied = life.knownArts.filter((id) => canStudy(life, byId(arts, id)));
