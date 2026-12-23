@@ -9,7 +9,7 @@ import { inflict } from '../src/core/rewards';
 import { Rng } from '../src/core/rng';
 import { parseSave } from '../src/core/save';
 import { requiredCultivation } from '../src/core/stages';
-import { activeTalents } from '../src/core/travel';
+import { activeTalents } from '../src/core/fighter';
 import type { Life } from '../src/core/types';
 import { born, living, outdated, run } from './helpers';
 

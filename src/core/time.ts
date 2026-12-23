@@ -1,3 +1,4 @@
+import { boonFactor } from './boons';
 import { balance, texts } from './data';
 import { addLog, cultivationMultiplier, isFull, remainingMonths, requirementOf, sittingGain } from './life';
 import type { Rng } from './rng';
@@ -21,6 +22,9 @@ export function advanceMonth(save: LivingSave, rng: Rng, activity: Activity): bo
       life.cultivation + gain * rng.vary(spread, (life.attributes.luck - 5) * luckPerPoint),
     );
   }
+
+  const { art } = life.loadout;
+  if (art) life.artMonths[art] = (life.artMonths[art] ?? 0) + boonFactor(life, 'masteryFactor');
 
   life.ageMonths += 1;
   save.worldMonths += 1;

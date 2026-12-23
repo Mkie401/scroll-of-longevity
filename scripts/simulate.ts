@@ -1,6 +1,6 @@
 /** 以固定策略自動玩大量輪迴，檢查數值平衡：npm run simulate */
 import { choiceCost } from '../src/core/adventure';
-import { adventures, arts, byId, expeditions, gearItems, heirlooms, locations, missions, perks, physiqueGrades, physiques, rootGrades, scenarios, sects, skills, type Location } from '../src/core/data';
+import { adventures, arts, balance, byId, expeditions, gearItems, heirlooms, locations, missions, perks, physiqueGrades, physiques, rootGrades, scenarios, sects, skills, type Location } from '../src/core/data';
 import { wornItem } from '../src/core/gear';
 import { act, canSitThrough, newSave, type Action } from '../src/core/game';
 import { isAtCap, isFull, rootGrade } from '../src/core/life';
@@ -8,6 +8,7 @@ import { locationOf, threatOf, travelMonths } from '../src/core/map';
 import { reachable } from '../src/core/maze';
 import { isLanding, towerRoom, trialChance } from '../src/core/tower';
 import { hasArrived, heading, kindleCost, lampRisk, oilPrice, returnCost } from '../src/core/voyage';
+import { settlingMonthsLeft } from '../src/core/breakthrough';
 import { canEnterRealm } from '../src/core/expedition';
 import { redrawCost } from '../src/core/physique';
 import { pillFor } from '../src/core/pills';
@@ -172,7 +173,11 @@ function choose(save: LivingSave, wander: boolean): Action {
   }
   const studied = life.knownArts.filter((id) => canStudy(life, byId(arts, id)));
   const sectArt = studied.find((id) => heirlooms.some((item) => item.art === id)) ?? studied.find((id) => sects.some((s) => s.art === id));
-  if (sectArt && life.loadout.art !== sectArt && life.stage >= 3) return { type: 'equip', loadout: { ...life.loadout, art: sectArt, second: null } };
+  if (sectArt && life.loadout.art !== sectArt && life.stage >= 3) {
+    // 換了功法，有些技法就施展不了
+    const loadout = { ...life.loadout, art: sectArt, second: null };
+    return { type: 'equip', loadout: { ...loadout, skills: loadout.skills.filter((id) => canUseSkill(life, byId(skills, id), loadout)) } };
+  }
   if (isAtCap(life)) return { type: 'awaitEnd' };
   if (wander) {
     const roam = roaming(save);
@@ -181,6 +186,8 @@ function choose(save: LivingSave, wander: boolean): Action {
   const hurt = life.afflictions.some((a) => a.id === 'meridian');
   const canCalm = life.attributes.mood < Math.min(10, life.birthMood + 3);
   if (hurt || (isFull(life) && canCalm)) return { type: 'rest' };
+  // 結丹前先把根基打磨到底
+  if (life.stage === 5 && isFull(life) && settlingMonthsLeft(life) > 0) return { type: 'sit', months: 6 };
   if (isFull(life)) return advance(life);
   return wander ? { type: 'travel' } : canSitThrough(life) ? { type: 'sitUntilFull' } : { type: 'sit', months: 12 };
 }
@@ -191,6 +198,8 @@ const nothing: Record<string, number> = {};
 
 function simulate(wander: boolean, total: number, tree = nothing, active: string[] = []): void {
   const rows = new Map<string, Row>();
+  const cores = new Map<string, number>();
+  const demons = { player: 0, enemy: 0 };
   const bySect = new Map<string, { lives: number; cap: number; slain: number; heirloom: number }>();
   for (let seed = 0; seed < total; seed++) {
     const start = newSave(seed * 7919);
@@ -212,6 +221,7 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
     let known = 0;
     let gear = 0;
     let sect = '';
+    let core = '';
     let heirloom = false;
     let crippled = false;
     while (save.phase === 'life') {
@@ -233,7 +243,9 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
         capped = true;
         row.cap += 1;
       }
+      core = life.goldenCore ?? core;
       const result = act(save, choose(save, wander));
+      if (result.outcome?.battle) demons[result.outcome.battle.report.winner] += 1;
       save = result.save;
       if (result.story) row.adventures += 1;
       if (result.battle) {
@@ -256,6 +268,7 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
     }
     if (save.phase !== 'settlement') continue;
     row.points += save.settlement.total;
+    if (core) cores.set(core, (cores.get(core) ?? 0) + 1);
     if (save.settlement.endingId === 'deviationDeath') row.daoDeath += 1;
     if (save.settlement.endingId.endsWith('Slain')) row.slain += 1;
   }
@@ -272,6 +285,7 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
       宗門階級: (r.rank / r.lives).toFixed(1), 每世行動: (r.actions / r.lives).toFixed(0),
     }] : [];
   }));
+  console.log(`心魔戰 勝 ${demons.player} 敗 ${demons.enemy}。金丹 ${balance.goldenCore.grades.map(({ id, name }) => `${name} ${cores.get(id) ?? 0}`).join('，')}`);
   if (bySect.size) {
     console.log('各宗門');
     console.table(sects.flatMap(({ name }) => {

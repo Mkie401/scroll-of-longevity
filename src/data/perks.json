@@ -75,7 +75,6 @@
     {
       "id": "upg_still_well", "name": "古井無波", "branch": "mindset", "tier": 2, "prerequisites": ["upg_calm_water"], "prereqMode": "all", "maxLevel": 2, "costs": [25, 40],
       "description": "大境界突破前的心魔戰難度降低，且輕、中度失敗懲罰減輕。",
-      "pending": "心魔戰尚未開放，目前只有輕、中度後果的機率降低。",
       "effects": [
         { "type": "inner_demon_power_pct", "valuesByLevel": [-0.1, -0.2] },
         { "type": "breakthrough_fail_severity_reduction", "valuesByLevel": [0.15, 0.3] }
@@ -202,7 +201,7 @@
     {
       "id": "scn_inner_demon_master", "name": "心魔為師", "category": "cultivation_pace", "unlockCost": 30, "pointBonusPct": 0.15, "mutuallyExclusiveWith": [],
       "description": "心魔戰難度大幅提升，但勝後可隨機竊取一項天賦，或讓金丹品級跳升一階。",
-      "unavailable": "心魔戰尚未開放。",
+      "note": "結丹時二擇一隨機，其他大境界必得天賦。竊來的是一種靈根天賦，只留這一世。",
       "modifiers": [
         { "type": "inner_demon_power_pct", "value": 0.35 },
         { "type": "inner_demon_win_reward", "value": "steal_talent_or_core_grade_up" }

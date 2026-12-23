@@ -9,7 +9,7 @@ import { learnableArts, learnableSkills } from '../src/core/rewards';
 import { Rng } from '../src/core/rng';
 import { parseSave } from '../src/core/save';
 import { championFlag } from '../src/core/sect';
-import { playerFighter } from '../src/core/travel';
+import { playerFighter } from '../src/core/fighter';
 import type { Life, LivingSave } from '../src/core/types';
 import { born, living, outdated, search } from './helpers';
 import { hasStatusIcon } from '../src/ui/status-icon';
@@ -250,7 +250,7 @@ describe('陣法欄位與存檔', () => {
     delete old.life.sect.joinedAge;
     const upgraded = living(parseSave(JSON.stringify(old)));
     expect(upgraded).toMatchObject({
-      version: 14, meta: { clues: [] },
+      version: 15, meta: { clues: [] },
       life: { heirlooms: [], clues: [], loadout: { formation: null }, sect: { joinedAge: 640 }, flags: [championFlag('gengjin')] },
     });
     expect(() => parseSave(JSON.stringify({ ...save, life: { ...save.life, loadout: { ...save.life.loadout, formation: 'swordArray' } } }))).toThrow('loadout');

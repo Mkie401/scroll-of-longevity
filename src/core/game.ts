@@ -17,7 +17,8 @@ import { joinSect, promote } from './sect';
 import { doMission, donate, enterTournament, exchange, leaveSect, type LeavingWay } from './sect-hall';
 import { settle } from './settlement';
 import { realmIndex, realmOf } from './stages';
-import { avoidEncounter, buy, equip, fightEncounter, luckFactor, moveTo, travel, type BattleResult } from './travel';
+import type { BattleResult } from './fighter';
+import { avoidEncounter, buy, equip, fightEncounter, luckFactor, moveTo, travel } from './travel';
 import { advanceMonth } from './time';
 import type { DeathCause, GearSlot, Keepsake, Life, LivingSave, Loadout, Save } from './types';
 
@@ -78,7 +79,7 @@ export const NAME_MAX = 8;
 
 export function newSave(seed: number): Save {
   return {
-    version: 14,
+    version: 15,
     rng: seed | 0,
     worldMonths: 0,
     phase: 'birth',
