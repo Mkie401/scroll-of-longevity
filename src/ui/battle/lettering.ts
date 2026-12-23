@@ -1,5 +1,4 @@
 import type { Point } from './camera';
-import { TONES, type EffectStyle } from './palette';
 import { STAGE } from './scene';
 import { brushSprite } from './sprites';
 import { easeOut } from './vfx';
@@ -34,24 +33,15 @@ function outlined(ctx: Context, value: string, fill: string, outline: string, wi
   ctx.fillText(value, 0, 0);
 }
 
-/** 出招者身旁的招式名：筆刷掃過，字隨後滑入 */
-export function callout(value: string, style: EffectStyle, home: number, left: boolean): Lettering {
-  const { deep } = TONES[style];
-  let width = 0;
+/** 出招者頭頂的招式名，白字墨邊，緩緩上浮 */
+export function callout(value: string, home: number): Lettering {
   return (ctx, t, age) => {
-    ctx.font = `36px ${FONT}`;
-    // 寬度取整十，相近的字數共用同一張筆刷貼圖
-    width ||= Math.ceil((ctx.measureText(value).width + 96) / 10) * 10;
-    const side = left ? -1 : 1;
-    const x = Math.min(STAGE.width - width / 2 - 6, Math.max(width / 2 + 6, home + side * 150));
-    const open = easeOut(Math.min(1, age / 190));
-    ctx.globalAlpha = Math.min(1, age / 70, (1 - t) * 5);
-    ctx.translate(x, 312);
-    brush(ctx, width, 54, deep, open, !left);
-    ctx.translate(side * (1 - easeOut(Math.min(1, Math.max(0, age - 40) / 240))) * 70, 13);
+    ctx.font = `32px ${FONT}`;
     ctx.textAlign = 'center';
-    ctx.fillStyle = PAPER;
-    ctx.fillText(value, 0, 0);
+    const half = ctx.measureText(value).width / 2 + 8;
+    ctx.globalAlpha = Math.min(1, age / 90, (1 - t) * 5);
+    ctx.translate(Math.min(STAGE.width - half, Math.max(half, home)), 150 - easeOut(t) * 10);
+    outlined(ctx, value, PAPER, INK, 5);
   };
 }
 
@@ -60,9 +50,9 @@ export type NumberKind = 'hit' | 'critical' | 'blocked';
 /** 傷害數字：平常白字、暴擊紅字，彈出後沿拋物線落下 */
 export function damageNumber(value: string, kind: NumberKind, from: Point, side: 1 | -1, drift: number): Lettering {
   const critical = kind === 'critical';
-  const size = critical ? 52 : kind === 'blocked' ? 34 : 42;
+  const size = critical ? 46 : kind === 'blocked' ? 34 : 42;
   return (ctx, t, age) => {
-    const pop = age < 150 ? 1 + (1 - age / 150) * (critical ? 0.8 : 0.5) : 1 + Math.max(0, Math.sin((age - 150) / 45)) * Math.exp(-(age - 150) / 70) * 0.16;
+    const pop = age < 150 ? 1 + (1 - age / 150) * 0.35 : 1 + Math.max(0, Math.sin((age - 150) / 45)) * Math.exp(-(age - 150) / 70) * 0.16;
     ctx.globalAlpha = t < 0.68 ? 1 : 1 - (t - 0.68) / 0.32;
     ctx.translate(from.x + side * age * drift, from.y - age * 0.2 + age * age * 0.00021);
     ctx.scale(pop, pop);

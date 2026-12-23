@@ -38,8 +38,6 @@ export const minionStyle = (minion: string): EffectStyle => MINION_STYLES[minion
 export const ailmentStyle = (status: string): EffectStyle => AILMENT_STYLES[status] ?? 'spark';
 
 export interface ScenePalette {
-  /** 暗底：特效以加亮疊色呈現；亮底則先鋪濃色再點亮核心 */
-  luminous: boolean;
   sky: string;
   orb: { x: number; y: number; radius: number; fill: string };
   /** 由遠到近三重山，各平塗一色 */
@@ -48,8 +46,6 @@ export interface ScenePalette {
   mist: string;
   stone: string;
   seam: string;
-  /** 人物輪廓的邊光，null 為不畫 */
-  rim: string | null;
   /** 蓋在人物身上的夜色，與它的濃度 */
   night: [string, number];
   ghost: string;
@@ -58,10 +54,9 @@ export interface ScenePalette {
 }
 
 const light: ScenePalette = {
-  luminous: false,
   sky: '#ece0c2', orb: { x: 540, y: 176, radius: 58, fill: '#b8432f' },
   ridges: ['#c3c8b4', '#8fa394', '#5f7a72'], ridgeInk: '#2a2a26', mist: '#f3ead2',
-  stone: '#cdbf9b', seam: '#3a3226', rim: null, night: ['#000000', 0], ghost: '#241f18',
+  stone: '#cdbf9b', seam: '#3a3226', night: ['#000000', 0], ghost: '#241f18',
   ambience: 'leaves', ambient: ['#5b7a5a', '#a87a3a', '#a5523a'],
 };
 const lightDeadly: ScenePalette = {
@@ -71,10 +66,9 @@ const lightDeadly: ScenePalette = {
   stone: '#a98a70', seam: '#2e1a14', ambience: 'embers', ambient: ['#8e1f18', '#b8432f', '#3a1a14'],
 };
 const dark: ScenePalette = {
-  luminous: true,
   sky: '#23272b', orb: { x: 540, y: 176, radius: 58, fill: '#c9c2ac' },
   ridges: ['#30383c', '#28302f', '#1c2324'], ridgeInk: '#75807c', mist: '#363d40',
-  stone: '#2e2f2d', seam: '#6d6a60', rim: null, night: ['#14181a', 0.16], ghost: '#8a9a9c',
+  stone: '#2e2f2d', seam: '#6d6a60', night: ['#14181a', 0.16], ghost: '#8a9a9c',
   ambience: 'leaves', ambient: ['#5a6a5c', '#7a6844', '#74503f'],
 };
 const darkDeadly: ScenePalette = {

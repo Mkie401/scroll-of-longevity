@@ -118,7 +118,7 @@ export async function perform(stage: Stage, line: BattleLine, index: number, onP
     const skill = anySkill(action.skillId);
     const style = styleOf(skill.element);
     const { critical, hits } = action;
-    stage.callout(actor, skill.name, style);
+    stage.callout(actor, skill.name);
     if (isGrand(skill)) stage.dim(0.42, 620);
     if (hits > 0) {
       await castAttack(stage, actor, target, { style, hits, heavy: critical || isGrand(skill), brawl: skill.element === 'body' },

@@ -104,8 +104,8 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
     player: createGauge('player', result.playerName, stageName(result.playerStage)),
     enemy: createGauge('enemy', enemy.name, stageName(result.enemyStage)),
   };
-  const roundNumber = h('b', {}, '第一回合');
-  const medal = h('div', { class: 'round' }, roundNumber);
+  const roundNumber = h('b', {}, '第一');
+  const medal = h('div', { class: 'round' }, roundNumber, h('span', {}, '回合'));
   const reportBox = h('div', { class: 'report-lines', tabindex: 0, role: 'log', 'aria-label': '戰報' });
   const verdict = h('p', { class: 'verdict' });
   const main = h('button', { type: 'button', class: 'button primary' }, '直接看結果');
@@ -137,11 +137,13 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
     { class: 'slip battle', 'aria-label': deadly ? '死鬥' : '交鋒' },
     h('div', { class: deadly ? 'stage deadly' : 'stage' },
       stage.canvas,
-      h('div', { class: 'hud' }, gauges.player.element, medal, gauges.enemy.element)),
+      h('div', { class: 'hud' }, gauges.player.element, gauges.enemy.element)),
     h('div', { class: 'battle-bar' },
       h('div', { class: 'skill-cards', role: 'group', 'aria-label': '技能' }, ...(learned.length ? learned : [h('span', { class: 'none' }, '尚無技能')])),
-      h('div', { class: 'speeds', role: 'group', 'aria-label': '戰鬥倍速' }, ...speedButtons),
-      h('div', { class: 'chips' }, chipGroup('被動', passives), chipGroup('裝備', gear), secrets.length > 0 && chipGroup('秘傳', secrets))),
+      medal,
+      h('div', { class: 'battle-side' },
+        h('div', { class: 'speeds', role: 'group', 'aria-label': '戰鬥倍速' }, ...speedButtons),
+        h('div', { class: 'chips' }, chipGroup('被動', passives), chipGroup('裝備', gear), secrets.length > 0 && chipGroup('秘傳', secrets)))),
     h('div', { class: 'report' }, reportBox),
     h('div', { class: 'slip-choices' }, main, verdict, themeButton()),
   );
@@ -155,15 +157,17 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
     const [hpMeter, qiMeter] = [meter('hp'), meter('qi')];
     const meters = h('div', { class: 'meters' }, hpMeter, qiMeter);
     let shown = report.maxHp[side];
-    const value = h('span', {}, String(report.maxHp[side]));
+    const value = h('b', {});
+    hpMeter.append(value);
     const badges = new Map<string, ReturnType<typeof statusBadge>>();
     const statuses = h('ul', { class: 'statuses', 'aria-label': '狀態' });
     return {
       element: h('section', { class: `gauge ${side}` },
-        h('div', { class: 'gauge-name' }, h('b', {}, name), h('span', {}, stageLabel), value), meters, statuses),
+        h('div', { class: 'crest', 'aria-hidden': 'true' }, [...name][0] ?? ''),
+        h('div', { class: 'gauge-name' }, h('b', {}, name), h('span', {}, stageLabel)), meters, statuses),
       setHp: (current: number) => {
         const ratio = current / report.maxHp[side];
-        value.textContent = String(Math.round(current));
+        value.textContent = `${Math.round(current)} / ${report.maxHp[side]}`;
         hpMeter.style.setProperty('--ratio', String(ratio));
         meters.classList.toggle('low', ratio > 0 && ratio < LOW_HP);
         if (current < shown) {
@@ -210,9 +214,9 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
   function writeLine({ line, round }: (typeof lines)[number]): void {
     if (round !== null) {
       if (!finished && round > 1) {
-        pulse(medal, [{ transform: 'scale(1.35)' }, { transform: 'scale(1)' }], 260, stage.speed);
+        pulse(medal, [{ transform: 'scale(1.1)' }, { transform: 'scale(1)' }], 260, stage.speed);
       }
-      roundNumber.textContent = `第${chineseNumber(round)}回合`;
+      roundNumber.textContent = `第${chineseNumber(round)}`;
       reportBox.append(h('h4', {}, `第${chineseNumber(round)}回合`));
     }
     reportBox.append(h('p', { class: line.side ?? undefined }, line.text));
@@ -297,6 +301,7 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
   }
 
   showStatuses(report.opening);
+  for (const side of ['player', 'enemy'] as const) gauges[side].setHp(report.maxHp[side]);
   stage.muster(report.opening);
   main.onclick = () => void finish();
   dialog.addEventListener('close', () => {

@@ -22,18 +22,6 @@ function cached<A extends (string | number)[]>(make: (...key: A) => HTMLCanvasEl
   };
 }
 
-/** 柔和的光暈。漸層只在第一次用到某個顏色時計算，之後都是貼圖，粒子再多也不拖慢畫面。 */
-export const glowSprite = cached((color: string) => {
-  const ctx = surface(128, 128);
-  const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-  for (const [stop, opacity] of [[0, 1], [0.18, 0.78], [0.42, 0.32], [0.7, 0.09], [1, 0]] as const) {
-    gradient.addColorStop(stop, alpha(color, opacity));
-  }
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, 128, 128);
-  return ctx.canvas;
-});
-
 /** 毛筆橫掃的一筆：濃墨平塗，兩端露出參差的筆鋒 */
 export const brushSprite = cached((width: number, height: number, color: string, seed: number) => {
   const ctx = surface(width * 2, height * 2);

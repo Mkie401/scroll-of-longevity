@@ -64,7 +64,6 @@ export class Stage {
   private readonly camera: Camera;
   private scene: Scene;
   private body = surface(FRAME.width * QUALITY[0]!, FRAME.height * QUALITY[0]!);
-  private readonly mask = surface(FRAME.width / 2, FRAME.height / 2);
   private readonly themeWatcher = new MutationObserver(() => this.dress());
   private quality = 0;
   /** 近期每格的平均間隔 */
@@ -289,9 +288,9 @@ export class Stage {
     this.letter(life, false, banner(value, kind, life, this.calm));
   }
 
-  /** 出招者身旁的招式名 */
-  callout(actor: Actor, value: string, style: EffectStyle): void {
-    this.letter(980, false, callout(value, style, actor.home, actor.side === 'player'));
+  /** 出招者頭頂的招式名 */
+  callout(actor: Actor, value: string): void {
+    this.letter(980, false, callout(value, actor.x));
   }
 
   // ---- 時鐘 ----
@@ -299,7 +298,6 @@ export class Stage {
   private advance(elapsed: number): void {
     const real = elapsed * this.speed;
     this.camera.advance(real);
-    this.fx.fadeFlash(real);
     const held = Math.min(real, this.frozen);
     this.frozen -= held;
     this.update((real - held) * this.slow);
@@ -350,7 +348,6 @@ export class Stage {
     const { player, enemy } = this.actors;
     for (const actor of player.breathing ? [player, enemy] : [enemy, player]) this.renderActor(actor);
     fx.render(ctx, 'front');
-    fx.renderFlash(ctx);
     ctx.restore();
     for (const { draw, age, life, world } of this.letters) {
       ctx.save();
@@ -403,14 +400,6 @@ export class Stage {
     body.restore();
 
     this.renderGhosts(actor);
-    if (palette.rim) {
-      this.silhouette(this.mask, palette.rim);
-      ctx.save();
-      ctx.globalAlpha = actor.opacity * 0.8;
-      // 月光自舞台中央上方灑落，只在朝光的一側留一線
-      ctx.drawImage(this.mask.canvas, left + actor.facing * 1.8, top - 1.5, FRAME.width, FRAME.height);
-      ctx.restore();
-    }
     ctx.drawImage(body.canvas, left, top, FRAME.width, FRAME.height);
     this.renderTrail(actor);
   }
@@ -429,7 +418,6 @@ export class Stage {
     const { ctx, scene: { palette } } = this;
     const ghosts = this.ghosts[actor.side];
     ctx.save();
-    if (palette.luminous) ctx.globalCompositeOperation = 'lighter';
     for (const { image, x, age } of ghosts) {
       ctx.globalAlpha = (1 - age / GHOST_LIFE) * 0.34;
       ctx.drawImage(image.canvas, x - FRAME.x, STAGE.ground - FRAME.y, FRAME.width, FRAME.height);
@@ -451,10 +439,9 @@ export class Stage {
     }
     if (this.frozen <= 0) trail.push({ tip: actor.tip, hand: actor.hand });
     if (trail.length > 9) trail.shift();
-    const { ctx, fx } = this;
+    const { ctx } = this;
     const { main, light } = TONES.slash;
     ctx.save();
-    if (fx.palette.luminous) ctx.globalCompositeOperation = 'lighter';
     for (let i = 1; i < trail.length; i++) {
       const [a, b] = [trail[i - 1]!, trail[i]!];
       const inner = ({ tip, hand }: typeof a): Point => ({ x: tip.x + (hand.x - tip.x) * 0.45, y: tip.y + (hand.y - tip.y) * 0.45 });
@@ -469,35 +456,29 @@ export class Stage {
   }
 
   private renderBlades(): void {
-    const { ctx, fx } = this;
-    const { main, light, core } = TONES.slash;
+    const { ctx } = this;
+    const { light, core } = TONES.slash;
     for (const side of SIDES) {
       const count = this.blades[side];
       for (let i = 0; i < count; i++) {
         const { x, y } = this.bladeAt(side, i, count);
         const float = Math.sin(this.time / 300 + i) * 4;
-        fx.glow(ctx, { x, y: y + float - 6 }, 34, main, 0.45 + Math.sin(this.time / 260 + i * 2) * 0.15);
         ctx.save();
         ctx.translate(x, y + float);
         ctx.rotate((count > 1 ? i / (count - 1) - 0.5 : 0) * Math.PI * 0.95);
         // 劍柄下垂著一縷劍氣
-        const tail = ctx.createLinearGradient(0, 20, 0, 74);
-        tail.addColorStop(0, alpha(light, 0.7));
-        tail.addColorStop(1, alpha(light, 0));
-        ctx.fillStyle = tail;
+        ctx.globalAlpha = 0.6;
+        ctx.fillStyle = light;
         ctx.beginPath();
         ctx.moveTo(-3, 20);
         ctx.quadraticCurveTo(Math.sin(this.time / 220 + i) * 9, 48, Math.sin(this.time / 280 + i) * 12, 74);
         ctx.quadraticCurveTo(Math.sin(this.time / 220 + i) * 9 + 3, 48, 3, 20);
         ctx.fill();
+        ctx.globalAlpha = 1;
         ctx.beginPath();
         for (const [px, py] of [[-4, 14], [-4, -20], [0, -30], [4, -20], [4, 14]] as const) ctx.lineTo(px, py);
         ctx.closePath();
-        const steel = ctx.createLinearGradient(-4, 0, 4, 0);
-        steel.addColorStop(0, '#9fb0b4');
-        steel.addColorStop(0.5, core);
-        steel.addColorStop(1, '#c4d0d2');
-        ctx.fillStyle = steel;
+        ctx.fillStyle = core;
         ctx.fill();
         ctx.lineWidth = 1.6;
         ctx.strokeStyle = '#241f18';
@@ -520,7 +501,6 @@ export class Stage {
         if (id === 'corpse') {
           const look = { robe: '#5d6142', trim: '#b9c48a', skin: '#93a08a', feature: 'masked', scale: 0.5, bulk: 1.05 } as const;
           const pose: Pose = { ...(POSES.charge as Pose), lean: 6 + sway * 3 };
-          this.fx.glow(ctx, { x, y: y + 10 }, 62, TONES.corpse.main, 0.45);
           drawFigure(ctx, { look, x, lift: 0, facing, pose, flash: 0, opacity: 1 }, STAGE.ground - (index % 2) * 10, this.time);
         } else {
           this.renderSpirit(x, y - 18 + sway * 7, minionStyle(id), facing);
@@ -537,9 +517,8 @@ export class Stage {
   /** 丹靈是一團有眼睛的火，怨魂則拖著長尾 */
   private renderSpirit(x: number, y: number, style: EffectStyle, facing: 1 | -1): void {
     const { ctx, fx, time } = this;
-    const { deep, main, light, core } = TONES[style];
+    const { deep, main, light } = TONES[style];
     const flicker = this.calm ? 0 : Math.sin(time / 90 + x) * 0.5 + Math.sin(time / 57) * 0.5;
-    fx.glow(ctx, { x, y }, 78 + flicker * 6, main, 0.75);
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(facing, 1);
@@ -556,13 +535,15 @@ export class Stage {
       shape.bezierCurveTo(18, 28, -18, 28, -22, 8);
       shape.bezierCurveTo(-24, -8, -10, -18, -4 + flicker * 3, -40 - flicker * 4);
     }
-    const flame = ctx.createRadialGradient(2, 6, 2, 0, 0, 40);
-    for (const [stop, color] of [[0, core], [0.45, light], [1, main]] as const) flame.addColorStop(stop, color);
-    ctx.fillStyle = flame;
+    ctx.fillStyle = main;
     ctx.fill(shape);
     ctx.lineWidth = 2.5;
     ctx.strokeStyle = deep;
     ctx.stroke(shape);
+    ctx.beginPath();
+    ctx.arc(2, 4, 13, 0, Math.PI * 2);
+    ctx.fillStyle = light;
+    ctx.fill();
     ctx.fillStyle = '#241f18';
     for (const eye of [2, 12]) {
       ctx.beginPath();

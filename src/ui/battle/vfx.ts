@@ -2,7 +2,7 @@ import type { Rng } from '../../core/rng';
 import type { Point } from './camera';
 import { TONES, type EffectStyle, type ScenePalette, type Tone } from './palette';
 import { STAGE } from './scene';
-import { BLOTS, ROCKS, SIGIL, alpha, glowSprite } from './sprites';
+import { BLOTS, ROCKS, SIGIL, alpha } from './sprites';
 
 type Context = CanvasRenderingContext2D;
 
@@ -42,8 +42,6 @@ export class Vfx {
   private particles: Particle[] = [];
   private drawings: Drawing[] = [];
   private decals: Decal[] = [];
-  /** 全畫面的電閃 */
-  private lit = { level: 0, color: '#ffffff' };
 
   constructor(public palette: ScenePalette, readonly rng: Rng, readonly calm: boolean) {}
 
@@ -51,7 +49,6 @@ export class Vfx {
   clear(): void {
     this.particles = [];
     this.drawings = [];
-    this.lit.level = 0;
   }
 
   // ---- 元件 ----
@@ -60,37 +57,15 @@ export class Vfx {
     this.drawings.push({ layer, age: -delay, life, draw });
   }
 
-  /** 光暈：暗底疊加發光，亮底鋪上濃色 */
-  glow(ctx: Context, at: Point, radius: number, color: string, opacity = 1, flat = 1): void {
-    ctx.save();
-    if (this.palette.luminous) ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha *= opacity;
-    ctx.drawImage(glowSprite(color), at.x - radius, at.y - radius * flat, radius * 2, radius * 2 * flat);
-    ctx.restore();
-  }
-
-  /** 發光核心：兩種底色都用加亮疊色 */
-  core(ctx: Context, at: Point, radius: number, color: string, opacity = 1): void {
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha *= opacity;
-    ctx.drawImage(glowSprite(color), at.x - radius, at.y - radius, radius * 2, radius * 2);
-    ctx.restore();
-  }
-
-  /** 依序以外光、主色、亮芯描同一條路徑 */
-  strokes(ctx: Context, path: Path2D, width: number, { deep, main, light, core }: Tone, opacity = 1): void {
-    const { luminous } = this.palette;
+  /** 同一條路徑依序描墨邊、主色與亮芯 */
+  strokes(ctx: Context, path: Path2D, width: number, { deep, main, light }: Tone, opacity = 1): void {
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    const passes: [number, string, number][] = luminous
-      ? [[3.4, main, 0.22], [2, main, 0.45], [1, light, 0.9], [0.4, core, 1]]
-      : [[2.6, main, 0.25], [1.7, deep, 0.85], [1, main, 1], [0.45, core, 1]];
-    if (luminous) ctx.globalCompositeOperation = 'lighter';
+    const passes: [number, string][] = [[1.9, deep], [1, main], [0.4, light]];
     const base = ctx.globalAlpha;
-    for (const [scale, color, strength] of passes) {
-      ctx.globalAlpha = base * opacity * strength;
+    ctx.globalAlpha = base * opacity;
+    for (const [scale, color] of passes) {
       ctx.lineWidth = width * scale;
       ctx.strokeStyle = color;
       ctx.stroke(path);
@@ -134,14 +109,13 @@ export class Vfx {
 
   /** 氣浪：flat 小於 1 時貼著地面擴散 */
   shockwave(at: Point, style: EffectStyle, radius: number, { life = 380, width = 12, flat = 1, layer = 'front' as Layer, delay = 0 } = {}): void {
-    const { deep, main, light } = TONES[style];
+    const { deep, light } = TONES[style];
     this.add(life, (ctx, t) => {
       const size = radius * easeOut(t);
       const fade = (1 - t) ** 1.4;
       ctx.translate(at.x, at.y);
       ctx.scale(1, flat);
-      if (this.palette.luminous) ctx.globalCompositeOperation = 'lighter';
-      for (const [scale, color, opacity] of [[1, this.palette.luminous ? main : deep, 0.45], [0.35, light, 1]] as const) {
+      for (const [scale, color, opacity] of [[1, deep, 0.45], [0.35, light, 1]] as const) {
         ctx.globalAlpha = fade * opacity;
         ctx.lineWidth = Math.max(0.5, width * scale * (1 - t * 0.7));
         ctx.strokeStyle = color;
@@ -152,49 +126,37 @@ export class Vfx {
     }, layer, delay);
   }
 
-  /** 命中瞬間的星芒 */
+  /** 命中瞬間濺開的一團彩墨 */
   star(at: Point, style: EffectStyle, size: number): void {
-    const { main, light, core } = TONES[style];
-    const turn = this.rng.range(0, 0.6);
-    this.add(220, (ctx, t) => {
-      const fade = 1 - t * t;
-      this.glow(ctx, at, size * (1 + t * 0.6), main, fade * 0.9);
-      this.core(ctx, at, size * 0.7, light, fade);
-      ctx.save();
+    const { deep, main, light } = TONES[style];
+    const turn = this.rng.range(0, TAU);
+    const blot = this.rng.pick(BLOTS);
+    this.add(210, (ctx, t) => {
+      const reach = size * (0.3 + easeOut(t) * 0.3);
       ctx.translate(at.x, at.y);
       ctx.rotate(turn);
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = fade;
-      ctx.fillStyle = core;
-      for (let i = 0; i < 4; i++) {
-        const reach = size * (i % 2 ? 0.65 : 1.25) * (0.5 + easeOut(t) * 0.7);
-        const waist = size * 0.09 * (1 - t);
-        ctx.rotate(Math.PI / 4);
-        ctx.beginPath();
-        ctx.moveTo(-reach, 0);
-        ctx.lineTo(0, -waist);
-        ctx.lineTo(reach, 0);
-        ctx.lineTo(0, waist);
-        ctx.fill();
+      ctx.globalAlpha = t < 0.5 ? 1 : (1 - t) / 0.5;
+      for (const [scale, color] of [[1.12, deep], [1, main], [0.5, light]] as const) {
+        ctx.save();
+        ctx.scale(reach * scale, reach * scale);
+        ctx.fillStyle = color;
+        ctx.fill(blot);
+        ctx.restore();
       }
-      ctx.restore();
     });
   }
 
   /** 腳下的八卦陣 */
   sigil(at: Point, style: EffectStyle, radius: number, life: number, layer: Layer = 'ground'): void {
-    const { deep, main, light } = TONES[style];
-    const { luminous } = this.palette;
+    const { deep, light } = TONES[style];
     this.add(life, (ctx, t, age) => {
       const open = easeOut(Math.min(1, age / 220));
       const fade = Math.min(1, age / 120, (life - age) / 260);
-      this.glow(ctx, at, radius * 1.35 * open, main, fade * 0.6, FLAT);
       ctx.translate(at.x, at.y);
       ctx.scale(1, FLAT);
       ctx.rotate((this.calm ? 0 : t * 1.6) + (1 - open) * 1.4);
       ctx.scale((radius * open) / 100, (radius * open) / 100);
-      if (luminous) ctx.globalCompositeOperation = 'lighter';
-      for (const [width, color, opacity] of [[5, luminous ? main : deep, luminous ? 0.4 : 0.55], [1.8, luminous ? light : main, 1]] as const) {
+      for (const [width, color, opacity] of [[5, deep, 1], [1.8, light, 1]] as const) {
         ctx.globalAlpha = fade * opacity;
         ctx.lineWidth = width;
         ctx.strokeStyle = color;
@@ -203,31 +165,23 @@ export class Vfx {
     }, layer);
   }
 
-  /** 由地面升起的光柱 */
+  /** 由地面往上竄的幾道筆觸 */
   pillar(at: Point, style: EffectStyle, width: number, height: number, life: number): void {
     const { main, light } = TONES[style];
+    const lines = Array.from({ length: 9 }, (_, i) => ({ x: (i / 8 - 0.5) * width, reach: this.rng.range(0.45, 1), lag: this.rng.range(0, 200) }));
     this.add(life, (ctx, _t, age) => {
-      const fade = Math.min(1, age / 140, (life - age) / 280);
-      const top = at.y - height * easeOut(Math.min(1, age / 260));
-      if (this.palette.luminous) ctx.globalCompositeOperation = 'lighter';
-      for (const [scale, color, opacity] of [[1, main, 0.32], [0.55, light, 0.42]] as const) {
-        const beam = ctx.createLinearGradient(0, at.y, 0, top);
-        beam.addColorStop(0, alpha(color, opacity));
-        beam.addColorStop(1, alpha(color, 0));
-        ctx.globalAlpha = fade;
-        ctx.fillStyle = beam;
-        const half = (width / 2) * scale;
+      ctx.globalAlpha = Math.min(1, age / 140, (life - age) / 280);
+      ctx.lineCap = 'round';
+      lines.forEach(({ x, reach, lag }, i) => {
+        const rise = height * reach * easeOut(Math.min(1, Math.max(0, age - lag) / 320));
+        ctx.lineWidth = i % 2 ? 2 : 3.5;
+        ctx.strokeStyle = i % 2 ? light : main;
         ctx.beginPath();
-        ctx.ellipse(at.x, at.y, half, half * FLAT, 0, 0, Math.PI);
-        ctx.lineTo(at.x - half, top);
-        ctx.lineTo(at.x + half, top);
-        ctx.fill();
-      }
+        ctx.moveTo(at.x + x, at.y - rise * 0.45);
+        ctx.lineTo(at.x + x, at.y - rise);
+        ctx.stroke();
+      });
     }, 'back');
-  }
-
-  flash(style: EffectStyle, level: number): void {
-    if (!this.calm) this.lit = { level, color: TONES[style].core };
   }
 
   /** 由中心向外岔開的裂紋，也用來當霜痕與焦痕上的電弧 */
@@ -262,11 +216,6 @@ export class Vfx {
     this.decals = this.decals.filter((d) => (d.age += step) < DECAL_LIFE);
   }
 
-  /** 電閃不受頓幀影響，否則會整片亮白停在畫面上 */
-  fadeFlash(step: number): void {
-    this.lit.level = Math.max(0, this.lit.level - step * 0.0026);
-  }
-
   render(ctx: Context, layer: Layer): void {
     if (layer === 'ground') this.decals.forEach((decal) => this.drawDecal(ctx, decal));
     if (layer === 'front') this.particles.forEach((particle) => particle.age >= 0 && this.drawParticle(ctx, particle));
@@ -279,21 +228,17 @@ export class Vfx {
     }
   }
 
-  renderFlash(ctx: Context): void {
-    if (this.lit.level <= 0) return;
-    ctx.fillStyle = alpha(this.lit.color, this.lit.level);
-    ctx.fillRect(-60, -60, STAGE.width + 120, STAGE.height + 120);
-  }
-
   private drawDecal(ctx: Context, { kind, x, y, size, age, tone, lines }: Decal): void {
-    const { luminous } = this.palette;
     const fade = Math.min(1, age / 60, (DECAL_LIFE - age) / 3500);
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(1, FLAT);
     const patch = (color: string, scale: number, opacity: number) => {
       ctx.globalAlpha = fade * opacity;
-      ctx.drawImage(glowSprite(color), -size * scale, -size * scale, size * scale * 2, size * scale * 2);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(0, 0, size * scale * 0.55, 0, TAU);
+      ctx.fill();
     };
     const trace = (color: string, width: number, opacity: number) => {
       ctx.globalAlpha = fade * opacity;
@@ -306,8 +251,8 @@ export class Vfx {
     // 剛留下時還帶著餘熱或寒光
     const ember = Math.max(0, 1 - age / 1600);
     if (kind === 'frost') {
-      patch(tone.light, 1.2, luminous ? 0.35 : 0.8);
-      trace(luminous ? tone.light : tone.main, 3, 0.8);
+      patch(tone.light, 1.2, 0.6);
+      trace(tone.main, 3, 0.9);
     } else if (kind === 'ripple') {
       patch(tone.main, 1.1, 0.35);
       for (const ring of [0.45, 0.8, 1.15]) {
@@ -320,24 +265,20 @@ export class Vfx {
         ctx.stroke();
       }
     } else if (kind === 'stain') {
-      patch(tone.deep, 1.2, 0.85);
       ctx.globalAlpha = fade * 0.55;
       ctx.fillStyle = tone.deep;
       ctx.scale(size * 0.6, size * 0.6);
       ctx.fill(BLOTS[Math.floor(size) % BLOTS.length]!);
     } else {
-      patch('#120c08', kind === 'scorch' ? 1.25 : 0.8, kind === 'scorch' ? 0.85 : 0.5);
+      if (kind === 'scorch') patch('#1f1b16', 1.1, 0.5);
       trace('#120c08', kind === 'crack' ? 5 : 3, 0.8);
-      ctx.globalCompositeOperation = 'lighter';
       trace(tone.main, 2.5, ember);
-      patch(tone.main, 0.9, ember * 0.6);
     }
     ctx.restore();
   }
 
   private drawParticle(ctx: Context, p: Particle): void {
-    const { luminous } = this.palette;
-    const { deep, main, light, core } = p.tone;
+    const { deep, main, light } = p.tone;
     const t = p.age / p.life;
     const fade = 1 - t;
     ctx.save();
@@ -347,8 +288,7 @@ export class Vfx {
         const speed = Math.hypot(p.vx, p.vy);
         const reach = Math.min(70, 6 + speed * 110) / (speed || 1);
         ctx.lineCap = 'round';
-        if (luminous) ctx.globalCompositeOperation = 'lighter';
-        for (const [width, color] of [[1, luminous ? main : deep], [0.45, luminous ? core : light]] as const) {
+        for (const [width, color] of [[1, deep], [0.45, light]] as const) {
           ctx.lineWidth = Math.max(0.4, p.size * width * fade);
           ctx.strokeStyle = color;
           ctx.beginPath();
@@ -359,21 +299,37 @@ export class Vfx {
         break;
       }
       case 'orb':
-        this.glow(ctx, p, p.size * 3, main, 0.9);
-        this.core(ctx, p, p.size * 1.3, light);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * 0.9, 0, TAU);
+        ctx.fillStyle = light;
+        ctx.fill();
+        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = deep;
+        ctx.stroke();
         break;
       case 'flame': {
+        // 尖端朝上、微微擺動的火舌
         const size = p.size * (1 - t * 0.5);
-        const color = t < 0.3 ? light : t < 0.65 ? main : deep;
-        ctx.globalAlpha = fade * 0.95;
-        if (luminous || t < 0.3) ctx.globalCompositeOperation = 'lighter';
-        ctx.drawImage(glowSprite(color), p.x - size * 1.6, p.y - size * 3, size * 3.2, size * 5);
+        const sway = Math.sin(p.age / 60 + p.variant) * size * 0.4;
+        ctx.beginPath();
+        ctx.moveTo(p.x + sway, p.y - size * 2);
+        ctx.quadraticCurveTo(p.x + size * 1.3, p.y, p.x, p.y + size * 0.8);
+        ctx.quadraticCurveTo(p.x - size * 1.3, p.y, p.x + sway, p.y - size * 2);
+        ctx.fillStyle = t < 0.3 ? light : t < 0.65 ? main : deep;
+        ctx.fill();
         break;
       }
       case 'smoke': {
-        const size = p.size * (1.6 + t * 3);
-        ctx.globalAlpha = Math.min(1, t * 6) * fade * 0.5;
-        ctx.drawImage(glowSprite(luminous ? main : deep), p.x - size, p.y - size, size * 2, size * 2);
+        // 三個圓疊成的雲團
+        const size = p.size * (0.7 + t * 0.9);
+        ctx.globalAlpha = Math.min(1, t * 6, fade * 2) * 0.5;
+        ctx.fillStyle = p.variant % 2 ? main : deep;
+        ctx.beginPath();
+        for (const [x, y, radius] of [[-0.7, 0.1, 0.65], [0, -0.3, 0.85], [0.75, 0.15, 0.6]] as const) {
+          ctx.moveTo(p.x + (x + radius) * size, p.y + y * size);
+          ctx.arc(p.x + x * size, p.y + y * size, radius * size, 0, TAU);
+        }
+        ctx.fill();
         break;
       }
       default:
@@ -385,7 +341,6 @@ export class Vfx {
 
   /** 有形狀的粒子，在自身座標系繪製 */
   private drawSolid(ctx: Context, { kind, size, angle, tone, variant, vx, vy, age }: Particle, t: number): void {
-    const { luminous } = this.palette;
     const { deep, main, light, core } = tone;
     ctx.rotate(kind === 'drop' ? Math.atan2(vy, vx) : angle);
     ctx.lineJoin = 'round';
@@ -393,7 +348,7 @@ export class Vfx {
     switch (kind) {
       case 'blot':
         ctx.scale(size * (1 + t * 0.6), size * (1 + t * 0.6));
-        ctx.fillStyle = luminous ? main : deep;
+        ctx.fillStyle = deep;
         ctx.fill(BLOTS[variant % BLOTS.length]!);
         break;
       case 'rock':
@@ -405,7 +360,6 @@ export class Vfx {
         ctx.stroke(ROCKS[variant % ROCKS.length]!);
         break;
       case 'shard':
-        if (luminous) ctx.globalCompositeOperation = 'lighter';
         ctx.moveTo(size * 3, 0);
         ctx.lineTo(0, size * 0.55);
         ctx.lineTo(-size * 1.6, 0);
@@ -414,14 +368,13 @@ export class Vfx {
         ctx.fillStyle = light;
         ctx.fill();
         ctx.lineWidth = 1;
-        ctx.strokeStyle = luminous ? main : deep;
+        ctx.strokeStyle = deep;
         ctx.stroke();
         break;
       case 'rune':
         // 卦爻形的符文
         ctx.rotate(-angle + Math.sin(age / 300 + variant) * 0.3);
-        if (luminous) ctx.globalCompositeOperation = 'lighter';
-        ctx.fillStyle = luminous ? light : deep;
+        ctx.fillStyle = deep;
         for (let row = 0; row < 3; row++) {
           const y = (row - 1) * size * 0.75;
           if ((variant >> row) & 1) ctx.fillRect(-size, y, size * 2, size * 0.36);
@@ -441,7 +394,7 @@ export class Vfx {
         ctx.fillStyle = variant % 3 ? light : main;
         ctx.fill();
         ctx.lineWidth = 0.8;
-        ctx.strokeStyle = luminous ? main : deep;
+        ctx.strokeStyle = deep;
         ctx.stroke();
         break;
       case 'leaf':
@@ -464,7 +417,7 @@ export class Vfx {
         ctx.fillStyle = alpha(main, t > 0.85 ? 0 : 0.45);
         ctx.fill();
         ctx.lineWidth = 1.4;
-        ctx.strokeStyle = luminous ? light : deep;
+        ctx.strokeStyle = deep;
         ctx.stroke();
         ctx.beginPath();
         ctx.arc(-size * 0.35, -size * 0.35, size * 0.22, 0, TAU);
@@ -476,7 +429,7 @@ export class Vfx {
         ctx.moveTo(size, 0);
         ctx.quadraticCurveTo(size * 0.4, size * 0.8, -size * 2.2, 0);
         ctx.quadraticCurveTo(size * 0.4, -size * 0.8, size, 0);
-        ctx.fillStyle = luminous ? light : main;
+        ctx.fillStyle = main;
         ctx.fill();
         ctx.beginPath();
         ctx.arc(size * 0.3, -size * 0.1, size * 0.25, 0, TAU);
@@ -490,7 +443,7 @@ export class Vfx {
           ctx.lineTo(x, y);
         }
         ctx.lineWidth = 1.5;
-        ctx.strokeStyle = luminous ? light : main;
+        ctx.strokeStyle = main;
         ctx.stroke();
         break;
     }

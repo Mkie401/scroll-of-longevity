@@ -87,13 +87,11 @@ const FLIGHTS: Partial<Record<EffectStyle, Flight>> = {
     return (ctx, at, _t, age) => {
       if (trail(age)) fx.emit('flame', 'fire', at, { vy: -fx.rng.range(0.02, 0.09), vx: fx.rng.range(-0.05, 0.05), size: fx.rng.range(7, 14), life: 300 });
       if (soot(age)) fx.emit('smoke', 'fire', at, { vy: -0.05, size: 9, life: 420 });
-      fx.glow(ctx, at, 92, main, 0.75);
       ctx.translate(at.x, at.y);
       for (const [radius, color, rough] of [[27, deep, 0.2], [22, main, 0.2], [14, light, 0.16], [8, core, 0.08]] as const) {
         ctx.fillStyle = color;
         billow(ctx, radius, age, rough, turn);
       }
-      fx.core(ctx, { x: 0, y: 0 }, 32, light, 0.8);
     };
   },
   ice: (fx, _path, angle) => {
@@ -103,7 +101,6 @@ const FLIGHTS: Partial<Record<EffectStyle, Flight>> = {
     return (ctx, at, _t, age) => {
       if (trail(age)) fx.emit('flake', 'ice', at, { vx: fx.rng.range(-0.05, 0.05), vy: fx.rng.range(-0.03, 0.08), size: fx.rng.range(3, 6), life: 420 });
       if (frost(age)) fx.emit('smoke', 'ice', at, { size: 8, life: 460 });
-      fx.glow(ctx, at, 66, main, 0.6);
       ctx.translate(at.x, at.y);
       ctx.rotate(angle);
       for (const [x, y, scale] of spikes) {
@@ -119,7 +116,7 @@ const FLIGHTS: Partial<Record<EffectStyle, Flight>> = {
           ctx.fillStyle = color;
           ctx.fill();
           ctx.lineWidth = 1.2;
-          ctx.strokeStyle = fx.palette.luminous ? core : deep;
+          ctx.strokeStyle = deep;
           ctx.stroke();
         }
         ctx.globalAlpha = 1;
@@ -137,7 +134,6 @@ const FLIGHTS: Partial<Record<EffectStyle, Flight>> = {
     const spill = every(14);
     return (ctx, at, t, age) => {
       if (spill(age)) fx.emit('drop', 'water', at, { vx: fx.rng.range(-0.12, 0.12), vy: -fx.rng.range(0.02, 0.18), gravity: 0.0009, size: fx.rng.range(2, 5), life: 480 });
-      fx.glow(ctx, at, 60, main, 0.6);
       const wave = (s: number) => Math.sin(s * 8 - age / 45) * 7 * (1 - s);
       for (const [width, color, opacity, shift] of [[22, deep, 0.8, 2], [17, main, 0.95, 0], [8, light, 0.95, -5], [3, core, 1, -9]] as const) {
         ctx.globalAlpha = opacity;
@@ -160,7 +156,6 @@ const FLIGHTS: Partial<Record<EffectStyle, Flight>> = {
     return (ctx, at, _t, age) => {
       if (fume(age)) fx.emit('smoke', 'poison', at, { vy: -0.03, size: 13, life: 520 });
       if (bubble(age)) fx.emit('bubble', 'poison', at, { vx: fx.rng.range(-0.06, 0.06), vy: -fx.rng.range(0.02, 0.1), size: fx.rng.range(3, 7), life: 420 });
-      fx.glow(ctx, at, 70, main, 0.7);
       ctx.translate(at.x, at.y);
       for (let i = 0; i < 5; i++) {
         const angle = (i / 5) * TAU + age / 130;
@@ -176,7 +171,7 @@ const FLIGHTS: Partial<Record<EffectStyle, Flight>> = {
       billow(ctx, 9, age, 0.2, 1);
     };
   },
-  slash: (fx, path, angle) => {
+  slash: (_fx, path, angle) => {
     const { deep, main, light, core } = TONES.slash;
     return (ctx, at, t) => {
       // 劍氣長線在前，飛劍在頭
@@ -186,7 +181,6 @@ const FLIGHTS: Partial<Record<EffectStyle, Flight>> = {
         ribbon(ctx, path, t, 0.7, width, () => 0);
       }
       ctx.globalAlpha = 1;
-      fx.glow(ctx, at, 40, main, 0.7);
       ctx.translate(at.x, at.y);
       ctx.rotate(angle);
       ctx.beginPath();
@@ -203,22 +197,20 @@ const FLIGHTS: Partial<Record<EffectStyle, Flight>> = {
     };
   },
   mind: (fx, _path, angle) => {
-    const { deep, main, light, core } = TONES.mind;
+    const { deep, light, core } = TONES.mind;
     const mark = every(46);
     return (ctx, at, t, age) => {
       if (mark(age)) fx.emit('rune', 'mind', at, { vy: -0.03, size: 6, life: 420, spin: 0 });
-      fx.glow(ctx, at, 74, main, 0.6);
       ctx.translate(at.x, at.y);
       ctx.rotate(angle);
       ctx.lineCap = 'round';
-      if (fx.palette.luminous) ctx.globalCompositeOperation = 'lighter';
       for (let i = 0; i < 5; i++) {
         const pulse = (i + (age / 60) % 1) / 5;
         ctx.globalAlpha = (1 - pulse) * 0.95;
         ctx.save();
         ctx.translate(-pulse * 74, 0);
         ctx.scale(0.42, 1);
-        for (const [width, color] of [[8, fx.palette.luminous ? main : deep], [3, i ? light : core]] as const) {
+        for (const [width, color] of [[8, deep], [3, i ? light : core]] as const) {
           ctx.lineWidth = width;
           ctx.strokeStyle = color;
           ctx.beginPath();
@@ -234,7 +226,6 @@ const FLIGHTS: Partial<Record<EffectStyle, Flight>> = {
     const wisp = every(22);
     return (ctx, at, t, age) => {
       if (wisp(age)) fx.emit('orb', 'soul', at, { vy: -0.05, size: fx.rng.range(2, 5), life: 460 });
-      fx.glow(ctx, at, 72, main, 0.75);
       for (const [width, color, opacity] of [[17, deep, 0.4], [13, main, 0.6], [7, light, 0.7]] as const) {
         ctx.globalAlpha = opacity;
         ctx.fillStyle = color;
@@ -263,7 +254,6 @@ const FLIGHTS: Partial<Record<EffectStyle, Flight>> = {
       const age = t * 1000;
       if (drip(age)) fx.emit('blot', 'blood', at, { vx: fx.rng.range(-0.05, 0.05), vy: fx.rng.range(0, 0.1), gravity: 0.0007, size: fx.rng.range(2, 5), life: 460 });
       if (mist(age)) fx.emit('smoke', 'blood', at, { size: 9, life: 420 });
-      fx.glow(ctx, at, 70, main, 0.6);
       ctx.translate(at.x, at.y);
       ctx.rotate(angle);
       // 前後三道血刃，愈後愈淡
@@ -284,8 +274,6 @@ const FLIGHTS: Partial<Record<EffectStyle, Flight>> = {
     const petal = every(11);
     return (ctx, at, _t, age) => {
       if (petal(age)) fx.emit('petal', 'charm', at, { vx: fx.rng.range(-0.08, 0.08), vy: fx.rng.range(-0.08, 0.06), gravity: 0.0001, size: fx.rng.range(4, 7), life: 620 });
-      fx.glow(ctx, at, 74, main, 0.7);
-      fx.core(ctx, at, 34, light, 0.8);
       ctx.translate(at.x, at.y);
       ctx.lineCap = 'round';
       for (let arm = 0; arm < 3; arm++) {
@@ -306,7 +294,6 @@ const FLIGHTS: Partial<Record<EffectStyle, Flight>> = {
     const haze = every(18);
     return (ctx, at, _t, age) => {
       if (haze(age)) fx.emit('smoke', 'corpse', at, { vy: -0.02, size: fx.rng.range(9, 15), life: 560 });
-      fx.glow(ctx, at, 66, deep, 0.9);
       ctx.translate(at.x, at.y);
       ctx.fillStyle = deep;
       ctx.globalAlpha = 0.85;
@@ -341,8 +328,11 @@ const qiFlight = (style: EffectStyle): Flight => (fx, path) => {
       ribbon(ctx, path, t, 0.45, width, (s) => Math.sin(s * 7 - age / 40) * 6 * (1 - s));
     }
     ctx.globalAlpha = 1;
-    fx.glow(ctx, at, 62, main, 0.8);
-    fx.core(ctx, at, 30, core, 1);
+    ctx.translate(at.x, at.y);
+    for (const [radius, color] of [[19, deep], [15, main], [8, light], [3, core]] as const) {
+      ctx.fillStyle = color;
+      billow(ctx, radius, age, 0.16, 0);
+    }
   };
 };
 
@@ -472,7 +462,6 @@ const IMPACTS: Record<EffectStyle, (fx: Vfx, hit: Hit) => void> = {
 export function impact(fx: Vfx, at: Point, style: EffectStyle, facing: Facing, heavy: boolean): void {
   const size = heavy ? 88 : 56;
   fx.star(at, style, size);
-  fx.add(260, (ctx, t) => fx.glow(ctx, { x: at.x, y: STAGE.ground + 4 }, size * 2.2, TONES[style].main, (1 - t) * 0.55, FLAT), 'ground');
   IMPACTS[style](fx, { at: { ...at }, heavy, facing, size });
 }
 
@@ -480,7 +469,7 @@ export function impact(fx: Vfx, at: Point, style: EffectStyle, facing: Facing, h
 
 /** 交叉十字斬痕：先拉長再收細 */
 export function crossScar(fx: Vfx, at: Point, style: EffectStyle, reach: number): void {
-  const { deep, main, light, core } = TONES[style];
+  const { deep, light, core } = TONES[style];
   fx.add(420, (ctx, t) => {
     ctx.translate(at.x, at.y);
     ctx.globalAlpha = 1 - t * t;
@@ -488,8 +477,7 @@ export function crossScar(fx: Vfx, at: Point, style: EffectStyle, reach: number)
       const grow = easeOut(Math.max(0, Math.min(1, t * 5 - i * 0.6)));
       ctx.save();
       ctx.rotate(tilt);
-      fx.glow(ctx, { x: 0, y: 0 }, reach * grow, main, 0.5, 0.18);
-      for (const [width, color] of [[11, fx.palette.luminous ? main : deep], [7, light], [3.5, core]] as const) {
+      for (const [width, color] of [[11, deep], [7, light], [3.5, core]] as const) {
         const half = width * (1 - t * 0.8);
         ctx.beginPath();
         ctx.moveTo(-reach * grow, 0);
@@ -506,7 +494,6 @@ export function crossScar(fx: Vfx, at: Point, style: EffectStyle, reach: number)
 /** 新月刀氣：由起手掃向收手，後面跟著幾層漸淡的殘弧 */
 export function slash(fx: Vfx, at: Point, facing: Facing, index: number): void {
   const { deep, main, light, core } = TONES.slash;
-  const { luminous } = fx.palette;
   const tilt = [-0.5, 0.6, 0.05, -0.95, 1][index % 5] ?? 0;
   const flip = index % 2 ? -1 : 1;
   fx.add(280, (ctx, t) => {
@@ -521,9 +508,7 @@ export function slash(fx: Vfx, at: Point, facing: Facing, index: number): void {
       ctx.rotate(turn);
       ctx.translate(12 + sweep * 26, 0);
       ctx.globalAlpha = strength * (1 - t) ** 0.8;
-      fx.glow(ctx, { x: 30, y: 0 }, 92, main, 0.45);
-      if (luminous) ctx.globalCompositeOperation = 'lighter';
-      for (const [radius, thickness, color] of [[100, 40, luminous ? main : deep], [98, 30, main], [96, 17, light], [95, 7, core]] as const) {
+      for (const [radius, thickness, color] of [[100, 40, deep], [98, 30, main], [96, 17, light], [95, 7, core]] as const) {
         ctx.fillStyle = color;
         crescent(ctx, radius, thickness, 1.25);
       }
@@ -562,11 +547,9 @@ function iceFlower(fx: Vfx, at: Point, size: number): void {
         }
       }
       ctx.lineCap = 'round';
-      if (!fx.palette.luminous) {
-        ctx.lineWidth = 4;
-        ctx.strokeStyle = deep;
-        ctx.stroke();
-      }
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = deep;
+      ctx.stroke();
       ctx.lineWidth = 2;
       ctx.strokeStyle = core;
       ctx.stroke();
@@ -576,9 +559,9 @@ function iceFlower(fx: Vfx, at: Point, size: number): void {
 
 /** 環繞著卦爻的符文光環 */
 function runeWheel(fx: Vfx, at: Point, radius: number): void {
-  const { deep, main, light } = TONES.mind;
+  const { deep, main } = TONES.mind;
   fx.add(620, (ctx, t) => {
-    const color = fx.palette.luminous ? light : deep;
+    const color = deep;
     ctx.translate(at.x, at.y);
     ctx.globalAlpha = Math.min(1, t * 8, (1 - t) * 2.5);
     ctx.rotate(t * 1.8);
@@ -607,7 +590,7 @@ function runeWheel(fx: Vfx, at: Point, radius: number): void {
 
 /** 環環相扣的魂鏈，螺旋纏上身體再收緊 */
 function soulChain(fx: Vfx, at: Point, size: number): void {
-  const { deep, main, light } = TONES.soul;
+  const { deep, light } = TONES.soul;
   for (const layer of ['back', 'front'] as const) {
     fx.add(620, (ctx, t, age) => {
       ctx.globalAlpha = Math.min(1, (1 - t) * 2.4);
@@ -623,7 +606,7 @@ function soulChain(fx: Vfx, at: Point, size: number): void {
         ctx.beginPath();
         ctx.ellipse(0, 0, 9, i % 2 ? 5.5 : 2.6, 0, 0, TAU);
         ctx.lineWidth = 4.5;
-        ctx.strokeStyle = fx.palette.luminous ? main : deep;
+        ctx.strokeStyle = deep;
         ctx.stroke();
         ctx.lineWidth = 1.8;
         ctx.strokeStyle = light;
@@ -634,12 +617,11 @@ function soulChain(fx: Vfx, at: Point, size: number): void {
   }
 }
 
-/** 粉紫光暈漩渦 */
+/** 粉紫漩渦 */
 function vortex(fx: Vfx, at: Point, size: number): void {
   const { deep, main, light } = TONES.charm;
   fx.add(640, (ctx, t, age) => {
     const fade = Math.min(1, t * 7, (1 - t) * 2);
-    fx.glow(ctx, at, size * 1.3, main, fade * 0.8);
     ctx.translate(at.x, at.y);
     ctx.lineCap = 'round';
     for (let arm = 0; arm < 4; arm++) {
@@ -650,7 +632,7 @@ function vortex(fx: Vfx, at: Point, size: number): void {
         const radius = (i / 16) * size * (0.5 + easeOut(t) * 0.6);
         ctx.lineTo(Math.cos(spin) * radius, Math.sin(spin) * radius * 0.8);
       }
-      for (const [width, color, opacity] of [[8, fx.palette.luminous ? main : deep, 0.35], [2.5, arm % 2 ? light : main, 0.95]] as const) {
+      for (const [width, color, opacity] of [[8, deep, 0.35], [2.5, arm % 2 ? light : main, 0.95]] as const) {
         ctx.globalAlpha = fade * opacity;
         ctx.lineWidth = width;
         ctx.strokeStyle = color;
@@ -707,7 +689,7 @@ function arc(fx: Vfx, from: Point, to: Point, life: number): void {
 }
 
 /** 天雷：主幹帶多條分叉，閃動時換形，地面留下焦痕與殘電 */
-export function lightning(fx: Vfx, { x, chest }: Body, heavy: boolean): void {
+export function lightning(fx: Vfx, { x }: Body, heavy: boolean): void {
   const shapes = Array.from({ length: 3 }, () => {
     const trunk = jagged(fx, { x: x + fx.rng.range(-90, 90), y: -20 }, { x, y: STAGE.ground }, 62);
     const [main, forks] = [new Path2D(), new Path2D()];
@@ -723,11 +705,9 @@ export function lightning(fx: Vfx, { x, chest }: Body, heavy: boolean): void {
     }
     return { main, forks };
   });
-  fx.flash('bolt', heavy ? 0.3 : 0.18);
   fx.add(340, (ctx, t, age) => {
     const { main, forks } = shapes[Math.min(2, Math.floor(age / 75))]!;
     const fade = (1 - t) ** 0.45;
-    fx.glow(ctx, { x, y: chest.y }, 170, TONES.bolt.main, fade * 0.7);
     fx.strokes(ctx, forks, heavy ? 4 : 3, TONES.bolt, fade * 0.85);
     fx.strokes(ctx, main, heavy ? 10 : 7, TONES.bolt, fade);
   });
@@ -744,7 +724,7 @@ export function lightning(fx: Vfx, { x, chest }: Body, heavy: boolean): void {
 /** 岩柱破土而出，兩面受光不同 */
 export function pillars(fx: Vfx, { x }: Body, heavy: boolean): void {
   const { deep, main, light } = TONES.spike;
-  const sides = fx.palette.luminous ? [[-1, main], [1, deep]] as const : [[-1, light], [1, main]] as const;
+  const sides = [[-1, light], [1, main]] as const;
   const count = heavy ? 8 : 6;
   const rocks = Array.from({ length: count }, (_, i) => {
     const across = i / (count - 1) - 0.5;
@@ -772,8 +752,8 @@ export function pillars(fx: Vfx, { x }: Body, heavy: boolean): void {
         ctx.fillStyle = color;
         ctx.fill();
         ctx.lineJoin = 'round';
-        ctx.lineWidth = fx.palette.luminous ? 1.2 : 2.4;
-        ctx.strokeStyle = fx.palette.luminous ? light : deep;
+        ctx.lineWidth = 2.4;
+        ctx.strokeStyle = deep;
         ctx.stroke();
       }
     }
@@ -830,18 +810,17 @@ export function vines(fx: Vfx, { x }: Body, heavy: boolean): void {
 
 /** 拳風壓出的氣錐 */
 export function fistWind(fx: Vfx, at: Point, facing: Facing): void {
-  const { deep, main, light, core } = TONES.spike;
+  const { deep, light, core } = TONES.spike;
   fx.add(300, (ctx, t) => {
     ctx.translate(at.x, at.y);
     ctx.scale(facing, 1);
-    if (fx.palette.luminous) ctx.globalCompositeOperation = 'lighter';
     for (let i = 0; i < 4; i++) {
       const go = easeOut(Math.min(1, t * 1.6 + i * 0.05));
       ctx.globalAlpha = (1 - t) * (1 - i * 0.18);
       ctx.beginPath();
       ctx.ellipse(-30 + go * (50 + i * 34), 0, (10 + i * 5) * go, (22 + i * 17) * go, 0, -Math.PI / 2, Math.PI / 2);
       ctx.lineWidth = 9 - i;
-      ctx.strokeStyle = fx.palette.luminous ? main : deep;
+      ctx.strokeStyle = deep;
       ctx.stroke();
       ctx.lineWidth = 3;
       ctx.strokeStyle = i ? light : core;
@@ -897,8 +876,14 @@ export function blessing(fx: Vfx, body: Body, style: EffectStyle, life: number):
           const angle = s * 9 + strand * Math.PI + age / 260;
           if (Math.sin(angle) > 0 !== (layer === 'front')) continue;
           const p = { x: at.x + Math.cos(angle) * 56 * (1 - s * 0.35), y: at.y - s * 210 + Math.sin(angle) * 12 };
-          fx.glow(ctx, p, 13 * (1 - s * 0.6), main, fade * (1 - s));
-          fx.core(ctx, p, 6 * (1 - s * 0.6), light, fade * (1 - s));
+          ctx.globalAlpha = fade * Math.min(1, (1 - s) * 3);
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 5.5 * (1 - s * 0.6), 0, TAU);
+          ctx.fillStyle = light;
+          ctx.fill();
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = main;
+          ctx.stroke();
         }
       }
     }, layer);

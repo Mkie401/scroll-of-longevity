@@ -46,7 +46,8 @@
 - 整備畫面（`loadout-view.ts`）：左邊人物與欄位，右邊格狀物品欄，裝備、丹藥、技法與功法共用同一種格子；圖示在 `item-icon.ts`，品階顏色用 `--grade-*`
 - 色系：深淺兩套都用 `style.css` 開頭的 CSS 變數，新增畫面不要寫死顏色。切換與記憶在 `theme.ts`
 - `src/ui/battle/`：格鬥式戰鬥畫面，全部掛在 `stage.ts` 的同一個時鐘上（倍速、慢動作、頓幀）。`rig.ts` 是小人骨架與動作（整備頁也用）；`palette.ts` 是各屬性與四套布景（深淺、死鬥）的顏色；`scene.ts` 布景、`camera.ts` 鏡頭與背景壓暗、`vfx.ts` 粒子與地面痕跡、`schools.ts` 各屬性的飛行物與命中、`lettering.ts` 招式名與傷害數字；`choreography.ts` 把戰報逐行演成動作。敵人造型在 `enemies.json` 的 `look`
-- 戰鬥畫布不套 CSS 濾鏡：深色時 `palette.luminous` 為真，特效改用加亮疊色。新增屬性要在 `palette.ts` 對應樣式並在 `schools.ts` 補演出，沒有對應的一律用 `spark`。光暈一律用 `glowSprite` 貼圖，不要每格建立漸層或用 `shadowBlur`
+- 戰鬥畫面一律平塗加墨線（使用者決定）：畫布與 CSS 都不用漸變、光暈、加亮疊色與陰影。傷害平常白字、暴擊紅字，不加印記或大字。新增屬性要在 `palette.ts` 對應樣式並在 `schools.ts` 補演出，沒有對應的一律用 `spark`
+- 字體是霞鶩文楷（`src/ui/fonts/wenkai.woff2`，OFL），只收遊戲用到的字。新增文案後若有字變成系統楷體，照 `scripts/subset-font.py` 開頭的說明重跑
 - `tests/`：規則與存檔的測試
 
 技術：TypeScript、Vite、Vitest，不使用前端框架。戰鬥畫面用 Canvas 2D。

@@ -142,7 +142,7 @@ export class Scene {
   private still: HTMLCanvasElement | undefined;
 
   constructor(readonly palette: ScenePalette, private readonly calm: boolean) {
-    const rng = new Rng(palette.luminous ? 101 : 57);
+    const rng = new Rng(57);
     this.far = layer((ctx) => {
       paintSky(ctx, palette);
       paintRidges(ctx, palette, [0]);
