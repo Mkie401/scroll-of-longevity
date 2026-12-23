@@ -103,10 +103,8 @@
   --threat-4: #5e3029;
   --on-threat: #bdb5ab;
 }
-/* 山水與對戰畫面照原色作畫，再整層壓暗，人物、招式與閃光都會跟著變暗 */
-:root[data-theme='dark'] :is(.realm .map-art, .backdrop) { --ink: #2a251d; --cinnabar: #a5321f; }
-/* 只剩秘境遠景還靠濾鏡壓暗；地圖的深淺配色見「地圖」一節 */
-:root[data-theme='dark'] .realm .map-art { filter: brightness(0.3) saturate(0.4); }
+/* 對戰畫面照原色作畫，再整層壓暗，人物、招式與閃光都會跟著變暗；地圖與秘境各有自己的深淺配色 */
+:root[data-theme='dark'] .backdrop { --ink: #2a251d; --cinnabar: #a5321f; }
 :root[data-theme='dark'] .stage .backdrop { filter: brightness(0.35) saturate(0.35); }
 :root[data-theme='dark'] .tile .icon { filter: brightness(0.55) saturate(0.55); }
 :root[data-theme='dark'] .item-detail b { color: var(--ink); }
@@ -246,7 +244,6 @@ button:disabled { cursor: not-allowed; }
   --m-shoal: #2a332f; --m-water: #132a33; --m-shallow: #18313a; --m-deep: #0d1d26; --m-shore: #4f8590; --m-mist: #29373b;
 }
 
-/* .map-art 與秘境遠景共用 */
 .map, .map-art, .map-nodes, .map-ground, .map-roads, .map-haze { position: absolute; inset: 0; width: 100%; height: 100%; }
 .map-roads, .map-haze, .map-frame, .map-title { pointer-events: none; }
 
@@ -516,24 +513,24 @@ button:disabled { cursor: not-allowed; }
 .realm-art stop.mist { stop-color: var(--mist); }
 .realm-art stop.glow { stop-color: var(--glow); }
 .realm-art stop.moss { stop-color: var(--moss); }
-.realm-art .mirage { opacity: 0.42; animation: shimmer 9s ease-in-out infinite alternate; }
+.realm-art .mirage { opacity: 0.42; animation: realm-shimmer 9s ease-in-out infinite alternate; }
 .realm-art .drift { left: -8%; width: 116%; will-change: transform; }
-.realm-art .drift.slow { animation: drift 70s ease-in-out infinite alternate; }
-.realm-art .drift.fast { animation: drift 46s ease-in-out infinite alternate-reverse; }
+.realm-art .drift.slow { animation: realm-drift 70s ease-in-out infinite alternate; }
+.realm-art .drift.fast { animation: realm-drift 46s ease-in-out infinite alternate-reverse; }
 .realm-art .motes { top: -100%; height: 200%; fill: var(--mote); will-change: transform; }
-.realm-art .snow { opacity: 0.85; animation: fall 38s linear infinite; }
-.realm-art .dust { opacity: 0.7; animation: fall 90s linear infinite reverse; }
-.realm-art .sand { left: -8%; width: 116%; opacity: 0.5; animation: drift 16s ease-in-out infinite alternate; }
-.realm-art :is(.moss-light, .beacon-light) { opacity: 0.6; animation: glow 7s ease-in-out infinite alternate; }
+.realm-art .snow { opacity: 0.85; animation: realm-fall 38s linear infinite; }
+.realm-art .dust { opacity: 0.7; animation: realm-fall 90s linear infinite reverse; }
+.realm-art .sand { left: -8%; width: 116%; opacity: 0.5; animation: realm-drift 16s ease-in-out infinite alternate; }
+.realm-art :is(.moss-light, .beacon-light) { opacity: 0.6; animation: realm-glow 7s ease-in-out infinite alternate; }
 .realm-art .vignette { background: radial-gradient(ellipse 78% 82% at 58% 46%, transparent 45%, var(--edge)); }
 .realm-art .closing { background: radial-gradient(ellipse 58% 62% at 60% 52%, transparent 22%, var(--closing, transparent) 96%); opacity: 0; transition: opacity 1200ms ease; }
 .realm[data-danger='low'] .closing { opacity: 1; }
-@keyframes drift { from { transform: translateX(-5%); } to { transform: translateX(5%); } }
-@keyframes fall { to { transform: translateY(50%); } }
-@keyframes glow { from { opacity: 0.5; } to { opacity: 0.95; } }
-@keyframes breathe { from { opacity: 0.76; } to { opacity: 1; } }
-@keyframes shimmer { from { opacity: 0.3; transform: translateY(0); } to { opacity: 0.5; transform: translateY(-4px); } }
-@keyframes ripple { from { transform: scale(0.8); opacity: 0.8; } to { transform: scale(1.7); opacity: 0; } }
+@keyframes realm-drift { from { transform: translateX(-5%); } to { transform: translateX(5%); } }
+@keyframes realm-fall { to { transform: translateY(50%); } }
+@keyframes realm-glow { from { opacity: 0.5; } to { opacity: 0.95; } }
+@keyframes realm-breathe { from { opacity: 0.76; } to { opacity: 1; } }
+@keyframes realm-shimmer { from { opacity: 0.3; transform: translateY(0); } to { opacity: 0.5; transform: translateY(-4px); } }
+@keyframes realm-ripple { from { transform: scale(0.8); opacity: 0.8; } to { transform: scale(1.7); opacity: 0; } }
 
 /* 左側：資源與行囊 */
 .realm-side { position: absolute; left: 28px; bottom: 16px; width: 310px; max-height: calc(100% - 300px); display: flex; flex-direction: column; gap: 10px; }
@@ -555,7 +552,7 @@ button:disabled { cursor: not-allowed; }
 :root[data-theme='dark'] .supply.voyage { --bead: #a86d26; --bead-edge: #c98f45; --bead-shine: #ecca83; }
 .supply.tower svg { width: 20px; height: 24px; }
 .voyage .beads .shine { fill: var(--bead-shine); stroke: none; }
-.voyage .beads .on { animation: breathe 2.6s ease-in-out infinite alternate; }
+.voyage .beads .on { animation: realm-breathe 2.6s ease-in-out infinite alternate; }
 .voyage .beads .on:nth-child(2n) { animation-delay: -1.1s; }
 .voyage .beads .on:nth-child(3n) { animation-delay: -1.9s; }
 .supply.cave .beads { gap: 0; align-items: flex-start; padding-bottom: 12px; }
@@ -565,7 +562,7 @@ button:disabled { cursor: not-allowed; }
 .supply.cave .beads .on { background: var(--jade); }
 .supply.cave .beads .now { background: var(--primary); }
 .supply.low { padding-left: 18px; }
-.supply.low::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 7px; background: var(--cinnabar); animation: glow 1.8s ease-in-out infinite alternate; }
+.supply.low::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 7px; background: var(--cinnabar); animation: realm-glow 1.8s ease-in-out infinite alternate; }
 .supply.low b, .supply.low span { color: var(--cinnabar); }
 .haul { display: grid; grid-template-columns: auto 1fr; gap: 10px; min-height: 0; }
 .haul ul { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px 8px; min-height: 0; max-height: 100%; padding: 1px 6px 2px 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--slip-line) transparent; }
@@ -626,14 +623,14 @@ button:disabled { cursor: not-allowed; }
 .pagoda .next :is(.door, .window) { fill: var(--pane); fill-opacity: 1; }
 .pagoda circle { stroke: none; }
 .pagoda .lit, .chart .lit { stop-color: var(--lamp); }
-.pagoda .cursor { fill: var(--cinnabar); animation: beckon 1.4s ease-in-out infinite alternate; }
+.pagoda .cursor { fill: var(--cinnabar); animation: realm-beckon 1.4s ease-in-out infinite alternate; }
 .pagoda .pole { fill: none; stroke-width: 2; }
 .pagoda .cloth { fill: var(--panel); stroke: var(--gild); }
 .pagoda .climbed .cloth { stroke: var(--jade); }
 .pagoda text { fill: var(--ink); stroke: none; font-size: 13px; }
 .pagoda .finial { fill: var(--finial); }
-.pagoda .halo { animation: glow 5s ease-in-out infinite alternate; }
-@keyframes beckon { to { transform: translateX(5px); } }
+.pagoda .halo { animation: realm-glow 5s ease-in-out infinite alternate; }
+@keyframes realm-beckon { to { transform: translateX(5px); } }
 .floor-track { display: none; }
 
 /* 幻沙迷城 */
@@ -678,7 +675,7 @@ button:disabled { cursor: not-allowed; }
 .spot em { position: absolute; left: 4px; top: 4px; width: 1.5em; border: 1px solid currentcolor; border-radius: 2px; color: var(--cinnabar); font-size: 0.72rem; font-style: normal; line-height: 1.4; opacity: 0.8; }
 .spot.here { border: 2px solid var(--gild); background: var(--primary); color: var(--on-accent); opacity: 1; z-index: 1; }
 .spot.here > svg { fill: currentcolor; stroke: none; }
-.spot.here::after { content: ''; position: absolute; inset: 0; border: 2px solid var(--trail); border-radius: 50%; pointer-events: none; animation: ripple 2.6s ease-out infinite; }
+.spot.here::after { content: ''; position: absolute; inset: 0; border: 2px solid var(--trail); border-radius: 50%; pointer-events: none; animation: realm-ripple 2.6s ease-out infinite; }
 
 /* 無燈海 */
 .chart { flex: none; width: 100%; max-height: 136px; padding: 2px 6px; border: 1px solid var(--slip-line); border-radius: 3px; background: var(--sea-paper); stroke: var(--sea-ink); stroke-width: 1.5; stroke-linejoin: round; fill: none; }
