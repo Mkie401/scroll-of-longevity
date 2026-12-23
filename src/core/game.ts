@@ -1,5 +1,7 @@
 import { createLife } from './birth';
-import { chooseOption, type Story } from './adventure';
+import { begin, chooseOption, meetAdventure, type Story } from './adventure';
+import { beatAt } from './characters';
+import { boonFactor } from './boons';
 import { attemptBreakthrough, settlingMonthsLeft, type BreakthroughOutcome } from './breakthrough';
 import { balance, texts } from './data';
 import { wear } from './gear';
@@ -12,8 +14,8 @@ import { Rng } from './rng';
 import { joinSect, promote } from './sect';
 import { doMission, donate, enterTournament, exchange, leaveSect, type LeavingWay } from './sect-hall';
 import { settle } from './settlement';
-import { realmOf } from './stages';
-import { avoidEncounter, buy, equip, fightEncounter, moveTo, travel, type BattleResult } from './travel';
+import { realmIndex, realmOf } from './stages';
+import { avoidEncounter, buy, equip, fightEncounter, luckFactor, moveTo, travel, type BattleResult } from './travel';
 import { advanceMonth } from './time';
 import type { DeathCause, GearSlot, Life, LivingSave, Loadout, Save } from './types';
 
@@ -68,7 +70,7 @@ export const NAME_MAX = 8;
 
 export function newSave(seed: number): Save {
   return {
-    version: 11,
+    version: 12,
     rng: seed | 0,
     worldMonths: 0,
     phase: 'birth',
@@ -87,6 +89,8 @@ export function newSave(seed: number): Save {
       sectsJoined: [],
       relics: [],
       clues: [],
+      pages: [],
+      echoes: [],
     },
   };
 }
@@ -158,7 +162,8 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
       const wasFull = isFull(life);
       if (moveTo(save, rng, action.to)) return end(save, 'lifespan');
       if (!wasFull) announceFull(life);
-      return { save };
+      const beat = beatAt(save);
+      return { save, story: beat && begin(save, rng, beat) };
     }
     case 'delve':
       return enterRealm(save, rng, action.oil) ? end(save, 'lifespan') : { save };
@@ -275,20 +280,34 @@ function sit(save: LivingSave, rng: Rng, months: number): ActionResult {
   const limit = settling ? Math.min(months, settlingMonthsLeft(life)) : months;
   if (limit === 0) throw new Error('修為已滿，打坐無益');
   const warnedBefore = life.lifespanWarned;
+  const { eventChance, settleChance } = balance.sitting;
+  const chance = (settling ? settleChance : eventChance[realmIndex(life.stage)]!) * luckFactor(life) * boonFactor(life, 'adventureFactor');
+  const stories: Story[] = [];
   let elapsed = 0;
   while (elapsed < limit && (settling || !isFull(life))) {
     elapsed += 1;
     if (advanceMonth(save, rng, 'sit')) return end(save, 'lifespan');
     // 長時間打坐遇到壽元警示時停下，讓玩家決定最後的安排
     if (!warnedBefore && life.lifespanWarned) break;
+    if (!rng.chance(chance)) continue;
+    const story = meetAdventure(save, rng, undefined, { during: settling ? 'settle' : 'sit', satMonths: elapsed });
+    if (story) stories.push(story);
+    // 需要抉擇的事會打斷打坐，感悟則不會
+    if (life.adventure) break;
   }
   if (settling) {
     addLog(life, pickFresh(life, rng, texts.settle));
-    return { save };
+    return { save, story: gather(stories) };
   }
   addLog(life, pickFresh(life, rng, elapsed >= 12 ? texts.sitLong : texts.sit));
   announceFull(life);
-  return { save };
+  return { save, story: gather(stories) };
+}
+
+/** 久坐途中可能有好幾次感悟，結束時合成一則 */
+function gather(stories: Story[]): Story | undefined {
+  if (stories.length <= 1) return stories[0];
+  return { name: '坐中所歷', text: [...new Set(stories.map(({ text }) => text))].join('\n'), notes: stories.flatMap(({ notes }) => notes) };
 }
 
 /** 避免連續出現同一句敘述 */

@@ -48,6 +48,8 @@
     "defeat": { "cultivationLoss": 0.05, "injuryChance": 0.4 },
     "escapeDeadly": { "cultivationLoss": 0.15 }
   },
+  "clues": { "breakthroughChance": 0.5 },
+  "sitting": { "eventChance": [0.035, 0.018, 0.009, 0.006], "settleChance": 0.05 },
   "stones": { "realmScale": [1, 2.5, 6, 15], "win": { "normal": [1, 5], "deadly": [8, 15] } },
   "adventure": { "favorPerPoint": 0.15, "fallbackMonths": 8, "rescueCultivationLoss": 0.3 },
   "goldenCore": {

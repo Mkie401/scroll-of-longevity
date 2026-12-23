@@ -1,5 +1,6 @@
-import type { Story } from './adventure';
-import { arts, balance, byId, clues, heirlooms, pills, ranks, skills, type Heirloom, type HeirloomRequirement } from './data';
+import { readClue, type Story } from './adventure';
+import { gainClue } from './clues';
+import { arts, byId, heirlooms, pills, ranks, skills, type Heirloom, type HeirloomRequirement } from './data';
 import { addChronicle, addLog } from './life';
 import { masteryLevel, masteryName } from './mastery';
 import { applyEffects, learnArt, learnSkill, scaleStones } from './rewards';
@@ -102,9 +103,10 @@ export function seekHeirloom(save: LivingSave, rng: Rng): SeekResult {
     addLog(life, `${startText}${failText ?? ''}${notes.length ? `${notes.join('，')}。` : ''}`, 'bad');
     return { died: false, story: { name, text: `${startText}${failText ?? ''}`, notes } };
   }
+  const known = save.meta.clues.includes(heirloom.clue);
   const notes = claimHeirloom(save, heirloom);
   addLog(life, `${startText}${gainText}${notes.join('，')}。`, 'good');
-  return { died: false, story: { name, text: `${startText}${gainText}`, notes } };
+  return { died: false, story: { name, text: `${startText}${gainText}`, notes, ...(!known && { readings: [readClue(save.meta, heirloom.clue)] }) } };
 }
 
 /** 勝過守關者，秘傳到手 */
@@ -116,18 +118,15 @@ export function passTrial(save: LivingSave): string[] {
 }
 
 /** 得到秘傳與它帶來的線索；線索跨世保留，之後再得到同一份秘傳不會重複 */
-function claimHeirloom({ life, meta }: LivingSave, { id, name, kind, skill, art, clue }: Heirloom): string[] {
+function claimHeirloom(save: LivingSave, { id, name, kind, skill, art, clue }: Heirloom): string[] {
+  const { life } = save;
   life.heirlooms.push(id);
   const notes = [`得到宗門秘傳「${name}」`];
   if (skill && !life.knownSkills.includes(skill)) notes.push(learnSkill(life, byId(skills, skill)));
   if (art && !life.knownArts.includes(art)) notes.push(`${learnArt(life, byId(arts, art))}，可在整備中更換`);
   if (kind === 'formation') life.loadout.formation ??= id;
   addChronicle(life, `得到${sectOf(life)!.name}秘傳「${name}」。`, 'milestone');
-  if (!meta.clues.includes(clue)) {
-    meta.clues.push(clue);
-    life.clues.push(clue);
-    notes.push(`得到主線線索「${byId(clues, clue).name}」，此世結算 +${balance.points.clue} 點`);
-    addChronicle(life, `得到主線線索「${byId(clues, clue).name}」。`, 'milestone');
-  }
+  const note = gainClue(save, clue);
+  if (note) notes.push(note);
   return notes;
 }

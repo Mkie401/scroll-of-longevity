@@ -712,6 +712,15 @@ button:disabled { cursor: not-allowed; }
 .perk-detail > :last-child { flex-shrink: 0; }
 
 .story .lead { font-size: 1.1rem; line-height: 1.9; }
+.reading { margin: 14px 0; padding: 12px 16px; border-left: 3px solid var(--wood); background: var(--paper-veil); text-align: left; line-height: 1.9; }
+.reading h3 { margin: 0 0 6px; }
+.reading p { margin: 0 0 8px; }
+.codex .reading { margin: 4px 0; }
+.codex details { margin-top: 6px; }
+.codex summary { cursor: pointer; color: var(--azurite); }
+.fragments { margin: 6px 0 0; padding-left: 1.6em; line-height: 1.8; }
+.loadout .fragments li { display: list-item; padding: 0; border: 0; }
+.fragments .missing { color: var(--ink-soft); }
 .gains { display: flex; flex-wrap: wrap; gap: 4px 20px; color: var(--azurite); }
 
 /* 對話框：信箋 */

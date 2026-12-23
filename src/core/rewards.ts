@@ -1,5 +1,7 @@
-import { applyConsequence } from './breakthrough';
+import { applyConsequence, settledBonus, settlingMonthsLeft } from './breakthrough';
 import { arts, balance, byId, consequences, elements, gearRules, origins, pills, relicRules, sects, skills, spoils, type Art, type Effect, type Skill } from './data';
+import { gainClue } from './clues';
+import { meetEnemy } from './foes';
 import { gainGear, rollGear } from './gear';
 import { clampAttribute, isFull, monthlyGain } from './life';
 import { gainPill, rollPill } from './pills';
@@ -30,9 +32,19 @@ export function gainCultivation(life: Life, sittingMonths: number): number {
   return life.cultivation - before;
 }
 
+/** 帶著醫者的療傷丹，用掉後消失 */
+export const MEDICINE = 'healerMedicine';
+/** 丹藥治得好的傷 */
+const CURABLE = ['meridian', 'unsettled'];
+
 export function inflict(save: LivingSave, rng: Rng, id: string): string | undefined {
-  if (save.life.afflictions.some((affliction) => affliction.id === id)) return undefined;
+  const { life } = save;
+  if (life.afflictions.some((affliction) => affliction.id === id)) return undefined;
   const consequence = byId(consequences, id);
+  if (CURABLE.includes(id) && life.flags.includes(MEDICINE)) {
+    life.flags = life.flags.filter((flag) => flag !== MEDICINE);
+    return `服下醫者的療傷丹，免去${consequence.name}`;
+  }
   applyConsequence(save.life, save.meta, rng, consequence);
   return `${consequence.name}：${consequence.effect}`;
 }
@@ -60,7 +72,7 @@ export function whyUseless(life: Life, effects: Effect[]): string | null {
   const useless = effects.every((effect) => {
     switch (effect.type) {
       case 'cultivation': return isFull(life);
-      case 'heal': return !life.afflictions.some((a) => a.id === 'meridian' || a.id === 'unsettled');
+      case 'heal': return !life.afflictions.some((a) => CURABLE.includes(a.id));
       case 'skill': return learnableSkills(life).length === 0;
       case 'art': return learnableArts(life).length === 0;
       default: return false;
@@ -147,7 +159,7 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
         break;
       }
       case 'heal': {
-        const healed = life.afflictions.filter((a) => a.id === 'meridian' || a.id === 'unsettled');
+        const healed = life.afflictions.filter((a) => CURABLE.includes(a.id));
         life.afflictions = life.afflictions.filter((a) => !healed.includes(a));
         notes.push(...healed.map((a) => `${byId(consequences, a.id).name}痊癒`));
         break;
@@ -160,6 +172,21 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
         const pill = effect.id ? byId(pills, effect.id) : rollPill(life, rng, effect.major);
         if (pill) notes.push(gainPill(life, pill));
         else cultivate(balance.adventure.fallbackMonths);
+        break;
+      }
+      case 'settle': {
+        const before = settledBonus(life);
+        life.settledMonths += Math.min(effect.months, settlingMonthsLeft(life));
+        const deepened = settledBonus(life) - before;
+        if (deepened > 0) notes.push(`沉澱加深，突破成功率 +${+(deepened * 100).toFixed(1)}%`);
+        break;
+      }
+      case 'page':
+        if (!save.meta.pages.includes(effect.id)) save.meta.pages.push(effect.id);
+        break;
+      case 'clue': {
+        const note = gainClue(save, effect.id);
+        if (note) notes.push(note);
         break;
       }
       case 'flag':
@@ -196,6 +223,11 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
         }
         break;
       case 'fight':
+        if (effect.enemyId === '@local') {
+          meetEnemy(life, rng, effect.offset, effect.strength, effect.deadly);
+          if (effect.spoils) life.encounter!.spoils = effect.spoils;
+          break;
+        }
         life.encounter = {
           enemyId: resolveEnemy(life, rng, effect.enemyId),
           stage: Math.min(LAST_STAGE, Math.max(0, life.stage + effect.offset)),

@@ -1,4 +1,4 @@
-import { adventureCategories, adventures, byId, clues, enemies, goods, locations, map, relics, type Location } from '../core/data';
+import { byId, enemies, goods, locations, map, type Location } from '../core/data';
 import { ferryHome, foesMet, isOpenTo, locationOf, threatOf, travelMonths } from '../core/map';
 import { priceOf } from '../core/rewards';
 import { sectAt } from '../core/sect';
@@ -6,8 +6,9 @@ import { stageName, stageRange } from '../core/stages';
 import { whyCannotBuy } from '../core/travel';
 import type { Life, LivingSave } from '../core/types';
 import type { Story } from '../core/adventure';
+import { beatAt, isAwaited } from '../core/characters';
+import { readingView } from './codex-view';
 import { sectFacts } from './sect-view';
-import { relicList } from './relic-view';
 import type { AppContext } from './app';
 import { openDialog } from './dialog';
 import { h } from './dom';
@@ -43,6 +44,7 @@ export function openPlace(location: Location, save: LivingSave, { dispatch }: Ap
   if (met && threat) rows.push(['如今', `會遇到${stageRange(...met)}，${THREATS[threat].text}`]);
   if (sect) rows.push(['差事', '對手與你同階']);
   if (!sect) rows.push(['出沒', location.enemies.map((id) => byId(enemies, id).name).join('、')]);
+  if (isAwaited(save, location.id)) rows.push(['故人', beatAt(save, location.id)!.name]);
   const blocked = here ? '你正在這裡。'
     : !isOpenTo(life, location) ? `修為達${stageName(location.minStage)}才能前往。`
     : busy ? '眼前的事還沒了結，不能離開。' : null;
@@ -68,7 +70,7 @@ export function showStory(story: Story, onClose: () => void): void {
   openDialog({
     title: story.name,
     className: 'story',
-    body: [h('p', { class: 'lead' }, story.text), ...(story.notes.length ? [h('ul', { class: 'gains' }, ...story.notes.map((note) => h('li', {}, note)))] : [])],
+    body: [...story.text.split('\n').map((text) => h('p', { class: 'lead' }, text)), ...(story.readings ?? []).map(readingView), ...(story.notes.length ? [h('ul', { class: 'gains' }, ...story.notes.map((note) => h('li', {}, note)))] : [])],
     choices: [{ label: '繼續', primary: true }],
     onClose,
   });
@@ -101,35 +103,4 @@ export function openShop({ currentSave, dispatch }: AppContext): void {
   const save = currentSave();
   if (save.phase !== 'life') return;
   openDialog({ title: locationOf(save.life).name, className: 'loadout', body: [body], choices: [{ label: '離開', primary: true }] });
-}
-
-/** 圖鑑：跨世保留的線索、飾品與奇遇，沒遇過的只留空位；線索另給提示 */
-export function openCodex({ meta }: LivingSave): void {
-  const seen = (id: string) => meta.adventuresSeen.includes(id);
-  openDialog({
-    title: '圖鑑',
-    className: 'loadout codex',
-    body: [
-      h('p', { class: 'note' }, `跨世保留，奇遇已見 ${meta.adventuresSeen.length} / ${adventures.length}`),
-      h('h3', {}, `主線線索（${meta.clues.length} / ${clues.length}）`),
-      h('p', { class: 'note' }, '隨宗門秘傳一同取得，得到後永遠記得。'),
-      h('ul', {}, ...clues.map(({ id, name, hint, text }) => {
-        const found = meta.clues.includes(id);
-        return h('li', {}, h('div', {}, h('b', {}, found ? name : '未知的線索'), h('span', {}, found ? text || '線索已經記下，其中的含意尚未寫就。' : hint)));
-      })),
-      h('h3', {}, `飾品（${meta.relics.length} / ${relics.length}）`),
-      h('p', { class: 'note' }, '秘境最深處的獎勵，每一件只會得到一次。得到後生生世世帶在身上，全部同時生效。'),
-      relicList(meta),
-      ...adventureCategories.flatMap(({ id, name }) => {
-        const group = adventures.filter((a) => a.category === id);
-        const known = group.filter((a) => seen(a.id));
-        return [
-          h('h3', {}, `${name}（${known.length} / ${group.length}）`),
-          h('ul', {}, ...known.map((a) =>
-            h('li', {}, h('div', {}, h('b', {}, a.name), h('span', {}, a.text ?? a.outcomes?.[0]?.text ?? ''))))),
-        ];
-      }),
-    ],
-    choices: [{ label: '關閉', primary: true }],
-  });
 }

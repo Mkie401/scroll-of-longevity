@@ -10,6 +10,7 @@ import {
   rootGrade,
   rootName,
 } from './life';
+import { clueFromBreakthrough, gainClue } from './clues';
 import { isOpenTo, locationOf } from './map';
 import { pillCount, pillFor, swallow } from './pills';
 import { boonSum } from './boons';
@@ -47,6 +48,8 @@ export interface BreakthroughOutcome {
   title: string;
   text: string;
   consequence?: Consequence;
+  /** 突破時想通的主線線索 */
+  clue?: string;
 }
 
 const TIERS: Tier[] = ['severe', 'medium', 'light'];
@@ -254,7 +257,9 @@ export function attemptBreakthrough(save: LivingSave, rng: Rng, pill?: string): 
     const text = rng.pick(texts.breakthroughSuccess);
     addLog(life, `${text}你已是${target}。${core && `結成${core}。`}`, 'good');
     addChronicle(life, `突破至${target}${core && `，結成${core}`}。`, preview.major ? 'milestone' : 'good');
-    return { type: 'success', title: target, text: core ? `${text}丹田之中，一枚${core}緩緩成形。` : text };
+    const clue = clueFromBreakthrough(life, meta, rng);
+    if (clue) addLog(life, `${gainClue(save, clue)}。`, 'good');
+    return { type: 'success', title: target, text: core ? `${text}丹田之中，一枚${core}緩緩成形。` : text, ...(clue && { clue }) };
   }
 
   life.cultivation *= 1 - rng.range(...preview.loss);

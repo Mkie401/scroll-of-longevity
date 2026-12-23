@@ -1,7 +1,7 @@
 import { canBreakthrough, pillBonus, previewBreakthrough, settledBonus, settlingMonthsLeft } from '../core/breakthrough';
 import { boostedStats } from '../core/battle';
 import { describeBoons } from '../core/boons';
-import { choiceCost } from '../core/adventure';
+import { choiceCost, describeAdventure } from '../core/adventure';
 import { adventures, balance, byId, consequences, elements, enemies, map, origins, pills, relics } from '../core/data';
 import { describePassive, slotName, wornGear } from '../core/gear';
 import { describePill, pillCount, pillFor } from '../core/pills';
@@ -9,6 +9,7 @@ import type { Action } from '../core/game';
 import {
   goldenCoreOf, isAtCap, isFull, monthlyGain, remainingMonths, rootGrade, rootName,
 } from '../core/life';
+import { MEDICINE } from '../core/rewards';
 import { physiqueOf } from '../core/physique';
 import { locationOf } from '../core/map';
 import { requiredCultivation, stageName } from '../core/stages';
@@ -23,7 +24,8 @@ import { ageYears, duration, finePercent, percent, worldDate } from './format';
 import { openLoadout } from './loadout-view';
 import { createMap } from './map-view';
 import { activePerkNames, openPerkTree } from './perk-tree-view';
-import { openCodex, openPlace, openShop, realmStatus } from './place-view';
+import { openCodex } from './codex-view';
+import { openPlace, openShop, realmStatus } from './place-view';
 import { describePhysique, innateText, openPhysique } from './physique-view';
 import { defeatNote, fleeNote, isFatal, openRealmEntry, realmButtons, realmScene, type Exploring } from './realm-view';
 import { themeButton } from './theme';
@@ -83,11 +85,11 @@ export class LifeView {
     );
 
     const adventure = life.adventure ? byId(adventures, life.adventure) : null;
-    const [speaker, role] = adventure ? [adventure.speaker ?? adventure.name, '奇遇'] : [life.name, standing(life)];
+    const [speaker, role] = adventure ? [adventure.speaker ?? adventure.name, adventure.during === 'story' ? '故人' : '奇遇'] : [life.name, standing(life)];
     this.speaker.replaceChildren(h('div', { class: 'portrait', 'aria-hidden': 'true' }, speaker.slice(0, 1)), h('b', {}, speaker), h('span', {}, role));
     this.dialogue.hidden = !adventure;
     this.log.hidden = Boolean(adventure);
-    this.dialogue.replaceChildren(...(adventure ? [h('h2', {}, adventure.name), h('p', {}, adventure.text ?? '')] : []));
+    this.dialogue.replaceChildren(...(adventure ? [h('h2', {}, adventure.name), ...describeAdventure(save, adventure).map((text) => h('p', {}, text))] : []));
     this.log.replaceChildren(
       ...life.log.map((entry) => h('li', { class: entry.kind }, h('span', {}, ageYears(entry.age)), h('p', {}, entry.text))),
     );
@@ -322,6 +324,7 @@ export class LifeView {
           ...activeTalents(life).map((t): [string, string] => ['天賦', `${t.name}，${describePassive(t.passive)}`]),
           ...wornGear(life).map((item): [string, string] => [slotName(item.slot), `${item.name}，${describePassive(item.passive)}`]),
           ...pills.filter((pill) => pillCount(life, pill.id)).map((pill): [string, string] => ['丹藥', `${pill.name} ${pillCount(life, pill.id)} 枚，${describePill(pill)}`]),
+          ...(life.flags.includes(MEDICINE) ? [['丹藥', '醫者的療傷丹，下次在戰鬥或奇遇中受傷時自動服下，免去傷勢'] as [string, string]] : []),
           ...life.relics.map((id) => byId(relics, id)).map((relic): [string, string] => ['飾品', `${relic.name}，${describeBoons(relic.effects)}`]),
           ...(life.perks.length ? [['輪迴樹', activePerkNames(life.perks)] as [string, string]] : []),
           ...life.afflictions.map((a): [string, string] => {

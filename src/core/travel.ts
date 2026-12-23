@@ -1,5 +1,6 @@
 import { simulateBattle, type BattleReport, type Fighter } from './battle';
-import { meetAdventure, type Story } from './adventure';
+import { begin, meetAdventure, type Story } from './adventure';
+import { beatAt } from './characters';
 import { activeArts, canStudySecond, canUseSkill, describeArt } from './arts';
 import { arts, balance, byId, enemies, gearRules, goods, heirlooms, innateSkills, sects, skills, talents, texts, type Art, type Passive, type Skill, type Talent } from './data';
 import { describePassive, wornGear, wornItem } from './gear';
@@ -120,7 +121,7 @@ export function estimateWinRate(life: Life, encounter: Encounter, trials = 200):
   return wins / trials;
 }
 
-function luckFactor(life: Life): number {
+export function luckFactor(life: Life): number {
   return 1 + (life.attributes.luck - 5) * balance.travel.luckPerPoint;
 }
 
@@ -141,6 +142,8 @@ export function travel(save: LivingSave, rng: Rng): TravelResult {
   for (let i = 0; i < rules.months; i++) {
     if (advanceMonth(save, rng, 'travel')) return { died: true };
   }
+  const beat = beatAt(save);
+  if (beat) return { died: false, story: begin(save, rng, beat) };
   const foe = rollSectEnemy(life, rng);
   if (foe) {
     life.encounter = { ...foe, gearChance: find.win[foe.deadly ? 'deadly' : 'normal'] };
