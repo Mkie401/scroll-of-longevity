@@ -1097,7 +1097,6 @@ button:disabled { cursor: not-allowed; }
 /* 戰報：高度固定為整行的倍數，捲到底時不會切到字；--fewer 由畫面高度不足時設定 */
 .report { --report-line: 28px; padding: 6px 4px 6px 12px; border-block: 1.5px solid var(--battle-line); }
 .report-lines { height: calc(var(--report-line) * (5 - var(--fewer, 0))); overflow-y: auto; line-height: var(--report-line); scrollbar-width: thin; scrollbar-color: var(--battle-line) transparent; }
-.report h4 { margin: 0; padding-left: 12px; font-size: 0.92rem; font-weight: normal; line-height: inherit; color: var(--ink-soft); }
 .report p { padding-left: 12px; box-shadow: inset 3px 0 transparent; }
 .report .player { box-shadow: inset 3px 0 var(--report-player); }
 .report .enemy { box-shadow: inset 3px 0 var(--report-enemy); }

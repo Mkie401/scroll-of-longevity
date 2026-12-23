@@ -211,7 +211,6 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
         pulse(medal, [{ transform: 'scale(1.1)' }, { transform: 'scale(1)' }], 260, stage.speed);
       }
       roundNumber.textContent = `第${chineseNumber(round)}`;
-      reportBox.append(h('h4', {}, `第${chineseNumber(round)}回合`));
     }
     reportBox.append(h('p', { class: line.side ?? undefined }, line.text));
   }
