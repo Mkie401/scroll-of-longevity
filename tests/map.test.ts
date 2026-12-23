@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { isEligible } from '../src/core/adventure';
 import { adventureCategories, adventures, arts, byId, consequences, enemies, goods, locations, map, spoils, type Effect } from '../src/core/data';
 import { act } from '../src/core/game';
-import { realmIndex, stageName, stageRange } from '../src/core/stages';
+import { realmIndex, requiredCultivation, stageName, stageRange } from '../src/core/stages';
 import { gapReward } from '../src/core/travel';
 import { monthlyGain } from '../src/core/life';
 import { foesMet, threatOf, travelMonths } from '../src/core/map';
@@ -122,11 +122,11 @@ describe('坊市', () => {
 
 describe('奇遇', () => {
   const facing = (id: string, change: Partial<Life> = {}, seed = 1) => {
-    const { locations: places, minStage = 0, sect, minRank = 0 } = byId(adventures, id);
+    const { locations: places, minStage = 0, sect, minRank = 0, during, kinds } = byId(adventures, id);
     const member = sect && !['none', 'recruitable'].includes(sect);
     return at(places?.[0] ?? 'village', {
       ...(member && { sect: { id: sect === 'demonic' ? 'wuxiang' : 'lieyang', rank: minRank, merit: 50, totalMerit: 50, joinedAge: 200 } }),
-      adventure: id, stage: minStage, cultivation: 50, stones: 500, ...change }, seed);
+      adventure: id, stage: minStage, cultivation: during === 'settle' ? requiredCultivation(minStage) : 50, stones: 500, ...(kinds?.includes('wild') && { location: 'ridge' }), ...change }, seed);
   };
 
   it('每個奇遇的每個選項都能順利結算，並引用存在的資料', () => {

@@ -482,6 +482,8 @@ export type Effect =
   | { type: 'lifespan'; years: number }
   /** 破境丹藥；未指定 id 時給往後用得上的，major 限大境界用的 */
   | { type: 'pill'; id?: string; major?: boolean }
+  /** 加深沉澱，等於多坐幾個月 */
+  | { type: 'settle'; months: number }
   | { type: 'flag'; id: string }
   | { type: 'clearFlag'; id: string }
   | { type: 'wait'; months: number }
@@ -492,7 +494,7 @@ export type Effect =
   | { type: 'relic' }
   /** match 為靈根相合的宗門 */
   | { type: 'joinSect'; sect: string }
-  /** enemyId 可用 @own 或 @rival 指同門或敵宗弟子 */
+  /** enemyId 可用 @own 或 @rival 指同門或敵宗弟子，@local 指所在地的敵人 */
   | { type: 'fight'; enemyId: string; offset: number; strength: number; deadly: boolean; spoils?: string; kind?: EncounterKind };
 
 export interface Outcome {
@@ -511,15 +513,24 @@ export interface Choice {
   outcomes: Outcome[];
 }
 
+export type Occasion = 'travel' | 'sit' | 'settle';
+
 /** 奇遇。日常小奇遇只有 outcomes，其餘由玩家在 choices 中選擇 */
 export interface Adventure {
   id: string;
   name: string;
   category: string;
   weight: number;
+  /** 在什麼時候遇到：遊歷（預設）、打坐，或修為滿後的沉澱 */
+  during?: Occasion;
   /** 同一世可重複出現 */
   repeat?: boolean;
   locations?: string[];
+  /** 地點的種類與所在的州 */
+  kinds?: Location['kind'][];
+  regions?: string[];
+  /** 這一次已經連續坐了幾個月 */
+  minSitMonths?: number;
   minStage?: number;
   maxStage?: number;
   /** 宗門身份：none 無門無派，recruitable 另須有靈根相合的正派可入 */

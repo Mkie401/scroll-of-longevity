@@ -68,7 +68,7 @@ export function showStory(story: Story, onClose: () => void): void {
   openDialog({
     title: story.name,
     className: 'story',
-    body: [h('p', { class: 'lead' }, story.text), ...(story.notes.length ? [h('ul', { class: 'gains' }, ...story.notes.map((note) => h('li', {}, note)))] : [])],
+    body: [...story.text.split('\n').map((text) => h('p', { class: 'lead' }, text)), ...(story.notes.length ? [h('ul', { class: 'gains' }, ...story.notes.map((note) => h('li', {}, note)))] : [])],
     choices: [{ label: '繼續', primary: true }],
     onClose,
   });

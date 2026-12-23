@@ -120,7 +120,7 @@ export function estimateWinRate(life: Life, encounter: Encounter, trials = 200):
   return wins / trials;
 }
 
-function luckFactor(life: Life): number {
+export function luckFactor(life: Life): number {
   return 1 + (life.attributes.luck - 5) * balance.travel.luckPerPoint;
 }
 

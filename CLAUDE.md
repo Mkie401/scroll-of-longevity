@@ -36,6 +36,7 @@
 - 跨世加成（`boons.ts`）：輪迴樹節點與飾品共用 `BoonEffects`，規則一律用 `boonSum`、`boonFactor` 讀取，不要分開算
 - `src/core/perks.ts`：輪迴樹（`perks.json`）。節點在投胎時寫進 `life.perks`，之後的調整只影響下一世。數值節點可升級：`costs` 每級一項，同一個 id 在 `perks` 清單中出現幾次就是幾級；可開關與改變玩法的節點只有一級。介面上「天賦」專指戰鬥中的靈根天賦，不要用來稱呼輪迴樹節點
 - 奇遇（`adventures.json`）：連鎖以 `flags` 串接，宗門專屬的用 `only` 限定，每個有選項的奇遇至少要有一個不花靈石的選項。主線真相未定，主線類只埋懸念
+- 打坐事件：也放在 `adventures.json`，以 `during`（`sit` 打坐、`settle` 沉澱）與遊歷的奇遇分開，條件可用 `kinds`、`regions`、`minSitMonths`；機率在 `balance.sitting`，由 `game.ts` 的 `sit` 逐月判定。有選項的會打斷打坐，沒有選項的在坐完後合成一則。敵人寫 `@local` 會取當地的敵人
 - `src/ui/`：畫面，只讀取狀態並送出 action
 - 整備畫面（`loadout-view.ts`）：左邊人物與欄位，右邊格狀物品欄，裝備、丹藥、技法與功法共用同一種格子；圖示在 `item-icon.ts`，品階顏色用 `--grade-*`
 - 色系：深淺兩套都用 `style.css` 開頭的 CSS 變數，新增畫面不要寫死顏色。切換與記憶在 `theme.ts`

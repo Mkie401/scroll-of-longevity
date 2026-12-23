@@ -1,12 +1,17 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { previewBreakthrough } from '../src/core/breakthrough';
-import { byId, elements, origins } from '../src/core/data';
+import { balance, byId, elements, origins } from '../src/core/data';
 import { act, newSave } from '../src/core/game';
 import { combatStats, monthlyGain, remainingMonths, rootGrade } from '../src/core/life';
 import { LAST_STAGE, requiredCultivation, stageName } from '../src/core/stages';
 import { born, living, run, search } from './helpers';
 
 const neutral = { originId: 'martial', attributes: { insight: 5, mood: 5, luck: 5 }, birthMood: 5 };
+
+// 這裡只驗證打坐本身的規則，途中的事件另在 sitting.test.ts 驗證
+const chances = { ...balance.sitting };
+beforeAll(() => Object.assign(balance.sitting, { eventChance: [0, 0, 0, 0], settleChance: 0 }));
+afterAll(() => Object.assign(balance.sitting, chances));
 
 describe('投胎', () => {
   it('靈根組合與屬性都合法', () => {
