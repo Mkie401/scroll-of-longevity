@@ -1,115 +1,12 @@
 import { isAwaited } from '../core/characters';
 import { byId, locations, map, realms, type Location } from '../core/data';
 import { sectOf } from '../core/sect';
-import { foesMet, isOpenTo, threatOf } from '../core/map';
-import { Rng } from '../core/rng';
+import { foesMet, isOpenTo, threatOf, travelMonths } from '../core/map';
 import { stageName, stageRange } from '../core/stages';
-import type { LivingSave } from '../core/types';
+import type { Life, LivingSave } from '../core/types';
 import { h, svg } from './dom';
-import { THREATS } from './format';
-import { gradient } from './landscape';
-
-const WIDTH = 1600;
-const HEIGHT = 720;
-const place = ({ at: [x, y] }: Location) => ({ x: (x / 100) * WIDTH, y: (y / 100) * HEIGHT });
-
-/** 左上角色資訊與右上日期、修為所在的範圍，不畫山，文字才看得清楚 */
-const underHud = (x: number, y: number) => y < 400 && (x < 430 || x > 1150);
-
-/** 兩端都在這張地圖上的道路 */
-const roadsIn = (places: Location[]) =>
-  map.roads.filter(([a, b]) => [a, b].every((id) => places.some((p) => p.id === id)));
-
-/** 遠近不一的小山，避開地點與道路，讓地圖有山勢起伏 */
-function hills(places: Location[], seed: number, coast = WIDTH): SVGGElement {
-  const rng = new Rng(seed);
-  const group = svg('g');
-  const occupied = [
-    ...places.map(place),
-    ...roadsIn(places).flatMap(([a, b]) => {
-      const [from, to] = [place(byId(locations, a)), place(byId(locations, b))];
-      return [0.25, 0.5, 0.75].map((t) => ({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t }));
-    }),
-  ];
-  const spots = Array.from({ length: 150 }, () => ({ x: rng.range(20, WIDTH - 20), y: rng.range(60, HEIGHT - 10), size: rng.range(26, 62) }))
-    .filter((spot) => spot.x + spot.size < coast && !underHud(spot.x, spot.y - spot.size) && occupied.every((o) => Math.hypot((o.x - spot.x) * 0.8, o.y - spot.y + spot.size / 2) > 74))
-    .sort((a, b) => a.y - b.y);
-  for (const { x, y, size } of spots) {
-    const [left, right] = [size * rng.range(0.8, 1.2), size * rng.range(0.8, 1.2)];
-    const peak = size * rng.range(0.9, 1.4);
-    const line = `M${x - left} ${y}Q${x - left * 0.4} ${y - peak * 0.5} ${x} ${y - peak}Q${x + right * 0.35} ${y - peak * 0.55} ${x + right} ${y}`;
-    group.append(
-      svg('path', { d: `${line}Z`, fill: `url(#${places[0]!.region}-hill${rng.int(0, 1)})` }),
-      svg('path', { d: line, class: 'map-ridge' }),
-      svg('path', { d: `M${x} ${y - peak}q${size * 0.12} ${peak * 0.3} ${size * 0.04} ${peak * 0.62}M${x + size * 0.12} ${y - peak * 0.8}q${size * 0.2} ${peak * 0.25} ${size * 0.26} ${peak * 0.5}`, class: 'map-texture' }),
-    );
-  }
-  return group;
-}
-
-/** 各州的河道與霧氣 */
-const SCENERY: Record<string, { seed: number; river?: string; sea?: string; coast?: number; desert?: boolean; mist: [number, number, number][] }> = {
-  home: {
-    seed: 83,
-    river: 'M740 -20C790 50 720 110 750 180C780 250 740 280 720 340C680 420 770 480 750 560C735 620 700 660 690 740',
-    mist: [[1290, 590, 150], [1450, 640, 170], [1360, 680, 190]],
-  },
-  central: {
-    seed: 29,
-    river: 'M-20 330C140 300 260 330 400 470C480 560 620 520 700 560C800 610 860 640 940 650C1060 660 1080 700 1100 740',
-    mist: [[1330, 560, 160], [1450, 610, 150], [1380, 660, 200], [930, 690, 170]],
-  },
-  north: {
-    seed: 47,
-    river: 'M1000 -20C980 70 840 120 850 210C860 290 1010 300 1040 380C1070 470 900 480 890 560C880 640 780 660 800 740',
-    mist: [[1330, 560, 150], [700, 690, 180], [520, 170, 130], [1000, 130, 140]],
-  },
-  south: {
-    seed: 61,
-    river: 'M-20 470C160 500 260 540 380 520C520 500 580 430 700 420C860 400 900 470 1010 460C1200 440 1300 420 1620 480',
-    mist: [[520, 640, 200], [760, 560, 170], [1130, 660, 190], [1400, 570, 160], [560, 230, 130]],
-  },
-  east: {
-    seed: 37,
-    sea: 'M640 -20C600 60 660 120 620 200C580 280 640 330 600 420C570 500 620 560 590 640C580 680 600 710 590 740H1620V-20Z',
-    coast: 600,
-    mist: [[1180, 330, 170], [980, 170, 140], [1330, 620, 180], [820, 640, 150]],
-  },
-  west: {
-    seed: 53,
-    river: 'M930 318C895 285 815 288 800 318C792 348 850 362 915 344',
-    desert: true,
-    mist: [[760, 560, 170], [1220, 600, 190], [700, 140, 130]],
-  },
-};
-
-/** 海面上的波紋 */
-const WAVES = Array.from({ length: 26 }, (_, i) => `M${700 + ((i * 337) % 860)} ${40 + ((i * 173) % 650)}q14 -10 28 0t28 0`).join('');
-
-/** 山川底圖；道路依資料畫出 */
-function terrain(region: string): SVGSVGElement {
-  const { seed, river, sea, coast, desert, mist } = SCENERY[region]!;
-  const places = locations.filter((l) => l.region === region);
-  return svg(
-    'svg',
-    { viewBox: `0 0 ${WIDTH} ${HEIGHT}`, preserveAspectRatio: 'none', class: 'map-art', 'aria-hidden': 'true' },
-    svg('defs', {},
-      gradient(`${region}-hill0`, [[0, desert ? '#a8622f' : '#3d7a86'], [0.6, desert ? '#c99a5c' : '#7ea58b'], [1, '#d9c99e']]),
-      gradient(`${region}-hill1`, [[0, desert ? '#b5803f' : '#4b7f63'], [0.6, desert ? '#d3b073' : '#93ad82'], [1, '#d9c99e']])),
-    ...(sea ? [svg('path', { d: sea, class: 'map-sea' }), svg('path', { d: WAVES, class: 'map-waves' })] : []),
-    ...(river ? [svg('path', { d: river, class: 'map-bank' }), svg('path', { d: river, class: 'map-river' })] : []),
-    hills(places, seed, coast),
-    ...roadsIn(places).map(([a, b]) => {
-      const [from, to] = [place(byId(locations, a)), place(byId(locations, b))];
-      const bend = (to.x - from.x) * 0.08;
-      return svg('path', {
-        d: `M${from.x} ${from.y}Q${(from.x + to.x) / 2 - bend * 0.4} ${(from.y + to.y) / 2 + bend} ${to.x} ${to.y}`, class: 'map-road',
-      });
-    }),
-    svg('g', { class: 'map-mist' },
-      ...mist.map(([cx, cy, rx]) => svg('ellipse', { cx, cy, rx, ry: 20 }))),
-  );
-}
+import { THREATS, duration } from './format';
+import { HEIGHT, WIDTH, createHaze, createTerrain, roadsIn } from './map-terrain';
 
 /** 各地點的小圖示，畫在 48x36 的格子裡 */
 const ICONS: Record<string, string> = {
@@ -176,8 +73,61 @@ const ICONS: Record<string, string> = {
   secretRealm: 'M4 33C4 12 14 4 24 4S44 12 44 33ZM15 33C15 20 19 14 24 14S33 20 33 33ZM24 14V33',
 };
 
-const traveler = () => svg('svg', { viewBox: '0 0 24 30', class: 'traveler', 'aria-hidden': 'true' },
-  svg('path', { d: 'M12 11C6 14 5 24 3 29H21C19 24 18 14 12 11Z' }), svg('circle', { cx: 12, cy: 7, r: 5 }));
+/** 徽章的底紋，畫在 64x64 的格子裡，圖示疊在中央 */
+const OCTAGON = 'M20.5 4H43.5L60 20.5V43.5L43.5 60H20.5L4 43.5V20.5Z';
+const OCTAGON_INNER = 'M22 8H42L56 22V42L42 56H22L8 42V22Z';
+const ring = (r: number, kind: string) => svg('circle', { cx: 32, cy: 32, r, class: kind });
+
+/** 秘境外圍的陣紋：八方短線夾著一圈虛線 */
+const ARRAY_MARKS = Array.from({ length: 8 }, (_, i) => {
+  const angle = (i * Math.PI) / 4;
+  const at = (r: number) => `${(36 + Math.cos(angle) * r).toFixed(1)} ${(36 + Math.sin(angle) * r).toFixed(1)}`;
+  return `M${at(31)}L${at(35)}`;
+}).join('');
+
+function badge({ id, kind }: Location): SVGSVGElement {
+  const plate = kind === 'sect'
+    ? [svg('path', { d: OCTAGON, class: 'plate' }), svg('path', { d: OCTAGON_INNER, class: 'trim' })]
+    : kind === 'market' ? [svg('path', { d: OCTAGON, class: 'plate' })]
+    : kind === 'secretRealm' ? [ring(28, 'plate'), ring(24.5, 'trim')]
+    : [ring(28, 'plate')];
+  return svg('svg', { viewBox: '0 0 64 64', class: 'place-icon', 'aria-hidden': 'true' },
+    ...plate, svg('path', { d: ICONS[id] ?? ICONS.ridge, class: 'glyph', transform: 'translate(11.8 16.9) scale(0.84)' }));
+}
+
+/** 秘境的靈光陣紋 */
+const spiritArray = () => svg('svg', { viewBox: '0 0 72 72', class: 'spirit-array', 'aria-hidden': 'true' },
+  svg('circle', { cx: 36, cy: 36, r: 34 }), svg('path', { d: ARRAY_MARKS }));
+
+/** 所在地：戴笠的行者，腳下是一圈圈靈氣漣漪 */
+const ripples = () => h('span', { class: 'ripples', 'aria-hidden': 'true' }, h('i'), h('i'));
+const traveler = () => svg('svg', { viewBox: '0 0 28 36', class: 'traveler', 'aria-hidden': 'true' },
+  svg('path', { d: 'M14 13C8 15 7 25 4 34Q14 37 24 34C21 25 20 15 14 13Z' }),
+  svg('circle', { cx: 14, cy: 11, r: 4.4 }),
+  svg('path', { d: 'M14 1Q17 6 26 10Q14 13 2 10Q11 6 14 1Z', class: 'hat' }),
+  svg('path', { d: 'M9 23Q14 26 19 23', class: 'sash' }));
+
+/** 四角的回紋 */
+const fret = (corner: string) => svg('svg', { viewBox: '0 0 40 40', class: `fret ${corner}`, 'aria-hidden': 'true' },
+  svg('path', { d: 'M2 38V2H38V14H14V38M8 38V8H38M20 38V20H38M26 26H33V33H26Z' }));
+const FRAME = ['top left', 'top right', 'bottom left', 'bottom right'];
+
+interface Highway { ends: [string, string]; element: SVGGElement }
+
+/** 道路單獨一層，隨所在地與滑鼠變化，底圖不必重畫 */
+function roadLayer(region: string): { element: SVGSVGElement; roads: Highway[] } {
+  const roads = roadsIn(region).map(({ ends, path }): Highway => ({
+    ends,
+    element: svg('g', { class: 'road' }, ...['casing', 'line', 'flow'].map((kind) => svg('path', { d: path, class: kind }))),
+  }));
+  return {
+    roads,
+    element: svg('svg', { viewBox: `0 0 ${WIDTH} ${HEIGHT}`, preserveAspectRatio: 'none', class: 'map-roads', 'aria-hidden': 'true' }, ...roads.map(({ element }) => element)),
+  };
+}
+
+const isUnexplored = (life: Life, location: Location) =>
+  location.kind === 'secretRealm' && !life.realmsVisited.includes(location.id);
 
 export interface MapView {
   element: HTMLElement;
@@ -185,13 +135,30 @@ export interface MapView {
 }
 
 export function createMap(onSelect: (location: Location) => void): MapView {
+  const ground = h('div', { class: 'map-ground' });
+  const title = h('div', { class: 'map-title', 'aria-hidden': 'true' });
   const nodes = h('div', { class: 'map-nodes' });
   const tabs = h('div', { class: 'map-tabs', role: 'group', 'aria-label': '切換地圖' });
-  const element = h('div', { class: 'map', role: 'group', 'aria-label': '地圖' }, nodes, tabs);
-  const art = new Map(map.regions.map(({ id }) => [id, terrain(id)]));
+  const element = h('div', { class: 'map', role: 'group', 'aria-label': '地圖' },
+    ground, h('div', { class: 'map-frame', 'aria-hidden': 'true' }, ...FRAME.map(fret)), title, nodes, tabs);
+  const scenes = new Map(map.regions.map(({ id }) => [id, { art: createTerrain(id), haze: createHaze(id), ...roadLayer(id) }]));
   let shown = '';
   /** 上次更新時人在何處；人移動後地圖自動跟過去 */
   let lastLocation = '';
+
+  /** 換上這一州的底圖與題字；同一州不重放淡入 */
+  function showRegion(): void {
+    if (element.dataset.region === shown) return;
+    element.dataset.region = shown;
+    const { art, element: roads, haze } = scenes.get(shown)!;
+    ground.replaceChildren(art, roads, haze);
+    title.replaceChildren(h('b', {}, byId(map.regions, shown).name), h('i', {}, '堪輿'));
+  }
+
+  /** 高亮連向某地點的道路；null 時全部還原 */
+  function light(id: string | null): void {
+    for (const { ends, element: road } of scenes.get(shown)!.roads) road.classList.toggle('lit', id !== null && ends.includes(id));
+  }
 
   function update(save: LivingSave): void {
     const { life } = save;
@@ -199,41 +166,76 @@ export function createMap(onSelect: (location: Location) => void): MapView {
       lastLocation = life.location;
       shown = byId(locations, life.location).region;
     }
-    element.querySelector('.map-art')?.remove();
-    element.prepend(art.get(shown)!);
-    tabs.replaceChildren(...map.regions.map(({ id, name, realm }) => h('button', {
-      type: 'button', class: 'quick', 'aria-pressed': String(id === shown), 'data-region': id,
-      onClick: () => {
-        shown = id;
-        update(save);
-        tabs.querySelector<HTMLButtonElement>(`[data-region="${id}"]`)?.focus();
+    showRegion();
+
+    /** 從所在地一步可達的地點 */
+    const neighbours = new Set<string>();
+    for (const { ends, element: road } of scenes.get(shown)!.roads) {
+      const next = ends.find((id) => id !== life.location)!;
+      const near = ends.includes(life.location) && travelMonths(life, next) !== null;
+      if (near) neighbours.add(next);
+      road.classList.toggle('near', near);
+      // 流光一律由所在地流向目的地
+      road.classList.toggle('reverse', near && ends[1] === life.location);
+    }
+    light(null);
+
+    tabs.replaceChildren(...map.regions.map(({ id, name, realm }) => {
+      const reachable = locations.filter((l) => l.region === id && isOpenTo(life, l));
+      const here = byId(locations, life.location).region === id;
+      const awaited = reachable.some((l) => isAwaited(save, l.id));
+      const unexplored = reachable.some((l) => isUnexplored(life, l));
+      const realmName = realms[realm]!.name;
+      const news = [here && '所在地', awaited && '故人在此', unexplored && '秘境可探'].filter(Boolean).join('，');
+      return h('button', {
+        type: 'button', class: 'region-tab', 'aria-pressed': String(id === shown), 'data-region': id,
+        'aria-label': [name, realmName, news].filter(Boolean).join('，'), title: news || undefined,
+        onClick: () => {
+          shown = id;
+          update(save);
+          tabs.querySelector<HTMLButtonElement>(`[data-region="${id}"]`)?.focus();
+        },
       },
-    }, name, h('small', {}, realms[realm]!.name))));
+      h('i', { class: here ? 'locus here' : 'locus' }), h('b', {}, name), h('small', {}, realmName),
+      h('span', { class: 'news' }, awaited && h('i', { class: 'friend' }), unexplored && h('i', { class: 'spirit' })));
+    }));
+
     const home = sectOf(life)?.location;
     nodes.replaceChildren(...locations.filter((l) => l.region === shown).map((location) => {
       const here = life.location === location.id;
       const open = isOpenTo(life, location);
-      const awake = location.kind === 'secretRealm' && !life.realmsVisited.includes(location.id);
+      const awake = isUnexplored(life, location);
       const mine = location.id === home;
       const awaited = open && isAwaited(save, location.id);
       const status = here ? '所在地' : open ? '' : `${stageName(location.minStage)}可往`;
       // 標了敵人境界的地點，前往的門檻留給點開後的說明
-      const tag = !open ? (location.foes ? '' : status) : awaited ? '故人在此' : awake ? '秘境可探' : location.kind === 'secretRealm' ? '已去過' : mine ? '師門' : '';
+      const tag = !open ? (location.foes ? '' : status) : awake ? '秘境可探' : location.kind === 'secretRealm' ? '已去過' : mine ? '師門' : '';
       // 有固定範圍的標當地的境界，秘境隨來者而變，標現在會遇到的
       const range = location.foes ?? foesMet(life, location);
       const threat = threatOf(life, location);
       const foes = range && stageRange(...range);
+      const months = neighbours.has(location.id) ? travelMonths(life, location.id) : null;
       const node = h('button', {
-        type: 'button', 'data-location': location.id,
-        class: `place${here ? ' here' : ''}${open ? '' : ' sealed'}${awake || awaited ? ' awake' : ''}`,
+        type: 'button', 'data-location': location.id, 'data-kind': location.kind,
+        class: ['place', here && 'here', !open && 'sealed', open && awake && 'awake', location.kind === 'secretRealm' && !awake && 'spent', mine && 'mine', awaited && 'awaited'].filter(Boolean).join(' '),
         'aria-label': [location.name, status, awake && '這一世還沒去過', mine && '師門', awaited && '故人在此', foes && `敵人${foes}`, threat && THREATS[threat].text].filter(Boolean).join('，'),
         onClick: () => onSelect(location),
+        onPointerenter: () => light(location.id),
+        onPointerleave: () => light(null),
+        onFocus: () => light(location.id),
+        onBlur: () => light(null),
       },
-      svg('svg', { viewBox: '0 0 48 36', class: 'place-icon', 'aria-hidden': 'true' }, svg('path', { d: ICONS[location.id] ?? ICONS.ridge })),
-      h('b', {}, location.name),
-      foes && threat && h('span', { class: 'foes', 'data-threat': threat }, foes, h('i', {}, THREATS[threat].mark)),
-      tag && h('span', {}, tag));
-      if (here) node.prepend(traveler());
+      h('span', { class: 'badge' },
+        here && ripples(),
+        open && awake && spiritArray(),
+        badge(location),
+        here && traveler(),
+        awaited && h('em', { class: 'friend-seal' }, '故人'),
+        months !== null && h('em', { class: 'months' }, `路程${duration(months)}`)),
+      h('span', { class: 'plaque' },
+        h('b', {}, location.name),
+        foes && threat && h('span', { class: 'foes', 'data-threat': threat }, foes, h('i', {}, THREATS[threat].mark))),
+      tag && h('span', { class: 'tag' }, tag));
       node.style.left = `${location.at[0]}%`;
       node.style.top = `${location.at[1]}%`;
       return node;

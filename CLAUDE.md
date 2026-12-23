@@ -30,7 +30,7 @@
 - 主線線索（`clues.json`、`clues.ts`）：共五條，記在 `meta.clues` 永久保留，每條只給一次輪迴點，一律用 `gainClue` 取得。`fragments` 是拆開分別取得的碎片（五宗秘傳各一片，`meta.clues` 記的是碎片 id），湊齊才顯示全文。文本是使用者寫定的，不要改字；第六到八條等開放化神以上再做
 - 劇情人物（`characters.json`、`characters.ts`）：每個人有數段 `beats`，條件與選項沿用奇遇的格式並併入 `adventures`（`during: "story"`），抵達或遊歷到 `locations` 且境界、`flags` 符合就必定發生，過了 `maxStage` 就錯過。`asides` 依先前選擇補句子，結果可用 `flags`／`without` 分支；`pages` 是人物留下的文字，讀過記在 `meta.pages`。`echoes` 列出會帶到下一世的重大選擇，只能改台詞，不能影響劇情。新增人物只加資料。手稿原文由使用者撰寫，不要改字
 - 陣法是 `loadout.formation` 的獨立欄位，不佔技法格，出手在主人之後
-- 地圖分州（`regions`），每州對應一個大境界（`realm`），州內的 `foes` 與門檻都落在其中；例外是宗門與寒關城，築基就能去。道路第三項是月數。遊歷的地點用 `foes` 寫敵人境界的上下限，敵人以玩家修為加減後不超出它（`map.ts` 的 `foeStage`），地圖標籤與難易也由此而來；打太弱的對手所得遞減（`balance.travel.gapReward`）。新增地點要有自己的敵人、奇遇，圖示與州的底圖在 `map-view.ts`，且 `foes` 下限的境界至少要有一種敵人出得來
+- 地圖分州（`regions`），每州對應一個大境界（`realm`），州內的 `foes` 與門檻都落在其中；例外是宗門與寒關城，築基就能去。道路第三項是月數。遊歷的地點用 `foes` 寫敵人境界的上下限，敵人以玩家修為加減後不超出它（`map.ts` 的 `foeStage`），地圖標籤與難易也由此而來；打太弱的對手所得遞減（`balance.travel.gapReward`）。新增地點要有自己的敵人、奇遇，圖示在 `map-view.ts`、州的底圖在 `map-terrain.ts`（深淺顏料都是 `style.css` 的 `--m-*` 變數），且 `foes` 下限的境界至少要有一種敵人出得來
 - 體質（`physiques.json`、`physique.ts`）：只管防禦、氣血、壽元；進攻與修練歸靈根（`roots.json` 倍率、`talents.json` 天賦，愈駁雜愈淡，看 `talentFactor`）。投胎抽三選一，待選清單在 `life.physiqueDraw`，選定後寫進 `life.physique`。路線相合時被動乘 `matchFactor`，壽元與神通不變。神通以 `innateSkills` 進入戰鬥，每場一次、不佔出手，查技法用 `anySkill`
 - 秘境（`expeditions.json`、`expedition.ts`）：地點的 `realm` 決定玩法，每個一世只能去一次（`life.realmsVisited`）。`cave` 雲夢古洞逐層戰鬥（樓層在 `map.secretRealm`）、`tower.ts` 高塔三選一、`maze.ts` 沙海迷宮、`voyage.ts` 燈火航程；進度在 `life.delve`。途中所得先進行囊 `haul`，離開時才由 `haul.ts` 套用。畫面在 `realm-view.ts`。改數值後用 `npm run simulate` 看圓滿率
 - 飾品（`relics.json`、`relics.ts`）：秘境最深處的獎勵，每件只會得到一次，記在 `meta.relics` 並複製到 `life.relics`，全部同時生效。單件效果要保守，因為會一直累積
