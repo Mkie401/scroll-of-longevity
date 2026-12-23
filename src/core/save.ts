@@ -1,6 +1,6 @@
 import { sectlessStart, startingKit, wanderingStart } from './birth';
 import {
-  adventures, arts, balance, byId, consequences, elements, endings, enemies, expeditions, gearItems, gearRules, locations, map, origins, perks, physiques, pills, ranks, relics, sectRules, sects, skills, spoils,
+  adventures, arts, balance, byId, clues, consequences, elements, endings, enemies, expeditions, gearItems, gearRules, heirlooms, locations, map, origins, perks, physiques, pills, ranks, relics, sectRules, sects, skills, spoils,
 } from './data';
 import { bareHands } from './gear';
 import { newSave } from './game';
@@ -10,7 +10,8 @@ import { drawPhysiques } from './physique';
 import { perkLevel } from './perks';
 import { Rng } from './rng';
 import { LAST_STAGE } from './stages';
-import type { Save } from './types';
+import { championFlag } from './sect';
+import type { Entry, Save } from './types';
 
 export const SAVE_KEY = 'scroll-of-longevity.save';
 
@@ -184,6 +185,38 @@ function upgradeFromV9(save: Json): void {
   save.version = 10;
 }
 
+/** 第 11 版加入宗門秘傳與主線線索；入門年月與大比奪魁從大事紀找回 */
+function upgradeFromV10(save: Json): void {
+  requireObject(save.meta, 'meta').clues = [];
+  if (save.phase === 'life') {
+    const life = requireObject(save.life, 'life');
+    requireArrays(life, ['chronicle', 'flags']);
+    const chronicle = life.chronicle as Entry[];
+    Object.assign(life, { heirlooms: [], clues: [] });
+    requireObject(life.loadout, 'loadout').formation = null;
+    if (life.sect !== null) {
+      const sect = requireObject(life.sect, 'sect');
+      const { id, name } = byId(sects, String(sect.id));
+      sect.joinedAge = chronicle.find(({ text }) => text.startsWith(`拜入${name}`))?.age ?? life.ageMonths;
+      if (chronicle.some(({ text }) => text === `${name}大比奪魁。`)) (life.flags as string[]).push(championFlag(id));
+    }
+  }
+  save.version = 11;
+}
+
+function checkClues(value: Json): void {
+  requireArrays(value, ['clues']);
+  (value.clues as string[]).forEach((id) => byId(clues, id));
+}
+
+function checkHeirlooms(life: Json): void {
+  requireArrays(life, ['heirlooms']);
+  const held = life.heirlooms as string[];
+  held.forEach((id) => byId(heirlooms, id));
+  const formation = requireObject(life.loadout, 'loadout').formation;
+  if (formation !== null && (!held.includes(formation as string) || byId(heirlooms, formation as string).kind !== 'formation')) throw new Error('存檔欄位有誤：loadout');
+}
+
 function checkRelics(value: Json): void {
   requireArrays(value, ['relics']);
   const held = value.relics as string[];
@@ -221,7 +254,7 @@ function checkSect(life: Json): void {
   if (life.sect !== null) {
     const sect = requireObject(life.sect, 'sect');
     byId(sects, String(sect.id));
-    requireNumbers(sect, ['merit', 'totalMerit']);
+    requireNumbers(sect, ['merit', 'totalMerit', 'joinedAge']);
     if (!ranks[sect.rank as number]) throw new Error('存檔欄位有誤：sect');
   }
   if (life.pursuit !== null) {
@@ -305,7 +338,8 @@ export function parseSave(text: string): Save {
   if (save.version === 7) upgradeFromV7(save);
   if (save.version === 8) upgradeFromV8(save);
   if (save.version === 9) upgradeFromV9(save);
-  if (save.version !== 10) throw new Error('不支援這個存檔版本');
+  if (save.version === 10) upgradeFromV10(save);
+  if (save.version !== 11) throw new Error('不支援這個存檔版本');
   requireNumbers(save, ['rng', 'worldMonths']);
 
   const meta = requireObject(save.meta, 'meta');
@@ -314,6 +348,7 @@ export function parseSave(text: string): Save {
   requireObject(meta.originCounts, 'originCounts');
   checkPerks(meta, ['perks', 'perksOff']);
   checkRelics(meta);
+  checkClues(meta);
   requireArrays(meta, ['adventuresSeen', 'sectsJoined']);
   (meta.sectsJoined as string[]).forEach((id) => byId(sects, id));
   (meta.adventuresSeen as string[]).forEach((id) => byId(adventures, id));
@@ -333,6 +368,8 @@ export function parseSave(text: string): Save {
     checkGear(life);
     checkPhysique(life);
     checkRelics(life);
+    checkClues(life);
+    checkHeirlooms(life);
     for (const affliction of life.afflictions as unknown[]) {
       byId(consequences, String(requireObject(affliction, 'affliction').id));
     }

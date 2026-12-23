@@ -384,6 +384,29 @@ export function drawTreasure(ctx: CanvasRenderingContext2D, shape: TreasureShape
         ctx.closePath();
       }, '#b8433a');
       break;
+    case 'flame':
+      draw(() => {
+        ctx.moveTo(-2, -17);
+        ctx.bezierCurveTo(4, -9, 13, -4, 11, 6);
+        ctx.bezierCurveTo(9, 16, -9, 16, -11, 6);
+        ctx.bezierCurveTo(-12, -2, -5, -7, -2, -17);
+      });
+      draw(() => {
+        ctx.moveTo(1, -3);
+        ctx.bezierCurveTo(8, 4, 5, 11, 0, 11);
+        ctx.bezierCurveTo(-6, 11, -6, 4, 1, -3);
+      }, '#f8c24e');
+      break;
+    case 'array':
+      circle(0, 0, 14, null);
+      for (const turn of [0, 1, 2]) {
+        ctx.save();
+        ctx.rotate((turn * Math.PI * 2) / 3);
+        polygon([-2, 3], [-2, -11], [0, -16], [2, -11], [2, 3]);
+        polygon([-5, 3], [5, 3], [5, 5], [-5, 5]);
+        ctx.restore();
+      }
+      break;
     case 'pouch':
       draw(() => {
         ctx.moveTo(-5, -5);

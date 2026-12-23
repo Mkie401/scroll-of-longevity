@@ -1,4 +1,4 @@
-import { byId, elementName, gearItems, gearRules, type GearItem, type Passive } from './data';
+import { byId, elementName, gearItems, gearRules, minions, type GearItem, type Passive } from './data';
 import type { Rng } from './rng';
 import { realmIndex } from './stages';
 import type { CombatId, Gear, GearSlot, Life } from './types';
@@ -43,6 +43,16 @@ export function describePassive(passive: Passive): string {
   if (passive.attackSlow) parts.push(`普通攻擊使對方速度 ${signed(passive.attackSlow.value)}，持續 ${passive.attackSlow.rounds} 回合`);
   if (passive.poisonImmune) parts.push('免疫中毒');
   if (passive.attackPoison) parts.push(`普通攻擊疊加 ${passive.attackPoison} 層毒`);
+  if (passive.formation) {
+    const { start, max, power } = passive.formation;
+    parts.push(`開戰即佈陣，每回合隨你出手，由${start}道劍光逐回合增至${max}道，每道 ${signed(power).slice(1)} 劍屬性傷害`);
+  }
+  if (passive.ember) parts.push(`每次命中都讓對方灼燒${passive.ember.rounds}回合，每回合 ${signed(passive.ember.power).slice(1)} 傷害`);
+  if (passive.undying) parts.push(`每場一次，氣血耗盡時重生，回復 ${signed(passive.undying).slice(1)} 氣血`);
+  if (passive.companion) {
+    const { name, inherit, mend, reform } = byId(minions, passive.companion);
+    parts.push(`${name}開戰就在身旁，繼承 ${signed(inherit).slice(1)} 屬性，會替你擋下部分攻擊${mend ? `，每回合為你回復 ${signed(mend).slice(1)} 氣血` : ''}${reform ? `。倒下後${reform}回合重新凝聚` : ''}`);
+  }
   if (passive.ward) parts.push('開戰時抵擋對方第一次攻擊');
   return parts.join('，');
 }

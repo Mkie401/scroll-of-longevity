@@ -69,7 +69,7 @@ describe('體質的效果', () => {
 
   it('路線相合時加成放大，副作用不變', () => {
     const { life } = born(1, { physique: 'darkIron', roots: ['earth'] });
-    life.loadout = { art: null, second: null, skills: [] };
+    life.loadout = { art: null, second: null, formation: null, skills: [] };
     expect(routeOf(life)).toBeNull();
     expect(physiquePassive(life)!.stats).toEqual({ hp: 0.12, defense: 0.2, speed: -0.06 });
     life.loadout.art = 'zhenyueArt';

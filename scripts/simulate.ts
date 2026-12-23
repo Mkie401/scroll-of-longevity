@@ -1,6 +1,6 @@
 /** 以固定策略自動玩大量輪迴，檢查數值平衡：npm run simulate */
 import { choiceCost } from '../src/core/adventure';
-import { adventures, byId, expeditions, gearItems, locations, missions, perks, physiqueGrades, physiques, rootGrades, sects, skills, type Location } from '../src/core/data';
+import { adventures, byId, expeditions, gearItems, heirlooms, locations, missions, perks, physiqueGrades, physiques, rootGrades, sects, skills, type Location } from '../src/core/data';
 import { wornItem } from '../src/core/gear';
 import { act, newSave, type Action } from '../src/core/game';
 import { isAtCap, isFull, rootGrade } from '../src/core/life';
@@ -13,6 +13,7 @@ import { pillFor } from '../src/core/pills';
 import { isReachable, nextCost } from '../src/core/perks';
 import { LAST_STAGE } from '../src/core/stages';
 import { canUseSkill } from '../src/core/arts';
+import { conditionsOf, heirloomOf } from '../src/core/heirloom';
 import { canPromote, sectOf, whyCannotJoin } from '../src/core/sect';
 import { offersFor, tournamentSchedule } from '../src/core/sect-hall';
 import { estimateWinRate, skillSlots, whyCannotBuy } from '../src/core/travel';
@@ -72,6 +73,13 @@ function roaming(save: LivingSave): Action | undefined {
       if (offer) return { type: 'exchange', id: offer.id };
       const { open, edition } = tournamentSchedule(save.worldMonths);
       if (open && life.lastTournament !== edition) return { type: 'tournament' };
+      const heirloom = heirloomOf(life);
+      // 秘傳要獻丹時，另外多換幾枚
+      if (heirloom?.cost.pills && life.sect!.rank >= 2 && !life.heirlooms.includes(heirloom.id) && life.pills.length <= heirloom.cost.pills) {
+        const spare = offersFor(life).find((o) => o.kind === 'breakPill' && !o.blocked);
+        if (spare) return { type: 'exchange', id: spare.id };
+      }
+      if (heirloom && !life.heirlooms.includes(heirloom.id) && !life.afflictions.some((a) => a.id === 'meridian') && conditionsOf(life, heirloom).every(({ met }) => met)) return { type: 'seekHeirloom' };
       if (!isFull(life) && !life.afflictions.some((a) => a.id === 'meridian')) {
         const mission = missions.filter((m) => m.minRank <= life.sect!.rank && !m.fight?.deadly).at(-1)!;
         return { type: 'mission', id: mission.id };
@@ -152,7 +160,7 @@ function choose(save: LivingSave, wander: boolean): Action {
   if (spare && life.loadout.skills.length < skillSlots(life)) {
     return { type: 'equip', loadout: { ...life.loadout, skills: [...life.loadout.skills, spare] } };
   }
-  const sectArt = life.knownArts.find((id) => sects.some((s) => s.art === id));
+  const sectArt = life.knownArts.find((id) => heirlooms.some((item) => item.art === id)) ?? life.knownArts.find((id) => sects.some((s) => s.art === id));
   if (sectArt && life.loadout.art !== sectArt && life.stage >= 3) return { type: 'equip', loadout: { ...life.loadout, art: sectArt, second: null } };
   if (isAtCap(life)) return { type: 'awaitEnd' };
   if (wander) {
@@ -171,7 +179,7 @@ const fullTree = perks.flatMap((perk) => (perk.toggle ? [] : perk.costs.map(() =
 
 function simulate(wander: boolean, total: number, tree: string[] = []): void {
   const rows = new Map<string, Row>();
-  const bySect = new Map<string, { lives: number; cap: number; slain: number }>();
+  const bySect = new Map<string, { lives: number; cap: number; slain: number; heirloom: number }>();
   for (let seed = 0; seed < total; seed++) {
     const start = newSave(seed * 7919);
     start.meta.perks = [...tree];
@@ -190,11 +198,13 @@ function simulate(wander: boolean, total: number, tree: string[] = []): void {
     let known = 0;
     let gear = 0;
     let sect = '';
+    let heirloom = false;
     while (save.phase === 'life') {
       const { life }: LivingSave = save;
       known = life.knownSkills.length + life.knownArts.length;
       gear = life.gear.owned.length;
       sect = sectOf(life)?.name ?? sect;
+      heirloom ||= life.heirlooms.length > 0;
       row.actions += 1;
       rank = Math.max(rank, life.sect?.rank ?? -1);
       const realm = Math.floor(life.stage / 3);
@@ -219,10 +229,11 @@ function simulate(wander: boolean, total: number, tree: string[] = []): void {
     row.gear += gear;
     row.rank += rank + 1;
     if (sect) {
-      const entry = bySect.get(sect) ?? { lives: 0, cap: 0, slain: 0 };
+      const entry = bySect.get(sect) ?? { lives: 0, cap: 0, slain: 0, heirloom: 0 };
       bySect.set(sect, entry);
       entry.lives += 1;
       if (capped) entry.cap += 1;
+      if (heirloom) entry.heirloom += 1;
       if (save.phase === 'settlement' && save.settlement.endingId.endsWith('Slain')) entry.slain += 1;
     }
     if (save.phase !== 'settlement') continue;
@@ -247,7 +258,7 @@ function simulate(wander: boolean, total: number, tree: string[] = []): void {
     console.log('各宗門');
     console.table(sects.flatMap(({ name }) => {
       const entry = bySect.get(name);
-      return entry ? [{ 宗門: name, 世數: entry.lives, 圓滿: percent(entry.cap, entry.lives), 死鬥身亡: percent(entry.slain, entry.lives) }] : [];
+      return entry ? [{ 宗門: name, 世數: entry.lives, 圓滿: percent(entry.cap, entry.lives), 死鬥身亡: percent(entry.slain, entry.lives), 得秘傳: percent(entry.heirloom, entry.lives) }] : [];
     }));
   }
 }

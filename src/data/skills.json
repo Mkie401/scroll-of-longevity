@@ -55,5 +55,6 @@
   {"id": "ruinousBeauty", "name": "傾城", "element": "charm", "rank": "true", "cooldown": 7, "qiCost": 0.35, "effects": [{"type": "damage", "power": 1.5, "hits": 1}, {"type": "control", "status": "charm", "chance": 1, "rounds": 2}]},
   {"id": "raiseCorpse", "name": "召喚屍傀", "element": "corpse", "rank": "outer", "cooldown": 3, "qiCost": 0.15, "effects": [{"type": "summon", "minion": "corpse", "count": 2}]},
   {"id": "corpseBlast", "name": "屍爆", "element": "corpse", "rank": "inner", "cooldown": 3, "qiCost": 0.08, "effects": [{"type": "burst", "ratio": 0.8, "basis": "maxHp"}]},
-  {"id": "corpseTide", "name": "屍潮", "element": "corpse", "rank": "true", "cooldown": 7, "qiCost": 0.35, "effects": [{"type": "summon", "minion": "corpse", "count": 5}]}
+  {"id": "corpseTide", "name": "屍潮", "element": "corpse", "rank": "true", "cooldown": 7, "qiCost": 0.35, "effects": [{"type": "summon", "minion": "corpse", "count": 5}]},
+  {"id": "unyieldingEdge", "name": "不動斬", "element": "metal", "rank": "secret", "cooldown": 6, "qiCost": 0.3, "effects": [{"type": "damage", "power": 3, "hits": 1, "defensePower": 2.5, "ignoreDefense": 0.5}, {"type": "guard", "value": 0.25, "rounds": 2}]}
 ]

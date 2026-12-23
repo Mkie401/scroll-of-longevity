@@ -18,7 +18,7 @@ describe('存檔', () => {
     const broken: unknown[] = [
       null,
       {},
-      { ...newSave(1), version: 109 },
+      { ...newSave(1), version: 119 },
       { ...newSave(1), phase: 'unknown' },
       { ...life, life: { ...life.life, originId: 'nobody' } },
       { ...life, life: { ...life.life, roots: ['fire', 'sword'] } },
@@ -27,7 +27,7 @@ describe('存檔', () => {
       { ...life, life: { ...life.life, location: 'nowhere' } },
       { ...life, life: { ...life.life, adventure: 'nothing' } },
       { ...life, life: { ...life.life, delve: { kind: 'cave', floor: 9, cleared: false } } },
-      { ...life, life: { ...life.life, sect: { id: 'nowhere', rank: 0, merit: 0, totalMerit: 0 } } },
+      { ...life, life: { ...life.life, sect: { id: 'nowhere', rank: 0, merit: 0, totalMerit: 0, joinedAge: 200 } } },
       { ...life, life: { ...life.life, tournament: 0 } },
       { ...life, life: { ...life.life, goldenCore: 'nothing' } },
       { ...life, life: { ...life.life, gear: { owned: ['nothing'], worn: { sword: null, robe: null, treasure: null } } } },
@@ -71,9 +71,9 @@ describe('舊版存檔', () => {
     save.meta.points = 77;
     const upgraded = parseSave(toV1(save));
     expect(upgraded).toMatchObject({
-      version: 10,
+      version: 11,
       meta: { points: 77, timesSlain: 0 },
-      life: { cultivation: 42, knownSkills: ['rejuvenate'], loadout: { art: null, second: null, skills: ['rejuvenate'] }, encounter: null },
+      life: { cultivation: 42, knownSkills: ['rejuvenate'], loadout: { art: null, second: null, formation: null, skills: ['rejuvenate'] }, encounter: null },
     });
     expect(run(upgraded, { type: 'travel' }).phase).toBe('life');
   });
@@ -108,7 +108,7 @@ describe('舊版存檔', () => {
 
   it('第 4 版的散修保留學過的宗門技法，從無門無派開始', () => {
     const skills = ['fireball', 'blazingBody'];
-    const save = born(4, { roots: ['fire'], stage: 5, maxStage: 5, location: 'cliff', knownSkills: skills, loadout: { art: null, second: null, skills } });
+    const save = born(4, { roots: ['fire'], stage: 5, maxStage: 5, location: 'cliff', knownSkills: skills, loadout: { art: null, second: null, formation: null, skills } });
     const old = JSON.parse(JSON.stringify(save));
     old.version = 4;
     delete old.meta.sectsJoined;
@@ -152,7 +152,7 @@ describe('舊版存檔', () => {
   });
 
   it('第 1 版的投胎與結算階段也能讀取', () => {
-    expect(parseSave(toV1(newSave(1))).version).toBe(10);
+    expect(parseSave(toV1(newSave(1))).version).toBe(11);
     expect(parseSave(toV1(run(born(1), { type: 'retire' }))).phase).toBe('settlement');
   });
 });
@@ -172,7 +172,7 @@ describe('第 7 版存檔', () => {
     old.version = 7;
     delete old.life.mastery;
     const save = parseSave(JSON.stringify(old));
-    expect(save).toMatchObject({ version: 10, life: { mastery: {} } });
-    expect(() => parseSave(JSON.stringify({ ...born(1), life: { ...born(1).life, knownSkills: [], loadout: { art: null, second: null, skills: [] }, mastery: { fireball: 3 } } }))).toThrow('mastery');
+    expect(save).toMatchObject({ version: 11, life: { mastery: {} } });
+    expect(() => parseSave(JSON.stringify({ ...born(1), life: { ...born(1).life, knownSkills: [], loadout: { art: null, second: null, formation: null, skills: [] }, mastery: { fireball: 3 } } }))).toThrow('mastery');
   });
 });

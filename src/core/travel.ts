@@ -1,9 +1,10 @@
 import { simulateBattle, type BattleReport, type Fighter } from './battle';
 import { meetAdventure, type Story } from './adventure';
 import { activeArts, canStudySecond, canUseSkill, describeArt } from './arts';
-import { arts, balance, byId, enemies, gearRules, goods, innateSkills, sects, skills, talents, texts, type Art, type Passive, type Skill, type Talent } from './data';
+import { arts, balance, byId, enemies, gearRules, goods, heirlooms, innateSkills, sects, skills, talents, texts, type Art, type Passive, type Skill, type Talent } from './data';
 import { describePassive, wornGear, wornItem } from './gear';
 import { addChronicle, addLog, combatStats, rootGrade, stageStats } from './life';
+import { activeHeirlooms, passTrial } from './heirloom';
 import { retreatInRealm, winInRealm } from './expedition';
 import { meetEnemy } from './foes';
 import { locationOf, travelMonths } from './map';
@@ -34,6 +35,8 @@ export interface BattleResult {
   talents: { name: string; description: string }[];
   skills: { id: string; mastery: number }[];
   gear: string[];
+  /** 陣法、異火與常伴的丹靈 */
+  heirlooms: string[];
   /** 體質與當時的加成 */
   physique: { id: string; passive: Passive } | null;
   /** 戰後的收穫與損失 */
@@ -67,7 +70,7 @@ export function playerFighter(life: Life): Fighter {
   const born = physiqueOf(life);
   const bodily = physiquePassive(life);
   if (bodily) passives.push(bodily);
-  passives.push(...activeArts(life).map(({ passive }) => passive), ...wornGear(life).map(({ passive }) => passive));
+  passives.push(...activeArts(life).map(({ passive }) => passive), ...wornGear(life).map(({ passive }) => passive), ...activeHeirlooms(life).flatMap(({ passive }) => passive ?? []));
   return {
     name: life.name,
     stats: combatStats(life),
@@ -268,6 +271,7 @@ export function fightEncounter(save: LivingSave, rng: Rng): BattleResult {
     talents: activeTalents(life).map(({ name, passive }) => ({ name, description: describePassive(passive) })),
     skills: usableSkills(life).map((id) => ({ id, mastery: masteryLevel(life, id) })),
     gear: wornGear(life).map((item) => item.id),
+    heirlooms: activeHeirlooms(life).map(({ id }) => id),
     physique: life.physique ? { id: life.physique, passive: physiquePassive(life)! } : null,
   };
   const { notes } = result;
@@ -309,6 +313,7 @@ export function fightEncounter(save: LivingSave, rng: Rng): BattleResult {
         addChronicle(life, '擊退最後一批追兵，追殺令就此作罷。', 'milestone');
       }
     }
+    if (encounter.kind === 'heirloom') notes.push(...passTrial(save));
     if (encounter.kind === 'tournament') notes.push(...finishBout(save, rng, true));
     notes.push(...winInRealm(save, rng));
     addLog(life, `${rng.pick(texts.travelWin)}${notes.length ? `${notes.join('，')}。` : ''}`, 'good');
@@ -374,5 +379,6 @@ export function equip(life: Life, loadout: Loadout): void {
     if (!life.knownArts.includes(loadout.second) || loadout.second === loadout.art) throw new Error('不能輔修這門功法');
   }
   if (loadout.skills.some((id) => !canUseSkill(life, byId(skills, id), loadout))) throw new Error('靈根不合，無法施展這門技法');
-  life.loadout = { art: loadout.art, second: loadout.second, skills: [...loadout.skills] };
+  if (loadout.formation !== null && (!life.heirlooms.includes(loadout.formation) || byId(heirlooms, loadout.formation).kind !== 'formation')) throw new Error('不能佈下這個陣法');
+  life.loadout = { art: loadout.art, second: loadout.second, formation: loadout.formation, skills: [...loadout.skills] };
 }

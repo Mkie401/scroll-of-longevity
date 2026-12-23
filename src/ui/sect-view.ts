@@ -1,6 +1,8 @@
-import { arts, byId, elements, goods, missions, pills, ranks, sectRules, skills, type Sect } from '../core/data';
+import { arts, byId, clues, elements, goods, heirlooms, missions, pills, ranks, sectRules, skills, type Heirloom, type Sect } from '../core/data';
 import type { Action } from '../core/game';
 import { describeArt } from '../core/arts';
+import { describePassive } from '../core/gear';
+import { conditionsOf, heirloomOf, trialRate } from '../core/heirloom';
 import { describePill } from '../core/pills';
 import { scaleStones } from '../core/rewards';
 import { canPromote, nextRank, rankOf, rivalsOf, sectAt, whyCannotJoin } from '../core/sect';
@@ -10,7 +12,8 @@ import type { Life, LivingSave } from '../core/types';
 import type { AppContext } from './app';
 import { openDialog } from './dialog';
 import { h } from './dom';
-import { duration } from './format';
+import { duration, percent } from './format';
+import { relicIcon } from './item-icon';
 import { describeSkill } from './skill-text';
 
 export const sectFacts = (sect: Sect): [string, string][] => [
@@ -18,6 +21,7 @@ export const sectFacts = (sect: Sect): [string, string][] => [
   ['收徒', sect.element ? `須有${byId(elements, sect.element).name}靈根` : '不拘靈根'],
   ['所長', sect.style],
   ['技法', sect.skills.map((id) => byId(skills, id).name).join('、')],
+  ...heirlooms.filter((item) => item.sect === sect.id).map(({ name }): [string, string] => ['秘傳', name]),
 ];
 
 /** 主畫面上宗門按鈕的說明 */
@@ -85,6 +89,7 @@ export function openSect(context: AppContext): void {
         offer.name, describeOffer(life, offer),
         button(offer.blocked ?? `${offer.merit} 貢獻`, stayWith({ type: 'exchange', id: offer.id }), offer.blocked !== null),
       ))),
+      ...heirloomSection(save),
       h('h3', {}, '去留'),
       h('p', { class: 'note' }, `敵對宗門：${rivalsOf(sect).map((s) => s.name).join('、')}。`),
       h('div', { class: 'row' }, button('離開宗門', () => {
@@ -93,8 +98,40 @@ export function openSect(context: AppContext): void {
       })),
     );
   }
+
+  /** 秘傳：條件逐項列出，達成的打勾，全部滿足才能求取 */
+  function heirloomSection({ life, meta }: LivingSave): Node[] {
+    const item = heirloomOf(life);
+    if (!item) return [];
+    const owned = life.heirlooms.includes(item.id);
+    const conditions = conditionsOf(life, item);
+    const rate = trialRate(life, item);
+    const clue = meta.clues.includes(item.clue) ? '線索已得，再次取得不會重複' : `另得主線線索「${byId(clues, item.clue).name}」`;
+    return [
+      h('h3', {}, '秘傳'),
+      h('div', { class: 'heirloom' },
+        relicIcon(item),
+        h('div', {},
+          h('b', {}, item.name),
+          h('p', {}, describeHeirloom(item)),
+          h('p', { class: 'note lore' }, item.lore),
+          ...(owned ? [] : [
+            h('ul', { class: 'conditions' }, ...conditions.map(({ text, met }) => h('li', { class: met ? 'met' : undefined }, h('span', {}, met ? '已達' : '未達'), text))),
+            h('p', { class: 'note' }, `${item.trialText}${rate === null ? '' : `（目前 ${percent(rate)}）`}。費時${duration(item.cost.months)}，${clue}。`),
+          ])),
+        button(owned ? '已得' : '求取', leaveWith({ type: 'seekHeirloom' }), owned || conditions.some(({ met }) => !met))),
+    ];
+  }
+
   render();
   openDialog({ title: sect.name, className: 'loadout sect', body: [body], choices: [{ label: '離開大殿', primary: true }] });
+}
+
+/** 秘傳的效果；技法與功法各有自己的說明 */
+export function describeHeirloom({ skill, art, passive }: Heirloom): string {
+  if (skill) return `技法。${describeSkill(byId(skills, skill))}`;
+  if (art) return `功法。${byId(arts, art).description}`;
+  return describePassive(passive!);
 }
 
 function describeOffer(life: Life, { id, kind, merit, blocked }: Offer): string {

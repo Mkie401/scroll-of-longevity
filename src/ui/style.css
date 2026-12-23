@@ -402,6 +402,16 @@ button:disabled { cursor: not-allowed; }
 .loadout li > span { display: flex; flex-shrink: 0; gap: 8px; }
 .loadout .button { padding: 2px 14px; }
 .loadout li div .lore { font-size: 0.86rem; opacity: 0.8; }
+/* 宗門秘傳 */
+.heirloom { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 16px; align-items: start; padding: 8px 0; }
+.heirloom .icon { width: 56px; height: 56px; }
+.heirloom p { line-height: 1.6; }
+.heirloom .lore { font-size: 0.9rem; opacity: 0.85; }
+.loadout .conditions { margin: 4px 0; }
+.loadout .conditions li { justify-content: flex-start; gap: 10px; padding: 2px 0; border: 0; color: var(--ink-soft); }
+.loadout .conditions li.met { color: var(--ink); }
+.loadout .conditions li > span { padding: 0 8px; border: 1px solid var(--ink-soft); font-size: 0.82rem; }
+.loadout .conditions li.met > span { border-color: var(--malachite); background: var(--malachite); color: var(--on-accent); }
 /* 整備：左邊人物與欄位，右邊物品欄 */
 .slip.outfit { width: min(1120px, 100% - 32px); max-width: none; max-height: calc(100vh - 32px); padding: 18px 28px; }
 .outfit header { display: flex; align-items: center; gap: 24px; }
@@ -499,10 +509,10 @@ button:disabled { cursor: not-allowed; }
 .tabs .button[aria-pressed='true'] { background: var(--selected); border-color: var(--selected); color: var(--on-accent); }
 
 /* 戰鬥：上方是舞台與血條，下方是戰報 */
-.slip.battle { width: min(1120px, 100% - 32px, 114vh); max-width: none; padding: 28px 28px 20px; }
+.slip.battle { width: min(1120px, 100% - 32px, 111vh); max-width: none; padding: 28px 28px 20px; }
 /* 對戰畫面與戰報各自裱框：木色粗框外加一道細線 */
 .stage, .report { border: 5px solid var(--wood); outline: 1px solid var(--wood); outline-offset: 4px; }
-.stage { position: relative; aspect-ratio: 1080 / 430; overflow: hidden; background: var(--stage); }
+.stage { position: relative; aspect-ratio: 1080 / 466; overflow: hidden; background: var(--stage); }
 .stage.deadly { background: var(--stage-deadly); }
 .stage.deadly .backdrop { filter: saturate(0.6) brightness(0.8); }
 .backdrop { position: absolute; inset: 0 0 13% 0; width: 100%; height: 87%; opacity: 0.6; }
@@ -525,6 +535,13 @@ button:disabled { cursor: not-allowed; }
 .gauge.enemy .gauge-name span:last-child { margin: 0 auto 0 0; }
 .gauge.enemy i::before, .gauge.enemy i::after { transform-origin: left; }
 .gauge.player i.qi { margin-left: auto; }
+/* 靈力下方的狀態框：增益填底色，減益只有外框，不只靠顏色區分 */
+.statuses { display: flex; flex-wrap: wrap; gap: 3px 5px; min-height: 30px; max-height: 73px; margin: 5px 0 0; padding: 3px 5px; border: 2px solid var(--block); background: var(--paper-veil); overflow: hidden; list-style: none; font-size: 0.8rem; line-height: 18px; }
+.statuses li { display: flex; align-items: center; gap: 4px; padding: 0 6px; border: 1px solid var(--malachite); background: var(--malachite); color: var(--on-accent); white-space: nowrap; }
+.statuses .debuff { border-color: var(--cinnabar); background: var(--paper-light); color: var(--cinnabar); }
+.statuses .none { border-color: transparent; background: none; color: var(--ink-soft); }
+.statuses small { padding-left: 4px; border-left: 1px solid; font-size: 0.92em; font-variant-numeric: tabular-nums; line-height: 1; }
+.gauge.player .statuses { justify-content: flex-end; }
 .round { display: flex; flex-direction: column; align-items: center; padding: 4px 0; background: var(--block); color: var(--on-block); line-height: 1.25; }
 .round span { font-size: 0.78rem; }
 .round b { font-size: 1.2rem; font-weight: normal; white-space: nowrap; }
@@ -541,10 +558,18 @@ button:disabled { cursor: not-allowed; }
 .report { --report-line: 28px; padding: 8px 6px 8px 20px; background: var(--paper-light); }
 .report-lines { height: calc(var(--report-line) * (5 - var(--fewer, 0))); overflow-y: auto; line-height: var(--report-line); scrollbar-width: thin; scrollbar-color: var(--wood) transparent; }
 .report h4 { margin: 0; font-size: 0.95rem; font-weight: normal; line-height: inherit; color: var(--ink-soft); }
+.battle .slip-choices { align-items: center; margin-top: 20px; }
 @media (max-height: 760px) {
-  .slip.battle { width: min(1120px, 100% - 32px, 108vh); }
+  .slip.battle { width: min(1120px, 100% - 32px, 103vh); padding: 20px 24px 14px; }
+  .hud { inset: 8px 12px auto; }
+  .gauge-name b { font-size: 1.1rem; }
+  .gauge i.hp { height: 18px; }
+  .gauge i.qi { height: 7px; }
+  .statuses { gap: 2px 4px; min-height: 24px; max-height: 61px; margin-top: 4px; padding: 2px 3px; font-size: 0.72rem; line-height: 14px; }
+  .statuses li { gap: 3px; padding: 0 4px; }
   .report-lines { height: calc(var(--report-line) * (4 - var(--fewer, 0))); }
-  .battle-bar { gap: 12px; margin: 14px 0; font-size: 0.92rem; }
+  .battle .slip-choices { margin-top: 14px; }
+  .battle-bar { gap: 12px; margin: 12px 0; font-size: 0.92rem; }
   .chips { gap: 6px 14px; }
   .chip-group { gap: 6px; }
   .chip { padding: 1px 8px; }
@@ -553,7 +578,6 @@ button:disabled { cursor: not-allowed; }
 }
 .report .player { color: var(--report-player); }
 .report .enemy { color: var(--report-enemy); }
-.battle .slip-choices { align-items: center; margin-top: 20px; }
 .verdict { flex: 1; min-width: 14em; }
 
 /* 立軸：投胎與結算 */

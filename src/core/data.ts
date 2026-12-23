@@ -2,11 +2,13 @@ import achievementsJson from '../data/achievements.json';
 import adventuresJson from '../data/adventures.json';
 import artsJson from '../data/arts.json';
 import balance from '../data/balance.json';
+import cluesJson from '../data/clues.json';
 import consequencesJson from '../data/consequences.json';
 import enemiesJson from '../data/enemies.json';
 import endingsJson from '../data/endings.json';
 import expeditionsJson from '../data/expeditions.json';
 import gearJson from '../data/gear.json';
+import heirloomsJson from '../data/heirlooms.json';
 import mapJson from '../data/map.json';
 import minionsJson from '../data/minions.json';
 import names from '../data/names.json';
@@ -138,6 +140,10 @@ export interface Minion {
   sense?: boolean;
   /** 出手後對方攻擊降低的比例 */
   dread?: number;
+  /** 出手後替主人回復的最大氣血比例 */
+  mend?: number;
+  /** 常伴的召喚物倒下後，隔幾回合重新凝聚 */
+  reform?: number;
   attackText: string;
 }
 
@@ -204,6 +210,8 @@ export type SkillEffect =
     sense?: boolean;
     /** 外加最大氣血的比例作為威力 */
     bodyPower?: number;
+    /** 外加自身防禦的倍數作為威力 */
+    defensePower?: number;
     /** 造成傷害後回復的比例 */
     leech?: number;
     /** 自身氣血愈低傷害愈高，這是見底時的加成 */
@@ -250,8 +258,8 @@ export interface Skill {
   element: string;
   /** 有屬性，但沒有相合的靈根也能施展 */
   anyRoot?: boolean;
-  /** 宗門的外門、內門、真傳技法；wander 只由奇遇與秘境取得 */
-  rank: 'outer' | 'inner' | 'true' | 'wander';
+  /** 宗門的外門、內門、真傳技法；wander 只由奇遇與秘境取得，secret 是宗門秘傳 */
+  rank: 'outer' | 'inner' | 'true' | 'wander' | 'secret';
   /** 投胎時可能自帶的入門技法 */
   starter?: boolean;
   cooldown: number;
@@ -260,6 +268,15 @@ export interface Skill {
   /** 佔最大靈力的比例 */
   qiCost: number;
   effects: SkillEffect[];
+}
+
+/** 劍陣：每回合隨主人出手，劍數逐回合增加 */
+export interface Formation {
+  name: string;
+  start: number;
+  max: number;
+  /** 每柄劍的威力 */
+  power: number;
 }
 
 export interface Passive {
@@ -318,11 +335,18 @@ export interface Passive {
   minions?: Record<string, { cap?: number; inherit?: number }>;
   /** 破境丹藥的藥效加成 */
   pillPotency?: number;
+  formation?: Formation;
+  /** 每次命中都讓對方灼燒 */
+  ember?: { power: number; rounds: number };
+  /** 每場一次，氣血耗盡時重生的比例 */
+  undying?: number;
+  /** 開戰就在場上的召喚物 */
+  companion?: string;
 }
 
 export type TreasureShape =
   | 'ring' | 'gourd' | 'mirror' | 'bell' | 'orb' | 'banner' | 'paper' | 'seal' | 'lamp'
-  | 'hourglass' | 'scale' | 'tassel' | 'coin' | 'compass' | 'pouch' | 'slip';
+  | 'flame' | 'array' | 'hourglass' | 'scale' | 'tassel' | 'coin' | 'compass' | 'pouch' | 'slip';
 
 export interface GearItem {
   id: string;
@@ -342,6 +366,51 @@ export interface Relic {
   effects: BoonEffects;
   look: { color: string; shape: TreasureShape };
   lore: string;
+}
+
+/** 主線線索，跨世保留。text 留空表示劇情還沒寫 */
+export interface Clue {
+  id: string;
+  name: string;
+  /** 還沒取得時在圖鑑裡看到的提示 */
+  hint: string;
+  text: string;
+}
+
+export type HeirloomRequirement =
+  | { type: 'rank'; rank: number }
+  | { type: 'skill'; skill: string }
+  | { type: 'mastery'; skill: string; level: number }
+  /** 在這個宗門的大比奪過魁 */
+  | { type: 'champion' }
+  /** 入門滿幾年 */
+  | { type: 'years'; years: number };
+
+/** 宗門秘傳：滿足條件的弟子才能求取，得到的同時會得到一條主線線索。只屬於這一世 */
+export interface Heirloom {
+  id: string;
+  name: string;
+  /** formation 佔陣法欄位；skill 與 art 學會後照一般技法、功法使用；flame 與 spirit 一直生效 */
+  kind: 'formation' | 'flame' | 'spirit' | 'skill' | 'art';
+  sect: string;
+  clue: string;
+  look: { color: string; shape: TreasureShape };
+  lore: string;
+  passive?: Passive;
+  skill?: string;
+  art?: string;
+  requires: HeirloomRequirement[];
+  /** pills 為獻出的破境丹藥數 */
+  cost: { months: number; stones?: number; pills?: number };
+  /** 省略試煉時必定成功 */
+  trial:
+    | ({ type: 'fight' } & Foe)
+    | { type: 'attribute'; attribute: AttributeId; base: number; perPoint: number; failure: Effect[] }
+    | null;
+  trialText: string;
+  startText: string;
+  gainText: string;
+  failText?: string;
 }
 
 export interface ArtLayer {
@@ -746,6 +815,8 @@ export const relicRules = relicsJson as unknown as {
   relics: Relic[];
 };
 export const { relics } = relicRules;
+export const clues: Clue[] = cluesJson;
+export const heirlooms = heirloomsJson as unknown as Heirloom[];
 export const pillRules: { minorId: string; pills: Pill[] } = pillsJson;
 export const { pills } = pillRules;
 export const realms: Realm[] = realmsJson;

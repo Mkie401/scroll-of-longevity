@@ -5,7 +5,7 @@ import { locationOf } from './map';
 import { applyEffects, gainCultivation, learnArt, learnSkill, scaleStones, whyUseless } from './rewards';
 import { gainPill, isPillUseful, takePill } from './pills';
 import type { Rng } from './rng';
-import { addMerit, departSect, rankOf, rivalsOf, sectOf } from './sect';
+import { addMerit, championFlag, departSect, rankOf, rivalsOf, sectOf } from './sect';
 import { realmIndex } from './stages';
 import { advanceMonth } from './time';
 import type { Encounter, Life, LivingSave } from './types';
@@ -162,6 +162,8 @@ export function finishBout(save: LivingSave, rng: Rng, won: boolean): string[] {
   const title = champion ? '奪得魁首' : `止步第${['一', '二', '三'][wins]}場`;
   const notes = [`宗門大比${title}`, addMerit(life, merit[wins]!) ?? ''];
   if (champion) {
+    const flag = championFlag(life.sect!.id);
+    if (!life.flags.includes(flag)) life.flags.push(flag);
     notes.push(...applyEffects(save, rng, championEffects).notes);
     life.chronicle.push({ age: life.ageMonths, text: `${sectOf(life)!.name}大比奪魁。`, kind: 'milestone' });
   }

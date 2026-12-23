@@ -1,0 +1,89 @@
+import type { Unit } from './battle';
+import { STAT_NAMES } from './gear';
+import type { CombatId } from './types';
+
+/** 顯示在靈力條下方的一個狀態 */
+export interface BattleStatus {
+  id: string;
+  /** 對承受者有利 */
+  good: boolean;
+  name: string;
+  detail: string;
+  /** 剩餘回合；次數型或整場有效的狀態沒有 */
+  rounds?: number;
+}
+
+export const STATUS_NAMES = {
+  burn: '灼燒', chill: '寒氣', stun: '暈眩', petrify: '石化', freeze: '凍結', paralyze: '麻痺', charm: '魅惑',
+} as const;
+
+const percent = (value: number): string => `${+(Math.abs(value) * 100).toFixed(1)}%`;
+const signed = (value: number): string => `${value > 0 ? '+' : '-'}${percent(value)}`;
+/** 一次影響這麼多項屬性時合併顯示 */
+const ALL_STATS = 4;
+
+/** 同一項屬性的增與減各自加總；全屬性的削弱合併成一個 */
+function modifierStatuses({ modifiers }: Unit): BattleStatus[] {
+  if (modifiers.length === 0) return [];
+  const statuses: BattleStatus[] = [];
+  const sources = new Map<string, Unit['modifiers']>();
+  for (const modifier of modifiers) sources.set(modifier.source, [...(sources.get(modifier.source) ?? []), modifier]);
+  const byStat = new Map<string, { stat: CombatId; value: number; rounds: number }>();
+  for (const [source, group] of sources) {
+    const { value, roundsLeft } = group[0]!;
+    if (group.length >= ALL_STATS) {
+      statuses.push({ id: `all:${source}`, good: value > 0, name: `全屬性 ${signed(value)}`, detail: '攻擊、防禦、速度與神識都受影響', rounds: roundsLeft });
+      continue;
+    }
+    for (const { stat, value: change, roundsLeft: rounds } of group) {
+      const key = `${stat}:${change > 0 ? 'up' : 'down'}`;
+      const sum = byStat.get(key);
+      byStat.set(key, { stat, value: (sum?.value ?? 0) + change, rounds: Math.max(sum?.rounds ?? 0, rounds) });
+    }
+  }
+  for (const [id, { stat, value, rounds }] of byStat) {
+    statuses.push({ id, good: value > 0, name: `${STAT_NAMES[stat]} ${signed(value)}`, detail: `${STAT_NAMES[stat]}${value > 0 ? '提升' : '下降'}`, rounds });
+  }
+  return statuses;
+}
+
+function dotStatuses({ dots }: Unit): BattleStatus[] {
+  if (dots.length === 0) return [];
+  return (['burn', 'chill'] as const).flatMap((status) => {
+    const active = dots.filter((dot) => dot.status === status);
+    if (active.length === 0) return [];
+    const total = active.reduce((sum, { amount }) => sum + amount, 0);
+    return [{
+      id: status, good: false, name: STATUS_NAMES[status],
+      detail: `每回合結束損失約 ${Math.max(1, Math.round(total))} 點氣血`, rounds: Math.max(...active.map(({ roundsLeft }) => roundsLeft)),
+    }];
+  });
+}
+
+/** 此刻身上所有的增益與減益，增益在前 */
+export function statusesOf(unit: Unit): BattleStatus[] {
+  const { control, poison, confused, seals, wards, freeCasts, empowered, guarding, steady, goesFirst, formation, undying, skills } = unit;
+  const list: BattleStatus[] = [...modifierStatuses(unit), ...dotStatuses(unit)];
+  // 每一行戰報都要拍一次快照，沒有的狀態不組字
+  const add = (active: unknown, status: () => BattleStatus) => {
+    if (active) list.push(status());
+  };
+  add(formation, () => ({ id: 'formation', good: true, name: `${formation?.rule.name}．${formation?.blades}劍`, detail: '每回合隨你出手，劍數逐回合增加' }));
+  add(undying, () => ({ id: 'undying', good: true, name: '生機不絕', detail: `氣血耗盡時重生一次，回復 ${percent(undying)} 氣血` }));
+  add(guarding.value, () => ({ id: 'guard', good: true, name: `減傷 ${percent(guarding.value)}`, detail: '受到的攻擊傷害降低', rounds: guarding.roundsLeft }));
+  add(wards, () => ({ id: 'ward', good: true, name: wards > 1 ? `護身 x${wards}` : '護身', detail: `抵擋接下來 ${wards} 次攻擊` }));
+  add(steady, () => ({ id: 'steady', good: true, name: '不受控制', detail: '免疫暈眩、石化、凍結等控制', rounds: steady }));
+  add(goesFirst, () => ({ id: 'initiative', good: true, name: '先手', detail: '下回合必定先出手' }));
+  add(freeCasts, () => ({ id: 'freeCast', good: true, name: `免靈力 x${freeCasts}`, detail: `接下來 ${freeCasts} 門技法不耗靈力` }));
+  add(empowered.value, () => ({ id: 'empower', good: true, name: `召喚物 +${percent(empowered.value)}`, detail: '召喚物攻擊提高', rounds: empowered.roundsLeft }));
+  add(control, () => ({ id: 'control', good: false, name: control?.name ?? '', detail: '輪到自己時無法行動', rounds: control?.turns }));
+  add(poison.stacks, () => ({
+    id: 'poison', good: false, name: `中毒 x${poison.stacks}`, detail: `每回合結束損失約 ${Math.max(1, Math.round(poison.stacks * poison.amount))} 點氣血，不會自行消退`,
+  }));
+  add(confused, () => ({ id: 'confuse', good: false, name: '迷亂', detail: `下一次攻擊有 ${percent(confused)} 機率打向自己` }));
+  for (const [id, rounds] of seals) {
+    const sealed = skills.find((skill) => skill.id === id);
+    add(sealed, () => ({ id: `seal:${id}`, good: false, name: `封．${sealed?.name}`, detail: '這門技法暫時無法施展', rounds }));
+  }
+  return list.sort((a, b) => Number(b.good) - Number(a.good));
+}

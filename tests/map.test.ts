@@ -102,7 +102,7 @@ describe('奇遇', () => {
     const { locations: places, minStage = 0, sect, minRank = 0 } = byId(adventures, id);
     const member = sect && !['none', 'recruitable'].includes(sect);
     return at(places?.[0] ?? 'village', {
-      ...(member && { sect: { id: sect === 'demonic' ? 'wuxiang' : 'lieyang', rank: minRank, merit: 50, totalMerit: 50 } }),
+      ...(member && { sect: { id: sect === 'demonic' ? 'wuxiang' : 'lieyang', rank: minRank, merit: 50, totalMerit: 50, joinedAge: 200 } }),
       adventure: id, stage: minStage, cultivation: 50, stones: 500, ...change }, seed);
   };
 

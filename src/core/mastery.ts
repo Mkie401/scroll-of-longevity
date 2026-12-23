@@ -24,7 +24,7 @@ export const enemyMastery = (realm: number): number => enemyLevels[realm]!;
 function strengthen(effect: SkillEffect, factor: number): SkillEffect {
   switch (effect.type) {
     case 'damage':
-      return { ...effect, power: effect.power * factor, ...(effect.bodyPower && { bodyPower: effect.bodyPower * factor }) };
+      return { ...effect, power: effect.power * factor, ...(effect.bodyPower && { bodyPower: effect.bodyPower * factor }), ...(effect.defensePower && { defensePower: effect.defensePower * factor }) };
     case 'dot':
     case 'detonate':
       return { ...effect, power: effect.power * factor };

@@ -87,7 +87,7 @@ describe('取得與穿戴', () => {
   });
 
   it('宗門差事可能帶回裝備，戰鬥差事把機率帶進遇敵', () => {
-    const sect = { id: 'lieyang', rank: 2, merit: 0, totalMerit: 0 };
+    const sect = { id: 'lieyang', rank: 2, merit: 0, totalMerit: 0, joinedAge: 200 };
     const at = (seed: number) => born(seed, { stage: 6, maxStage: 6, location: 'lieyang', sect: { ...sect } });
     search((seed) => living(run(at(seed), { type: 'mission', id: 'archive' })).life.gear.owned.length || undefined);
     expect(living(run(at(1), { type: 'mission', id: 'strike' })).life.encounter?.gearChance).toBe(gearRules.rules.mission.strike);

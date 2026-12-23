@@ -77,7 +77,7 @@ describe('破境丹藥', () => {
   });
 
   it('宗門可用貢獻兌換，已經用不上的不能換', () => {
-    const save = ready(4, { location: 'lieyang', sect: { id: 'lieyang', rank: 1, merit: 200, totalMerit: 200 } });
+    const save = ready(4, { location: 'lieyang', sect: { id: 'lieyang', rank: 1, merit: 200, totalMerit: 200, joinedAge: 200 } });
     const blocked = Object.fromEntries(offersFor(save.life).map((o) => [o.id, o.blocked]));
     expect(blocked).toMatchObject({ barrier: null, foundationPill: '目前用不上', goldenPill: null, nascentPill: '須為真傳弟子' });
     const next = living(run(save, { type: 'exchange', id: 'goldenPill' }));

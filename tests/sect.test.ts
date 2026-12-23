@@ -16,8 +16,8 @@ import { born, living, run, search } from './helpers';
 
 const calm = { attributes: { insight: 5, mood: 5, luck: 5 }, birthMood: 5, lifespanMonths: 60000, originId: 'martial', flags: [] };
 const at = (location: string, change: Partial<Life> = {}, seed = 1): LivingSave =>
-  born(seed, { ...calm, roots: ['fire'], stage: 3, maxStage: 3, knownSkills: ['fireball'], loadout: { art: null, second: null, skills: ['fireball'] }, sect: null, knownArts: [], ...change, location });
-const membership = (id = 'lieyang', change: Partial<Membership> = {}): Membership => ({ id, rank: 0, merit: 0, totalMerit: 0, ...change });
+  born(seed, { ...calm, roots: ['fire'], stage: 3, maxStage: 3, knownSkills: ['fireball'], loadout: { art: null, second: null, formation: null, skills: ['fireball'] }, sect: null, knownArts: [], ...change, location });
+const membership = (id = 'lieyang', change: Partial<Membership> = {}): Membership => ({ id, rank: 0, merit: 0, totalMerit: 0, joinedAge: 200, ...change });
 const inSect = (change: Partial<Life> = {}, seed = 1, member = membership()) =>
   at(byId(sects, member.id).location, { sect: member, ...change }, seed);
 const win = (save: LivingSave) => {
@@ -46,8 +46,8 @@ describe('宗門資料', () => {
 
 describe('入門與晉升', () => {
   it('築基且靈根相合才能拜入，並學得外門技法', () => {
-    const joined = living(act(at('lieyang', { knownSkills: ['skySword'], loadout: { art: null, second: null, skills: [] } }), { type: 'joinSect', id: 'lieyang' }).save);
-    expect(joined.life.sect).toEqual(membership());
+    const joined = living(act(at('lieyang', { knownSkills: ['skySword'], loadout: { art: null, second: null, formation: null, skills: [] } }), { type: 'joinSect', id: 'lieyang' }).save);
+    expect(joined.life.sect).toEqual(membership('lieyang', { joinedAge: joined.life.ageMonths }));
     expect(joined.life.knownSkills).toContain('fireball');
     expect(joined.meta.sectsJoined).toEqual(['lieyang']);
     expect(() => act(at('lieyang', { stage: 2 }), { type: 'joinSect', id: 'lieyang' })).toThrow('築基後');
@@ -180,7 +180,7 @@ describe('差事、大比與戰爭', () => {
 });
 
 describe('離開宗門', () => {
-  const learned: Partial<Life> = { stage: 6, knownArts: ['lieyangArt'], loadout: { art: 'lieyangArt', second: null, skills: ['fireball'] } };
+  const learned: Partial<Life> = { stage: 6, knownArts: ['lieyangArt'], loadout: { art: 'lieyangArt', second: null, formation: null, skills: ['fireball'] } };
 
   it('正派可比試或繳納靈石離開，學過的留下，功法不再加深', () => {
     const duel = living(act(inSect(learned), { type: 'leaveSect', way: 'duel' }).save);
@@ -249,13 +249,13 @@ describe('功法與技法', () => {
   });
 
   it('鎮派功法隨大境界加深', () => {
-    const layerAt = (stage: number) => activeArts(at('city', { stage, knownArts: ['gengjinArt'], loadout: { art: 'gengjinArt', second: null, skills: [] } }).life)[0]?.passive.stats?.defense;
+    const layerAt = (stage: number) => activeArts(at('city', { stage, knownArts: ['gengjinArt'], loadout: { art: 'gengjinArt', second: null, formation: null, skills: [] } }).life)[0]?.passive.stats?.defense;
     expect([2, 3, 6, 9].map(layerAt)).toEqual([undefined, 0.15, 0.15, 0.25]);
   });
 
   it('走火入魔使正派功法打折、魔道功法增強', () => {
     const passive = (art: string) => activeArts(at('city', {
-      stage: 6, afflictions: [{ id: 'deviation' }], knownArts: [art], loadout: { art, second: null, skills: [] },
+      stage: 6, afflictions: [{ id: 'deviation' }], knownArts: [art], loadout: { art, second: null, formation: null, skills: [] },
     }).life)[0]!.passive;
     expect(passive('lieyangArt').stats?.attack).toBeCloseTo(0.05);
     expect(passive('wuxiangArt').alternate).toBeCloseTo(0.12);
@@ -263,7 +263,7 @@ describe('功法與技法', () => {
   });
 
   it('元嬰起可輔修第二門功法，效果減半', () => {
-    const loadout = { art: 'lieyangArt', second: 'galeStep', skills: ['fireball'] };
+    const loadout = { art: 'lieyangArt', second: 'galeStep', formation: null, skills: ['fireball'] };
     const change = { knownArts: ['lieyangArt', 'galeStep'] };
     expect(() => act(at('city', { ...change, stage: 8 }), { type: 'equip', loadout })).toThrow('元嬰');
     const { life } = living(act(at('city', { ...change, stage: 9 }), { type: 'equip', loadout }).save);
@@ -273,7 +273,7 @@ describe('功法與技法', () => {
 
   it('無相心法可駕馭任何屬性，停修後就不行', () => {
     const { life } = at('city', { knownArts: ['wuxiangArt'], knownSkills: ['fiveElements', 'waterArrows', 'skySword'] });
-    const using = { art: 'wuxiangArt', second: null, skills: [] };
+    const using = { art: 'wuxiangArt', second: null, formation: null, skills: [] };
     for (const id of ['fiveElements', 'waterArrows']) {
       expect(canUseSkill(life, byId(skills, id))).toBe(false);
       expect(canUseSkill(life, byId(skills, id), using)).toBe(true);
@@ -394,7 +394,7 @@ describe('第二批宗門', () => {
   it('丹鼎閣的功法提高破境丹藥的藥效', () => {
     const change = { stage: 6, knownArts: ['dandingArt'] };
     const plain = at('city', change).life;
-    const using = at('city', { ...change, loadout: { art: 'dandingArt', second: null, skills: [] } }).life;
+    const using = at('city', { ...change, loadout: { art: 'dandingArt', second: null, formation: null, skills: [] } }).life;
     const pill = byId(pills, 'barrier');
     expect(pillBonus(using, pill)).toBeGreaterThan(pillBonus(plain, pill));
   });

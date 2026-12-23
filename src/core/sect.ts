@@ -6,6 +6,8 @@ import type { Life, Meta } from './types';
 
 /** 叛出魔宗後留下的線頭，活到壽終可得「叛門者」結局 */
 export const BETRAYER = 'betrayer';
+/** 在某個宗門的大比奪過魁 */
+export const championFlag = (sect: string): string => `champion:${sect}`;
 const NOTICED = 'sectNoticed';
 const TAINTED = 'demon';
 
@@ -47,7 +49,7 @@ export function enterSect(life: Life, meta: Meta, sect: Sect): string[] {
   const notes = [`拜入${sect.name}`];
   const merit = life.flags.includes(NOTICED) ? sectRules.noticedMerit : 0;
   life.flags = life.flags.filter((flag) => flag !== NOTICED);
-  life.sect = { id: sect.id, rank: 0, merit, totalMerit: merit };
+  life.sect = { id: sect.id, rank: 0, merit, totalMerit: merit, joinedAge: life.ageMonths };
   if (!meta.sectsJoined.includes(sect.id)) meta.sectsJoined.push(sect.id);
   const first = byId(skills, sect.skills[0]!);
   if (!life.knownSkills.includes(first.id)) {

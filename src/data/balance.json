@@ -99,6 +99,7 @@
   "points": {
     "perMajorRealm": 10,
     "minimum": 5,
+    "clue": 15,
     "firstRealmByRoot": { "foundation": 1, "golden": 2, "nascent": 3 },
     "specialRootMultiplier": 1.5
   }

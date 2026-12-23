@@ -27,7 +27,7 @@ export function startingKit(
     knownArts: [],
     knownSkills: [skillId],
     mastery: {},
-    loadout: { art: null, second: null, skills: [skillId] },
+    loadout: { art: null, second: null, formation: null, skills: [skillId] },
     encounter: null,
     overcameRealm: false,
   };
@@ -44,9 +44,9 @@ export function wanderingStart(
 
 /** 宗門與金丹的起始狀態 */
 export function sectlessStart(): Pick<
-  Life, 'sect' | 'formerSects' | 'artLimits' | 'pursuit' | 'tournament' | 'lastTournament' | 'goldenCore'
+  Life, 'sect' | 'formerSects' | 'artLimits' | 'pursuit' | 'tournament' | 'lastTournament' | 'goldenCore' | 'heirlooms' | 'clues'
 > {
-  return { sect: null, formerSects: [], artLimits: {}, pursuit: null, tournament: null, lastTournament: -1, goldenCore: null };
+  return { sect: null, formerSects: [], artLimits: {}, pursuit: null, tournament: null, lastTournament: -1, goldenCore: null, heirlooms: [], clues: [] };
 }
 
 /** 宗門少主自幼住在宗門裡，多半與靈根相合，也可能生在不挑靈根的宗門 */
@@ -70,7 +70,7 @@ function grantLegacy(life: Life, rng: Rng): void {
     life.loadout.art = life.knownArts[0] ?? null;
   }
   const slots = realms[0]?.skillSlots ?? 0;
-  const pool = skills.filter((s) => s.rank !== 'true' && life.roots.includes(s.element) && !life.knownSkills.includes(s.id));
+  const pool = skills.filter((s) => s.rank !== 'true' && s.rank !== 'secret' && life.roots.includes(s.element) && !life.knownSkills.includes(s.id));
   for (const { id } of rng.sample(pool, Math.min(pool.length, boonSum(life, 'startingSkills')))) {
     life.knownSkills.push(id);
     if (life.loadout.skills.length < slots) life.loadout.skills.push(id);

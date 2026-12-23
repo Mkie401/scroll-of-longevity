@@ -11,7 +11,7 @@ const ELEMENT_STYLES: Record<string, EffectStyle> = {
   water: 'water', fire: 'fire', ice: 'ice', poison: 'poison',
   body: 'spike', alchemy: 'fire', mind: 'mind', soul: 'soul', blood: 'blood', charm: 'charm', corpse: 'corpse',
 };
-const MINION_STYLES: Record<string, EffectStyle> = { pillSpirit: 'fire', corpse: 'corpse', wraith: 'soul' };
+const MINION_STYLES: Record<string, EffectStyle> = { pillSpirit: 'fire', corpse: 'corpse', wraith: 'soul', ninefoldSpirit: 'fire' };
 const MELEE: PoseName[] = ['jab', 'kick', 'cross'];
 
 /** 血條依命中段數逐步下降：傳入目前已結算的比例 */
@@ -32,6 +32,7 @@ export async function perform(stage: Stage, line: BattleLine, index: number, onP
     return;
   }
   if (action.type === 'recover') {
+    stage.muster(line);
     stage.rise(stage.actors[action.side], 'heal', 12);
     onProgress(1);
     await stage.wait(320);
@@ -60,7 +61,27 @@ export async function perform(stage: Stage, line: BattleLine, index: number, onP
     strike(stage, target, style, false);
     stage.damage(target, line.hit!.amount, false);
     onProgress(1);
-    stage.muster(line.minions);
+    stage.muster(line);
+    if (line.hp[target.side] <= 0) {
+      await knockOut(stage, target);
+      return;
+    }
+    await stage.wait(160);
+    await Promise.all([stage.pose(target, 'idle', 180), stage.move(target, target.home, 200)]);
+    return;
+  }
+
+  if (action.type === 'formation') {
+    // 劍光依序落下，劍再多也在差不多的時間內結束
+    await Promise.all(Array.from({ length: action.blades }, async (_, i) => {
+      await stage.wait(i * (260 / action.blades));
+      await stage.projectile(stage.bladeAt(side, i, action.blades), { x: target.chest.x, y: target.chest.y + (i % 3 - 1) * 16 }, 'slash', 170);
+      stage.slash(target.chest, actor.facing, i);
+    }));
+    strike(stage, target, 'slash', false);
+    stage.damage(target, line.hit!.amount, false);
+    onProgress(1);
+    stage.muster(line);
     if (line.hp[target.side] <= 0) {
       await knockOut(stage, target);
       return;
@@ -122,7 +143,7 @@ export async function perform(stage: Stage, line: BattleLine, index: number, onP
     }
   }
 
-  stage.muster(line.minions);
+  stage.muster(line);
   if (knockout) {
     await knockOut(stage, target);
     return;
@@ -217,6 +238,7 @@ async function castSupport(stage: Stage, actor: Actor, target: Actor, style: Eff
 
 async function knockOut(stage: Stage, target: Actor): Promise<void> {
   target.breathing = false;
+  stage.disperse(target.side);
   stage.shake(16);
   void stage.slowMotion(900);
   void stage.pose(target, 'fall', 160);
@@ -235,6 +257,7 @@ async function knockOut(stage: Stage, target: Actor): Promise<void> {
 export async function finale(stage: Stage, winner: Side, knockout: boolean): Promise<void> {
   const victor = stage.actors[winner];
   const loser = stage.actors[other(winner)];
+  if (knockout) stage.disperse(loser.side);
   await Promise.all([
     stage.move(victor, victor.home, 200),
     stage.move(loser, loser.home - loser.facing * 60, 200),

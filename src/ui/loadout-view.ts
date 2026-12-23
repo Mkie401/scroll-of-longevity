@@ -2,7 +2,7 @@ import { canStudySecond, canUseSkill, describeArt } from '../core/arts';
 import { boostedStats } from '../core/battle';
 import { describeBoons } from '../core/boons';
 import {
-  arts, balance, byId, elements, gearItems, gearRules, pills, realms, relics, skills, texts, type Art, type GearItem, type Pill, type Relic, type Skill,
+  arts, balance, byId, elements, gearItems, gearRules, heirlooms, pills, realms, relics, skills, texts, type Art, type GearItem, type Heirloom, type Pill, type Relic, type Skill,
 } from '../core/data';
 import { STAT_NAMES, describePassive, slotName } from '../core/gear';
 import { masteryLevel, masteryName, masteryPoints, nextNeed, ownSkill, refineSkill } from '../core/mastery';
@@ -51,14 +51,14 @@ interface Slot {
   type: string;
 }
 
-const RANK_GRADES: Record<Skill['rank'], number> = { outer: 0, inner: 1, true: 2, wander: 3 };
+const RANK_GRADES: Record<Skill['rank'], number> = { outer: 0, inner: 1, true: 2, wander: 3, secret: 3 };
 const gradeOfArt = (art: Art): number => (art.secret ? 3 : art.sect ? 2 : 0);
 const gradeOfPill = ({ target }: Pill): number => Math.max(0, realms.findIndex(({ id }) => id === target));
 const gradeNames = (tab: Tab): string[] => (tab === 'gear' ? [...gearRules.tiers, '輪迴'] : texts.grades);
 
 const TYPES: Record<Tab, { id: string; name: string }[]> = {
   gear: [...gearRules.slots, { id: 'pill', name: '丹藥' }, { id: 'relic', name: '飾品' }],
-  arts: [{ id: 'skill', name: '技法' }, { id: 'art', name: '功法' }],
+  arts: [{ id: 'skill', name: '技法' }, { id: 'art', name: '功法' }, { id: 'formation', name: '陣法' }, { id: 'heirloom', name: '秘傳' }],
 };
 
 /** 五行相剋一覽，例如「金剋木」 */
@@ -79,6 +79,13 @@ const pillEntry = (life: Life, pill: Pill): Item => ({
 const relicEntry = (relic: Relic): Item => ({
   id: relic.id, name: relic.name, grade: gearRules.tiers.length, type: 'relic', icon: () => relicIcon(relic), worn: true,
 });
+/** 陣法要佈下才生效；異火與丹靈得到後一直生效 */
+const heirloomEntry = (life: Life, item: Heirloom): Item => ({
+  id: item.id, name: item.name, grade: RANK_GRADES.secret, type: item.kind === 'formation' ? 'formation' : 'heirloom', icon: () => relicIcon(item),
+  worn: item.kind !== 'formation' || life.loadout.formation === item.id,
+});
+/** 功法與技法類的秘傳歸在功法與技法，不另外列出 */
+const standalone = (life: Life): Heirloom[] => heirlooms.filter(({ id, passive }) => passive && life.heirlooms.includes(id));
 const skillEntry = (life: Life, skill: Skill): Item => ({
   id: skill.id, name: skill.name, grade: RANK_GRADES[skill.rank], type: 'skill', icon: () => skillIcon(skill),
   mark: masteryName(masteryLevel(life, skill.id)), worn: life.loadout.skills.includes(skill.id),
@@ -97,6 +104,7 @@ function itemsOf(life: Life, tab: Tab): Item[] {
     : [
       ...life.knownSkills.map((id) => skillEntry(life, byId(skills, id))),
       ...life.knownArts.map((id) => artEntry(life, byId(arts, id))),
+      ...standalone(life).map((item) => heirloomEntry(life, item)),
     ];
   items.sort((a, b) => b.grade - a.grade);
   return tab === 'gear' ? [...items, ...relics.filter(({ id }) => life.relics.includes(id)).map(relicEntry)] : items;
@@ -109,7 +117,7 @@ function slotsOf(life: Life, tab: Tab): Slot[] {
       return { label: name, side: id === 'treasure' ? 'left' : 'right', type: id, item: worn ? gearEntry(life, byId(gearItems, worn)) : undefined };
     });
   }
-  const { art, second, skills: equipped } = life.loadout;
+  const { art, second, formation, skills: equipped } = life.loadout;
   const artSlot = (label: string, id: string | null, locked?: string): Slot =>
     ({ label, side: 'left', type: 'art', locked, item: id ? artEntry(life, byId(arts, id)) : undefined });
   const open = skillSlots(life);
@@ -117,6 +125,7 @@ function slotsOf(life: Life, tab: Tab): Slot[] {
   return [
     artSlot('主修', art),
     artSlot('輔修', second, canStudySecond(life) ? undefined : `${stageName(balance.secondArt.minStage).slice(0, 2)}\n後開啟`),
+    { label: '陣法', side: 'left', type: 'formation', item: formation ? heirloomEntry(life, byId(heirlooms, formation)) : undefined },
     ...Array.from({ length: most }, (_, i): Slot => {
       const id = equipped[i];
       return {
@@ -244,6 +253,7 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
     const { title, lines, controls } = item.type === 'skill' ? skillDetail(life, byId(skills, item.id))
       : item.type === 'art' ? artDetail(life, byId(arts, item.id))
         : item.type === 'pill' ? pillDetail(byId(pills, item.id))
+          : ['formation', 'heirloom'].includes(item.type) ? heirloomDetail(life, byId(heirlooms, item.id))
           : item.type === 'relic' ? relicDetail(byId(relics, item.id))
             : gearDetail(life, byId(gearItems, item.id));
     return h('div', { class: 'item-detail' },
@@ -271,6 +281,15 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
   const pillDetail = (pill: Pill): Detail => ({ title: pill.name, lines: [describePill(pill), pill.lore], controls: [] });
 
   const relicDetail = (relic: Relic): Detail => ({ title: relic.name, lines: [describeBoons(relic.effects), relic.lore], controls: [] });
+
+  function heirloomDetail(life: Life, item: Heirloom): Detail {
+    const laid = life.loadout.formation === item.id;
+    return {
+      title: `${item.name}（${item.kind === 'formation' ? '陣法' : '一直生效'}）`,
+      lines: [describePassive(item.passive!), item.lore],
+      controls: [item.kind === 'formation' && button(laid ? '收起' : '佈陣', () => change(life, { formation: laid ? null : item.id }), { primary: !laid })],
+    };
+  }
 
   function skillDetail(life: Life, skill: Skill): Detail {
     const { id } = skill;

@@ -1,10 +1,10 @@
-import type { Side } from '../../core/battle';
+import type { BattleLine, Roster, Side } from '../../core/battle';
 import type { Look } from '../../core/data';
 import { Rng } from '../../core/rng';
 import { h } from '../dom';
 import { POSES, blend, drawFigure, type Figure, type Pose, type PoseName } from './rig';
 
-export const STAGE = { width: 1080, height: 430, ground: 372 };
+export const STAGE = { width: 1080, height: 466, ground: 410 };
 const HOME: Record<Side, number> = { player: 330, enemy: 750 };
 const FONT = '"LXGW WenKai TC", "DFKai-SB", BiauKai, KaiTi, serif';
 
@@ -34,8 +34,8 @@ export interface Actor extends Figure {
   hand: Point;
 }
 
-/** 數字跳出的位置：身後的肩膀旁，避開上方血條與正面的特效 */
-const beside = (actor: Actor): Point => ({ x: actor.x - actor.facing * 92, y: 172 });
+/** 數字跳出的位置：身後的肩膀旁，避開上方血條、狀態框與正面的特效 */
+const beside = (actor: Actor, row = 0): Point => ({ x: actor.x - actor.facing * 92, y: 240 + row * 44 });
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
 const easeIn = (t: number) => t * t;
 
@@ -56,7 +56,9 @@ export class Stage {
   private slow = 1;
   private shaking = 0;
   /** 雙方場上的召喚物 */
-  private minions: Record<Side, { id: string; ratio: number }[]> = { player: [], enemy: [] };
+  private minions: Roster = { player: [], enemy: [] };
+  /** 雙方劍陣的劍數 */
+  private blades: Record<Side, number> = { player: 0, enemy: 0 };
   private particles: Particle[] = [];
   private drawings: Drawing[] = [];
   private tweens: Tween[] = [];
@@ -73,9 +75,22 @@ export class Stage {
     this.actors = { player: actor('player'), enemy: actor('enemy') };
   }
 
-  /** 更新場上的召喚物 */
-  muster(minions: Record<Side, { id: string; ratio: number }[]>): void {
+  /** 更新場上的召喚物與劍陣 */
+  muster({ minions, blades }: Pick<BattleLine, 'minions' | 'blades'>): void {
     this.minions = minions;
+    this.blades = blades;
+  }
+
+  /** 主人倒下，劍陣隨之散去 */
+  disperse(side: Side): void {
+    this.blades = { ...this.blades, [side]: 0 };
+  }
+
+  /** 劍陣在主人身後排成半圓 */
+  bladeAt(side: Side, index: number, count: number): Point {
+    const { x, facing, chest } = this.actors[side];
+    const angle = -Math.PI / 2 + (count > 1 ? index / (count - 1) - 0.5 : 0) * Math.PI * 0.95;
+    return { x: x - facing * 14 + Math.cos(angle) * 96, y: chest.y + 6 + Math.sin(angle) * 92 };
   }
 
   /** 召喚物站在主人身後，前後交錯 */
@@ -172,6 +187,8 @@ export class Stage {
     }
   }
 
+  private readonly lastNumber = new Map<Actor, { time: number; row: number }>();
+
   private add(life: number, draw: Drawing['draw']): void {
     this.drawings.push({ age: 0, life, draw });
   }
@@ -198,16 +215,24 @@ export class Stage {
     this.burst(at, style, critical ? 26 : 14, critical ? 1.5 : 1);
   }
 
+  /** 同時跳出好幾個數字時往下錯開，不互相蓋住 */
+  private nextRow(actor: Actor): Point {
+    const recent = this.time - (this.lastNumber.get(actor)?.time ?? -Infinity) < 320;
+    const row = recent ? (this.lastNumber.get(actor)!.row + 1) % 3 : 0;
+    this.lastNumber.set(actor, { time: this.time, row });
+    return beside(actor, row);
+  }
+
   damage(actor: Actor, amount: number, critical: boolean): void {
     if (amount === 0) {
-      this.text(beside(actor), '擋下', 36, '#f3e6c8', '#3d3524', 850);
+      this.text(this.nextRow(actor), '擋下', 36, '#f3e6c8', '#3d3524', 850);
       return;
     }
-    this.text(beside(actor), `-${amount}`, critical ? 60 : 42, critical ? '#f5b63a' : '#f3e6c8', '#7e1f12', 850);
+    this.text(this.nextRow(actor), `-${amount}`, critical ? 60 : 42, critical ? '#f5b63a' : '#f3e6c8', '#7e1f12', 850);
   }
 
   healing(actor: Actor, amount: number): void {
-    this.text(beside(actor), `+${amount}`, 38, '#d5f0c0', '#24573a', 850);
+    this.text(this.nextRow(actor), `+${amount}`, 38, '#d5f0c0', '#24573a', 850);
   }
 
   private text(at: Point, value: string, size: number, fill: string, outline: string, life: number): void {
@@ -231,7 +256,7 @@ export class Stage {
   banner(value: string, life: number, size = 84, color = '#241f18'): void {
     this.add(life, (ctx, _progress, age) => {
       ctx.globalAlpha = Math.min(1, age / 110, (life - age) / 180);
-      ctx.translate(STAGE.width / 2, 200);
+      ctx.translate(STAGE.width / 2, 236);
       const scale = 1 + (1 - Math.min(1, age / 150)) * 0.7;
       ctx.scale(scale, scale);
       ctx.font = `${size}px ${FONT}`;
@@ -251,7 +276,7 @@ export class Stage {
     const x = actor.home + (actor.side === 'player' ? -150 : 150);
     this.add(900, (ctx, t) => {
       ctx.globalAlpha = Math.min(1, t * 8, (1 - t) * 5);
-      ctx.translate(x + (actor.side === 'player' ? -1 : 1) * (1 - easeOut(Math.min(1, t * 5))) * 60, 150);
+      ctx.translate(x + (actor.side === 'player' ? -1 : 1) * (1 - easeOut(Math.min(1, t * 5))) * 60, 246);
       ctx.font = `34px ${FONT}`;
       const width = ctx.measureText(value).width + 40;
       ctx.fillStyle = dark;
@@ -396,6 +421,7 @@ export class Stage {
     }
     this.renderGround();
     this.renderMinions();
+    this.renderBlades();
     // 出招的一方畫在前面
     const { player, enemy } = this.actors;
     const order = player.breathing ? [player, enemy] : [enemy, player];
@@ -422,6 +448,31 @@ export class Stage {
       ctx.lineCap = 'round';
       d.draw(ctx, d.age / d.life, d.age);
       ctx.restore();
+    }
+  }
+
+  private renderBlades(): void {
+    const { ctx } = this;
+    for (const side of ['player', 'enemy'] as const) {
+      const count = this.blades[side];
+      for (let i = 0; i < count; i++) {
+        const { x, y } = this.bladeAt(side, i, count);
+        ctx.save();
+        ctx.translate(x, y + Math.sin(this.time / 300 + i) * 4);
+        ctx.rotate((count > 1 ? i / (count - 1) - 0.5 : 0) * Math.PI * 0.95);
+        ctx.beginPath();
+        for (const [px, py] of [[-4, 14], [-4, -20], [0, -30], [4, -20], [4, 14]] as const) ctx.lineTo(px, py);
+        ctx.closePath();
+        ctx.fillStyle = '#dfe6e6';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#241f18';
+        ctx.stroke();
+        ctx.fillStyle = '#b08a45';
+        ctx.fillRect(-9, 13, 18, 4);
+        ctx.fillRect(-2, 17, 4, 9);
+        ctx.restore();
+      }
     }
   }
 

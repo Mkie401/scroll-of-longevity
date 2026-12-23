@@ -26,7 +26,7 @@ export interface Affliction {
 
 /** 遊歷遇上、尚未決定迎戰或避開的敵人 */
 /** 宗門帶來的戰鬥：戰爭、大比、離宗比試與追殺 */
-export type EncounterKind = 'war' | 'tournament' | 'leaving' | 'pursuit';
+export type EncounterKind = 'war' | 'tournament' | 'leaving' | 'pursuit' | 'heirloom';
 
 export interface Encounter {
   enemyId: string;
@@ -52,6 +52,8 @@ export interface Membership {
   merit: number;
   /** 累計貢獻，決定能否晉升，兌換不會減少 */
   totalMerit: number;
+  /** 入門時的年齡（月） */
+  joinedAge: number;
 }
 
 /** 叛門後的追殺 */
@@ -125,6 +127,8 @@ export interface Loadout {
   art: string | null;
   /** 元嬰起可輔修的第二門功法，效果打折 */
   second: string | null;
+  /** 佈下的陣法 */
+  formation: string | null;
   /** 依施放優先順序排列 */
   skills: string[];
 }
@@ -184,6 +188,10 @@ export interface Life {
   /** 離宗後，鎮派功法停留在當時的層數 */
   artLimits: Record<string, number>;
   pursuit: Pursuit | null;
+  /** 這一世得到的宗門秘傳 */
+  heirlooms: string[];
+  /** 這一世新得到的主線線索，結算時計點 */
+  clues: string[];
   /** 宗門大比進行到第幾場，0 起算 */
   tournament: number | null;
   /** 最近一次參加的是第幾屆大比，沒參加過為 -1 */
@@ -238,10 +246,12 @@ export interface Meta {
   perksOff: string[];
   /** 得到過的飾品，每一世都帶著 */
   relics: string[];
+  /** 得到過的主線線索 */
+  clues: string[];
 }
 
 interface SaveBase {
-  version: 10;
+  version: 11;
   /** 亂數狀態一併存檔，重新整理也無法改變結果 */
   rng: number;
   worldMonths: number;

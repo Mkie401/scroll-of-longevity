@@ -1,4 +1,4 @@
-import { adventureCategories, adventures, byId, enemies, goods, locations, map, relics, type Location } from '../core/data';
+import { adventureCategories, adventures, byId, clues, enemies, goods, locations, map, relics, type Location } from '../core/data';
 import { ferryHome, foesMet, isOpenTo, locationOf, threatOf, travelMonths } from '../core/map';
 import { priceOf } from '../core/rewards';
 import { sectAt } from '../core/sect';
@@ -103,7 +103,7 @@ export function openShop({ currentSave, dispatch }: AppContext): void {
   openDialog({ title: locationOf(save.life).name, className: 'loadout', body: [body], choices: [{ label: '離開', primary: true }] });
 }
 
-/** 圖鑑：跨世保留的飾品與奇遇，沒遇過的只留空位 */
+/** 圖鑑：跨世保留的線索、飾品與奇遇，沒遇過的只留空位；線索另給提示 */
 export function openCodex({ meta }: LivingSave): void {
   const seen = (id: string) => meta.adventuresSeen.includes(id);
   openDialog({
@@ -111,6 +111,12 @@ export function openCodex({ meta }: LivingSave): void {
     className: 'loadout codex',
     body: [
       h('p', { class: 'note' }, `跨世保留，奇遇已見 ${meta.adventuresSeen.length} / ${adventures.length}`),
+      h('h3', {}, `主線線索（${meta.clues.length} / ${clues.length}）`),
+      h('p', { class: 'note' }, '隨宗門秘傳一同取得，得到後永遠記得。'),
+      h('ul', {}, ...clues.map(({ id, name, hint, text }) => {
+        const found = meta.clues.includes(id);
+        return h('li', {}, h('div', {}, h('b', {}, found ? name : '未知的線索'), h('span', {}, found ? text || '線索已經記下，其中的含意尚未寫就。' : hint)));
+      })),
       h('h3', {}, `飾品（${meta.relics.length} / ${relics.length}）`),
       h('p', { class: 'note' }, '秘境最深處的獎勵，每一件只會得到一次。得到後生生世世帶在身上，全部同時生效。'),
       relicList(meta),

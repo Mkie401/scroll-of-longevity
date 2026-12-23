@@ -1,4 +1,5 @@
-import { balance, byId, elementName, elements, minions, physiqueRules, type ControlStatus, type Innate, type Minion, type Passive, type Skill, type SkillEffect } from './data';
+import { STATUS_NAMES, statusesOf, type BattleStatus } from './battle-status';
+import { balance, byId, elementName, elements, minions, physiqueRules, type ControlStatus, type Formation, type Innate, type Minion, type Passive, type Skill, type SkillEffect } from './data';
 import { STAT_NAMES } from './gear';
 import type { Rng } from './rng';
 import type { CombatId } from './types';
@@ -27,6 +28,8 @@ export type BattleAction =
   | { type: 'skill'; skillId: string; hits: number; critical: boolean }
   /** 召喚物出手 */
   | { type: 'minion'; minion: string }
+  /** 劍陣出手 */
+  | { type: 'formation'; blades: number }
   | { type: 'disabled' }
   | { type: 'ailment'; status: 'burn' | 'chill' | 'poison' }
   | { type: 'recover'; side: Side };
@@ -40,9 +43,15 @@ export interface BattleLine {
   hit?: { target: Side; amount: number };
   hp: Record<Side, number>;
   qi: Record<Side, number>;
-  /** 雙方場上的召喚物與剩餘氣血比例 */
-  minions: Record<Side, { id: string; ratio: number }[]>;
+  minions: Roster;
+  /** 雙方劍陣的劍數，沒有劍陣為 0 */
+  blades: Record<Side, number>;
+  /** 這一行結束時雙方身上的增益與減益 */
+  statuses: Record<Side, BattleStatus[]>;
 }
+
+/** 雙方場上的召喚物與剩餘氣血比例 */
+export type Roster = Record<Side, { id: string; ratio: number }[]>;
 
 export interface BattleRound {
   number: number;
@@ -50,6 +59,8 @@ export interface BattleRound {
 }
 
 export interface BattleReport {
+  /** 開戰前就在場上的召喚物與狀態 */
+  opening: Pick<BattleLine, 'minions' | 'blades' | 'statuses'>;
   rounds: BattleRound[];
   maxHp: Record<Side, number>;
   maxQi: Record<Side, number>;
@@ -63,7 +74,7 @@ interface Summoned { kind: Minion; hp: number; maxHp: number; power: number; rou
 interface Modifier { source: string; stat: CombatId; value: number; roundsLeft: number }
 interface Dot { source: string; status: 'burn' | 'chill'; amount: number; roundsLeft: number }
 
-interface Unit extends Fighter {
+export interface Unit extends Fighter {
   side: Side;
   hp: number;
   qi: number;
@@ -85,6 +96,14 @@ interface Unit extends Fighter {
   steady: number;
   /** 下一次攻擊打向自己的機率 */
   confused: number;
+  /** 佈下的劍陣與目前的劍數 */
+  formation: { rule: Formation; blades: number } | null;
+  /** 氣血耗盡時重生的比例，用過歸零 */
+  undying: number;
+  /** 這一行剛剛重生，等著寫進戰報 */
+  reborn: boolean;
+  /** 常伴的召喚物倒下後，還要幾回合重新凝聚 */
+  reforming: number;
   /** 這回合先出手 */
   leading: boolean;
   /** 上一門造成傷害的技法屬性 */
@@ -92,10 +111,6 @@ interface Unit extends Fighter {
   /** 臨場發揮，整場固定的傷害倍率 */
   form: number;
 }
-
-export const STATUS_NAMES = {
-  burn: '灼燒', chill: '寒氣', stun: '暈眩', petrify: '石化', freeze: '凍結', paralyze: '麻痺', charm: '魅惑',
-} as const;
 
 /** 五行相剋倍率。守方有多種靈根時取平均，特殊靈根不參與相剋。 */
 export function elementMultiplier(attack: string | null, defender: string[]): number {
@@ -130,12 +145,15 @@ function createUnit(side: Side, fighter: Fighter, opponentRealm: number, rng: Rn
   const stats = boostedStats(fighter, suppression);
   const bodyAttack = fighter.passives.reduce((sum, passive) => sum + (passive.bodyAttack ?? 0), 0);
   stats.attack = Math.round(stats.attack + stats.hp * bodyAttack);
+  const rule = fighter.passives.flatMap((passive) => passive.formation ?? [])[0];
   return {
     ...fighter, side, stats, hp: stats.hp, qi: stats.qi,
     cooldowns: new Map(), seals: new Map(), modifiers: [], dots: [],
     poison: { stacks: 0, amount: 0 }, control: null, goesFirst: false,
     wards: fighter.passives.some((passive) => passive.ward) ? 1 : 0, freeCasts: 0, innateUsed: false, lastElement: null,
     minions: [], empowered: { value: 0, roundsLeft: 0 }, guarding: { value: 0, roundsLeft: 0 }, steady: 0, confused: 0, leading: false,
+    formation: rule ? { rule, blades: rule.start } : null,
+    undying: Math.max(0, ...fighter.passives.map((passive) => passive.undying ?? 0)), reborn: false, reforming: 0,
     form: rng.vary(balance.battle.formVariance, luckBias(fighter)),
   };
 }
@@ -192,13 +210,24 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
   const rounds: BattleRound[] = [];
   let lines: BattleLine[] = [];
 
-  const say = (side: Side | null, action: BattleAction, text: string, hit?: BattleLine['hit']) =>
+  const scene = (): BattleReport['opening'] => ({
+    minions: { player: roster(player), enemy: roster(enemy) },
+    blades: { player: player.formation?.blades ?? 0, enemy: enemy.formation?.blades ?? 0 },
+    statuses: { player: statusesOf(player), enemy: statusesOf(enemy) },
+  });
+  const say = (side: Side | null, action: BattleAction, text: string, hit?: BattleLine['hit']) => {
+    let note = '';
+    for (const unit of [player, enemy]) {
+      if (unit.reborn) note += `${unit.name}氣血已盡，卻有一縷生機不肯散去，回復${unit.hp}點氣血。`;
+      unit.reborn = false;
+    }
     lines.push({
-      side, action, text, hit,
+      side, action, text: text + note, hit,
       hp: { player: player.hp, enemy: enemy.hp },
       qi: { player: player.qi, enemy: enemy.qi },
-      minions: { player: roster(player), enemy: roster(enemy) },
+      ...scene(),
     });
+  };
   const opponent = (unit: Unit) => (unit === player ? enemy : player);
   const over = () => player.hp <= 0 || enemy.hp <= 0;
   const vary = (unit: Unit) => rng.vary(balance.battle.variance, luckBias(unit));
@@ -206,6 +235,11 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
   function hurt(target: Unit, amount: number): number {
     const dealt = Math.min(target.hp, Math.max(1, Math.round(amount)));
     target.hp -= dealt;
+    if (target.hp <= 0 && target.undying > 0) {
+      target.hp = Math.max(1, Math.round(target.stats.hp * target.undying));
+      target.undying = 0;
+      target.reborn = true;
+    }
     return dealt;
   }
 
@@ -268,6 +302,20 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     return `${room}${kind.unit}${kind.name}應聲而至。`;
   }
 
+  /** 異火附著在對方身上，每次命中都重新燃起 */
+  function ignite(actor: Unit, target: Unit): string {
+    const embers = actor.passives.flatMap(({ ember }) => ember ?? []);
+    if (embers.length === 0) return '';
+    const burning = target.dots.some(({ source }) => source === 'ember');
+    target.dots = target.dots.filter(({ source }) => source !== 'ember');
+    const power = embers.reduce((sum, ember) => sum + ember.power, 0);
+    target.dots.push({
+      source: 'ember', status: 'burn', amount: statOf(actor, 'attack') * power * (1 + passiveSum(actor, 'burn')),
+      roundsLeft: Math.max(...embers.map(({ rounds }) => rounds)),
+    });
+    return burning ? '' : `異火附上${target.name}。`;
+  }
+
   /** 攻擊落定之後：吸血、附毒，以及對方的反制 */
   function aftermath(actor: Unit, target: Unit, dealt: number, leech = 0): string {
     let note = '';
@@ -277,6 +325,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
       note += `${actor.name}吸取${drained}點氣血。`;
     }
     if (target.hp <= 0) return note;
+    note += ignite(actor, target);
     const poison = passiveSum(actor, 'hitPoison');
     if (poison) note += addPoison(actor, target, poison);
     for (const { retaliate } of target.passives) {
@@ -449,7 +498,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
       }
       if (effect.type !== 'damage') continue;
       leech += effect.leech ?? 0;
-      const power = effect.power * (1 + (effect.lastStand ?? 0) * missing(actor)) + ((effect.bodyPower ?? 0) * actor.stats.hp) / actor.stats.attack;
+      const power = effect.power * (1 + (effect.lastStand ?? 0) * missing(actor)) + ((effect.bodyPower ?? 0) * actor.stats.hp + (effect.defensePower ?? 0) * statOf(actor, 'defense')) / actor.stats.attack;
       const extraHit = effect.hits > 1 && rng.chance(passiveSum(actor, 'extraHit')) ? 1 : 0;
       for (let i = 0; i < effect.hits + extraHit && target.hp > 0; i++) {
         land(strike(actor, target, power, element, extra, effect.ignoreDefense, effect.sense));
@@ -501,6 +550,17 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     pursue(actor, target);
   }
 
+  /** 劍陣隨主人出手，主人受制時也不會停；每回合多一柄劍 */
+  function formationActs(actor: Unit): void {
+    const { formation } = actor;
+    if (!formation) return;
+    const target = opponent(actor);
+    const { rule, blades } = formation;
+    const { amount, critical, absorbed } = strike(actor, target, rule.power * blades, 'sword');
+    formation.blades = Math.min(rule.max, blades + 1);
+    say(actor.side, { type: 'formation', blades }, `${rule.name}轉動，${blades}道劍光齊落${critical ? '，正中要害' : ''}，造成${amount}點傷害。${shieldText(absorbed)}`, { target: target.side, amount });
+  }
+
   /** 召喚物跟在主人之後出手，同一種合成一行 */
   function minionsAct(actor: Unit): void {
     const target = opponent(actor);
@@ -517,7 +577,9 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
         absorbed += result.absorbed;
       }
       if (kind.dread && target.hp > 0) setModifier(target, { source: kind.id, stat: 'attack', value: -kind.dread, roundsLeft: 2 });
-      say(actor.side, { type: 'minion', minion: kind.id }, `${actor.name}的${kind.name}${kind.attackText}，造成${total}點傷害。${shieldText(absorbed)}`, { target: target.side, amount: total });
+      const mended = Math.min(actor.stats.hp - actor.hp, Math.round(actor.stats.hp * (kind.mend ?? 0) * group.length));
+      actor.hp += mended;
+      say(actor.side, { type: 'minion', minion: kind.id }, `${actor.name}的${kind.name}${kind.attackText}，造成${total}點傷害。${shieldText(absorbed)}${mended ? `${actor.name}回復${mended}點氣血。` : ''}`, { target: target.side, amount: total });
     }
   }
 
@@ -579,8 +641,21 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     }
     unit.steady = Math.max(0, unit.steady - 1);
     unit.minions = unit.minions.filter((minion) => (minion.roundsLeft -= 1) > 0);
+    reform(unit);
     tick(unit.cooldowns);
     tick(unit.seals);
+  }
+
+  /** 常伴的召喚物倒下後，隔幾回合重新凝聚 */
+  function reform(unit: Unit): void {
+    for (const { companion } of unit.passives) {
+      if (!companion || countOf(unit, companion) > 0) continue;
+      const kind = byId(minions, companion);
+      unit.reforming = (unit.reforming || (kind.reform ?? Infinity) + 1) - 1;
+      if (unit.reforming > 0) continue;
+      summon(unit, companion, 1);
+      say(null, { type: 'recover', side: unit.side }, `${unit.name}的${kind.name}重新凝聚。`);
+    }
   }
 
   function turnOrder(): Unit[] {
@@ -594,6 +669,9 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     return playerFirst ? [player, enemy] : [enemy, player];
   }
 
+  for (const unit of [player, enemy]) for (const { companion } of unit.passives) if (companion) summon(unit, companion, 1);
+  const opening = scene();
+
   while (!over() && rounds.length < balance.battle.maxRounds) {
     lines = [];
     rounds.push({ number: rounds.length + 1, lines });
@@ -601,6 +679,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     order.forEach((unit, index) => { unit.leading = index === 0; });
     for (const unit of order) {
       if (!over()) takeTurn(unit);
+      if (!over()) formationActs(unit);
       if (!over()) minionsAct(unit);
     }
     for (const unit of order) if (!over()) endRound(unit);
@@ -611,7 +690,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     ? player.hp / player.stats.hp > enemy.hp / enemy.stats.hp
     : player.hp > 0;
   return {
-    rounds, timeout, winner: playerWins ? 'player' : 'enemy',
+    opening, rounds, timeout, winner: playerWins ? 'player' : 'enemy',
     maxHp: { player: player.stats.hp, enemy: enemy.stats.hp },
     maxQi: { player: player.stats.qi, enemy: enemy.stats.qi },
   };

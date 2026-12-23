@@ -1,4 +1,4 @@
-import { STATUS_NAMES } from '../core/battle';
+import { STATUS_NAMES } from '../core/battle-status';
 import { balance, byId, elementName, minions, type Skill, type SkillEffect } from '../core/data';
 import { STAT_NAMES } from '../core/gear';
 import { percent } from './format';
@@ -10,6 +10,7 @@ function describeEffect(effect: SkillEffect): string {
       const pierce = effect.ignoreDefense ? `，無視 ${percent(effect.ignoreDefense)} 防禦` : '';
       const extra = [
         effect.bodyPower && `外加最大氣血 ${percent(effect.bodyPower)}`,
+        effect.defensePower && `外加自身防禦 ${percent(effect.defensePower)}`,
         effect.sense && '神識高於對方時無視防禦',
         effect.lastStand && `氣血愈低傷害愈高，最多 +${percent(effect.lastStand)}`,
         effect.leech && `吸血 ${percent(effect.leech)}`,

@@ -1,5 +1,6 @@
 import type { BattleLine, Side } from '../core/battle';
-import { byId, enemies, gearItems, physiques, skills } from '../core/data';
+import type { BattleStatus } from '../core/battle-status';
+import { byId, enemies, gearItems, heirlooms, physiques, skills } from '../core/data';
 import { describePassive, slotName } from '../core/gear';
 import { masteryName, refineSkill } from '../core/mastery';
 import { stageName } from '../core/stages';
@@ -39,6 +40,13 @@ function storeSpeed(speed: number): void {
 
 function chip(name: string, description: string): HTMLElement {
   return h('span', { class: 'chip', title: description }, name);
+}
+
+/** 增益用底色、減益用外框區分，不只靠顏色；說明在滑鼠停留時顯示 */
+function statusBadge({ id, good, name, detail, rounds }: BattleStatus): HTMLElement {
+  const lasting = rounds ? `，剩${rounds}回合` : '';
+  return h('li', { class: good ? 'buff' : 'debuff', 'data-status': id, title: `${good ? '增益' : '減益'}：${detail}${lasting}` },
+    name, rounds !== undefined && h('small', {}, String(rounds)));
 }
 
 function chipGroup(label: string, chips: HTMLElement[]): HTMLElement {
@@ -81,6 +89,7 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
   }
   const gear = result.gear.map((id) => byId(gearItems, id))
     .map((item) => chip(item.name, `${slotName(item.slot)}，${describePassive(item.passive)}`));
+  const secrets = result.heirlooms.map((id) => byId(heirlooms, id)).map((item) => chip(item.name, describePassive(item.passive!)));
   const dialog = h(
     'dialog',
     { class: 'slip battle', 'aria-label': deadly ? '死鬥' : '交鋒' },
@@ -88,7 +97,7 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
       createBackdrop(), stage.canvas,
       h('div', { class: 'hud' }, gauges.player.element, h('div', { class: 'round' }, h('span', {}, '回合'), roundNumber), gauges.enemy.element)),
     h('div', { class: 'battle-bar' },
-      h('div', { class: 'chips' }, chipGroup('被動', passives), chipGroup('技能', learned), chipGroup('裝備', gear)),
+      h('div', { class: 'chips' }, chipGroup('被動', passives), chipGroup('裝備', gear), secrets.length > 0 && chipGroup('秘傳', secrets), chipGroup('技能', learned)),
       h('div', { class: 'speeds', role: 'group', 'aria-label': '戰鬥倍速' }, ...speedButtons)),
     h('div', { class: 'report' }, reportBox),
     h('div', { class: 'slip-choices' }, main, verdict, themeButton()),
@@ -102,12 +111,16 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
     const track = (kind: 'hp' | 'qi') => h('i', { class: kind });
     const [hpTrack, qiTrack] = [track('hp'), track('qi')];
     const value = h('span', {}, String(report.maxHp[side]));
+    const statuses = h('ul', { class: 'statuses', 'aria-label': '狀態' });
     return {
       element: h('section', { class: `gauge ${side}` },
-        h('div', { class: 'gauge-name' }, h('b', {}, name), h('span', {}, stageLabel), value), hpTrack, qiTrack),
+        h('div', { class: 'gauge-name' }, h('b', {}, name), h('span', {}, stageLabel), value), hpTrack, qiTrack, statuses),
       setHp: (current: number) => {
         value.textContent = String(Math.round(current));
         hpTrack.style.setProperty('--ratio', String(current / report.maxHp[side]));
+      },
+      setStatuses: (list: BattleStatus[]) => {
+        statuses.replaceChildren(...(list.length ? list.map(statusBadge) : [h('li', { class: 'none' }, '無狀態')]));
       },
       setQi: (current: number) => qiTrack.style.setProperty('--ratio', String(current / report.maxQi[side])),
     };
@@ -118,6 +131,10 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
       gauges[side].setHp(from[side] + (line.hp[side] - from[side]) * ratio);
       gauges[side].setQi(line.qi[side]);
     }
+  }
+
+  function showStatuses({ statuses }: Pick<BattleLine, 'statuses'>): void {
+    for (const side of ['player', 'enemy'] as const) gauges[side].setStatuses(statuses[side]);
   }
 
   function writeLine({ line, round }: (typeof lines)[number]): void {
@@ -155,6 +172,7 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
       highlight(line);
       next += 1;
       await perform(stage, line, next, (ratio) => showGauges(line, before, ratio));
+      showStatuses(line);
       hp = { ...line.hp };
     }
     await finish();
@@ -167,7 +185,11 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
     while (next < lines.length) writeLine(lines[next++]!);
     scrollToEnd();
     const last = lines.at(-1)?.line;
-    if (last) showGauges(last, last.hp, 1);
+    if (last) {
+      showGauges(last, last.hp, 1);
+      showStatuses(last);
+      stage.muster(last);
+    }
     skillChips.forEach((element) => element.classList.remove('casting'));
 
     const won = report.winner === 'player';
@@ -200,6 +222,8 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
     scrollToEnd();
   }
 
+  showStatuses(report.opening);
+  stage.muster(report.opening);
   main.onclick = () => void finish();
   dialog.addEventListener('close', () => {
     window.removeEventListener('resize', fit);

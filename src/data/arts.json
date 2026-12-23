@@ -3,6 +3,7 @@
   { "id": "breathFragment", "name": "吐納殘篇", "description": "每回合回復 2% 氣血", "passive": { "regen": 0.02 } },
   { "id": "galeStep", "name": "疾風步訣", "description": "速度 +15%，攻擊 +5%", "passive": { "stats": { "speed": 0.15, "attack": 0.05 } } },
   { "id": "cloudDream", "name": "雲夢心經", "description": "每回合回復 3% 氣血，靈力與神識 +15%", "secret": true, "passive": { "regen": 0.03, "stats": { "qi": 0.15, "spirit": 0.15 } } },
+  {"id": "witherBloom", "name": "枯榮長青經", "description": "氣血 +15%，每回合回復 5% 氣血，回復效果 +30%。每場一次，氣血耗盡時重生，回復 25% 氣血", "secret": true, "passive": {"stats": {"hp": 0.15}, "regen": 0.05, "healing": 0.3, "undying": 0.25}},
   {"id": "gengjinArt", "name": "庚金訣", "sect": "gengjin", "layers": [{"description": "防禦 +15%", "passive": {"stats": {"defense": 0.15}}}, {"description": "冷卻 5 回合以上的技法傷害 +15%", "passive": {"stats": {"defense": 0.15}, "heavySkill": 0.15}}, {"description": "防禦提高到 +25%", "passive": {"stats": {"defense": 0.25}, "heavySkill": 0.15}}]},
   {"id": "changqingArt", "name": "長青功", "sect": "changqing", "layers": [{"description": "每回合回復 3% 氣血", "passive": {"regen": 0.03}}, {"description": "回復效果 +20%", "passive": {"regen": 0.03, "healing": 0.2}}, {"description": "每回合回復提高到 5%", "passive": {"regen": 0.05, "healing": 0.2}}]},
   {"id": "canglanArt", "name": "滄瀾訣", "sect": "canglan", "layers": [{"description": "連擊技法有 10% 機率多打一段", "passive": {"extraHit": 0.1}}, {"description": "速度 +10%", "passive": {"stats": {"speed": 0.1}, "extraHit": 0.1}}, {"description": "所有技法冷卻 -1 回合", "passive": {"stats": {"speed": 0.1}, "extraHit": 0.1, "haste": 1}}]},

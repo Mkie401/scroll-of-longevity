@@ -2,6 +2,7 @@ import {
   achievements,
   balance,
   byId,
+  clues,
   elements,
   gearRules,
   endings,
@@ -85,6 +86,7 @@ export function settle(life: Life, meta: Meta, cause: DeathCause): Settlement {
     });
   }
   if (ending.points > 0) lines.push({ label: `結局：${ending.name}`, points: ending.points });
+  lines.push(...life.clues.map((id) => ({ label: `線索：${byId(clues, id).name}`, points: balance.points.clue })));
   lines.push(...rootRewards(life, meta));
   for (const achievement of achievements) {
     if (meta.achievements.includes(achievement.id) || !isAchieved(achievement, life, meta)) continue;

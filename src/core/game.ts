@@ -3,6 +3,7 @@ import { chooseOption, type Story } from './adventure';
 import { attemptBreakthrough, settlingMonthsLeft, type BreakthroughOutcome } from './breakthrough';
 import { balance, texts } from './data';
 import { wear } from './gear';
+import { seekHeirloom } from './heirloom';
 import { addChronicle, addLog, clampAttribute, isAtCap, isFull } from './life';
 import { activePerks, togglePerk, unlockPerk } from './perks';
 import { choosePhysique, redrawPhysiques } from './physique';
@@ -42,6 +43,8 @@ export type Action =
   | { type: 'exchange'; id: string }
   | { type: 'promote' }
   | { type: 'tournament' }
+  /** 求取自家宗門的秘傳 */
+  | { type: 'seekHeirloom' }
   | { type: 'leaveSect'; way: LeavingWay }
   | { type: 'fight' }
   | { type: 'avoid' }
@@ -65,7 +68,7 @@ export const NAME_MAX = 8;
 
 export function newSave(seed: number): Save {
   return {
-    version: 10,
+    version: 11,
     rng: seed | 0,
     worldMonths: 0,
     phase: 'birth',
@@ -83,6 +86,7 @@ export function newSave(seed: number): Save {
       adventuresSeen: [],
       sectsJoined: [],
       relics: [],
+      clues: [],
     },
   };
 }
@@ -204,6 +208,13 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
     case 'tournament':
       enterTournament(save);
       return { save };
+    case 'seekHeirloom': {
+      const wasFull = isFull(life);
+      const { died, story } = seekHeirloom(save, rng);
+      if (died) return end(save, 'lifespan');
+      if (!wasFull) announceFull(life);
+      return { save, story };
+    }
     case 'leaveSect':
       leaveSect(life, action.way);
       return { save };
