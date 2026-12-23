@@ -1,67 +1,112 @@
-import { expeditions, type TowerRoom } from '../core/data';
+import { expeditions, map, type TowerRoom } from '../core/data';
 import type { Action } from '../core/game';
 import { lootName } from '../core/haul';
 import { locationOf } from '../core/map';
 import { reachable, seeThroughChance } from '../core/maze';
 import { isLanding, isSummit, towerRoom, trialChance } from '../core/tower';
-import type { Life, LivingSave, MazeCell, MazeDelve, TowerDelve, VoyageDelve } from '../core/types';
+import type { CaveDelve, Delve, Life, LivingSave, MazeCell, MazeDelve, TowerDelve, VoyageDelve } from '../core/types';
 import { hasArrived, heading, kindleCost, lampRisk, oilPrice, returnCost } from '../core/voyage';
 import type { AppContext } from './app';
 import { openDialog } from './dialog';
 import { h, svg } from './dom';
 import { chineseNumber, duration, percent } from './format';
+import { realmArt, realmEmblem } from './realm-art';
 
-/** 古洞沿用地圖與遇敵卡，其餘三種秘境有自己的畫面 */
+/** 有行囊與資源的三種秘境；古洞只有層數，沿用原本的行動與遇敵流程 */
 export type Exploring = TowerDelve | MazeDelve | VoyageDelve;
 type Run = (action: Action) => () => void;
 
 const ATTRIBUTES = { insight: '悟性', mood: '心境', luck: '運氣' } as const;
 
-/** 三選一的一張牌；tone 沿用地圖上由弱到強的顏色 */
+type Fact = [label: '對手' | '考驗' | '代價' | '收穫', text: string];
+
+/** 三選一的一枚玉簡；tone 沿用地圖上由弱到強的顏色 */
 interface Way {
   name: string;
   text: string;
   tag: string;
   tone: 'easy' | 'even' | 'hard' | 'deadly';
-  facts: string[];
+  facts: Fact[];
+  /** 秘境盡頭的死鬥 */
+  final?: boolean;
 }
 
 const wayCard = (way: Way, onClick: () => void, index: number): HTMLElement =>
-  h('button', { type: 'button', class: 'way', 'data-way': index, onClick },
-    h('span', { class: 'foes', 'data-threat': way.tone }, h('i', {}, way.tag)),
-    h('b', {}, way.name), h('p', {}, way.text), ...way.facts.map((fact) => h('span', {}, fact)));
+  h('button', { type: 'button', class: way.final ? 'way final' : 'way', 'data-way': index, 'data-tone': way.tone, onClick },
+    h('span', { class: 'way-tag' }, way.tag),
+    h('b', {}, way.name), h('span', { class: 'way-text' }, way.text),
+    h('span', { class: 'way-facts' }, ...way.facts.map(([label, text]) => h('span', { class: label === '收穫' ? 'gain' : undefined }, h('i', {}, label), h('span', {}, text)))));
 
-const rank = (offset: number): string => (offset > 0 ? '對手比你高一階' : offset < 0 ? '對手比你低一階' : '對手與你同階');
+const rank = (offset: number): string => (offset > 0 ? '比你高一階' : offset < 0 ? '比你低一階' : '與你同階');
 
 function towerWay(life: Life, delve: TowerDelve, room: TowerRoom): Way {
   const { fightCost, trialCost } = expeditions.tower;
   const { name, text, fight, trial, climb, vigor, loot } = room;
   const gains = [...loot.map(lootName), ...(climb ? [`一次登上${chineseNumber(climb)}層`] : []), ...(vigor ? [`氣力 +${vigor}`] : [])];
-  const gain = `可得：${gains.join('、')}`;
-  if (fight) return { name, text, tag: '交戰', tone: fight.offset > 0 ? 'deadly' : fight.offset < 0 ? 'even' : 'hard', facts: [`${rank(fight.offset)}，敗則氣力 -${fightCost}`, gain] };
-  if (trial) return { name, text, tag: '考驗', tone: 'even', facts: [`考驗${ATTRIBUTES[trial.attribute]}，約 ${percent(trialChance(life, delve, room))} 通過，失敗氣力 -${trialCost}`, gain] };
+  const gain: Fact = ['收穫', gains.join('、')];
+  if (fight) return { name, text, tag: '交戰', tone: fight.offset > 0 ? 'deadly' : fight.offset < 0 ? 'even' : 'hard', facts: [['對手', rank(fight.offset)], ['代價', `敗則氣力 -${fightCost}`], gain] };
+  if (trial) return { name, text, tag: '考驗', tone: 'even', facts: [['考驗', `${ATTRIBUTES[trial.attribute]}，約 ${percent(trialChance(life, delve, room))} 通過`], ['代價', `失敗氣力 -${trialCost}`], gain] };
   return { name, text, tag: '無險', tone: 'easy', facts: [gain] };
 }
 
-function towerScene(life: Life, delve: TowerDelve, run: Run): Node[] {
-  const { floors, landing } = expeditions.tower;
-  const step = 300 / floors;
+const isPlatform = (floor: number): boolean => floor % expeditions.tower.landing === 0 && floor < expeditions.tower.floors;
+const floorState = (floor: number, delve: TowerDelve): string => (floor <= delve.floor ? 'climbed' : floor === delve.floor + 1 ? 'next' : 'ahead');
+
+/** 古塔：登過的樓層亮燈，眼前這一層的門扉發光，平臺掛旗 */
+function pagoda(delve: TowerDelve): SVGSVGElement {
+  const { floors } = expeditions.tower;
+  const [middle, ground] = [88, 392];
+  const step = 326 / floors;
   const storeys = Array.from({ length: floors }, (_, i) => {
-    const y = 330 - i * step;
-    const half = 62 - i * 3.6;
-    return svg('g', { class: i < delve.floor ? 'climbed' : i === delve.floor ? 'next' : undefined },
-      svg('path', { d: `M${80 - half} ${y}V${y - step + 9}H${80 + half}V${y}Z`, class: 'storey' }),
-      svg('path', { d: `M${80 - half - 13} ${y - step + 11}Q${80 - half} ${y - step + 6} ${80 - half + 4} ${y - step}H${80 + half - 4}Q${80 + half} ${y - step + 6} ${80 + half + 13} ${y - step + 11}Z`, class: 'eave' }),
-      svg('path', { d: `M74 ${y}V${y - 13}Q80 ${y - 19} 86 ${y - 13}V${y}Z`, class: 'door' }),
-      ...((i + 1) % landing === 0 && i + 1 < floors ? [svg('path', { d: `M${80 + half} ${y - step + 5}H156`, class: 'landing' })] : []));
+    const y = ground - i * step;
+    const half = 58 - i * 3.6;
+    const [roof, foot] = [y - step, y - step + 12];
+    const windows = [-0.62, 0.62].map((side) => {
+      const x = middle + side * half;
+      return svg('path', { d: `M${x - 6} ${y - 4}V${y - 17}H${x + 6}V${y - 4}ZM${x} ${y - 4}V${y - 17}M${x - 6} ${y - 10.5}H${x + 6}`, class: 'window' });
+    });
+    const tiles = Array.from({ length: 7 }, (_, tile) => {
+      const spread = (tile - 3) / 3;
+      return `M${middle + spread * (half - 8)} ${roof + 1.5}L${middle + spread * (half + 3)} ${foot - 2.5}`;
+    }).join('');
+    const current = i === delve.floor;
+    const flag = middle + half + 14;
+    return svg('g', { class: floorState(i + 1, delve) },
+      current && svg('circle', { cx: middle, cy: y - 10, r: 46, fill: 'url(#pagoda-glow)' }),
+      svg('path', { d: `M${middle - half} ${y}V${foot - 2}H${middle + half}V${y}Z`, class: 'storey' }),
+      ...windows,
+      svg('path', { d: `M${middle - 8} ${y}V${y - 14}Q${middle} ${y - 22} ${middle + 8} ${y - 14}V${y}Z`, class: 'door' }),
+      svg('path', { d: `M${middle - half - 17} ${foot - 7}Q${middle - half - 3} ${foot - 1} ${middle - half + 7} ${roof}H${middle + half - 7}Q${middle + half + 3} ${foot - 1} ${middle + half + 17} ${foot - 7}Q${middle + half + 8} ${foot + 3} ${middle + half - 4} ${foot + 1}H${middle - half + 4}Q${middle - half - 8} ${foot + 3} ${middle - half - 17} ${foot - 7}Z`, class: 'eave' }),
+      svg('path', { d: tiles, class: 'tiles' }),
+      current && svg('path', { d: `M${middle - half - 32} ${y - 20}L${middle - half - 16} ${y - 12}L${middle - half - 32} ${y - 4}L${middle - half - 27} ${y - 12}Z`, class: 'cursor' }),
+      isPlatform(i + 1) && svg('g', { class: 'flag' },
+        svg('path', { d: `M${middle + half - 4} ${roof}H${flag + 6}M${flag} ${roof + 3}V${roof - 32}`, class: 'pole' }),
+        svg('path', { d: `M${flag} ${roof - 32}H238L231 ${roof - 16}L238 ${roof}H${flag}Z`, class: 'cloth' }),
+        svg('text', { x: flag + 7, y: roof - 18.5 }, '平臺'), svg('text', { x: flag + 7, y: roof - 4.5 }, '可保行囊')));
   });
+  const top = ground - 326;
+  return svg('svg', { viewBox: '0 0 240 404', class: 'pagoda', 'aria-hidden': 'true' },
+    svg('defs', {}, svg('radialGradient', { id: 'pagoda-glow' }, svg('stop', { offset: 0, class: 'lit' }), svg('stop', { offset: 1, class: 'lit', 'stop-opacity': 0 }))),
+    svg('circle', { cx: middle, cy: top - 32, r: 34, fill: 'url(#pagoda-glow)', class: 'halo' }),
+    svg('path', { d: `M${middle - 78} 400H${middle + 78}V392H${middle - 78}Z`, class: 'storey' }),
+    ...storeys,
+    svg('path', { d: `M${middle - 20} ${top}Q${middle - 6} ${top - 7} ${middle - 5} ${top - 18}H${middle + 5}Q${middle + 6} ${top - 7} ${middle + 20} ${top}ZM${middle - 9} ${top - 18}H${middle + 9}M${middle} ${top - 18}V${top - 60}M${middle - 7} ${top - 26}H${middle + 7}M${middle} ${top - 48}A8 8 0 1 0 ${middle} ${top - 32}A8 8 0 1 0 ${middle} ${top - 48}Z`, class: 'finial' }));
+}
+
+/** 窄螢幕放不下古塔時，改用橫向的塔層進度 */
+const floorTrack = (delve: TowerDelve): HTMLElement =>
+  h('div', { class: 'floor-track', 'aria-hidden': 'true' }, ...Array.from({ length: expeditions.tower.floors }, (_, i) =>
+    h('span', { class: `${floorState(i + 1, delve)}${isPlatform(i + 1) ? ' platform' : ''}` }, chineseNumber(i + 1), isPlatform(i + 1) && h('i', {}, '平臺'))));
+
+function towerScene(life: Life, delve: TowerDelve, run: Run): Node[] {
+  const { landing } = expeditions.tower;
   const place = isSummit(delve) ? '最後一層。選一位守塔人，擊敗它就能得到飾品。'
     : isLanding(delve) && delve.floor ? `第${chineseNumber(delve.floor)}層平臺。現在離開，行囊全數保留。`
       : `${delve.floor ? `已登上第${chineseNumber(delve.floor)}層` : '你站在塔前'}。每${chineseNumber(landing)}層有一處平臺，只有在平臺上才能帶著整個行囊離開。`;
   return [
-    svg('svg', { viewBox: '0 0 160 345', class: 'tower', 'aria-hidden': 'true' }, ...storeys, svg('path', { d: 'M80 30V6M72 30Q80 18 88 30', class: 'landing' })),
+    pagoda(delve),
     h('div', { class: 'choices' },
-      h('h2', {}, `問天塔，第${chineseNumber(delve.floor + 1)}層`), h('p', { class: 'note' }, place),
+      h('h2', {}, `問天塔，第${chineseNumber(delve.floor + 1)}層`), h('p', { class: 'note' }, place), floorTrack(delve),
       h('div', { class: 'ways' }, ...delve.options.map((id, index) => wayCard(towerWay(life, delve, towerRoom(id)), run({ type: 'explore', index }), index)))),
   ];
 }
@@ -75,15 +120,38 @@ const SIGHTS: Record<MazeCell['kind'], { name: string; icon: string }> = {
   palace: { name: '宮殿', icon: 'M3 16Q12 14 20 5Q28 14 37 16ZM9 16V34M31 16V34M5 34H35M16 34V24H24V34' },
 };
 
+const SELF = 'M20 12C12 16 11 28 8 35H32C29 28 28 16 20 12ZM20 3A5 5 0 1 0 20 13A5 5 0 1 0 20 3Z';
+const FOOTPRINTS = 'M13 8Q18 8 17 15Q16 20 13 20Q9 18 9 13Q10 8 13 8ZM11 23Q15 22 15 25Q14 28 12 27ZM27 16Q32 17 31 23Q30 28 26 28Q23 25 23 21Q24 16 27 16ZM24 31Q28 30 28 33Q27 36 25 35Z';
+const DROP = 'M8 1.5C11 6.5 13.5 9.5 13.5 13A5.5 5.5 0 0 1 2.5 13C2.5 9.5 5 6.5 8 1.5Z';
+
+const sightIcon = (d: string) => svg('svg', { viewBox: '0 0 40 40', 'aria-hidden': 'true' }, svg('path', { d }));
+
+/** 棋盤底下的羅盤暗紋 */
+function compass(): SVGSVGElement {
+  const ray = (index: number) => {
+    const angle = (index * Math.PI) / 12;
+    const [from, to] = [index % 6 ? 74 : 20, index % 2 ? 80 : 92];
+    const at = (radius: number) => `${(100 + Math.cos(angle) * radius).toFixed(1)} ${(100 + Math.sin(angle) * radius).toFixed(1)}`;
+    return `M${at(from)}L${at(to)}`;
+  };
+  return svg('svg', { viewBox: '0 0 200 200', class: 'compass', 'aria-hidden': 'true' },
+    ...[20, 48, 74, 92, 97].map((r) => svg('circle', { cx: 100, cy: 100, r })),
+    svg('path', { d: Array.from({ length: 24 }, (_, i) => ray(i)).join('') }),
+    svg('path', { d: 'M100 30L108 92L170 100L108 108L100 170L92 108L30 100L92 92Z' }));
+}
+
 function mazeScene(life: Life, delve: MazeDelve, run: Run): Node[] {
-  const { columns, rows, palaces } = expeditions.maze;
+  const { columns, rows } = expeditions.maze;
   const { cells, at, water } = delve;
   const open = reachable(delve);
   const center = (cell: number) => ({ x: ((cell % columns) + 0.5) * (100 / columns), y: (Math.floor(cell / columns) + 0.5) * (100 / rows) });
-  // 只畫出走過的地方連出去的路
+  // 只畫出走過的地方連出去的路；彎曲的方向由位置決定，重畫時不會變
   const roads = delve.links.filter(([a, b]) => cells[a]!.visited || cells[b]!.visited).map(([a, b]) => {
     const [from, to] = [center(a), center(b)];
-    return svg('path', { d: `M${from.x} ${from.y}L${to.x} ${to.y}`, class: cells[a]!.visited && cells[b]!.visited ? 'walked' : undefined });
+    const bend = ((a * 7 + b * 3) % 2 ? 1 : -1) * (1.6 + ((a + b) % 3) * 0.7);
+    const [mx, my] = [(from.x + to.x) / 2, (from.y + to.y) / 2];
+    const middle = from.y === to.y ? `${mx} ${my + bend * 1.6}` : `${mx + bend} ${my}`;
+    return svg('path', { d: `M${from.x} ${from.y}Q${middle} ${to.x} ${to.y}`, class: cells[a]!.visited && cells[b]!.visited ? 'walked' : 'open' });
   });
   const nodes = cells.map((cell, index) => {
     const here = index === at;
@@ -92,83 +160,132 @@ function mazeScene(life: Life, delve: MazeDelve, run: Run): Node[] {
     const kind = cell.visited && !here ? 'sand' : cell.kind;
     const sight = SIGHTS[kind];
     const label = here ? '你在這裡' : cell.exposed ? `${sight.name}（虛）` : sight.name;
+    const trodden = cell.visited && !here;
+    const unreal = cell.exposed && !cell.visited;
+    const dry = route && route.steps > water;
     const node = h('button', {
-      type: 'button', 'data-cell': index, disabled: !route || route.steps > water,
-      class: ['spot', here && 'here', cell.visited && 'visited', !seen && 'unseen', cell.exposed && !cell.visited && 'false'].filter(Boolean).join(' '),
+      type: 'button', 'data-cell': index, disabled: !route || dry,
+      class: ['spot', here && 'here', cell.visited && 'visited', !seen && 'unseen', unreal && 'false', route && !dry && 'open', route?.steps === 1 && 'beside', dry && 'dry', kind === 'palace' && 'palace'].filter(Boolean).join(' '),
       'aria-label': seen ? `${label}${route ? `，耗水 ${route.steps}` : ''}` : '看不清',
       onClick: run({ type: 'explore', index }),
     },
-    seen && (!cell.visited || here) && svg('svg', { viewBox: '0 0 40 40', 'aria-hidden': 'true' }, svg('path', { d: here ? 'M20 12C12 16 11 28 8 35H32C29 28 28 16 20 12ZM20 3A5 5 0 1 0 20 13A5 5 0 1 0 20 3Z' : sight.icon })),
-    seen && (!cell.visited || here) && h('span', {}, label), route && h('i', {}, `水 ${route.steps}`));
+    seen && sightIcon(here ? SELF : trodden ? FOOTPRINTS : sight.icon),
+    seen && !trodden && h('span', {}, here ? label : sight.name),
+    unreal && h('em', {}, '虛'),
+    route && h('i', {}, svg('svg', { viewBox: '0 0 16 20', 'aria-hidden': 'true' }, svg('path', { d: DROP })), String(route.steps)));
     const { x, y } = center(index);
     node.style.left = `${x}%`;
     node.style.top = `${y}%`;
     return node;
   });
-  const left = cells.filter((cell) => cell.kind === 'palace' && !cell.exposed).length;
+  const palaces = cells.filter((cell) => cell.kind === 'palace').sort((a, b) => Number(a.exposed) - Number(b.exposed));
+  const left = palaces.filter((cell) => !cell.exposed).length;
   return [h('div', { class: 'maze-page' },
-    h('p', { class: 'note' }, `${chineseNumber(palaces)}座宮殿只有一座是真的，${left > 1 ? `還有${chineseNumber(left)}座分不出虛實` : '真的那一座已經沒有懸念'}。走近幻象時，你有 ${percent(seeThroughChance(life))} 的機會看破。`),
-    h('div', { class: 'maze' }, svg('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, ...roads), ...nodes))];
+    h('div', { class: 'maze-status' },
+      h('span', { class: 'palace-marks', 'aria-hidden': 'true' }, ...palaces.map((cell) => svg('svg', { viewBox: '0 0 40 40', class: cell.exposed ? 'false' : undefined }, svg('path', { d: SIGHTS.palace.icon })))),
+      h('p', {}, h('b', {}, left > 1 ? `${left === 2 ? '兩' : chineseNumber(left)}座宮殿未辨虛實` : '真宮已無懸念'), h('span', {}, left > 1 ? '只有一座是真的' : '其餘都是幻象')),
+      h('p', {}, h('b', {}, percent(seeThroughChance(life))), h('span', {}, '走近時看破幻象'))),
+    h('div', { class: 'board' }, compass(), svg('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', class: 'trails', 'aria-hidden': 'true' }, ...roads), ...nodes))];
+}
+
+/** 海圖：航跡、船上燈火照得到的範圍，以及各程返航所需的燈火 */
+function seaChart(delve: VoyageDelve): SVGSVGElement {
+  const { distance, returnPerLeague, lamp: full } = expeditions.voyage;
+  const x = (leagues: number) => 66 + (leagues / distance) * 770;
+  const y = (leagues: number) => 54 + Math.sin(leagues * 1.55) * 5;
+  const course = (to: number) => `M${Array.from({ length: to * 6 + 1 }, (_, i) => `${x(i / 6).toFixed(1)} ${y(i / 6).toFixed(1)}`).join('L')}`;
+  const halo = 24 + 46 * Math.min(1, delve.lamp / full);
+  const need = (leagues: number) => Math.ceil(leagues * returnPerLeague);
+  // 燈火不變時還回得了岸的最遠一程
+  const limit = Math.min(distance, Math.floor(delve.lamp / returnPerLeague));
+  const wavelets = Array.from({ length: 22 }, (_, i) => `M${20 + ((i * 211) % 860)} ${16 + ((i * 37) % 70)}q6 -5 12 0t12 0`).join('');
+  return svg('svg', { viewBox: '0 0 920 108', class: 'chart', 'aria-hidden': 'true' },
+    svg('defs', {},
+      svg('radialGradient', { id: 'lamp-halo' }, svg('stop', { offset: 0, class: 'lit', 'stop-opacity': 0.85 }), svg('stop', { offset: 0.5, class: 'lit', 'stop-opacity': 0.35 }), svg('stop', { offset: 1, class: 'lit', 'stop-opacity': 0 })),
+      svg('linearGradient', { id: 'beacon-beam', x1: 1, x2: 0, y1: 0, y2: 0 }, svg('stop', { offset: 0, class: 'beam-stop', 'stop-opacity': 0.6 }), svg('stop', { offset: 1, class: 'beam-stop', 'stop-opacity': 0 }))),
+    svg('path', { d: wavelets, class: 'wavelets' }),
+    svg('path', { d: 'M880 17L690 0V46Z', class: 'beam', fill: 'url(#beacon-beam)' }),
+    svg('path', { d: course(distance), class: 'course' }),
+    ...(delve.leagues ? [svg('path', { d: course(delve.leagues), class: 'wake' }), svg('path', { d: course(delve.leagues), class: 'sailed' })] : []),
+    svg('text', { x: 4, y: 97, class: 'scale' }, '返航需'),
+    ...Array.from({ length: distance + 1 }, (_, i) => svg('g', { class: [i <= delve.leagues && 'passed', i === delve.leagues && 'now', need(i) > delve.lamp && 'beyond'].filter(Boolean).join(' ') || undefined },
+      svg('circle', { cx: x(i), cy: y(i), r: i <= delve.leagues ? 4.5 : 3.5 }),
+      svg('text', { x: x(i), y: 97, 'text-anchor': 'middle', class: 'scale' }, String(need(i))))),
+    ...(limit < distance ? [svg('path', { d: `M${x(limit + 0.5)} 28V102`, class: 'limit' }), svg('text', { x: x(limit + 0.5) + (limit > 8 ? -6 : 6), y: 24, 'text-anchor': limit > 8 ? 'end' : 'start', class: 'limit-text' }, '再遠便回不了頭')] : []),
+    svg('path', { d: 'M866 62L872 28H888L894 62ZM868 28V24H892V28M873 24V12H887V24M869 12L880 3L891 12ZM852 64Q880 52 910 64Z', class: 'beacon' }),
+    svg('circle', { cx: 880, cy: 18, r: 3.5, class: 'beacon-lamp' }),
+    svg('g', { transform: `translate(${x(delve.leagues).toFixed(1)} ${(y(delve.leagues) - 6).toFixed(1)})` },
+      svg('circle', { cx: -10, cy: -12, r: halo.toFixed(1), class: 'halo', fill: 'url(#lamp-halo)' }),
+      svg('path', { d: 'M-24 0H24L15 12H-15ZM0 0V-30M0 -28L18 -6H0M-12 -4V-13M-15 -13H-9V-20H-15Z', class: 'boat' })));
 }
 
 function voyageScene(delve: VoyageDelve, run: Run): Node[] {
   const { distance, defeatCost } = expeditions.voyage;
-  const x = (leagues: number) => 40 + (leagues / distance) * 820;
-  const chart = svg('svg', { viewBox: '0 0 920 92', class: 'chart', 'aria-hidden': 'true' },
-    svg('path', { d: `M40 66H${x(distance)}`, class: 'course' }),
-    svg('path', { d: `M40 66H${x(delve.leagues)}`, class: 'sailed' }),
-    ...Array.from({ length: distance + 1 }, (_, i) => svg('circle', { cx: x(i), cy: 66, r: i <= delve.leagues ? 5 : 3.5 })),
-    svg('path', { d: 'M868 66L874 26H890L896 66ZM872 26V14H892V26M869 14L882 4L895 14', class: 'beacon' }),
-    svg('path', { d: 'M-24 0H24L15 12H-15ZM0 0V-30M0 -28L18 -6H0M-12 -4V-13M-15 -13H-9V-20H-15Z', class: 'boat', transform: `translate(${x(delve.leagues)} 50)` }));
   const danger = (id: string): Way => {
     const { name, text, leagues, lamp } = heading(id);
     const { worst } = lampRisk(heading(id));
     const left = delve.lamp - worst;
     return {
       name, text, tag: left <= 0 ? '可能燈滅' : worst > 3 ? '難測' : '尚可', tone: left <= 0 ? 'deadly' : worst > 3 ? 'hard' : 'even',
-      facts: [`航程 +${leagues}，燈火 -${lamp}`, left <= 0 ? '最壞會耗盡燈火，當場身死' : `最壞燈火剩 ${left}`],
+      facts: [['收穫', `航程 +${leagues}`], ['代價', `燈火 -${lamp}，${left <= 0 ? '最壞會耗盡燈火，當場身死' : `最壞剩 ${left}`}`]],
     };
   };
   const arrived = hasArrived(delve);
   const back = returnCost(delve);
+  const stranded = back > delve.lamp;
   const ways = arrived
-    ? [wayCard({ name: '登上燈臺', text: '守燈者站在臺階上，看著你手裡的燈。', tag: '死鬥', tone: 'deadly', facts: ['對手比你高一階，戰敗即身死', '得勝可得飾品，並平安返航'] }, run({ type: 'explore', index: 0 }), 0)]
+    ? [wayCard({ name: '登上燈臺', text: '守燈者站在臺階上，看著你手裡的燈。', tag: '死鬥', tone: 'deadly', final: true, facts: [['對手', '比你高一階'], ['代價', '戰敗即身死'], ['收穫', '飾品，並平安返航']] }, run({ type: 'explore', index: 0 }), 0)]
     : delve.options.map((id, index) => wayCard(danger(id), run({ type: 'explore', index }), index));
   return [h('div', { class: 'choices' },
     h('h2', {}, arrived ? '海的盡頭' : `無燈海，還有 ${distance - delve.leagues} 程`),
-    chart,
-    h('p', { class: back > delve.lamp ? 'warning' : 'note' }, back > delve.lamp
+    seaChart(delve),
+    h('p', { class: stranded ? 'warning dire' : 'note' }, stranded
       ? `返航需要燈火 ${back}，你只剩 ${delve.lamp}，已經回不了頭。只能續燈，或繼續向前。`
       : `現在返航需要燈火 ${back}，離岸愈遠愈多。戰敗會再耗去燈火 ${defeatCost}。`),
-    h('div', { class: 'ways' }, ...ways))];
+    h('div', { class: arrived ? 'ways last' : 'ways' }, ...ways))];
 }
 
-const drift = (y: number, height: number, shift: number): string =>
-  `M-20 ${y}Q${220 + shift} ${y - height} ${470 + shift} ${y - height * 0.2}T${930 + shift} ${y - height * 0.35}T1380 ${y - height * 0.5}V600H-20Z`;
+const ordinal = (floor: number): string => `第${chineseNumber(floor + 1)}層`;
 
-/** 各秘境的遠景：雪嶺、沙丘與浮在熱浪裡的宮殿、霧海與一盞孤燈 */
-function scenery(kind: Exploring['kind']): SVGSVGElement {
-  const layer = (d: string, fill: string, opacity = 1) => svg('path', { d, fill, opacity });
-  const layers = {
-    tower: [
-      layer('M-20 420L130 250L210 330L380 170L520 340L660 220L820 380L960 200L1110 350L1230 240L1380 400V600H-20Z', '#a9c0c4'),
-      layer('M380 170L340 210L372 204L392 232L412 200L436 224ZM960 200L922 236L950 232L972 258L990 230L1012 246ZM130 250L102 282L128 276L146 300L160 280Z', '#f4f6f0'),
-      layer('M-20 500L170 390L330 470L540 370L760 490L1000 400L1190 480L1380 420V600H-20Z', '#8faaa6'),
-      layer(drift(560, 60, 0), '#eef1ea'),
-    ],
-    maze: [
-      svg('circle', { cx: 700, cy: 120, r: 62, fill: '#d8743a', opacity: 0.55 }),
-      layer('M470 300V262H456L500 226L544 262H530V300ZM620 300V240H602L660 190L718 240H700V300ZM790 300V268H778L814 238L850 268H838V300Z', '#b98a55', 0.4),
-      layer(drift(360, 90, 0), '#dfb676'), layer(drift(440, 100, 160), '#d2a15f'), layer(drift(530, 90, -120), '#c08a4c'),
-    ],
-    voyage: [
-      svg('circle', { cx: 980, cy: 230, r: 90, fill: '#f0d08a', opacity: 0.25 }), svg('circle', { cx: 980, cy: 230, r: 10, fill: '#f2c25e' }),
-      layer(drift(400, 40, 0), '#8fb0b2'), layer(drift(460, 44, 180), '#749da3'), layer(drift(530, 46, -90), '#5c8791'),
-      ...[[260, 330, 260], [820, 370, 330], [1200, 300, 240], [520, 470, 280]].map(([cx, cy, rx]) => svg('ellipse', { cx, cy, rx, ry: 24, fill: '#eef0e4', opacity: 0.5 })),
-    ],
-  }[kind];
-  return svg('svg', { viewBox: '0 0 1348 565', preserveAspectRatio: 'xMidYMax slice', class: 'map-art', 'aria-hidden': 'true' }, ...layers);
+/** 古洞：一階一階往地底走 */
+function caveScene({ floor, cleared }: CaveDelve): Node[] {
+  const { floors } = map.secretRealm;
+  const state = (index: number): [string, string, string] => {
+    const deadly = floors[index]!.deadly;
+    if (index < floor || (index === floor && cleared)) return ['cleared', index === floor ? '你在這裡' : '已走過', '守關者已敗'];
+    if (index === floor) return ['now', '你在這裡', '守關者攔在路中央'];
+    return [`ahead${deadly ? ' deadly' : ''}`, index === floors.length - 1 ? '最深處' : '下一層', deadly ? '守關者強橫，敗則葬身' : '守關者在前，敗則受傷退出'];
+  };
+  return [h('div', { class: 'choices' },
+    h('h2', {}, `雲夢古洞，${ordinal(floor)} ${floors[floor]!.name}`),
+    h('p', { class: 'note' }, cleared ? '這一層已無人攔路。可以繼續往下，也可以帶著所得離開。一旦離開，這一世就不能再來。' : '守關者就在前方。'),
+    h('ol', { class: 'depths' }, ...floors.map(({ name }, index) => {
+      const [className, where, note] = state(index);
+      return h('li', { class: className, 'aria-current': index === floor ? 'step' : undefined }, h('i', {}, chineseNumber(index + 1)), h('b', {}, name), h('span', {}, note), h('em', {}, where));
+    })))];
 }
+
+/** 古洞沒有消耗的資源，改顯示走了多深 */
+function depthGauge({ floor, cleared }: CaveDelve): HTMLElement {
+  const { floors } = map.secretRealm;
+  const done = floor + (cleared ? 1 : 0);
+  return h('div', { class: 'supply cave' },
+    h('p', {}, h('b', {}, `地底${ordinal(floor)}`), h('span', {}, `共${chineseNumber(floors.length)}層，已清${chineseNumber(done)}層`)),
+    h('div', { class: 'beads', 'aria-hidden': 'true' }, ...floors.map((_, i) => h('i', { class: i < done ? 'on' : i === floor ? 'now' : undefined }))),
+    floors.at(-1)!.deadly && h('span', {}, `${floor === floors.length - 1 ? '這裡就是最深處' : '最深處'}，守關者敗則葬身`));
+}
+
+/** 氣珠、水滴與燭焰，畫在 16x20 的格子裡 */
+const BEADS: Record<Exploring['kind'], [body: string, shine: string]> = {
+  tower: ['M8 1.5L14.5 10L8 18.5L1.5 10Z', 'M8 5L4.8 9.4'],
+  maze: [DROP, 'M5.4 13.4Q5.6 15.6 7.4 16.2'],
+  voyage: ['M8 1C9 5.5 14 8 14 13A6 6 0 0 1 2 13C2 10 4.5 9 5 5.5C6.5 6.5 7.5 4 8 1Z', 'M8 17Q5.8 15.4 8 11.6Q10.2 15.4 8 17Z'],
+};
+
+const bead = (kind: Exploring['kind'], on: boolean): SVGSVGElement => {
+  const [body, shine] = BEADS[kind];
+  return svg('svg', { viewBox: '0 0 16 20', class: on ? 'on' : undefined }, svg('path', { d: body, class: 'body' }), on && svg('path', { d: shine, class: 'shine' }));
+};
 
 /** 剩餘的氣力、水或燈火 */
 function supply(delve: Exploring): HTMLElement {
@@ -178,23 +295,43 @@ function supply(delve: Exploring): HTMLElement {
       : ['燈火', delve.lamp, voyage.lamp, voyage.low, '耗盡即身死，這一世就此結束'];
   return h('div', { class: `supply ${delve.kind}${value <= low ? ' low' : ''}` },
     h('p', {}, h('b', {}, `${label} ${value}`), h('span', {}, loss)),
-    h('div', { class: 'beads', 'aria-hidden': 'true' }, ...Array.from({ length: Math.max(full, value) }, (_, i) => h('i', { class: i < value ? 'on' : undefined }))));
+    h('div', { class: 'beads', 'aria-hidden': 'true' }, ...Array.from({ length: Math.max(full, value) }, (_, i) => bead(delve.kind, i < value))));
 }
+
+/** 戰利品的小圖示，畫在 24 見方的格子裡 */
+const LOOT_ICONS: Record<string, string> = {
+  stones: 'M8 8Q3 13 5 19H19Q21 13 16 8ZM8 8L6 4H18L16 8M10 13H14V16H10Z',
+  hoard: 'M4 10H20V20H4ZM4 10L7 5H17L20 10M10 10V14H14V10',
+  qiStone: 'M12 3L19 9L16 20H8L5 9ZM5 9H19M12 3V20',
+  marrow: 'M12 3C16 9 18 12 18 15A6 6 0 0 1 6 15C6 12 8 9 12 3ZM9 15Q10 18 13 18',
+  pill: 'M9 4H15V8Q19 11 19 15T15 21H9Q5 19 5 15T9 8ZM8 14H16',
+  greatPill: 'M4 8H20V20H4ZM4 8L6 4H18L20 8M12 11A3 3 0 1 0 12 17A3 3 0 1 0 12 11Z',
+  slip: 'M8 3H16V15L13 18L16 21H8ZM11 7V14M13.5 7V12',
+  gear: 'M18 3L21 6L10 17L7 14ZM5 12L12 19M7 17L3 21',
+  peach: 'M12 7C6 4 3 10 5 14Q7 19 12 21Q17 19 19 14C21 10 18 4 12 7ZM12 7Q12 4 16 3',
+};
 
 function haulList({ haul }: Exploring): HTMLElement {
   const counts = new Map<string, number>();
   for (const id of haul) counts.set(id, (counts.get(id) ?? 0) + 1);
-  return h('div', { class: 'haul' }, h('b', {}, '行囊'), h('span', {}, haul.length
-    ? [...counts].map(([id, count]) => `${lootName(id)}${count > 1 ? ` x${count}` : ''}`).join('、')
-    : '還是空的。離開秘境時才真正到手'));
+  return h('div', { class: 'haul' }, h('b', {}, '行囊'), haul.length
+    ? h('ul', {}, ...[...counts].map(([id, count]) => h('li', {},
+      svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: LOOT_ICONS[id] ?? LOOT_ICONS.stones })),
+      h('span', {}, lootName(id)), count > 1 && h('i', {}, `x${count}`))))
+    : h('span', {}, '還是空的。離開秘境時才真正到手'));
 }
 
+/** 燈火見底，暗角跟著收緊 */
+export const realmDanger = (delve: Delve | null): string =>
+  delve?.kind === 'voyage' && delve.lamp <= expeditions.voyage.low ? 'low' : '';
+
 /** 秘境的整個畫面；遇敵時只留下背景與資源，讓位給遇敵卡 */
-export function realmScene(life: Life, delve: Exploring, run: Run): Node[] {
-  const main = life.encounter ? [] : delve.kind === 'tower' ? towerScene(life, delve, run) : delve.kind === 'maze' ? mazeScene(life, delve, run) : voyageScene(delve, run);
+export function realmScene(life: Life, delve: Delve, run: Run): Node[] {
+  const main = life.encounter ? [] : delve.kind === 'cave' ? caveScene(delve) : delve.kind === 'tower' ? towerScene(life, delve, run)
+    : delve.kind === 'maze' ? mazeScene(life, delve, run) : voyageScene(delve, run);
   return [
-    scenery(delve.kind),
-    h('div', { class: 'realm-side' }, supply(delve), haulList(delve)),
+    realmArt(delve.kind),
+    h('div', { class: 'realm-side' }, ...(delve.kind === 'cave' ? [depthGauge(delve)] : [supply(delve), haulList(delve)])),
     h('div', { class: 'realm-main' }, ...main),
   ];
 }
@@ -274,10 +411,14 @@ export function openRealmEntry(save: LivingSave, { dispatch }: AppContext): void
   renderStore();
   openDialog({
     title: location.name,
-    className: 'realm-entry',
+    className: `realm-entry ${realm}`,
     body: [
-      h('ul', { class: 'gains' }, ...RULES[realm].map((rule) => h('li', {}, rule))),
-      ...(realm === 'voyage' ? [h('p', { class: 'warning' }, '燈火耗盡就會死，這一世直接結束。盡頭的守燈者也是死鬥。'), h('p', {}, '出海前添購燈油：'), store] : []),
+      h('div', { class: 'entry-head' }, realmEmblem(realm), h('p', {}, location.description)),
+      h('ol', { class: 'entry-rules' }, ...RULES[realm].map((rule) => h('li', {}, rule))),
+      ...(realm === 'voyage' ? [
+        h('div', { class: 'entry-danger' }, h('b', {}, '死'), h('p', { class: 'warning' }, '燈火耗盡就會死，這一世直接結束。盡頭的守燈者也是死鬥。')),
+        h('div', { class: 'entry-oil' }, h('b', {}, '添購燈油'), store),
+      ] : []),
       h('p', { class: 'note' }, `一世只能去一次，中途離開也算。探索耗時${duration(expeditions.months)}。走到最後可得一件從未得過的飾品，跨世保留，每一世可選幾件帶上。`),
     ],
     choices: [
