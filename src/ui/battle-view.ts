@@ -5,7 +5,7 @@ import { describePassive, slotName } from '../core/gear';
 import { masteryName, refineSkill } from '../core/mastery';
 import { realmIndex, stageName } from '../core/stages';
 import type { BattleResult } from '../core/travel';
-import { h, svg } from './dom';
+import { h } from './dom';
 import { chineseNumber } from './format';
 import { innateText, physiqueGrade } from './physique-view';
 import { describeSkill } from './skill-text';
@@ -46,19 +46,14 @@ function chip(name: string, description: string): HTMLElement {
   return h('span', { class: 'chip', title: description }, name);
 }
 
-/** 技法是一枚玉簡，左側小印寫屬性，施放時依屬性發光 */
+/** 技法是一個方格，格內寫屬性，施放時以硃砂框起 */
 function skillCard(name: string, element: string, note: string, description: string): HTMLElement {
   const kind = [...elements, ...schools].find(({ id }) => id === element)?.name ?? '通';
   const card = h('span', { class: 'skill-card', title: description },
     h('i', {}, kind), h('b', {}, name), note && h('small', {}, note));
-  card.style.setProperty('--element', TONES[styleOf(element)].main);
+  card.style.setProperty('--element', TONES[styleOf(element)].deep);
   return card;
 }
-
-/** 舞台四角的回紋 */
-const corner = (place: string): SVGElement =>
-  svg('svg', { class: `corner ${place}`, viewBox: '0 0 34 34', 'aria-hidden': 'true' },
-    svg('path', { d: 'M1 33V1H33M6 26V6H26V18H14V13H20' }));
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 /** 短暫的提示動作，節奏跟著戰鬥倍速 */
@@ -109,8 +104,8 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
     player: createGauge('player', result.playerName, stageName(result.playerStage)),
     enemy: createGauge('enemy', enemy.name, stageName(result.enemyStage)),
   };
-  const roundNumber = h('b', {}, '一');
-  const medal = h('div', { class: 'round' }, h('span', {}, '回合'), roundNumber);
+  const roundNumber = h('b', {}, '第一回合');
+  const medal = h('div', { class: 'round' }, roundNumber);
   const reportBox = h('div', { class: 'report-lines', tabindex: 0, role: 'log', 'aria-label': '戰報' });
   const verdict = h('p', { class: 'verdict' });
   const main = h('button', { type: 'button', class: 'button primary' }, '直接看結果');
@@ -141,7 +136,7 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
     'dialog',
     { class: 'slip battle', 'aria-label': deadly ? '死鬥' : '交鋒' },
     h('div', { class: deadly ? 'stage deadly' : 'stage' },
-      stage.canvas, ...['top left', 'top right', 'bottom left', 'bottom right'].map(corner),
+      stage.canvas,
       h('div', { class: 'hud' }, gauges.player.element, medal, gauges.enemy.element)),
     h('div', { class: 'battle-bar' },
       h('div', { class: 'skill-cards', role: 'group', 'aria-label': '技能' }, ...(learned.length ? learned : [h('span', { class: 'none' }, '尚無技能')])),
@@ -173,8 +168,8 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
         meters.classList.toggle('low', ratio > 0 && ratio < LOW_HP);
         if (current < shown) {
           pulse(meters, [
-            { transform: 'translate(0)', filter: 'brightness(2.4)' }, { transform: 'translate(-5px, 2px)' }, { transform: 'translate(4px, -2px)' },
-            { transform: 'translate(-2px, 1px)' }, { transform: 'translate(0)', filter: 'brightness(1)' },
+            { transform: 'translate(0)' }, { transform: 'translate(-5px, 2px)' }, { transform: 'translate(4px, -2px)' },
+            { transform: 'translate(-2px, 1px)' }, { transform: 'translate(0)' },
           ], 260, stage.speed);
         }
         shown = current;
@@ -215,9 +210,9 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
   function writeLine({ line, round }: (typeof lines)[number]): void {
     if (round !== null) {
       if (!finished && round > 1) {
-        pulse(medal, [{ transform: 'rotateY(0)', filter: 'brightness(1)' }, { transform: 'rotateY(180deg)', filter: 'brightness(1.9)' }, { transform: 'rotateY(360deg)', filter: 'brightness(1)' }], 460, stage.speed);
+        pulse(medal, [{ transform: 'scale(1.35)' }, { transform: 'scale(1)' }], 260, stage.speed);
       }
-      roundNumber.textContent = chineseNumber(round);
+      roundNumber.textContent = `第${chineseNumber(round)}回合`;
       reportBox.append(h('h4', {}, `第${chineseNumber(round)}回合`));
     }
     reportBox.append(h('p', { class: line.side ?? undefined }, line.text));

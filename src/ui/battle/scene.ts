@@ -2,7 +2,7 @@ import { Rng } from '../../core/rng';
 import { paintRidge } from '../landscape';
 import type { Camera } from './camera';
 import type { ScenePalette } from './palette';
-import { alpha, glowSprite, surface } from './sprites';
+import { alpha, surface } from './sprites';
 
 export const STAGE = { width: 1080, height: 466, ground: 410 };
 /** 石台後緣的高度 */
@@ -22,10 +22,25 @@ function layer(paint: (ctx: Context) => void): HTMLCanvasElement {
   return ctx.canvas;
 }
 
-function vertical(ctx: Context, top: number, bottom: number, stops: [number, string][]): CanvasGradient {
-  const gradient = ctx.createLinearGradient(0, top, 0, bottom);
-  for (const [stop, color] of stops) gradient.addColorStop(stop, color);
-  return gradient;
+/** 捲雲：平塗的長條，邊緣勾一道墨線 */
+function paintCloud(ctx: Context, palette: ScenePalette, x: number, y: number, width: number): void {
+  const step = 13;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + width * 0.62, y);
+  ctx.arc(x + width * 0.62, y - step / 2, step / 2, Math.PI / 2, -Math.PI / 2, true);
+  ctx.lineTo(x + width * 0.5, y - step);
+  ctx.arc(x + width * 0.5, y - step * 1.5, step / 2, Math.PI / 2, -Math.PI / 2, true);
+  ctx.lineTo(x + width * 0.18, y - step * 2);
+  ctx.arc(x + width * 0.18, y - step * 1.5, step / 2, -Math.PI / 2, Math.PI / 2, true);
+  ctx.lineTo(x, y - step);
+  ctx.arc(x, y - step / 2, step / 2, -Math.PI / 2, Math.PI / 2, true);
+  ctx.closePath();
+  ctx.fillStyle = palette.mist;
+  ctx.fill();
+  ctx.strokeStyle = palette.ridgeInk;
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
 }
 
 /** 遠山依原長卷比例鋪滿石台以上的天空 */
@@ -36,77 +51,40 @@ function paintRidges(ctx: Context, palette: ScenePalette, indexes: number[]): vo
     ctx.scale(0.779, 0.779);
     paintRidge(ctx, index, palette.ridges[index]!, palette.ridgeInk);
     ctx.restore();
-    // 山腳的霧，把前後兩重山隔開
-    const foot = 250 + index * 48;
-    ctx.fillStyle = vertical(ctx, foot, foot + 100, [[0, alpha(palette.mist, 0)], [0.75, alpha(palette.mist, 0.5)], [1, alpha(palette.mist, 0.3)]]);
-    ctx.fillRect(-MARGIN, foot, STAGE.width + MARGIN * 2, 100);
   }
 }
 
 function paintSky(ctx: Context, palette: ScenePalette): void {
   const { sky, orb } = palette;
   const rng = new Rng(19);
-  ctx.fillStyle = vertical(ctx, -MARGIN, EDGE, sky);
+  ctx.fillStyle = sky;
   ctx.fillRect(-MARGIN, -MARGIN, STAGE.width + MARGIN * 2, STAGE.height + MARGIN * 2);
-  if (palette.stars) {
-    for (let i = 0; i < 90; i++) {
-      ctx.fillStyle = alpha('#dff1ff', rng.range(0.15, 0.8));
-      const size = rng.range(0.5, 1.5);
-      ctx.fillRect(rng.range(-MARGIN, STAGE.width + MARGIN), rng.range(-MARGIN, 230), size, size);
-    }
+  // 紙的纖維
+  ctx.strokeStyle = alpha(palette.ridgeInk, 0.1);
+  ctx.lineWidth = 0.8;
+  for (let i = 0; i < 420; i++) {
+    const [x, y] = [rng.range(-MARGIN, STAGE.width + MARGIN), rng.range(-MARGIN, EDGE)];
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x + rng.range(-8, 8), y + rng.range(-5, 5), x + rng.range(-16, 16), y + rng.range(-8, 8));
+    ctx.stroke();
   }
-  const halo = glowSprite(orb.halo);
-  for (const [spread, opacity] of [[4.6, 0.55], [2.1, 0.6]] as const) {
-    ctx.globalAlpha = opacity;
-    ctx.drawImage(halo, orb.x - orb.radius * spread, orb.y - orb.radius * spread, orb.radius * spread * 2, orb.radius * spread * 2);
-  }
-  ctx.globalAlpha = 1;
-  const face = ctx.createRadialGradient(orb.x - orb.radius * 0.3, orb.y - orb.radius * 0.3, orb.radius * 0.1, orb.x, orb.y, orb.radius);
-  face.addColorStop(0, orb.fill);
-  face.addColorStop(1, orb.shade);
-  ctx.fillStyle = face;
+  ctx.fillStyle = orb.fill;
   ctx.beginPath();
   ctx.arc(orb.x, orb.y, orb.radius, 0, Math.PI * 2);
   ctx.fill();
-  // 橫過日月的薄雲
-  for (let i = 0; i < 13; i++) {
-    const width = rng.range(180, 460);
-    const height = rng.range(12, 34);
-    ctx.globalAlpha = rng.range(0.1, 0.32);
-    ctx.drawImage(glowSprite(palette.mist), rng.range(-120, STAGE.width - 60), rng.range(60, 270), width, height);
-  }
-  ctx.globalAlpha = 1;
 }
 
-/** 比武石台：石板縫向遠處收斂，中央刻著八卦圓紋，後緣立著矮石柱 */
+/** 比武石台：平塗石色，石板縫向遠處收斂，中央刻著圓紋 */
 function paintFloor(ctx: Context, palette: ScenePalette): void {
-  const { stone, seam, glint, luminous } = palette;
+  const { stone, seam } = palette;
   const rng = new Rng(71);
   const left = -MARGIN;
   const width = STAGE.width + MARGIN * 2;
   const bottom = STAGE.height + MARGIN;
   const center = STAGE.width / 2;
 
-  for (let x = center - 72 * 8 + 36; x < STAGE.width + MARGIN; x += 144) {
-    ctx.fillStyle = vertical(ctx, EDGE - 36, EDGE, [[0, stone[0]], [1, stone[2]]]);
-    ctx.fillRect(x - 6, EDGE - 30, 12, 32);
-    ctx.fillRect(x - 9, EDGE - 35, 18, 6);
-    ctx.fillStyle = alpha(seam, 0.5);
-    ctx.fillRect(x + 2, EDGE - 29, 4, 30);
-    ctx.strokeStyle = alpha(seam, 0.55);
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(x + 6, EDGE - 23);
-    ctx.quadraticCurveTo(x + 72, EDGE - 5, x + 138, EDGE - 23);
-    ctx.stroke();
-    if (luminous) {
-      ctx.globalAlpha = 0.5;
-      ctx.drawImage(glowSprite(glint), x - 26, EDGE - 64, 52, 52);
-      ctx.globalAlpha = 1;
-    }
-  }
-
-  ctx.fillStyle = vertical(ctx, EDGE, STAGE.height, [[0, stone[0]], [0.4, stone[1]], [1, stone[2]]]);
+  ctx.fillStyle = stone;
   ctx.fillRect(left, EDGE, width, bottom - EDGE);
 
   const rows = [EDGE, EDGE + 10, EDGE + 25, EDGE + 47, EDGE + 80, bottom];
@@ -120,15 +98,15 @@ function paintFloor(ctx: Context, palette: ScenePalette): void {
       ctx.beginPath();
       corners.forEach(([x, y]) => ctx.lineTo(x, y));
       ctx.closePath();
-      ctx.fillStyle = rng.chance(0.5) ? alpha(seam, rng.range(0, 0.13)) : alpha(glint, rng.range(0, luminous ? 0.05 : 0.14));
+      ctx.fillStyle = alpha(seam, rng.chance(0.3) ? 0.08 : 0);
       ctx.fill();
       ctx.strokeStyle = alpha(seam, 0.4);
       ctx.lineWidth = 0.8 + row * 0.35;
       ctx.stroke();
-      for (let grain = 0; grain < 3; grain++) {
+      for (let grain = 0; grain < 2; grain++) {
         const x = along(slot + shift + rng.next(), top);
         const y = rng.range(top, base);
-        ctx.strokeStyle = alpha(rng.chance(0.6) ? seam : glint, rng.range(0.06, 0.2));
+        ctx.strokeStyle = alpha(seam, 0.18);
         ctx.lineWidth = 0.8;
         ctx.beginPath();
         ctx.moveTo(x, y);
@@ -141,7 +119,7 @@ function paintFloor(ctx: Context, palette: ScenePalette): void {
   ctx.save();
   ctx.translate(center, STAGE.ground + 6);
   ctx.scale(1, 0.16);
-  ctx.strokeStyle = alpha(luminous ? glint : seam, luminous ? 0.2 : 0.28);
+  ctx.strokeStyle = alpha(seam, 0.4);
   for (const [radius, line] of [[190, 5], [176, 2], [96, 3]] as const) {
     ctx.lineWidth = line;
     ctx.beginPath();
@@ -150,45 +128,32 @@ function paintFloor(ctx: Context, palette: ScenePalette): void {
   }
   ctx.restore();
 
-  // 後緣受光的一線，與台面上的天光
-  ctx.fillStyle = alpha(seam, 0.75);
+  ctx.fillStyle = seam;
   ctx.fillRect(left, EDGE - 1.5, width, 3);
-  ctx.fillStyle = alpha(glint, luminous ? 0.35 : 0.6);
-  ctx.fillRect(left, EDGE + 1.5, width, 1.2);
-  ctx.globalAlpha = luminous ? 0.22 : 0.4;
-  ctx.drawImage(glowSprite(glint), center - 420, EDGE - 40, 840, 120);
-  ctx.globalAlpha = 1;
 }
 
-function paintVignette(ctx: Context, palette: ScenePalette): void {
-  const { width, height } = STAGE;
-  const strength = palette.luminous ? 0.8 : 0.42;
-  const edge = ctx.createRadialGradient(width / 2, height * 0.56, height * 0.55, width / 2, height * 0.56, width * 0.62);
-  edge.addColorStop(0, alpha(palette.vignette, 0));
-  edge.addColorStop(1, alpha(palette.vignette, strength));
-  ctx.fillStyle = edge;
-  ctx.fillRect(-MARGIN, -MARGIN, width + MARGIN * 2, height + MARGIN * 2);
-}
-
-/** 舞台的布景：天、遠山、霧、石台與飄動的微塵。靜止的部分先畫成圖層，每一格只需貼圖。 */
+/** 舞台的布景：紙、日月、遠山、捲雲、石台與飄動的落葉。靜止的部分先畫成圖層，每一格只需貼圖。 */
 export class Scene {
   private readonly far: HTMLCanvasElement;
   private readonly near: HTMLCanvasElement;
   private readonly floor: HTMLCanvasElement;
-  private readonly frame: HTMLCanvasElement;
   private readonly motes: Mote[];
-  /** 四層疊好的成品，解析度與畫布相同 */
+  /** 三層疊好的成品，解析度與畫布相同 */
   private still: HTMLCanvasElement | undefined;
 
   constructor(readonly palette: ScenePalette, private readonly calm: boolean) {
     const rng = new Rng(palette.luminous ? 101 : 57);
     this.far = layer((ctx) => {
       paintSky(ctx, palette);
-      paintRidges(ctx, palette, [0, 1]);
+      paintRidges(ctx, palette, [0]);
+      for (const [x, y, width] of [[250, 236, 190], [700, 214, 230]] as const) paintCloud(ctx, palette, x, y, width);
+      paintRidges(ctx, palette, [1]);
     });
-    this.near = layer((ctx) => paintRidges(ctx, palette, [2]));
+    this.near = layer((ctx) => {
+      for (const [x, y, width] of [[-20, 300, 260], [470, 290, 210], [905, 304, 240]] as const) paintCloud(ctx, palette, x, y, width);
+      paintRidges(ctx, palette, [2]);
+    });
     this.floor = layer((ctx) => paintFloor(ctx, palette));
-    this.frame = layer((ctx) => paintVignette(ctx, palette));
     this.motes = Array.from({ length: palette.ambience === 'leaves' ? 16 : 34 }, () => ({
       x: rng.range(0, STAGE.width), y: rng.range(0, STAGE.height), size: rng.range(1.2, 3.4),
       drift: rng.range(0.6, 1.4), sway: rng.range(0, Math.PI * 2), color: rng.pick(palette.ambient),
@@ -208,7 +173,6 @@ export class Scene {
     }
     ctx.save();
     camera.apply(ctx);
-    this.drawMist(ctx, time);
     if (!this.calm) this.drawMotes(ctx, time);
     ctx.restore();
   }
@@ -224,7 +188,7 @@ export class Scene {
   }
 
   private paintLayers(ctx: Context, shift: (depth: number) => void): void {
-    for (const [image, depth] of [[this.far, 0.35], [this.near, 0.6], [this.floor, 1], [this.frame, 0]] as const) {
+    for (const [image, depth] of [[this.far, 0.35], [this.near, 0.6], [this.floor, 1]] as const) {
       ctx.save();
       shift(depth);
       this.paste(ctx, image);
@@ -232,24 +196,10 @@ export class Scene {
     }
   }
 
-  /** 漫過石台後緣的流霧 */
-  private drawMist(ctx: Context, time: number): void {
-    const sprite = glowSprite(this.palette.mist);
-    const span = STAGE.width + 700;
-    ctx.globalAlpha = 0.5;
-    for (let i = 0; i < 3; i++) {
-      const drift = this.calm ? 0 : time * 0.014;
-      const x = ((i * 600 + drift * (1 + i * 0.12)) % span) - 600;
-      ctx.drawImage(sprite, x, 312 + (i % 2) * 14, 620, 84);
-    }
-    ctx.globalAlpha = 1;
-  }
-
   private drawMotes(ctx: Context, time: number): void {
-    const { ambience, luminous } = this.palette;
+    const { ambience } = this.palette;
     const wrap = (value: number, span: number) => ((value % span) + span) % span;
     ctx.save();
-    if (luminous || ambience === 'embers') ctx.globalCompositeOperation = 'lighter';
     for (const { x, y, size, drift, sway, color } of this.motes) {
       const beat = Math.sin(time / 900 + sway);
       if (ambience === 'leaves') {
@@ -271,9 +221,11 @@ export class Scene {
       const rise = ambience === 'embers' ? 0.045 : 0.012;
       const px = wrap(x + beat * 22 + time * 0.006 * drift, STAGE.width);
       const py = wrap(y - time * rise * drift, STAGE.height);
-      const radius = size * (ambience === 'embers' ? 3 : 4);
-      ctx.globalAlpha = 0.4 + 0.35 * Math.sin(time / 400 + sway * 3);
-      ctx.drawImage(glowSprite(color), px - radius, py - radius, radius * 2, radius * 2);
+      ctx.globalAlpha = 0.7;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(px, py, size * 0.6, 0, Math.PI * 2);
+      ctx.fill();
     }
     ctx.restore();
   }

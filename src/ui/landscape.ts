@@ -55,22 +55,20 @@ function texture(points: Point[], seed: number, base: number): string {
   return path;
 }
 
-/** 戰鬥舞台的遠山：以 1600x520 的長卷作畫，一重山配一組由山頂到山腳的顏色 */
-export function paintRidge(ctx: CanvasRenderingContext2D, index: number, colors: [string, string, string], ink: string): void {
+/** 戰鬥舞台的遠山：以 1600x520 的長卷作畫，一重山平塗一色，再以墨線勾勒與皴擦 */
+export function paintRidge(ctx: CanvasRenderingContext2D, index: number, color: string, ink: string): void {
   const ridge = RIDGES[index];
   if (!ridge) return;
   const points = ridgeLine(ridge);
   const line = toPath(points);
-  const wash = ctx.createLinearGradient(0, ridge.base - ridge.height, 0, HEIGHT);
-  colors.forEach((color, i) => wash.addColorStop([0, 0.42, 1][i]!, color));
-  ctx.fillStyle = wash;
+  ctx.fillStyle = color;
   ctx.fill(new Path2D(`${line}L${WIDTH + 20} ${HEIGHT}L-20 ${HEIGHT}Z`));
   ctx.strokeStyle = ink;
-  ctx.globalAlpha = 0.16 + index * 0.05;
-  ctx.lineWidth = 1;
+  ctx.globalAlpha = 0.3 + index * 0.08;
+  ctx.lineWidth = 1.2;
   ctx.stroke(new Path2D(texture(points, ridge.seed, ridge.base)));
-  ctx.globalAlpha = 0.3 + index * 0.2;
-  ctx.lineWidth = 1.8;
+  ctx.globalAlpha = 0.6 + index * 0.2;
+  ctx.lineWidth = 2 + index * 0.6;
   ctx.stroke(new Path2D(line));
   ctx.globalAlpha = 1;
 }

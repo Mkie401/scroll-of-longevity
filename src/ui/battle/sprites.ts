@@ -34,36 +34,21 @@ export const glowSprite = cached((color: string) => {
   return ctx.canvas;
 });
 
-/** 毛筆橫掃的一筆：中段飽滿，兩端散開成飛白 */
+/** 毛筆橫掃的一筆：濃墨平塗，兩端露出參差的筆鋒 */
 export const brushSprite = cached((width: number, height: number, color: string, seed: number) => {
   const ctx = surface(width * 2, height * 2);
   const rng = new Rng(seed);
   ctx.scale(2, 2);
-  const body = ctx.createLinearGradient(0, 0, width, 0);
-  for (const [stop, opacity] of [[0, 0], [0.14, 0.72], [0.72, 0.72], [1, 0]] as const) body.addColorStop(stop, alpha(color, opacity));
-  ctx.fillStyle = body;
-  ctx.beginPath();
-  ctx.ellipse(width / 2, height / 2, width / 2, height * 0.34, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.lineCap = 'round';
-  const bristles = Math.round(height * 0.7);
+  ctx.strokeStyle = color;
+  const bristles = Math.round(height / 3);
   for (let i = 0; i < bristles; i++) {
     const across = (i + 0.5) / bristles;
     const edge = Math.abs(across - 0.5) * 2;
     const y = height * (0.1 + across * 0.8);
-    const from = width * (0.03 + edge * edge * 0.1 + rng.range(0, 0.07));
-    const to = width * (0.97 - edge * edge * 0.18 - rng.range(0, 0.2));
-    const fade = ctx.createLinearGradient(from, 0, to, 0);
-    const opacity = rng.range(0.35, 0.95);
-    fade.addColorStop(0, alpha(color, opacity * 0.5));
-    fade.addColorStop(0.12, alpha(color, opacity));
-    fade.addColorStop(rng.range(0.55, 0.85), alpha(color, opacity * 0.85));
-    fade.addColorStop(1, alpha(color, 0));
-    ctx.strokeStyle = fade;
-    ctx.lineWidth = rng.range(0.8, 2.6);
+    ctx.lineWidth = rng.range(2.6, 3.8);
     ctx.beginPath();
-    ctx.moveTo(from, y);
-    ctx.quadraticCurveTo(width / 2, y + rng.range(-3, 1), to, y + rng.range(-2, 2));
+    ctx.moveTo(width * (0.02 + edge * edge * 0.05 + rng.range(0, 0.04)), y);
+    ctx.lineTo(width * (0.98 - edge * edge * 0.08 - rng.range(0, 0.1)), y + rng.range(-1, 1));
     ctx.stroke();
   }
   return ctx.canvas;

@@ -3,13 +3,13 @@ import type { Look } from '../../core/data';
 import { Rng } from '../../core/rng';
 import { h } from '../dom';
 import { Camera, type Point } from './camera';
-import { banner, bannerSparks, callout, damageNumber, type BannerKind, type Lettering } from './lettering';
+import { banner, callout, damageNumber, type BannerKind, type Lettering } from './lettering';
 import { TONES, minionStyle, scenePalette, type EffectStyle } from './palette';
 import { POSES, blend, drawFigure, type Figure, type Pose, type PoseName } from './rig';
 import { STAGE, Scene } from './scene';
 import * as schools from './schools';
-import { alpha, glowSprite, surface } from './sprites';
-import { FLAT, Vfx, easeOut } from './vfx';
+import { alpha, surface } from './sprites';
+import { Vfx, easeOut } from './vfx';
 
 const HOME: Record<Side, number> = { player: 330, enemy: 750 };
 const SIDES = ['player', 'enemy'] as const;
@@ -287,13 +287,6 @@ export class Stage {
   /** 畫面中央的大字：開場與勝負 */
   banner(value: string, kind: BannerKind, life: number): void {
     this.letter(life, false, banner(value, kind, life, this.calm));
-    const { fx, rng } = this;
-    for (let i = 0; i < 30; i++) {
-      const at = { x: STAGE.width / 2 + rng.range(-260, 260), y: 246 + rng.range(-40, 40) };
-      fx.emit(i % 3 ? 'orb' : 'blot', bannerSparks[kind], at, {
-        vx: (at.x - STAGE.width / 2) * 0.0005, vy: rng.range(-0.12, 0.05), gravity: 0.0002, drag: 0.001, size: rng.range(2, 5), life: rng.range(600, 1300), age: -rng.range(60, 300),
-      });
-    }
   }
 
   /** 出招者身旁的招式名 */
@@ -367,41 +360,18 @@ export class Stage {
     }
   }
 
-  /** 腳下的影子與氣旋；境界愈高、靈力愈足，氣旋愈盛 */
+  /** 腳下的影子 */
   private renderFooting(actor: Actor): void {
-    const { ctx, fx } = this;
-    const { side, x, lift, look, opacity } = actor;
+    const { ctx } = this;
+    const { x, lift, look, opacity } = actor;
     const width = 76 * look.scale * (1 - lift / 320);
     const y = STAGE.ground + 5;
     ctx.save();
-    ctx.globalAlpha = opacity * 0.75 * (1 - lift / 160);
-    ctx.drawImage(glowSprite('#0a0806'), x - width, y - 16, width * 2, 32);
-    ctx.restore();
-    if (!actor.breathing && lift > 0) return;
-    const realm = this.options.realms[side];
-    const strength = (0.25 + Math.min(1, realm / 4) * 0.55) * (0.3 + this.qi[side] * 0.7);
-    const { main, light } = TONES[this.options.auras[side]];
-    const pulse = this.calm ? 0 : Math.sin(this.time / 520 + actor.home);
-    fx.glow(ctx, { x, y }, 84 + realm * 8 + pulse * 5, main, strength * 0.5, FLAT);
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(1, FLAT);
-    if (!this.calm) ctx.rotate(this.time / 700);
-    if (fx.palette.luminous) ctx.globalCompositeOperation = 'lighter';
-    ctx.lineCap = 'round';
-    for (let arm = 0; arm < 3 + Math.min(3, realm); arm++) {
-      const start = (arm / (3 + Math.min(3, realm))) * Math.PI * 2;
-      const radius = 50 + (arm % 3) * 13;
-      ctx.globalAlpha = strength * 0.8;
-      ctx.lineWidth = 3.5;
-      ctx.strokeStyle = arm % 2 ? light : main;
-      ctx.beginPath();
-      for (let i = 0; i <= 8; i++) {
-        const angle = start + i * 0.14;
-        ctx.lineTo(Math.cos(angle) * (radius + i * 2), Math.sin(angle) * (radius + i * 2));
-      }
-      ctx.stroke();
-    }
+    ctx.globalAlpha = opacity * 0.45 * (1 - lift / 160);
+    ctx.fillStyle = '#14110d';
+    ctx.beginPath();
+    ctx.ellipse(x, y, width * 0.72, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   }
 

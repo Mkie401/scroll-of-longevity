@@ -40,17 +40,14 @@ export const ailmentStyle = (status: string): EffectStyle => AILMENT_STYLES[stat
 export interface ScenePalette {
   /** 暗底：特效以加亮疊色呈現；亮底則先鋪濃色再點亮核心 */
   luminous: boolean;
-  sky: [number, string][];
-  orb: { x: number; y: number; radius: number; fill: string; shade: string; halo: string };
-  stars: boolean;
-  /** 由遠到近三重山，各為山頂、山腰、山腳 */
-  ridges: [string, string, string][];
+  sky: string;
+  orb: { x: number; y: number; radius: number; fill: string };
+  /** 由遠到近三重山，各平塗一色 */
+  ridges: string[];
   ridgeInk: string;
   mist: string;
-  stone: [string, string, string];
+  stone: string;
   seam: string;
-  glint: string;
-  vignette: string;
   /** 人物輪廓的邊光，null 為不畫 */
   rim: string | null;
   /** 蓋在人物身上的夜色，與它的濃度 */
@@ -62,45 +59,30 @@ export interface ScenePalette {
 
 const light: ScenePalette = {
   luminous: false,
-  sky: [[0, '#e9dcb8'], [0.45, '#f6ecd0'], [1, '#e2d3a8']],
-  orb: { x: 540, y: 206, radius: 78, fill: '#d2674a', shade: '#e39a72', halo: '#f7d9a4' },
-  stars: false,
-  ridges: [['#7fa7ad', '#a9c2b0', '#e6dab4'], ['#3f7d95', '#6ba38c', '#d9cda0'], ['#1f5f7c', '#3f8567', '#b3a878']],
-  ridgeInk: '#2a3a3c', mist: '#f8f0da',
-  stone: ['#cbbd97', '#ab9a70', '#7b6c4b'], seam: '#4a3f2a', glint: '#fff8e0',
-  vignette: '#4a3517', rim: null, night: ['#000000', 0], ghost: '#241f18',
-  ambience: 'leaves', ambient: ['#5b8a5a', '#c28a3a', '#b8573a'],
+  sky: '#ece0c2', orb: { x: 540, y: 176, radius: 58, fill: '#b8432f' },
+  ridges: ['#c3c8b4', '#8fa394', '#5f7a72'], ridgeInk: '#2a2a26', mist: '#f3ead2',
+  stone: '#cdbf9b', seam: '#3a3226', rim: null, night: ['#000000', 0], ghost: '#241f18',
+  ambience: 'leaves', ambient: ['#5b7a5a', '#a87a3a', '#a5523a'],
 };
 const lightDeadly: ScenePalette = {
   ...light,
-  sky: [[0, '#4c1a1a'], [0.4, '#a24a34'], [1, '#e0a878']],
-  orb: { x: 540, y: 206, radius: 92, fill: '#a81f1a', shade: '#e0573a', halo: '#f08a4a' },
-  ridges: [['#8a4a40', '#b87a5a', '#dca27a'], ['#5e2f30', '#8f5342', '#c98f68'], ['#38211f', '#61382c', '#9a6b4c']],
-  ridgeInk: '#2a1414', mist: '#eab48a',
-  stone: ['#b08f70', '#8a6a4e', '#4e3527'], seam: '#331d14', glint: '#ffd9a8',
-  vignette: '#2a0c0a', ambience: 'embers', ambient: ['#ff8a3a', '#ffc45a', '#e0402a'],
+  sky: '#dcb99a', orb: { x: 540, y: 176, radius: 72, fill: '#8e1f18' },
+  ridges: ['#b98a70', '#8a574a', '#553633'], ridgeInk: '#24120f', mist: '#e6c9ab',
+  stone: '#a98a70', seam: '#2e1a14', ambience: 'embers', ambient: ['#8e1f18', '#b8432f', '#3a1a14'],
 };
 const dark: ScenePalette = {
   luminous: true,
-  sky: [[0, '#070d18'], [0.5, '#12253a'], [1, '#214050']],
-  orb: { x: 540, y: 206, radius: 78, fill: '#eef3e6', shade: '#b9d2d8', halo: '#7fb4c8' },
-  stars: true,
-  ridges: [['#24465a', '#1c3a4a', '#25495a'], ['#17303f', '#132a36', '#1f3f4a'], ['#0d1f2a', '#0c1c24', '#17303a']],
-  ridgeInk: '#5f93a5', mist: '#4f8494',
-  stone: ['#33474c', '#1f2f34', '#0f181c'], seam: '#081014', glint: '#9fd0d8',
-  vignette: '#02060a', rim: '#a9d6e6', night: ['#0b2030', 0.24], ghost: '#7fd0e6',
-  ambience: 'motes', ambient: ['#9fe6e0', '#ffe2a0', '#7fc0ff'],
+  sky: '#23272b', orb: { x: 540, y: 176, radius: 58, fill: '#c9c2ac' },
+  ridges: ['#30383c', '#28302f', '#1c2324'], ridgeInk: '#75807c', mist: '#363d40',
+  stone: '#2e2f2d', seam: '#6d6a60', rim: null, night: ['#14181a', 0.16], ghost: '#8a9a9c',
+  ambience: 'leaves', ambient: ['#5a6a5c', '#7a6844', '#74503f'],
 };
 const darkDeadly: ScenePalette = {
   ...dark,
-  sky: [[0, '#0c0406'], [0.5, '#2c0b10'], [1, '#5a1a18']],
-  orb: { x: 540, y: 206, radius: 92, fill: '#d8382a', shade: '#8a1218', halo: '#c0281e' },
-  stars: false,
-  ridges: [['#451a1e', '#35141a', '#4c1d1e'], ['#2a1015', '#220d12', '#3a1618'], ['#17080c', '#14070a', '#26100f']],
-  ridgeInk: '#a8483a', mist: '#7a2a24',
-  stone: ['#46302e', '#2a1b1b', '#130b0c'], seam: '#0c0506', glint: '#ff9a6a',
-  vignette: '#080102', rim: '#ffab8a', night: ['#2a0a10', 0.24], ghost: '#ff7a5a',
-  ambience: 'embers', ambient: ['#ff7a2a', '#ffb84a', '#e03a20'],
+  sky: '#2a1c1b', orb: { x: 540, y: 176, radius: 72, fill: '#93352a' },
+  ridges: ['#41292a', '#331f20', '#221516'], ridgeInk: '#94655a', mist: '#4a2e2c',
+  stone: '#332624', seam: '#7c5a50', ghost: '#a87a6a',
+  ambience: 'embers', ambient: ['#93352a', '#b8573a', '#7a4a34'],
 };
 
 export function scenePalette(deadly: boolean): ScenePalette {
