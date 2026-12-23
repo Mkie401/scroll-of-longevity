@@ -94,7 +94,7 @@ describe('秘傳的資料', () => {
 describe('求取秘傳', () => {
   it('缺任何一項條件都不能求取，也不能在別處求取', () => {
     const lacking: [string, Partial<Life>][] = [
-      ['taibai', { mastery: { oneSword: 199 } }], ['lieyang', { knownSkills: ['fireball'] }], ['gengjin', { flags: [] }],
+      ['taibai', { mastery: { oneSword: 59 } }], ['lieyang', { knownSkills: ['fireball'] }], ['gengjin', { flags: [] }],
       ['changqing', { sect: { id: 'changqing', rank: 2, merit: 0, totalMerit: 500, joinedAge: 1000 } }],
       ['danding', { pills: ['barrier'] }], ['danding', { stones: 0 }],
       ['taibai', { sect: { id: 'taibai', rank: 1, merit: 0, totalMerit: 500, joinedAge: 200 } }],

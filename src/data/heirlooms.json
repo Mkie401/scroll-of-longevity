@@ -4,7 +4,7 @@
     "look": {"color": "#8fb4c4", "shape": "array"},
     "lore": "九柄無主之劍，自開宮以來便懸在後山。它們只聽一個人的話，而那個人每一代都不同。",
     "passive": {"formation": {"name": "周天劍陣", "start": 3, "max": 9, "power": 0.05}},
-    "requires": [{"type": "rank", "rank": 2}, {"type": "mastery", "skill": "oneSword", "level": 3}],
+    "requires": [{"type": "rank", "rank": 2}, {"type": "mastery", "skill": "oneSword", "level": 2}],
     "cost": {"months": 6},
     "trial": {"type": "fight", "offset": 1, "strength": 1},
     "trialText": "入陣，勝過守陣的同門",

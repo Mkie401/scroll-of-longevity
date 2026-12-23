@@ -13,7 +13,7 @@ import { pillFor } from '../src/core/pills';
 import { isReachable, nextCost } from '../src/core/perks';
 import { LAST_STAGE } from '../src/core/stages';
 import { canUseSkill } from '../src/core/arts';
-import { conditionsOf, heirloomOf } from '../src/core/heirloom';
+import { conditionsOf, heirloomOf, trialEncounter } from '../src/core/heirloom';
 import { canPromote, sectOf, whyCannotJoin } from '../src/core/sect';
 import { offersFor, tournamentSchedule } from '../src/core/sect-hall';
 import { estimateWinRate, skillSlots, whyCannotBuy } from '../src/core/travel';
@@ -79,7 +79,10 @@ function roaming(save: LivingSave): Action | undefined {
         const spare = offersFor(life).find((o) => o.kind === 'breakPill' && !o.blocked);
         if (spare) return { type: 'exchange', id: spare.id };
       }
-      if (heirloom && !life.heirlooms.includes(heirloom.id) && !life.afflictions.some((a) => a.id === 'meridian') && conditionsOf(life, heirloom).every(({ met }) => met)) return { type: 'seekHeirloom' };
+      if (heirloom && !life.heirlooms.includes(heirloom.id) && !life.afflictions.some((a) => a.id === 'meridian') && conditionsOf(life, heirloom).every(({ met }) => met)) {
+        const guardian = trialEncounter(life, heirloom);
+        if (!guardian || estimateWinRate(life, guardian, 10) >= 0.6) return { type: 'seekHeirloom' };
+      }
       if (!isFull(life) && !life.afflictions.some((a) => a.id === 'meridian')) {
         const mission = missions.filter((m) => m.minRank <= life.sect!.rank && !m.fight?.deadly).at(-1)!;
         return { type: 'mission', id: mission.id };
@@ -159,6 +162,11 @@ function choose(save: LivingSave, wander: boolean): Action {
   );
   if (spare && life.loadout.skills.length < skillSlots(life)) {
     return { type: 'equip', loadout: { ...life.loadout, skills: [...life.loadout.skills, spare] } };
+  }
+  // 秘傳要求某門技法的熟練度時，把它放在第一格來練
+  const trained = heirloomOf(life)?.requires.find((r) => r.type === 'mastery');
+  if (trained?.type === 'mastery' && life.knownSkills.includes(trained.skill) && !life.loadout.skills.includes(trained.skill)) {
+    return { type: 'equip', loadout: { ...life.loadout, skills: [trained.skill, ...life.loadout.skills].slice(0, skillSlots(life)) } };
   }
   const sectArt = life.knownArts.find((id) => heirlooms.some((item) => item.art === id)) ?? life.knownArts.find((id) => sects.some((s) => s.art === id));
   if (sectArt && life.loadout.art !== sectArt && life.stage >= 3) return { type: 'equip', loadout: { ...life.loadout, art: sectArt, second: null } };

@@ -2,12 +2,13 @@ import { arts, byId, clues, elements, goods, heirlooms, missions, pills, ranks, 
 import type { Action } from '../core/game';
 import { describeArt } from '../core/arts';
 import { describePassive } from '../core/gear';
-import { conditionsOf, heirloomOf, trialRate } from '../core/heirloom';
+import { conditionsOf, heirloomOf, trialEncounter, trialRate } from '../core/heirloom';
 import { describePill } from '../core/pills';
 import { scaleStones } from '../core/rewards';
 import { canPromote, nextRank, rankOf, rivalsOf, sectAt, whyCannotJoin } from '../core/sect';
 import { isHome, missionMerit, offersFor, tournamentSchedule, type Offer } from '../core/sect-hall';
 import { stageName } from '../core/stages';
+import { estimateWinRate } from '../core/travel';
 import type { Life, LivingSave } from '../core/types';
 import type { AppContext } from './app';
 import { openDialog } from './dialog';
@@ -105,7 +106,10 @@ export function openSect(context: AppContext): void {
     if (!item) return [];
     const owned = life.heirlooms.includes(item.id);
     const conditions = conditionsOf(life, item);
-    const rate = trialRate(life, item);
+    const ready = !owned && conditions.every(({ met }) => met);
+    const guardian = ready ? trialEncounter(life, item) : null;
+    // 動身前就看得到勝算，不必先花上半年
+    const rate = guardian ? estimateWinRate(life, guardian) : trialRate(life, item);
     const clue = meta.clues.includes(item.clue) ? '線索已得，再次取得不會重複' : `另得主線線索「${byId(clues, item.clue).name}」`;
     return [
       h('h3', {}, '秘傳'),
@@ -117,9 +121,9 @@ export function openSect(context: AppContext): void {
           h('p', { class: 'note lore' }, item.lore),
           ...(owned ? [] : [
             h('ul', { class: 'conditions' }, ...conditions.map(({ text, met }) => h('li', { class: met ? 'met' : undefined }, h('span', {}, met ? '已達' : '未達'), text))),
-            h('p', { class: 'note' }, `${item.trialText}${rate === null ? '' : `（目前 ${percent(rate)}）`}。費時${duration(item.cost.months)}，${clue}。`),
+            h('p', { class: 'note' }, `${item.trialText}${rate === null ? '' : `（目前${guardian ? '勝算約' : ''} ${percent(rate)}）`}。費時${duration(item.cost.months)}，${clue}。`),
           ])),
-        button(owned ? '已得' : '求取', leaveWith({ type: 'seekHeirloom' }), owned || conditions.some(({ met }) => !met))),
+        button(owned ? '已得' : '求取', leaveWith({ type: 'seekHeirloom' }), !ready)),
     ];
   }
 

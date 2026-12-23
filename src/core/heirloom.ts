@@ -7,7 +7,7 @@ import type { Rng } from './rng';
 import { championFlag, sectOf } from './sect';
 import { LAST_STAGE } from './stages';
 import { advanceMonth } from './time';
-import type { Life, LivingSave } from './types';
+import type { Encounter, Life, LivingSave } from './types';
 
 /** 自家宗門的秘傳；還沒寫出來的宗門為 null */
 export const heirloomOf = (life: Life): Heirloom | null => heirlooms.find(({ sect }) => sect === life.sect?.id) ?? null;
@@ -58,6 +58,13 @@ export function trialRate(life: Life, { trial }: Heirloom): number | null {
   return Math.min(1, Math.max(0.05, trial.base + (life.attributes[trial.attribute] - 5) * trial.perPoint));
 }
 
+/** 須過招的試煉會遇到的守關者；其他試煉為 null */
+export function trialEncounter(life: Life, { trial }: Heirloom): Encounter | null {
+  const sect = sectOf(life);
+  if (trial?.type !== 'fight' || !sect) return null;
+  return { enemyId: sect.disciple, stage: Math.min(LAST_STAGE, life.stage + trial.offset), strength: trial.strength, deadly: false, kind: 'heirloom' };
+}
+
 export interface SeekResult {
   /** 壽元在途中耗盡 */
   died: boolean;
@@ -84,14 +91,13 @@ export function seekHeirloom(save: LivingSave, rng: Rng): SeekResult {
     if (advanceMonth(save, rng, 'travel')) return { died: true };
   }
 
-  if (trial?.type === 'fight') {
-    life.encounter = {
-      enemyId: sect.disciple, stage: Math.min(LAST_STAGE, life.stage + trial.offset), strength: trial.strength, deadly: false, kind: 'heirloom',
-    };
+  const guardian = trialEncounter(life, heirloom);
+  if (guardian) {
+    life.encounter = guardian;
     addLog(life, startText);
     return { died: false };
   }
-  if (trial && !rng.chance(rate!)) {
+  if (trial?.type === 'attribute' && !rng.chance(rate!)) {
     const { notes } = applyEffects(save, rng, trial.failure);
     addLog(life, `${startText}${failText ?? ''}${notes.length ? `${notes.join('，')}。` : ''}`, 'bad');
     return { died: false, story: { name, text: `${startText}${failText ?? ''}`, notes } };
