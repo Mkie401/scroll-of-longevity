@@ -1,5 +1,6 @@
 import { balance, byId, consequences, elements, map, origins, pills, rootGrades, texts, type Consequence, type Pill } from './data';
 import { activeArts } from './arts';
+import { crippledOf } from './crippled';
 import {
   PILL,
   addChronicle,
@@ -7,6 +8,7 @@ import {
   clampAttribute,
   isFull,
   remainingMonths,
+  rootDrawback,
   rootGrade,
   rootName,
 } from './life';
@@ -14,7 +16,7 @@ import { clueFromBreakthrough, gainClue } from './clues';
 import { isOpenTo, locationOf } from './map';
 import { pillCount, pillFor, swallow } from './pills';
 import { boonSum } from './boons';
-import { physiqueLifespan } from './physique';
+import { physiqueLifespan, physiqueOf, physiquePassives } from './physique';
 import type { Rng } from './rng';
 import {
   LAST_STAGE,
@@ -78,17 +80,22 @@ const rawRate = (factors: RateFactor[]): number => factors.reduce((sum, factor) 
 
 /** 服下丹藥提高的成功率，丹鼎心法另有加成 */
 export const pillBonus = (life: Life, pill: Pill): number =>
-  pill.bonus * (1 + activeArts(life).reduce((sum, { passive }) => sum + (passive.pillPotency ?? 0), 0));
+  pill.bonus * (1 + [...activeArts(life).map(({ passive }) => passive), ...physiquePassives(life)].reduce((sum, { pillPotency = 0 }) => sum + pillPotency, 0));
 
 function breakthroughFactors(life: Life, pill?: string): RateFactor[] {
   const rules = balance.breakthrough;
+  const major = isMajorStage(life.stage + 1);
+  const { breakthroughBonus, majorBonus = 0 } = rootGrade(life.roots);
   return [
     { label: '基礎', value: baseBreakthroughRate(life.stage + 1) },
-    { label: '根骨', value: rootGrade(life.roots).breakthroughBonus },
+    { label: '根骨', value: breakthroughBonus },
+    { label: '靈氣純粹', value: major ? majorBonus : 0 },
+    { label: '靈根代價', value: major ? rootDrawback(life)?.majorBonus ?? 0 : 0 },
     { label: '心境', value: (life.attributes.mood - 5) * rules.moodPerPoint },
     { label: '悟性', value: (life.attributes.insight - 5) * rules.insightPerPoint },
     { label: '沉澱', value: settledBonus(life) },
     { label: '丹藥', value: pill ? pillBonus(life, byId(pills, pill)) : 0 },
+    { label: '體質', value: physiqueOf(life)?.breakthroughBonus ?? 0 },
     { label: '輪迴樹', value: boonSum({ perks: life.perks }, 'breakthroughBonus') },
     { label: '飾品', value: boonSum({ relics: life.relics }, 'breakthroughBonus') },
     ...life.afflictions.map((affliction) => {
@@ -133,9 +140,12 @@ export function previewBreakthrough(life: Life, pill?: string): BreakthroughPrev
 }
 
 function eligible(life: Life, tier: Tier): Consequence[] {
+  const body = physiqueOf(life);
+  if (tier === 'severe' && body?.noSevere) return [];
   return consequences.filter((consequence) => {
-    if (consequence.tier !== tier) return false;
+    if (consequence.tier !== tier || body?.immune?.includes(consequence.id)) return false;
     if (life.afflictions.some((affliction) => affliction.id === consequence.id)) return false;
+    if (consequence.crippled && crippledOf(life)) return false;
     if (consequence.id === 'rootDamage') {
       const grade = rootGrade(life.roots);
       return !grade.special && rootGrades.some((g) => !g.special && g.count === grade.count + 1);
@@ -193,16 +203,25 @@ export function applyConsequence(life: Life, meta: Meta, rng: Rng, consequence: 
         restMonthsLeft: consequence.restMonths,
       });
   }
+  if (consequence.crippled) {
+    // 破局奇遇當場發生，選定新路之前什麼也不能做
+    const { relief } = consequence.crippled;
+    life.adventure = relief;
+    life.adventures.push(relief);
+    if (!meta.adventuresSeen.includes(relief)) meta.adventuresSeen.push(relief);
+  }
   addChronicle(life, `${consequence.name}。${consequence.effect}。`, 'bad');
 }
 
 const GOLDEN_STAGE = 6;
+const NASCENT_STAGE = 9;
+/** 以殘軀結嬰，活到壽終可得「殘軀問道」結局 */
+export const UNBROKEN = 'unbroken';
 
 /** 結丹前的累積：根骨、悟性、心境、沉澱與丹藥 */
 function coreScore(life: Life, pill?: string): number {
   const rules = balance.goldenCore;
-  const purity = (rootGrade(life.roots).multiplier - 0.8) / 0.8;
-  return purity * rules.rootWeight +
+  return rootGrade(life.roots).coreFactor * rules.rootWeight +
     (life.attributes.insight + life.attributes.mood - 10) * rules.attributeWeight +
     (life.settledMonths / balance.breakthrough.settling.maxMonths) * rules.settledWeight +
     (pill ? rules.pillWeight : 0);
@@ -253,6 +272,7 @@ export function attemptBreakthrough(save: LivingSave, rng: Rng, pill?: string): 
       life.lifespanMonths += Math.round(gained * 12 * physiqueLifespan(life));
       life.lifespanWarned = false;
     }
+    if (life.stage === NASCENT_STAGE && crippledOf(life)) life.flags.push(UNBROKEN);
     const core = life.stage === GOLDEN_STAGE ? formCore(life, rng, foundation) : '';
     const text = rng.pick(texts.breakthroughSuccess);
     addLog(life, `${text}你已是${target}。${core && `結成${core}。`}`, 'good');

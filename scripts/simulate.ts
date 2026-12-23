@@ -1,6 +1,6 @@
 /** 以固定策略自動玩大量輪迴，檢查數值平衡：npm run simulate */
 import { choiceCost } from '../src/core/adventure';
-import { adventures, byId, expeditions, gearItems, heirlooms, locations, missions, perks, physiqueGrades, physiques, rootGrades, sects, skills, type Location } from '../src/core/data';
+import { adventures, arts, byId, expeditions, gearItems, heirlooms, locations, missions, perks, physiqueGrades, physiques, rootGrades, sects, skills, type Location } from '../src/core/data';
 import { wornItem } from '../src/core/gear';
 import { act, newSave, type Action } from '../src/core/game';
 import { isAtCap, isFull, rootGrade } from '../src/core/life';
@@ -12,7 +12,8 @@ import { redrawCost } from '../src/core/physique';
 import { pillFor } from '../src/core/pills';
 import { isReachable, nextCost } from '../src/core/perks';
 import { LAST_STAGE } from '../src/core/stages';
-import { canUseSkill } from '../src/core/arts';
+import { canStudy, canUseSkill } from '../src/core/arts';
+import { crippledOf } from '../src/core/crippled';
 import { conditionsOf, heirloomOf, trialEncounter } from '../src/core/heirloom';
 import { canPromote, sectOf, whyCannotJoin } from '../src/core/sect';
 import { offersFor, tournamentSchedule } from '../src/core/sect-hall';
@@ -22,7 +23,7 @@ import type { Delve, Life, LivingSave, Save } from '../src/core/types';
 
 interface Row {
   lives: number; foundation: number; golden: number; nascent: number; cap: number; actions: number; rank: number; daoDeath: number; slain: number;
-  ageAtFoundation: number; points: number; adventures: number; fights: number; wins: number; skills: number; gear: number;
+  ageAtFoundation: number; points: number; adventures: number; fights: number; wins: number; skills: number; gear: number; crippled: number; unbroken: number;
 }
 
 /** 裝上會造成傷害的技法，召喚與疊毒也算 */
@@ -168,7 +169,8 @@ function choose(save: LivingSave, wander: boolean): Action {
   if (trained?.type === 'mastery' && life.knownSkills.includes(trained.skill) && !life.loadout.skills.includes(trained.skill)) {
     return { type: 'equip', loadout: { ...life.loadout, skills: [trained.skill, ...life.loadout.skills].slice(0, skillSlots(life)) } };
   }
-  const sectArt = life.knownArts.find((id) => heirlooms.some((item) => item.art === id)) ?? life.knownArts.find((id) => sects.some((s) => s.art === id));
+  const studied = life.knownArts.filter((id) => canStudy(life, byId(arts, id)));
+  const sectArt = studied.find((id) => heirlooms.some((item) => item.art === id)) ?? studied.find((id) => sects.some((s) => s.art === id));
   if (sectArt && life.loadout.art !== sectArt && life.stage >= 3) return { type: 'equip', loadout: { ...life.loadout, art: sectArt, second: null } };
   if (isAtCap(life)) return { type: 'awaitEnd' };
   if (wander) {
@@ -196,7 +198,7 @@ function simulate(wander: boolean, total: number, tree: string[] = []): void {
     const grade = rootGrade(save.life.roots).id;
     const row = rows.get(grade) ?? {
       lives: 0, foundation: 0, golden: 0, nascent: 0, cap: 0, actions: 0, rank: 0, daoDeath: 0, slain: 0,
-      ageAtFoundation: 0, points: 0, adventures: 0, fights: 0, wins: 0, skills: 0, gear: 0,
+      ageAtFoundation: 0, points: 0, adventures: 0, fights: 0, wins: 0, skills: 0, gear: 0, crippled: 0, unbroken: 0,
     };
     rows.set(grade, row);
     row.lives += 1;
@@ -207,11 +209,13 @@ function simulate(wander: boolean, total: number, tree: string[] = []): void {
     let gear = 0;
     let sect = '';
     let heirloom = false;
+    let crippled = false;
     while (save.phase === 'life') {
       const { life }: LivingSave = save;
       known = life.knownSkills.length + life.knownArts.length;
       gear = life.gear.owned.length;
       sect = sectOf(life)?.name ?? sect;
+      crippled = crippledOf(life) !== null;
       heirloom ||= life.heirlooms.length > 0;
       row.actions += 1;
       rank = Math.max(rank, life.sect?.rank ?? -1);
@@ -234,6 +238,8 @@ function simulate(wander: boolean, total: number, tree: string[] = []): void {
       }
     }
     row.skills += known;
+    if (crippled) row.crippled += 1;
+    if (crippled && capped) row.unbroken += 1;
     row.gear += gear;
     row.rank += rank + 1;
     if (sect) {
@@ -256,7 +262,7 @@ function simulate(wander: boolean, total: number, tree: string[] = []): void {
     const r = rows.get(id);
     return r ? [{
       靈根: name, 世數: r.lives, 築基: percent(r.foundation, r.lives), 金丹: percent(r.golden, r.lives), 元嬰: percent(r.nascent, r.lives), 圓滿: percent(r.cap, r.lives),
-      身死道消: percent(r.daoDeath, r.lives), 死鬥身亡: percent(r.slain, r.lives),
+      身死道消: percent(r.daoDeath, r.lives), 死鬥身亡: percent(r.slain, r.lives), 殘軀: r.crippled, 殘軀圓滿: r.unbroken,
       築基年齡: (r.ageAtFoundation / r.foundation).toFixed(0), 平均點數: (r.points / r.lives).toFixed(0),
       每世奇遇: (r.adventures / r.lives).toFixed(0), 每世戰鬥: (r.fights / r.lives).toFixed(0), 勝率: percent(r.wins, r.fights), 所學: (r.skills / r.lives).toFixed(1), 裝備: (r.gear / r.lives).toFixed(1),
       宗門階級: (r.rank / r.lives).toFixed(1), 每世行動: (r.actions / r.lives).toFixed(0),

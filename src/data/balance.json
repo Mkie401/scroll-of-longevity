@@ -66,6 +66,7 @@
     ]
   },
   "secondArt": { "minStage": 9, "factor": 0.5 },
+  "relearn": { "masteryRatio": 0.5, "floor": [0, 60, 200, 500] },
   "deviationArtFactor": { "righteous": 0.5, "demonic": 1.2 },
   "mastery": {
     "names": ["一重", "二重", "三重", "四重", "五重"],

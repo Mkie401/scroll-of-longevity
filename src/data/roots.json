@@ -5,10 +5,10 @@
     { "id": "water", "name": "水", "special": false, "overcomes": "fire" },
     { "id": "fire", "name": "火", "special": false, "overcomes": "metal" },
     { "id": "earth", "name": "土", "special": false, "overcomes": "water" },
-    { "id": "thunder", "name": "雷", "special": true },
-    { "id": "ice", "name": "冰", "special": true },
-    { "id": "poison", "name": "毒", "special": true },
-    { "id": "sword", "name": "劍", "special": true }
+    { "id": "thunder", "name": "雷", "special": true, "drawback": { "majorBonus": -0.05 } },
+    { "id": "ice", "name": "冰", "special": true, "drawback": { "combat": { "hp": 0.9 } } },
+    { "id": "poison", "name": "毒", "special": true, "drawback": { "meritFactor": 0.85, "exceptSect": "qiangu" } },
+    { "id": "sword", "name": "劍", "special": true, "drawback": { "combat": { "defense": 0.85 } } }
   ],
   "schools": [
     {"id": "body", "name": "體"},
@@ -21,11 +21,11 @@
     {"id": "formless", "name": "無相"}
   ],
   "grades": [
-    { "id": "single", "name": "單靈根", "count": 1, "special": false, "weight": 8, "multiplier": 1.6, "breakthroughBonus": 0.05, "qualityFactor": 1.6, "talentFactor": 1 },
-    { "id": "double", "name": "雙靈根", "count": 2, "special": false, "weight": 20, "multiplier": 1.4, "breakthroughBonus": 0.03, "qualityFactor": 1.4, "talentFactor": 0.7 },
-    { "id": "triple", "name": "三靈根", "count": 3, "special": false, "weight": 32, "multiplier": 1.2, "breakthroughBonus": 0, "qualityFactor": 1, "talentFactor": 0.55 },
-    { "id": "quad", "name": "四靈根", "count": 4, "special": false, "weight": 22, "multiplier": 1, "breakthroughBonus": -0.03, "qualityFactor": 0.6, "talentFactor": 0.45 },
-    { "id": "penta", "name": "五靈根", "count": 5, "special": false, "weight": 12, "multiplier": 0.8, "breakthroughBonus": -0.05, "qualityFactor": 0.4, "talentFactor": 0.4 },
-    { "id": "special", "name": "特殊靈根", "count": 1, "special": true, "weight": 6, "multiplier": 1.2, "breakthroughBonus": 0.03, "qualityFactor": 1.5, "talentFactor": 1 }
+    { "id": "single", "name": "單靈根", "count": 1, "special": false, "weight": 8, "multiplier": 1.6, "breakthroughBonus": 0.05, "majorBonus": 0.05, "purity": { "advantage": 0.3, "disadvantage": -0.15 }, "coreFactor": 1, "qualityFactor": 1.6, "talentFactor": 1 },
+    { "id": "double", "name": "雙靈根", "count": 2, "special": false, "weight": 20, "multiplier": 1.4, "coreFactor": 0.75, "breakthroughBonus": 0.03, "qualityFactor": 1.4, "talentFactor": 0.7 },
+    { "id": "triple", "name": "三靈根", "count": 3, "special": false, "weight": 32, "multiplier": 1.2, "coreFactor": 0.5, "breakthroughBonus": 0, "qualityFactor": 1, "talentFactor": 0.55 },
+    { "id": "quad", "name": "四靈根", "count": 4, "special": false, "weight": 22, "multiplier": 1, "coreFactor": 0.25, "breakthroughBonus": -0.03, "qualityFactor": 0.6, "talentFactor": 0.45 },
+    { "id": "penta", "name": "五靈根", "count": 5, "special": false, "weight": 12, "multiplier": 0.8, "coreFactor": 0, "breakthroughBonus": -0.05, "qualityFactor": 0.4, "talentFactor": 0.4 },
+    { "id": "special", "name": "特殊靈根", "count": 1, "special": true, "weight": 6, "multiplier": 1.1, "matchedMultiplier": 1.5, "coreFactor": 0.5, "breakthroughBonus": 0.03, "qualityFactor": 1.5, "talentFactor": 1 }
   ]
 }

@@ -1,4 +1,4 @@
-import { byId, elementName, innateSkills, physiqueGrades, physiqueRules, physiques, routes, type Physique } from '../core/data';
+import { byId, consequences, innateSkills, physiqueGrades, physiqueRules, physiques, routes, type Physique } from '../core/data';
 import { describePassive } from '../core/gear';
 import { isMatched, physiqueOf, physiquePassive, redrawCost } from '../core/physique';
 import type { Life } from '../core/types';
@@ -14,37 +14,61 @@ function lifespanText({ lifespanFactor = 1 }: Physique): string {
   return lifespanFactor === 1 ? '' : `壽元 ${lifespanFactor > 1 ? '+' : '-'}${percent(Math.abs(lifespanFactor - 1))}`;
 }
 
-function routeText({ route: id }: Physique): string {
-  if (!id) return '不拘路線';
-  const route = byId(routes, id);
-  const names = route.elements.map((e) => elementName(e));
-  return `${route.name}（${names.join('、')}）`;
+const routeNames = (ids: string[]): string => ids.map((id) => byId(routes, id).name).join('、');
+const routeText = ({ routes: ids, favors }: Physique): string => `${routeNames(ids)}${favors ? `（尤宜${routeNames(favors)}）` : ''}`;
+
+/** 不隨路線放大、也不在戰鬥被動裡的好處 */
+function extraText({ fixed, mood, breakthroughBonus, noSevere, immune = [] }: Physique): string {
+  return [
+    fixed && describePassive(fixed),
+    mood && `心境 +${mood}`,
+    breakthroughBonus && `突破成功率 +${percent(breakthroughBonus)}`,
+    noSevere && '突破失敗不會有重度後果',
+    ...immune.map((id) => `不會${byId(consequences, id).name}`),
+  ].filter(Boolean).join('，');
 }
 
-export function innateText({ innate }: Physique): string {
-  const timing = innate.when === 'opening' ? '首次出手時' : `氣血低於 ${percent(physiqueRules.desperateRatio)} 時`;
+/** 壽元減損以外的代價；戰鬥屬性的減損已寫在加成裡 */
+function costText({ majorRequirement, earlySitFactor, trait }: Physique): string {
+  return [
+    majorRequirement && `突破大境界所需修為 +${percent(majorRequirement)}`,
+    earlySitFactor && `練氣與築基期打坐所得 -${percent(1 - earlySitFactor)}`,
+    trait?.lifespanCost && `神通每次發動，耗去餘下壽元 ${percent(trait.lifespanCost)}`,
+  ].filter(Boolean).join('，');
+}
+
+export function innateText({ innate, trait }: Physique): string {
+  if (trait) return `「${trait.name}」${describePassive(trait.passive)}`;
+  if (!innate) return '無';
+  const timing = innate.when === 'opening' ? '開戰時' : `氣血低於 ${percent(innate.below!)} 時`;
   return `「${innate.name}」${timing}自動施展：${describeEffects(byId(innateSkills, innate.id))}。每場一次`;
 }
 
-/** 命格裡的一行說明，加成為目前實際生效的數值 */
-export function describePhysique(life: Life): string {
-  const physique = physiqueOf(life);
-  if (!physique) return '';
-  const matched = physique.route ? `；適合${routeText(physique)}，${isMatched(life, physique) ? '目前相合' : '目前未相合'}` : '';
-  return `${physique.name}（${physiqueGrade(physique)}），${[describePassive(physiquePassive(life)!), lifespanText(physique)].filter(Boolean).join('，')}${matched}`;
+/** 命格裡的說明，加成為目前實際生效的數值 */
+export function physiqueFacts(life: Life): [string, string][] {
+  const physique = physiqueOf(life)!;
+  const effects = [describePassive(physiquePassive(life)!), extraText(physique), lifespanText(physique)].filter(Boolean).join('，');
+  return [
+    ['體質', `${physique.name}（${physiqueGrade(physique)}），${effects}；適合${routeText(physique)}，${isMatched(life, physique) ? '目前相合' : '目前未相合'}`],
+    ['神通', innateText(physique)],
+    ...(costText(physique) ? [['代價', costText(physique)] as [string, string]] : []),
+    ...(physique.pending ? [['未開放', physique.pending] as [string, string]] : []),
+  ];
 }
 
 function card(life: Life, physique: Physique, selected: boolean, onSelect: () => void): HTMLElement {
-  const suited = physique.route && byId(routes, physique.route).elements.some((id) => life.roots.includes(id));
+  const suited = physique.routes.some((id) => byId(routes, id).elements?.some((element) => life.roots.includes(element)));
   const lifespan = lifespanText(physique);
   const row = (label: string, value: string, className = '') => h('span', { class: `physique-row ${className}` }, h('i', {}, label), h('span', {}, value));
   return h('button', { type: 'button', class: `physique ${physique.grade}`, 'data-id': physique.id, 'aria-pressed': String(selected), onClick: onSelect },
     h('span', { class: 'physique-head' }, h('b', {}, physique.name), h('em', {}, physiqueGrade(physique))),
     h('span', { class: 'physique-lore' }, physique.lore),
-    row('加成', describePassive(physique.passive)),
+    row('加成', [describePassive(physique.passive), extraText(physique)].filter(Boolean).join('，') || '無'),
     lifespan && row('壽元', lifespan.replace('壽元 ', ''), (physique.lifespanFactor ?? 1) < 1 ? 'cost' : ''),
     row('適合', `${routeText(physique)}${suited ? '，與你的靈根相合' : ''}`),
-    row('神通', innateText(physique)));
+    row('神通', innateText(physique)),
+    costText(physique) && row('代價', costText(physique), 'cost'),
+    physique.pending && row('未開', physique.pending));
 }
 
 /** 從抽到的體質中挑一種；重抽後選取會清空 */
@@ -68,7 +92,7 @@ export function physiquePicker(context: AppContext, onSelect: (id: string | null
           render();
           document.querySelector<HTMLButtonElement>('[data-action="redraw"]')?.focus({ preventScroll: true });
         } }, label)),
-      h('p', { class: 'note' }, `${physiqueGrades.map(({ name, weight }) => `${name} ${percent(weight / physiqueGrades.reduce((sum, g) => sum + g.weight, 0))}`).join('，')}。路線由主修的宗門功法決定，沒有時看最前面的屬性技法；相合時加成變為 ${physiqueRules.matchFactor} 倍。`),
+      h('p', { class: 'note' }, `${physiqueGrades.map(({ name, weight }) => `${name} ${percent(weight / physiqueGrades.reduce((sum, g) => sum + g.weight, 0))}`).join('，')}。路線由主修功法決定，沒有時看最前面的屬性技法；相合時加成變為 ${physiqueRules.matchFactor} 倍，壽元、心境、突破與神通不變。`),
       h('div', { class: 'physique-cards' }, ...life.physiqueDraw!.options.map((id) =>
         card(life, byId(physiques, id), id === selected, () => {
           selected = id;

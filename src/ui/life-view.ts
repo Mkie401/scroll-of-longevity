@@ -7,12 +7,11 @@ import { describePassive, slotName, wornGear } from '../core/gear';
 import { describePill, pillCount, pillFor } from '../core/pills';
 import type { Action } from '../core/game';
 import {
-  goldenCoreOf, isAtCap, isFull, monthlyGain, remainingMonths, rootGrade, rootName,
+  goldenCoreOf, isAtCap, isFull, monthlyGain, remainingMonths, requirementOf, rootName,
 } from '../core/life';
 import { MEDICINE } from '../core/rewards';
-import { physiqueOf } from '../core/physique';
 import { locationOf } from '../core/map';
-import { requiredCultivation, stageName } from '../core/stages';
+import { stageName } from '../core/stages';
 import type { Affliction, Encounter, Life, LivingSave } from '../core/types';
 import { ALLY, activeTalents, estimateWinRate, playerFighter } from '../core/travel';
 import { rankOf, sectAt, sectOf } from '../core/sect';
@@ -26,7 +25,8 @@ import { createMap } from './map-view';
 import { activePerkNames, openPerkTree } from './perk-tree-view';
 import { openCodex } from './codex-view';
 import { openPlace, openShop, realmStatus } from './place-view';
-import { describePhysique, innateText, openPhysique } from './physique-view';
+import { openPhysique, physiqueFacts } from './physique-view';
+import { rootSpeed, rootTraits } from './root-text';
 import { defeatNote, fleeNote, isFatal, openRealmEntry, realmButtons, realmScene, type Exploring } from './realm-view';
 import { themeButton } from './theme';
 
@@ -71,7 +71,7 @@ export class LifeView {
   update(save: LivingSave): void {
     const { life } = save;
     const focused = document.activeElement?.getAttribute('data-action');
-    const required = requiredCultivation(life.stage);
+    const required = requirementOf(life);
     this.map.update(save);
     const exploring = expeditionOf(life);
     this.renderScene(life, exploring);
@@ -85,7 +85,7 @@ export class LifeView {
     );
 
     const adventure = life.adventure ? byId(adventures, life.adventure) : null;
-    const [speaker, role] = adventure ? [adventure.speaker ?? adventure.name, adventure.during === 'story' ? '故人' : '奇遇'] : [life.name, standing(life)];
+    const [speaker, role] = adventure ? [adventure.speaker ?? adventure.name, adventure.during === 'story' ? '故人' : adventure.during === 'crisis' ? '破局' : '奇遇'] : [life.name, standing(life)];
     this.speaker.replaceChildren(h('div', { class: 'portrait', 'aria-hidden': 'true' }, speaker.slice(0, 1)), h('b', {}, speaker), h('span', {}, role));
     this.dialogue.hidden = !adventure;
     this.log.hidden = Boolean(adventure);
@@ -224,7 +224,7 @@ export class LifeView {
       : [
         { id: 'sit1', label: '打坐', note: '一個月', disabled: full, onClick: run({ type: 'sit', months: 1 }) },
         { id: 'sit12', label: '久坐', note: '一年', disabled: full, onClick: run({ type: 'sit', months: 12 }) },
-        { id: 'sitFull', label: '坐至瓶頸', note: full ? (isAtCap(life) ? '修為已滿' : '沉澱已極') : roughly(Math.ceil((requiredCultivation(life.stage) - life.cultivation) / monthlyGain(life))), disabled: full, onClick: run({ type: 'sitUntilFull' }) },
+        { id: 'sitFull', label: '坐至瓶頸', note: full ? (isAtCap(life) ? '修為已滿' : '沉澱已極') : roughly(Math.ceil((requirementOf(life) - life.cultivation) / monthlyGain(life))), disabled: full, onClick: run({ type: 'sitUntilFull' }) },
       ];
     const buttons: ActionButton[] = [
       ...sitting,
@@ -313,8 +313,8 @@ export class LifeView {
       body: [
         facts([
           ['出身', `${origin.name}，${origin.trait}`],
-          ['靈根', `${rootName(life.roots)}，倍率 ${rootGrade(life.roots).multiplier}`],
-          ...(life.physique ? [['體質', describePhysique(life)], ['神通', innateText(physiqueOf(life)!)]] as [string, string][] : []),
+          ['靈根', [rootName(life.roots), rootSpeed(life), rootTraits(life)].filter(Boolean).join('，')],
+          ...(life.physique ? physiqueFacts(life) : []),
           ['悟性', `${life.attributes.insight}，影響修練速度與突破`],
           ['心境', `${life.attributes.mood}，影響突破，靜養最多回復到 ${Math.min(balance.attributeMax, life.birthMood + balance.rest.moodCapAboveBirth)}`],
           ['運氣', `${life.attributes.luck}，影響修為起伏、戰鬥發揮與遊歷際遇`],
@@ -329,7 +329,7 @@ export class LifeView {
           ...(life.perks.length ? [['輪迴樹', activePerkNames(life.perks)] as [string, string]] : []),
           ...life.afflictions.map((a): [string, string] => {
             const data = byId(consequences, a.id);
-            return [data.name, data.effect];
+            return [data.name, `${data.effect}${data.crippled ? `。${data.crippled.boon.name}：${describePassive(data.crippled.boon.passive)}` : ''}`];
           }),
         ]),
       ],

@@ -70,7 +70,7 @@ export const NAME_MAX = 8;
 
 export function newSave(seed: number): Save {
   return {
-    version: 12,
+    version: 13,
     rng: seed | 0,
     worldMonths: 0,
     phase: 'birth',

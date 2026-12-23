@@ -1,17 +1,18 @@
 import { simulateBattle, type BattleReport, type Fighter } from './battle';
 import { begin, meetAdventure, type Story } from './adventure';
 import { beatAt } from './characters';
-import { activeArts, canStudySecond, canUseSkill, describeArt } from './arts';
+import { activeArts, canStudy, canStudySecond, canUseSkill, describeArt } from './arts';
 import { arts, balance, byId, enemies, gearRules, goods, heirlooms, innateSkills, sects, skills, talents, texts, type Art, type Passive, type Skill, type Talent } from './data';
 import { describePassive, wornGear, wornItem } from './gear';
-import { addChronicle, addLog, combatStats, rootGrade, stageStats } from './life';
+import { crippledOf } from './crippled';
+import { addChronicle, addLog, combatStats, remainingMonths, rootGrade, stageStats } from './life';
 import { activeHeirlooms, passTrial } from './heirloom';
 import { retreatInRealm, winInRealm } from './expedition';
 import { meetEnemy } from './foes';
 import { locationOf, travelMonths } from './map';
 import { enemyMastery, ownSkill, practise, refineSkill, masteryLevel } from './mastery';
 import { scalePassive } from './passive';
-import { physiqueOf, physiquePassive } from './physique';
+import { physiqueOf, physiquePassive, physiquePassives } from './physique';
 import { takePill } from './pills';
 import { boonFactor } from './boons';
 import {
@@ -69,19 +70,21 @@ const usableSkills = (life: Life): string[] =>
 export function playerFighter(life: Life): Fighter {
   const passives = activeTalents(life).map((talent) => talent.passive);
   const born = physiqueOf(life);
-  const bodily = physiquePassive(life);
-  if (bodily) passives.push(bodily);
+  passives.push(...physiquePassives(life));
+  const crippled = crippledOf(life);
+  if (crippled) passives.push(crippled.boon.passive);
   passives.push(...activeArts(life).map(({ passive }) => passive), ...wornGear(life).map(({ passive }) => passive), ...activeHeirlooms(life).flatMap(({ passive }) => passive ?? []));
   return {
     name: life.name,
     stats: combatStats(life),
     elements: life.roots,
+    purity: rootGrade(life.roots).purity,
     skills: usableSkills(life).map((id) => ownSkill(life, id)),
     passives,
     realm: realmIndex(life.stage),
     luck: life.attributes.luck,
-    attackName: wornItem(life, 'sword')?.name ?? '拳掌',
-    ...(born && { innate: { skill: byId(innateSkills, born.innate.id), when: born.innate.when } }),
+    attackName: crippled?.bodiless ? '神念' : wornItem(life, 'sword')?.name ?? '拳掌',
+    ...(born?.innate && { innate: { skill: byId(innateSkills, born.innate.id), when: born.innate.when, below: born.innate.below } }),
   };
 }
 
@@ -271,7 +274,7 @@ export function fightEncounter(save: LivingSave, rng: Rng): BattleResult {
     arts: activeArts(life).map(({ art, second }) => ({
       name: second ? `${art.name}（輔修）` : art.name, description: describeArt(life, art),
     })),
-    talents: activeTalents(life).map(({ name, passive }) => ({ name, description: describePassive(passive) })),
+    talents: [...activeTalents(life), ...(crippledOf(life) ? [crippledOf(life)!.boon] : [])].map(({ name, passive }) => ({ name, description: describePassive(passive) })),
     skills: usableSkills(life).map((id) => ({ id, mastery: masteryLevel(life, id) })),
     gear: wornGear(life).map((item) => item.id),
     heirlooms: activeHeirlooms(life).map(({ id }) => id),
@@ -281,6 +284,12 @@ export function fightEncounter(save: LivingSave, rng: Rng): BattleResult {
   const foe = `${stageName(encounter.stage)}的${enemy.name}`;
   life.encounter = null;
   notes.push(...practise(life, report));
+  if (report.fated) {
+    const { name, lifespanCost = 0 } = physiqueOf(life)!.trait!;
+    const paid = Math.floor(remainingMonths(life) * lifespanCost);
+    life.lifespanMonths -= paid;
+    notes.push(`${name}耗去壽元 ${Math.round(paid / 12)} 年`);
+  }
 
   if (report.winner === 'player') {
     const reward = balance.travel.win[deadly ? 'deadly' : 'normal'];
@@ -381,6 +390,7 @@ export function equip(life: Life, loadout: Loadout): void {
     if (!canStudySecond(life)) throw new Error('元嬰後才能輔修');
     if (!life.knownArts.includes(loadout.second) || loadout.second === loadout.art) throw new Error('不能輔修這門功法');
   }
+  if ([loadout.art, loadout.second].some((id) => id !== null && !canStudy(life, byId(arts, id)))) throw new Error('殘軀修不了這門功法');
   if (loadout.skills.some((id) => !canUseSkill(life, byId(skills, id), loadout))) throw new Error('靈根不合，無法施展這門技法');
   if (loadout.formation !== null && (!life.heirlooms.includes(loadout.formation) || byId(heirlooms, loadout.formation).kind !== 'formation')) throw new Error('不能佈下這個陣法');
   life.loadout = { art: loadout.art, second: loadout.second, formation: loadout.formation, skills: [...loadout.skills] };

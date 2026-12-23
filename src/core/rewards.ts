@@ -1,15 +1,19 @@
 import { applyConsequence, settledBonus, settlingMonthsLeft } from './breakthrough';
 import { arts, balance, byId, consequences, elements, gearRules, origins, pills, relicRules, sects, skills, spoils, type Art, type Effect, type Skill } from './data';
+import { canStudy, canUseSkill } from './arts';
 import { gainClue } from './clues';
+import { bodyAllowsSkill } from './crippled';
 import { meetEnemy } from './foes';
 import { gainGear, rollGear } from './gear';
-import { clampAttribute, isFull, monthlyGain } from './life';
+import { clampAttribute, isFull, monthlyGain, requirementOf } from './life';
+import { MASTERY_MAX, masteryLevel, masteryName, masteryPoints } from './mastery';
 import { gainPill, rollPill } from './pills';
 import { describeBoons } from './boons';
+import { physiqueOf } from './physique';
 import { claimRelic } from './relics';
 import type { Rng } from './rng';
 import { addMerit, enterSect, matchingSects, rivalsOf, sectOf, whyCannotJoin } from './sect';
-import { LAST_STAGE, realmIndex, requiredCultivation } from './stages';
+import { LAST_STAGE, realmIndex, realmOf } from './stages';
 import { advanceMonth } from './time';
 import type { AttributeId, Life, LivingSave } from './types';
 
@@ -28,7 +32,7 @@ export const priceOf = (life: Life, value: number): number =>
 export function gainCultivation(life: Life, sittingMonths: number): number {
   const before = life.cultivation;
   const months = sittingMonths * balance.travel.gainByRealm[realmIndex(life.stage)]!;
-  life.cultivation = Math.min(requiredCultivation(life.stage), before + monthlyGain(life) * months);
+  life.cultivation = Math.min(requirementOf(life), before + monthlyGain(life) * months);
   return life.cultivation - before;
 }
 
@@ -41,6 +45,8 @@ export function inflict(save: LivingSave, rng: Rng, id: string): string | undefi
   const { life } = save;
   if (life.afflictions.some((affliction) => affliction.id === id)) return undefined;
   const consequence = byId(consequences, id);
+  const body = physiqueOf(life);
+  if (body?.immune?.includes(id)) return `${body.name}使你免去${consequence.name}`;
   if (CURABLE.includes(id) && life.flags.includes(MEDICINE)) {
     life.flags = life.flags.filter((flag) => flag !== MEDICINE);
     return `服下醫者的療傷丹，免去${consequence.name}`;
@@ -56,16 +62,16 @@ export function inflict(save: LivingSave, rng: Rng, id: string): string | undefi
 export function learnableSkills(life: Life): Skill[] {
   const everything = life.knownArts.some((id) => byId(arts, id).layers?.some((layer) => layer.passive.anyElement));
   return skills.filter((s) =>
-    !life.knownSkills.includes(s.id) &&
+    !life.knownSkills.includes(s.id) && bodyAllowsSkill(life, s) &&
     s.rank === 'outer' && elements.some(({ id }) => id === s.element) && (everything || life.roots.includes(s.element)));
 }
 
 /** 奇遇與秘境才有的機緣：不拘靈根的罕見技法 */
-const rareSkills = (life: Life): Skill[] => skills.filter((s) => s.rank === 'wander' && !life.knownSkills.includes(s.id));
+const rareSkills = (life: Life): Skill[] => skills.filter((s) => s.rank === 'wander' && !life.knownSkills.includes(s.id) && bodyAllowsSkill(life, s));
 
 /** 秘境專屬與宗門的鎮派功法不會在其他地方出現 */
 export const learnableArts = (life: Life): Art[] =>
-  arts.filter((art) => !art.secret && !art.sect && !life.knownArts.includes(art.id));
+  arts.filter((art) => !art.secret && !art.sect && !art.basic && !life.knownArts.includes(art.id) && canStudy(life, art));
 
 /** 這些效果對現在的角色毫無作用時回傳原因，避免白花靈石或貢獻 */
 export function whyUseless(life: Life, effects: Effect[]): string | null {
@@ -97,8 +103,33 @@ export function learnSkill(life: Life, skill: Skill): string {
 
 export function learnArt(life: Life, art: Art): string {
   life.knownArts.push(art.id);
-  life.loadout.art ??= art.id;
+  if (canStudy(life, art)) life.loadout.art ??= art.id;
   return `習得功法「${art.name}」`;
+}
+
+/** 殘軀另起爐灶：裝上新的功法與技法，舊技法散去，一部分熟練度化入新技法 */
+function relearn(life: Life, art: Art, skill: Skill, text: string): string[] {
+  const { masteryRatio, floor } = balance.relearn;
+  const notes: string[] = [];
+  if (!life.knownArts.includes(art.id)) notes.push(learnArt(life, art));
+  if (!life.knownSkills.includes(skill.id)) {
+    life.knownSkills.push(skill.id);
+    notes.push(`習得技法「${skill.name}」`);
+  }
+  life.loadout.art = art.id;
+  if (life.loadout.second && (life.loadout.second === art.id || !canStudy(life, byId(arts, life.loadout.second)))) life.loadout.second = null;
+
+  const scattered = life.knownSkills.filter((id) => !bodyAllowsSkill(life, byId(skills, id)));
+  const spent = scattered.reduce((sum, id) => sum + masteryPoints(life, id), 0);
+  for (const id of scattered) delete life.mastery[id];
+  // 修為本身也算底子，境界高的人不會從一重練起
+  const most = balance.mastery.levels[MASTERY_MAX - 1]!.need;
+  life.mastery[skill.id] = Math.min(most, Math.max(floor[realmIndex(life.maxStage)]!, masteryPoints(life, skill.id) + Math.round(spent * masteryRatio)));
+
+  const kept = life.loadout.skills.filter((id) => id !== skill.id && canUseSkill(life, byId(skills, id)));
+  life.loadout.skills = [skill.id, ...kept].slice(0, realmOf(life.stage).skillSlots);
+  notes.push(`${text.replace('{}', life.roots.includes('sword') ? '劍意' : '靈力')}，${skill.name}直達${masteryName(masteryLevel(life, skill.id))}`);
+  return notes;
 }
 
 export interface EffectResult {
@@ -153,6 +184,9 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
         else cultivate(balance.adventure.fallbackMonths);
         break;
       }
+      case 'relearn':
+        notes.push(...relearn(life, byId(arts, effect.art), byId(skills, effect.skill), effect.text));
+        break;
       case 'affliction': {
         const note = inflict(save, rng, effect.id);
         if (note) notes.push(note);

@@ -1,3 +1,5 @@
+import { canStudy } from './arts';
+import { bodyAllowsSkill } from './crippled';
 import { meetAdventure, type Story } from './adventure';
 import { arts, balance, byId, enemies, gearRules, goods, missions, pills as breakPills, ranks, sectRules, skills, texts, type Mission } from './data';
 import { addLog } from './life';
@@ -64,6 +66,8 @@ export function donate(life: Life): void {
   addLog(life, `你向宗門上繳 ${cost} 靈石。${addMerit(life, sectRules.donation.merit)}。`);
 }
 
+const CRIPPLED = '殘軀無法修習';
+
 export interface Offer {
   id: string;
   kind: 'art' | 'skill' | 'pill' | 'breakPill';
@@ -86,10 +90,10 @@ export function offersFor(life: Life): Offer[] {
   });
   return [
     offer({ id: sect.art, kind: 'art', name: byId(arts, sect.art).name, merit: prices.art, minRank: 0 },
-      life.knownArts.includes(sect.art) ? '已習得' : null),
+      life.knownArts.includes(sect.art) ? '已習得' : canStudy(life, byId(arts, sect.art)) ? null : CRIPPLED),
     ...sect.skills.map((id, rank) => offer(
       { id, kind: 'skill', name: byId(skills, id).name, merit: [0, prices.inner, prices.true][rank]!, minRank: rank },
-      life.knownSkills.includes(id) ? '已習得' : null)),
+      life.knownSkills.includes(id) ? '已習得' : bodyAllowsSkill(life, byId(skills, id)) ? null : CRIPPLED)),
     ...pills.map(({ good, merit, minRank }) => offer(
       { id: good, kind: 'pill', name: byId(goods, good).name, merit, minRank },
       whyUseless(life, byId(goods, good).effects))),

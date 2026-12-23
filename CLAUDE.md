@@ -31,7 +31,9 @@
 - 劇情人物（`characters.json`、`characters.ts`）：每個人有數段 `beats`，條件與選項沿用奇遇的格式並併入 `adventures`（`during: "story"`），抵達或遊歷到 `locations` 且境界、`flags` 符合就必定發生，過了 `maxStage` 就錯過。`asides` 依先前選擇補句子，結果可用 `flags`／`without` 分支；`pages` 是人物留下的文字，讀過記在 `meta.pages`。`echoes` 列出會帶到下一世的重大選擇，只能改台詞，不能影響劇情。新增人物只加資料。手稿原文由使用者撰寫，不要改字
 - 陣法是 `loadout.formation` 的獨立欄位，不佔技法格，出手在主人之後
 - 地圖分州（`regions`），每州對應一個大境界（`realm`），州內的 `foes` 與門檻都落在其中；例外是宗門與寒關城，築基就能去。道路第三項是月數。遊歷的地點用 `foes` 寫敵人境界的上下限，敵人以玩家修為加減後不超出它（`map.ts` 的 `foeStage`），地圖標籤與難易也由此而來；打太弱的對手所得遞減（`balance.travel.gapReward`）。新增地點要有自己的敵人、奇遇，圖示與州的底圖在 `map-view.ts`，且 `foes` 下限的境界至少要有一種敵人出得來
-- 體質（`physiques.json`、`physique.ts`）：只管防禦、氣血、壽元；進攻與修練歸靈根（`roots.json` 倍率、`talents.json` 天賦，愈駁雜愈淡，看 `talentFactor`）。投胎抽三選一，待選清單在 `life.physiqueDraw`，選定後寫進 `life.physique`。路線相合時被動乘 `matchFactor`，壽元與神通不變。神通以 `innateSkills` 進入戰鬥，每場一次、不佔出手，查技法用 `anySkill`
+- 靈根（`roots.json`）：單靈根的 `purity` 只加在自己本屬性的出手，敵人沒有；特殊靈根主修相合的功法才有 `matchedMultiplier`（`life.ts` 的 `rootMultiplier`、`arts.ts` 的 `isAttuned`），代價寫在各元素的 `drawback`。特殊靈根不參與相剋
+- 殘軀（`consequences.json`、`crippled.ts`）：癱瘓與筋脈俱損，一世只會有其中一種，向死而生等增益也寫在後果裡。一落下就強制觸發 `during: "crisis"` 的破局奇遇，選項的 `relearn` 給基礎功法與技法並轉化熟練度（`balance.relearn`）。能不能修習一律用 `canStudy` 判斷。`basic` 功法從練氣就有第一層，只由破局奇遇取得
+- 體質（`physiques.json`、`physique.ts`）：共 12 種，使用者寫定數值，不要自行增減。只管防禦、氣血、壽元與神通；進攻與修練歸靈根（倍率、`talents.json` 天賦，愈駁雜愈淡，看 `talentFactor`），出身只管資源、勢力與劇情。先天劍骨、天生道體、真龍寶體、通明靈體已移入體質，不要再做成出身。抽三選一的待選清單在 `life.physiqueDraw`，選定後寫進 `life.physique`。路線相合時只有基礎戰鬥效果乘 `matchFactor`，壽元、心境、突破、神通與代價不變。依賴未開放系統的效果寫在 `pending`，介面顯示為未開；系統做好後再搬成真正的效果。`legacy` 是舊體質的對照，轉換舊存檔用，不要刪
 - 秘境（`expeditions.json`、`expedition.ts`）：地點的 `realm` 決定玩法，每個一世只能去一次（`life.realmsVisited`）。`cave` 雲夢古洞逐層戰鬥（樓層在 `map.secretRealm`）、`tower.ts` 高塔三選一、`maze.ts` 沙海迷宮、`voyage.ts` 燈火航程；進度在 `life.delve`。途中所得先進行囊 `haul`，離開時才由 `haul.ts` 套用。畫面在 `realm-view.ts`。改數值後用 `npm run simulate` 看圓滿率
 - 飾品（`relics.json`、`relics.ts`）：秘境最深處的獎勵，每件只會得到一次，記在 `meta.relics` 並複製到 `life.relics`，全部同時生效。單件效果要保守，因為會一直累積
 - 跨世加成（`boons.ts`）：輪迴樹節點與飾品共用 `BoonEffects`，規則一律用 `boonSum`、`boonFactor` 讀取，不要分開算

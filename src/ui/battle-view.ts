@@ -99,10 +99,11 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
     ...(born ? [{ name: born.name, description: `${physiqueGrade(born)}，${describePassive(result.physique!.passive)}` }] : []),
   ].map((passive) => chip(passive.name, passive.description));
   const learned = [...skillChips.values()];
-  if (born) {
-    const innate = chip(`神通．${born.innate.name}`, innateText(born));
+  const divine = born && (born.innate ?? born.trait);
+  if (born && divine) {
+    const innate = chip(`神通．${divine.name}`, innateText(born));
     passives.push(innate);
-    skillChips.set(born.innate.id, innate);
+    if (born.innate) skillChips.set(born.innate.id, innate);
   }
   const gear = result.gear.map((id) => byId(gearItems, id))
     .map((item) => chip(item.name, `${slotName(item.slot)}，${describePassive(item.passive)}`));

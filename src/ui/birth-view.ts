@@ -1,12 +1,13 @@
 import { byId, origins } from '../core/data';
 import { NAME_MAX } from '../core/game';
-import { rootGrade, rootName } from '../core/life';
+import { rootName } from '../core/life';
 import type { Life, Save } from '../core/types';
 import type { AppContext } from './app';
 import { h } from './dom';
 import { chineseNumber, duration } from './format';
 import { perkSummary } from './perk-tree-view';
 import { physiquePicker } from './physique-view';
+import { rootSpeed, rootTraits } from './root-text';
 import { relicSummary } from './relic-view';
 import { themeButton } from './theme';
 
@@ -56,7 +57,7 @@ export function destinyView(life: Life, context: AppContext, onStart: () => void
       'dl',
       { class: 'facts' },
       fact('出身', origin.trait),
-      fact('靈根', `${rootName(life.roots)}，修練倍率 ${rootGrade(life.roots).multiplier}`),
+      fact('靈根', [rootName(life.roots), rootSpeed(life), rootTraits(life)].filter(Boolean).join('，')),
       fact('悟性', String(life.attributes.insight)),
       fact('心境', String(life.attributes.mood)),
       fact('運氣', String(life.attributes.luck)),

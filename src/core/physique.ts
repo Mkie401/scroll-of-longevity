@@ -1,27 +1,38 @@
-import { arts, byId, physiqueGrades, physiqueRules, physiques, routes, sects, skills, type Passive, type Physique, type Route } from './data';
-import { addChronicle, addLog } from './life';
+import { artElement } from './arts';
+import { arts, byId, physiqueGrades, physiqueRules, physiques, routes, sects, skills, type Faction, type Passive, type Physique } from './data';
+import { addChronicle, addLog, clampAttribute } from './life';
 import { scalePassive } from './passive';
 import type { Rng } from './rng';
 import type { Life, Meta } from './types';
 
 export const physiqueOf = (life: Life): Physique | null => (life.physique ? byId(physiques, life.physique) : null);
 
-/** 目前的修行路線：主修的鎮派功法決定；沒有時，看排在最前面、有屬性的技法 */
-export function routeOf(life: Life): Route | null {
+/** 目前的修行：主修功法決定屬性與正魔；沒有時，看排在最前面、有屬性的技法 */
+function practiceOf(life: Life): { element: string | undefined; faction: Faction | undefined } {
   const { art, skills: equipped } = life.loadout;
-  const sect = art && byId(arts, art).sect;
-  if (sect) return routes.find((route) => route.sects.includes(byId(sects, sect).id)) ?? null;
-  const element = equipped.map((id) => byId(skills, id).element).find((id) => id !== 'none');
-  return routes.find((route) => element && route.elements.includes(element)) ?? null;
+  const main = art ? byId(arts, art) : undefined;
+  return {
+    element: (main && artElement(main)) ?? equipped.map((id) => byId(skills, id).element).find((id) => id !== 'none'),
+    faction: main?.sect ? byId(sects, main.sect).faction : undefined,
+  };
 }
 
-export const isMatched = (life: Life, physique: Physique): boolean =>
-  physique.route !== undefined && routeOf(life)?.id === physique.route;
+export function isMatched(life: Life, physique: Physique): boolean {
+  const { element, faction } = practiceOf(life);
+  return physique.routes.map((id) => byId(routes, id)).some((route) =>
+    (!route.elements && !route.faction) || (element && route.elements?.includes(element)) || (faction && route.faction === faction));
+}
 
-/** 體質在戰鬥中的被動，路線相合時放大 */
+/** 基礎效果，路線相合時放大 */
 export function physiquePassive(life: Life): Passive | null {
   const physique = physiqueOf(life);
   return physique && scalePassive(physique.passive, isMatched(life, physique) ? physiqueRules.matchFactor : 1);
+}
+
+/** 體質在戰鬥中的所有被動：基礎效果、不放大的部分與一直生效的神通 */
+export function physiquePassives(life: Life): Passive[] {
+  const physique = physiqueOf(life);
+  return physique ? [physiquePassive(life)!, physique.fixed, physique.trait?.passive].filter((passive) => passive !== undefined) : [];
 }
 
 export const physiqueLifespan = (life: Life): number => physiqueOf(life)?.lifespanFactor ?? 1;
@@ -57,6 +68,9 @@ export function choosePhysique(life: Life, id: string): void {
   life.physiqueDraw = null;
   // 只影響還沒過完的日子，中途覺醒也不會當場耗盡壽元
   life.lifespanMonths = life.ageMonths + Math.max(1, Math.round((life.lifespanMonths - life.ageMonths) * physiqueLifespan(life)));
+  const { mood = 0 } = physique;
+  life.attributes.mood = clampAttribute(life.attributes.mood + mood);
+  life.birthMood = clampAttribute(life.birthMood + mood);
   addChronicle(life, `覺醒${physique.name}（${byId(physiqueGrades, physique.grade).name}）。`, 'milestone');
   addLog(life, `你覺醒了${physique.name}。${physique.lore}`, 'good');
 }

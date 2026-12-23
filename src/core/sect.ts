@@ -1,5 +1,5 @@
 import { arts, byId, map, ranks, sectRules, sects, skills, type Adventure, type Rank, type Sect } from './data';
-import { addChronicle, addLog } from './life';
+import { addChronicle, addLog, rootDrawback } from './life';
 import { artLayer } from './arts';
 import { isOpenTo, locationOf } from './map';
 import type { Life, Meta } from './types';
@@ -72,7 +72,10 @@ export function joinSect(life: Life, meta: Meta, id: string): void {
 
 export function addMerit(life: Life, value: number): string | undefined {
   if (!life.sect) return undefined;
-  const change = Math.max(-life.sect.merit, value);
+  const { meritFactor = 1, exceptSect } = rootDrawback(life) ?? {};
+  // 正派對毒修有所忌憚，只有自家不會
+  const wary = value > 0 && sectOf(life)!.faction === 'righteous' && life.sect.id !== exceptSect;
+  const change = Math.max(-life.sect.merit, wary ? Math.round(value * meritFactor) : value);
   life.sect.merit += change;
   if (change > 0) life.sect.totalMerit += change;
   return change ? `貢獻 ${change > 0 ? '+' : '-'}${Math.abs(change)}` : undefined;

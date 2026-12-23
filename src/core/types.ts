@@ -255,7 +255,7 @@ export interface Meta {
 }
 
 interface SaveBase {
-  version: 12;
+  version: 13;
   /** 亂數狀態一併存檔，重新整理也無法改變結果 */
   rng: number;
   worldMonths: number;

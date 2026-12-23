@@ -1,6 +1,7 @@
-import { canStudySecond, canUseSkill, describeArt } from '../core/arts';
+import { canStudy, canStudySecond, canUseSkill, describeArt } from '../core/arts';
 import { boostedStats } from '../core/battle';
 import { describeBoons } from '../core/boons';
+import { bodyAllowsSkill } from '../core/crippled';
 import {
   arts, balance, byId, elements, gearItems, gearRules, heirlooms, pills, realms, relics, skills, texts, type Art, type GearItem, type Heirloom, type Pill, type Relic, type Skill,
 } from '../core/data';
@@ -52,7 +53,7 @@ interface Slot {
 }
 
 const RANK_GRADES: Record<Skill['rank'], number> = { outer: 0, inner: 1, true: 2, wander: 3, secret: 3 };
-const gradeOfArt = (art: Art): number => (art.secret ? 3 : art.sect ? 2 : 0);
+const gradeOfArt = (art: Art): number => (art.secret ? 3 : art.sect ? 2 : art.basic ? 1 : 0);
 const gradeOfPill = ({ target }: Pill): number => Math.max(0, realms.findIndex(({ id }) => id === target));
 const gradeNames = (tab: Tab): string[] => (tab === 'gear' ? [...gearRules.tiers, '輪迴'] : texts.grades);
 
@@ -306,7 +307,7 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
         button('卸下', () => change(life, { skills: equipped.filter((s) => s !== id) })),
       ]
       : !canUseSkill(life, skill)
-        ? [button('靈根不合', () => {}, { disabled: true })]
+        ? [button(bodyAllowsSkill(life, skill) ? '靈根不合' : '殘軀難施', () => {}, { disabled: true })]
         : equipped.length < skillSlots(life)
           ? [button('裝上', () => change(life, { skills: [...equipped, id] }), { primary: true })]
           // 欄位滿了就直接頂替其中一門，順位不變
@@ -320,7 +321,7 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
     return {
       title: `${art.name}${active ? '（主修）' : second ? '（輔修）' : ''}`,
       lines: [describeArt(life, art), ...(canStudySecond(life) ? [`輔修時效果為 ${percent(balance.secondArt.factor)}`] : [])],
-      controls: [
+      controls: !canStudy(life, art) ? [button('殘軀難修', () => {}, { disabled: true })] : [
         canStudySecond(life) && !active && button(second ? '停止輔修' : '輔修', () => change(life, { second: second ? null : art.id })),
         button(active ? '停修' : '主修', () => change(life, { art: active ? null : art.id }), { primary: !active }),
       ],

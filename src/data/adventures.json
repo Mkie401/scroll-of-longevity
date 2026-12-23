@@ -9,7 +9,8 @@
     { "id": "peril", "name": "凶險" },
     { "id": "mainline", "name": "主線" },
     { "id": "sect", "name": "宗門" },
-    { "id": "sitting", "name": "打坐與閉關" }
+    { "id": "sitting", "name": "打坐與閉關" },
+    { "id": "crisis", "name": "破局" }
   ],
   "spoils": [
     { "id": "swordMaster", "effects": [{ "type": "skill", "rank": "inner" }, { "type": "cultivation", "months": 10 }] },
@@ -412,6 +413,12 @@
     {"id": "settleLamp", "name": "守關的燈", "category": "sitting", "during": "settle", "weight": 4, "outcomes": [{"text": "燈油燒盡的那一刻，你沒有起身去添。黑暗裡，你第一次看清了那道關竅的輪廓。", "effects": [{"type": "settle", "months": 2}, {"type": "attribute", "id": "mood", "value": 1}]}]},
     {"id": "clueAnnals", "name": "沒人要的史書", "category": "mainline", "weight": 12, "clue": "annals", "locations": ["market", "city"], "speaker": "舊書販", "text": "舊書販把一套殘缺的《九州仙錄》墊在桌腳下。他說這書前半本厚，後半本薄，沒人肯買。", "choices": [{"label": "蹲下來翻完它", "hint": "花上半日", "outcomes": [{"text": "你翻到薄的那一半，翻得越來越慢。", "effects": [{"type": "clue", "id": "annals"}]}]}, {"label": "替他換塊木頭墊", "hint": "把書還給他", "outcomes": [{"text": "書販道了謝，順手把書塞回了箱底。", "effects": [{"type": "cultivation", "months": 1}]}]}]},
     {"id": "clueStele", "name": "半截石碑", "category": "mainline", "weight": 12, "clue": "stele", "locations": ["temple", "steles"], "speaker": "青石碑", "text": "雨水沖開了一片泥土，露出半截青石。石上的字比這裡任何一塊碑都要古老。", "choices": [{"label": "伸手去摸碑文", "hint": "石頭很涼", "outcomes": [{"text": "你蹲下身，把泥一點一點抹去。", "effects": [{"type": "clue", "id": "stele"}]}]}, {"label": "把土蓋回去", "hint": "或許它本該埋著", "outcomes": [{"text": "你把泥土重新覆上。走遠之後，指尖還是涼的。", "effects": [{"type": "attribute", "id": "mood", "value": 1}]}]}]},
-    {"id": "clueDemonic", "name": "鎖在鐵匣裡的獸皮", "category": "sect", "weight": 12, "clue": "demonic", "sect": "demonic", "minRank": 1, "minStage": 6, "speaker": "守閣人", "text": "魔宗藏經閣的最底層鎖著一只鐵匣。守閣人把鑰匙丟給你：看過它的人都說沒什麼，然後就再也不肯提渡劫兩個字。", "choices": [{"label": "打開鐵匣", "hint": "看一眼", "outcomes": [{"text": "匣子裡只有一卷獸皮。你讀了一遍，又讀了一遍。", "effects": [{"type": "clue", "id": "demonic"}]}]}, {"label": "把鑰匙還他", "hint": "有些東西不看也罷", "outcomes": [{"text": "守閣人咧嘴一笑：聰明。", "effects": [{"type": "cultivation", "months": 3}]}]}]}
+    {"id": "clueDemonic", "name": "鎖在鐵匣裡的獸皮", "category": "sect", "weight": 12, "clue": "demonic", "sect": "demonic", "minRank": 1, "minStage": 6, "speaker": "守閣人", "text": "魔宗藏經閣的最底層鎖著一只鐵匣。守閣人把鑰匙丟給你：看過它的人都說沒什麼，然後就再也不肯提渡劫兩個字。", "choices": [{"label": "打開鐵匣", "hint": "看一眼", "outcomes": [{"text": "匣子裡只有一卷獸皮。你讀了一遍，又讀了一遍。", "effects": [{"type": "clue", "id": "demonic"}]}]}, {"label": "把鑰匙還他", "hint": "有些東西不看也罷", "outcomes": [{"text": "守閣人咧嘴一笑：聰明。", "effects": [{"type": "cultivation", "months": 3}]}]}]},
+    {"id": "severedRelief", "name": "斷脈之後", "category": "crisis", "weight": 0, "during": "crisis", "speaker": "鐵屠", "text": "你不知道自己走了多久，醒來時躺在一處瀑布邊。靈氣一入體便從裂口漏盡，像水倒進竹籃。一名獨臂壯漢坐在石上看你，身上沒有半分靈力，拳頭卻有你的頭那麼大。他說他叫鐵屠，筋脈斷得比你還乾淨。你懷裡還有一本舊書，是哪一年從書攤上順手買的，從沒翻開過。", "choices": [
+      {"label": "隨他扎樁練體", "hint": "得「負山樁」與「崩山拳」，可一路修到渡劫", "outcomes": [{"text": "「先站著。」他說。你站到第三天才明白，經脈是河道，血肉是山。河乾了，山還在。臨走時他沒有回頭，只丟下一句：別死得太早。", "effects": [{"type": "relearn", "art": "piledriving", "skill": "crushingFist", "text": "散去{}反哺肉身"}]}]},
+      {"label": "翻開那本舊書", "hint": "得「守魄訣」與「噬魂術」，以魂魄代替經脈", "outcomes": [{"text": "書裡沒有一個字提到經脈，只教人如何在夜裡數自己的魂魄。鐵屠看了一眼封皮，往旁邊挪了半步：「那也是一條路。就是冷了點。」", "effects": [{"type": "relearn", "art": "soulKeeping", "skill": "soulBite", "text": "以殘存{}餵養魂魄"}]}]}]},
+    {"id": "paralysisRelief", "name": "只剩一念", "category": "crisis", "weight": 0, "during": "crisis", "speaker": "自己", "text": "你躺在石室裡，連眨眼都要花上一炷香。外面的世界走不過去，你只好往裡面走。過了關竅，過了丹田，有一處你從沒到過的地方，那裡沒有身體，只有一個念頭安靜地亮著。", "choices": [
+      {"label": "凝念為針", "hint": "得「內觀訣」與「神識刺」，以神識傷敵", "outcomes": [{"text": "你把那個念頭愈磨愈細。第四十九天，石室另一頭的燈芯輕輕斷成兩截。你沒有動，也不必動。", "effects": [{"type": "relearn", "art": "innerGaze", "skill": "mindSpike", "text": "以殘存{}淬鍊神識"}]}]},
+      {"label": "點亮丹火", "hint": "得「內觀訣」與「召喚丹靈」，讓丹靈替你出手", "outcomes": [{"text": "你把那個念頭放進丹田的餘燼。火光晃了晃，跳出來，落在你胸口，歪著頭看你。它替你推開石室的門，又替你把外面的光搬了進來。", "effects": [{"type": "relearn", "art": "innerGaze", "skill": "callPillSpirit", "text": "以殘存{}溫養丹火"}]}]}]}
   ]
 }

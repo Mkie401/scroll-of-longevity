@@ -1,10 +1,9 @@
 import { byId, expeditions, type Heading } from './data';
 import { meetEnemy } from './foes';
 import { leaveWith, pack } from './haul';
-import { addLog } from './life';
+import { addLog, requirementOf } from './life';
 import { priceOf } from './rewards';
 import type { Rng } from './rng';
-import { requiredCultivation } from './stages';
 import type { Life, LivingSave, VoyageDelve } from './types';
 
 const rules = expeditions.voyage;
@@ -82,7 +81,7 @@ export function sail(save: LivingSave, rng: Rng, delve: VoyageDelve, index: numb
 
 /** 以修為續燈還要付出多少；已經不能再續則為 null */
 export function kindleCost(life: Life, delve: VoyageDelve): number | null {
-  const cost = requiredCultivation(life.stage) * rules.kindle.ratio;
+  const cost = requirementOf(life) * rules.kindle.ratio;
   return delve.kindled < rules.kindle.max && life.cultivation >= cost ? cost : null;
 }
 

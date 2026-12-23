@@ -1,6 +1,6 @@
 import { sectlessStart, startingKit, wanderingStart } from './birth';
 import {
-  adventures, arts, balance, byId, clueEntries, consequences, elements, endings, enemies, expeditions, gearItems, gearRules, heirlooms, locations, map, origins, pages, perks, physiques, pills, ranks, relics, sectRules, sects, skills, spoils,
+  adventures, arts, balance, byId, clueEntries, consequences, elements, endings, enemies, expeditions, gearItems, gearRules, heirlooms, legacyPhysiques, locations, map, origins, pages, perks, physiques, pills, ranks, relics, sectRules, sects, skills, spoils,
 } from './data';
 import { bareHands } from './gear';
 import { newSave } from './game';
@@ -210,6 +210,21 @@ function upgradeFromV11(save: Json): void {
   save.version = 12;
 }
 
+/** 第 13 版改寫體質：進行中的一世換成最接近的一種，已經得到的壽元不變；還沒選定的重新抽 */
+function upgradeFromV12(save: Json): void {
+  if (save.phase === 'life') {
+    const life = requireObject(save.life, 'life');
+    const successor = legacyPhysiques[String(life.physique)];
+    if (successor) {
+      life.physique = successor;
+      requireArrays(life, ['log']);
+      (life.log as Entry[]).push({ age: Number(life.ageMonths), text: `你的體質有了新的樣貌，如今是${byId(physiques, successor).name}。`, kind: 'milestone' });
+    }
+    if (life.physiqueDraw) requireObject(life.physiqueDraw, 'physiqueDraw').options = drawPhysiques(new Rng(Number(save.rng) ^ 0x3c6ef372));
+  }
+  save.version = 13;
+}
+
 function checkClues(value: Json): void {
   requireArrays(value, ['clues']);
   (value.clues as string[]).forEach((id) => byId(clueEntries, id));
@@ -346,7 +361,8 @@ export function parseSave(text: string): Save {
   if (save.version === 9) upgradeFromV9(save);
   if (save.version === 10) upgradeFromV10(save);
   if (save.version === 11) upgradeFromV11(save);
-  if (save.version !== 12) throw new Error('不支援這個存檔版本');
+  if (save.version === 12) upgradeFromV12(save);
+  if (save.version !== 13) throw new Error('不支援這個存檔版本');
   requireNumbers(save, ['rng', 'worldMonths']);
 
   const meta = requireObject(save.meta, 'meta');

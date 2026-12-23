@@ -41,7 +41,12 @@ export function describePassive(passive: Passive): string {
   add(passive.guard, (v) => `受到的攻擊傷害 -${v.slice(1)}`);
   add(passive.thrift, (v) => `技法靈力消耗 -${v.slice(1)}`);
   if (passive.attackSlow) parts.push(`普通攻擊使對方速度 ${signed(passive.attackSlow.value)}，持續 ${passive.attackSlow.rounds} 回合`);
-  if (passive.poisonImmune) parts.push('免疫中毒');
+  if (passive.dotImmune) parts.push('免疫灼燒、寒氣與中毒');
+  else if (passive.poisonImmune) parts.push('免疫中毒');
+  add(passive.pillPotency, (v) => `破境丹藥的藥效 ${v}`);
+  if (passive.realmGuard) parts.push(`境界壓制減輕 ${signed(passive.realmGuard).slice(1)}`);
+  if (passive.nullify) parts.push(`每${passive.nullify}回合化去一次敵方技法的傷害`);
+  if (passive.ascend) parts.push(`第${passive.ascend.from}回合起，每回合防禦與回復效果 ${signed(passive.ascend.step)}，最多${passive.ascend.layers}層，疊滿後免疫控制`);
   if (passive.attackPoison) parts.push(`普通攻擊疊加 ${passive.attackPoison} 層毒`);
   if (passive.formation) {
     const { start, max, power } = passive.formation;
@@ -53,6 +58,13 @@ export function describePassive(passive: Passive): string {
     const { name, inherit, mend, reform } = byId(minions, passive.companion);
     parts.push(`${name}開戰就在身旁，繼承 ${signed(inherit).slice(1)} 屬性，會替你擋下部分攻擊${mend ? `，每回合為你回復 ${signed(mend).slice(1)} 氣血` : ''}${reform ? `。倒下後${reform}回合重新凝聚` : ''}`);
   }
+  if (passive.mindful) parts.push(`所有攻擊與召喚物都以神識出手，普通攻擊威力為 ${signed(passive.mindful).slice(1)}`);
+  if (passive.defiance) {
+    const { below, damage, spirit } = passive.defiance;
+    parts.push(`氣血低於 ${signed(below).slice(1)} 時，${[damage && `所有傷害 ${signed(damage)}`, spirit && `神識 ${signed(spirit)}`].filter(Boolean).join('，')}`);
+  }
+  if (passive.senseGuard) parts.push(`受到的神識傷害 -${signed(passive.senseGuard).slice(1)}`);
+  if (passive.steadfast) parts.push(`${signed(passive.steadfast).slice(1)} 機率抵抗控制與迷亂`);
   if (passive.ward) parts.push('開戰時抵擋對方第一次攻擊');
   return parts.join('，');
 }

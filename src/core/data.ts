@@ -65,6 +65,15 @@ export interface RootElement {
   special: boolean;
   /** 五行相剋：此靈根所剋的靈根 */
   overcomes?: string;
+  /** 特殊靈根各自的代價 */
+  drawback?: {
+    /** 突破大境界的成功率 */
+    majorBonus?: number;
+    combat?: Partial<Record<CombatId, number>>;
+    /** 在正派宗門得到貢獻的倍率；exceptSect 不受影響 */
+    meritFactor?: number;
+    exceptSect?: string;
+  };
 }
 
 export interface RootGrade {
@@ -74,7 +83,15 @@ export interface RootGrade {
   special: boolean;
   weight: number;
   multiplier: number;
+  /** 主修功法與靈根相合時改用的修練倍率 */
+  matchedMultiplier?: number;
   breakthroughBonus: number;
+  /** 突破大境界時額外的成功率 */
+  majorBonus?: number;
+  /** 靈氣純粹，五行相剋與受制時改用這組數值 */
+  purity?: { advantage: number; disadvantage: number };
+  /** 對金丹品級的助益，0 到 1 */
+  coreFactor: number;
   /** 每級「根骨」強化對權重的倍率 */
   qualityFactor: number;
   /** 靈根天賦的強弱 */
@@ -92,6 +109,20 @@ export interface Consequence {
   durationMonths?: number;
   cultivationMultiplier?: number;
   breakthroughBonus?: number;
+  /** 廢去原本的修行之路，每一世只會遇上一種 */
+  crippled?: Crippled;
+}
+
+/** 殘軀：哪些路走不通，以及換來什麼 */
+export interface Crippled {
+  /** 只能修習這些流派的功法與技法，省略為不限 */
+  schools?: string[];
+  /** 肉身無法出手，只剩神識攻擊、召喚與輔助技法 */
+  bodiless?: boolean;
+  /** 當下必定發生的破局奇遇 */
+  relief: string;
+  /** 殘軀獨有的被動 */
+  boon: { name: string; passive: Passive };
 }
 
 export interface Ending {
@@ -249,6 +280,12 @@ export type SkillEffect =
   | { type: 'ward' }
   /** 必定觸發御劍追擊 */
   | { type: 'pursue' }
+  /** 最大氣血比例的護盾，被擊破時以 reflect 的威力反擊一次劍氣 */
+  | { type: 'shield'; ratio: number; reflect: number }
+  /** 免疫一切負面狀態 */
+  | { type: 'sanctity'; rounds: number }
+  /** 氣血與靈力回到幾回合前 */
+  | { type: 'rewind'; rounds: number }
   /** 接下來幾門技法不耗靈力 */
   | { type: 'freeCast'; count: number };
 
@@ -341,8 +378,26 @@ export interface Passive {
   ember?: { power: number; rounds: number };
   /** 每場一次，氣血耗盡時重生的比例 */
   undying?: number;
+  /** 這次重生要付出代價，因此排在其他重生之後 */
+  fated?: boolean;
+  /** 免疫灼燒、寒氣與中毒 */
+  dotImmune?: boolean;
+  /** 境界壓制減輕的比例 */
+  realmGuard?: number;
+  /** 每隔幾回合化去一次敵方技法的傷害 */
+  nullify?: number;
+  /** 從某一回合起，每回合防禦與回復效果疊加；疊滿後免疫控制 */
+  ascend?: { from: number; step: number; layers: number };
   /** 開戰就在場上的召喚物 */
   companion?: string;
+  /** 氣血低於 below 時，傷害或神識的加成 */
+  defiance?: { below: number; damage?: number; spirit?: number };
+  /** 所有攻擊改以神識施展，普通攻擊的威力乘上這個倍率 */
+  mindful?: number;
+  /** 受到的神識傷害減少的比例 */
+  senseGuard?: number;
+  /** 抵抗控制與迷亂的機率 */
+  steadfast?: number;
 }
 
 export type TreasureShape =
@@ -466,7 +521,11 @@ export interface Art {
   secret?: boolean;
   /** 鎮派功法所屬的宗門 */
   sect?: string;
-  /** 築基、金丹、元嬰各一層，每層列出當時的完整效果 */
+  /** 不屬於宗門的流派功法 */
+  school?: string;
+  /** 練氣期就能修第一層，只由破局奇遇傳授 */
+  basic?: boolean;
+  /** 鎮派功法築基、金丹、元嬰各一層，每層列出當時的完整效果 */
   layers?: ArtLayer[];
 }
 
@@ -515,6 +574,8 @@ export type Effect =
   | { type: 'attribute'; id: AttributeId; value: number }
   | { type: 'skill'; rank?: Skill['rank'] }
   | { type: 'art'; id?: string }
+  /** 殘軀另起爐灶：學會並裝上功法與技法，用不上的舊技法散去，熟練度按比例化入新技法 */
+  | { type: 'relearn'; art: string; skill: string; text: string }
   | { type: 'affliction'; id: string }
   | { type: 'heal' }
   | { type: 'lifespan'; years: number }
@@ -565,7 +626,7 @@ export interface Aside {
   text: string;
 }
 
-export type Occasion = 'travel' | 'sit' | 'settle' | 'story';
+export type Occasion = 'travel' | 'sit' | 'settle' | 'story' | 'crisis';
 
 /** 奇遇。日常小奇遇只有 outcomes，其餘由玩家在 choices 中選擇 */
 export interface Adventure {
@@ -573,7 +634,7 @@ export interface Adventure {
   name: string;
   category: string;
   weight: number;
-  /** 在什麼時候遇到：遊歷（預設）、打坐、修為滿後的沉澱，或人物劇情 */
+  /** 在什麼時候遇到：遊歷（預設）、打坐、修為滿後的沉澱、人物劇情，或重度後果的當下 */
   during?: Occasion;
   /** 同一世可重複出現 */
   repeat?: boolean;
@@ -735,22 +796,21 @@ export interface RealmFloor {
   rewards: Effect[];
 }
 
-/** 破境丹藥，得到後收著，突破時選一枚服用 */
-/** 修行路線，體質相合時加成放大 */
+/** 修行路線，體質相合時加成放大。elements 與 faction 都省略時為不拘 */
 export interface Route {
   id: string;
   name: string;
-  elements: string[];
-  sects: string[];
+  elements?: string[];
+  faction?: Faction;
 }
 
 /** 體質的天賦神通：每場戰鬥自動施放一次，不佔出手機會 */
 export interface Innate {
   id: string;
   name: string;
-  /** opening 為第一次出手時，desperate 為氣血過低時 */
+  /** opening 為開戰時，desperate 為氣血低於 below 的當下 */
   when: 'opening' | 'desperate';
-  element: string;
+  below?: number;
   effects: SkillEffect[];
 }
 
@@ -759,15 +819,37 @@ export interface Physique {
   id: string;
   name: string;
   grade: string;
-  /** 適合的路線，省略為不拘 */
-  route?: string;
+  /** 適合的路線，符合任一條就相合 */
+  routes: string[];
+  /** 尤其適合的路線，只供參考，沒有額外加成 */
+  favors?: string[];
   lore: string;
+  /** 路線相合時放大 */
   passive: Passive;
+  /** 不隨路線放大的部分 */
+  fixed?: Passive;
   /** 餘下壽元與日後突破所增壽元的倍率 */
   lifespanFactor?: number;
-  innate: Innate;
+  /** 覺醒時提高的心境 */
+  mood?: number;
+  breakthroughBonus?: number;
+  /** 突破大境界前，所需修為增加的比例 */
+  majorRequirement?: number;
+  /** 練氣與築基期打坐所得的倍率 */
+  earlySitFactor?: number;
+  /** 不會遇上的突破後果 */
+  immune?: string[];
+  /** 突破失敗不會有重度後果 */
+  noSevere?: boolean;
+  /** 需要施展的神通 */
+  innate?: Innate;
+  /** 一直生效的神通；lifespanCost 為替死一次耗去餘下壽元的比例 */
+  trait?: { name: string; passive: Passive; lifespanCost?: number };
+  /** 相關系統還沒開放、尚未生效的部分 */
+  pending?: string;
 }
 
+/** 破境丹藥，得到後收著，突破時選一枚服用 */
 export interface Pill {
   id: string;
   name: string;
@@ -921,13 +1003,15 @@ export const map = mapJson as unknown as {
   secretRealm: { floors: RealmFloor[] };
 };
 export const { locations } = map;
-export const physiques = physiquesJson.physiques as Physique[];
+export const physiques = physiquesJson.physiques as unknown as Physique[];
+/** 改版前的體質對應到現在的哪一種，供舊存檔轉換 */
+export const legacyPhysiques: Record<string, string> = physiquesJson.legacy;
 export const physiqueGrades: { id: string; name: string; weight: number }[] = physiquesJson.grades;
-export const routes: Route[] = physiquesJson.routes;
+export const routes = physiquesJson.routes as Route[];
 export const physiqueRules = physiquesJson.rules;
 /** 神通以技法的形式進入戰鬥 */
-export const innateSkills: Skill[] = physiques.map(({ innate: { id, name, element, effects } }) =>
-  ({ id, name, element, effects, rank: 'wander', cooldown: 0, qiCost: 0 }));
+export const innateSkills: Skill[] = physiques.flatMap(({ innate }) =>
+  innate ? [{ id: innate.id, name: innate.name, element: 'none', effects: innate.effects, rank: 'wander', cooldown: 0, qiCost: 0 }] : []);
 export const goods = shopJson as Good[];
 export const perkBranches: PerkBranch[] = perksJson.branches;
 

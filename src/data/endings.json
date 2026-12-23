@@ -1,4 +1,7 @@
 [
+  { "id": "unbroken", "name": "殘軀問道", "cause": "lifespan", "flag": "unbroken", "points": 45,
+    "hint": "癱瘓或筋脈俱損之後，仍修成元嬰",
+    "text": "後來有很多斷了路的人來找你，問還能不能走。你讓他們看你的手，或是看你再也站不起來的腿，然後說：我就是這樣過來的。" },
   { "id": "hermit", "name": "隱居山林", "cause": "retire", "minLifeRatio": 0.8, "points": 25,
     "hint": "晚年歸隱，不問世事",
     "text": "你在山腰結了一間茅屋，種了兩畦菜。偶爾有少年上山問道，你只請他喝茶。" },
