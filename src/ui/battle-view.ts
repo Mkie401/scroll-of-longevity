@@ -3,7 +3,7 @@ import type { BattleStatus } from '../core/battle-status';
 import { byId, elements, enemies, gearItems, heirlooms, physiques, schools, skills } from '../core/data';
 import { describePassive, slotName } from '../core/gear';
 import { masteryName, refineSkill } from '../core/mastery';
-import { realmIndex, stageName } from '../core/stages';
+import { stageName } from '../core/stages';
 import type { BattleResult } from '../core/travel';
 import { h } from './dom';
 import { chineseNumber } from './format';
@@ -92,11 +92,7 @@ function chipGroup(label: string, chips: HTMLElement[]): HTMLElement {
 export function showBattle(result: BattleResult, onClose: () => void): void {
   const { report, deadly, notes } = result;
   const enemy = byId(enemies, result.enemyId);
-  const stage = new Stage({ player: playerLook(result.gear), enemy: enemy.look }, {
-    deadly,
-    realms: { player: realmIndex(result.playerStage), enemy: realmIndex(result.enemyStage) },
-    auras: { player: 'heal', enemy: styleOf(enemy.element) },
-  });
+  const stage = new Stage({ player: playerLook(result.gear), enemy: enemy.look }, deadly);
   const lines = report.rounds.flatMap((round) =>
     round.lines.map((line, index) => ({ line, round: index === 0 ? round.number : null })));
 
@@ -195,7 +191,6 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
       },
       setQi: (current: number) => {
         qiMeter.style.setProperty('--ratio', String(current / report.maxQi[side]));
-        stage.setQi(side, current / report.maxQi[side]);
       },
     };
   }

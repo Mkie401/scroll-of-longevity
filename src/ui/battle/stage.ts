@@ -37,13 +37,6 @@ export interface Actor extends Figure {
   tip: Point;
 }
 
-export interface StageOptions {
-  deadly: boolean;
-  /** 大境界序：愈高，腳下氣旋愈盛 */
-  realms: Record<Side, number>;
-  /** 氣旋的顏色 */
-  auras: Record<Side, EffectStyle>;
-}
 
 /** 數字跳出的位置：身後的肩膀旁，避開上方血條、狀態與正面的特效 */
 const beside = (actor: Actor, row: number): Point => ({ x: actor.x - actor.facing * 74, y: 262 + row * 40 });
@@ -73,7 +66,6 @@ export class Stage {
   private frame = 0;
   private slow = 1;
   private frozen = 0;
-  private qi: Record<Side, number> = { player: 1, enemy: 1 };
   /** 雙方場上的召喚物 */
   private minions: Roster = { player: [], enemy: [] };
   /** 雙方劍陣的劍數 */
@@ -86,7 +78,7 @@ export class Stage {
   private trails: Record<Side, { tip: Point; hand: Point }[]> = { player: [], enemy: [] };
   private readonly lastNumber = new Map<Actor, { time: number; row: number }>();
 
-  constructor(looks: Record<Side, Look>, private readonly options: StageOptions) {
+  constructor(looks: Record<Side, Look>, private readonly deadly: boolean) {
     const ctx = this.canvas.getContext('2d', { alpha: false });
     if (!ctx) throw new Error('瀏覽器不支援 Canvas');
     this.ctx = ctx;
@@ -100,14 +92,14 @@ export class Stage {
     };
     this.actors = { player: actor('player'), enemy: actor('enemy') };
     this.camera = new Camera({ x: STAGE.width / 2, y: 300 }, this.rng, this.calm);
-    const palette = scenePalette(options.deadly);
+    const palette = scenePalette(deadly);
     this.scene = new Scene(palette, this.calm);
     this.fx = new Vfx(palette, this.rng, this.calm);
   }
 
   /** 依目前的深淺色系重新佈景 */
   private dress(): void {
-    const palette = scenePalette(this.options.deadly);
+    const palette = scenePalette(this.deadly);
     if (palette === this.scene.palette) return;
     this.scene = new Scene(palette, this.calm);
     this.fx.palette = palette;
@@ -117,10 +109,6 @@ export class Stage {
   muster({ minions, blades }: Pick<BattleLine, 'minions' | 'blades'>): void {
     this.minions = minions;
     this.blades = blades;
-  }
-
-  setQi(side: Side, ratio: number): void {
-    this.qi[side] = Math.max(0, Math.min(1, ratio));
   }
 
   /** 主人倒下，劍陣隨之散去 */
