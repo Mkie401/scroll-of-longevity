@@ -28,7 +28,7 @@ import { openCodex } from './codex-view';
 import { openPlace, openShop, realmStatus } from './place-view';
 import { openPhysique, physiqueFacts } from './physique-view';
 import { rootSpeed, rootTraits } from './root-text';
-import { defeatNote, fleeNote, isFatal, openRealmEntry, realmButtons, realmScene, type Exploring } from './realm-view';
+import { defeatNote, fleeNote, isFatal, openRealmEntry, realmButtons, realmDanger, realmScene, type Exploring } from './realm-view';
 import { themeButton } from './theme';
 
 interface ActionButton {
@@ -74,8 +74,7 @@ export class LifeView {
     const focused = document.activeElement?.getAttribute('data-action');
     const required = requirementOf(life);
     this.map.update(save);
-    const exploring = expeditionOf(life);
-    this.renderScene(life, exploring);
+    this.renderScene(life);
     this.renderCharacter(save);
     this.renderCalendar(save);
 
@@ -116,13 +115,19 @@ export class LifeView {
   }
 
   /** 秘境的畫面蓋過地圖；選擇後焦點移到新的選項，方便鍵盤操作 */
-  private renderScene(life: Life, delve: Exploring | null): void {
+  private renderScene(life: Life): void {
+    const { delve } = life;
     const focused = this.scene.contains(document.activeElement);
     this.scene.hidden = !delve;
     this.colophon.hidden = Boolean(delve);
     this.map.element.hidden = Boolean(delve);
     this.scene.dataset.realm = delve?.kind ?? '';
-    this.scene.replaceChildren(...(delve ? realmScene(life, delve, (action) => () => this.context.dispatch(action)) : []));
+    this.scene.dataset.danger = realmDanger(delve);
+    const [art, ...rest] = delve ? realmScene(life, delve, (action) => () => this.context.dispatch(action)) : [];
+    // 遠景留在原處，只換掉前面的內容，環境動效才不會每次行動都重來
+    if (art && this.scene.firstChild === art) while (art.nextSibling) art.nextSibling.remove();
+    else this.scene.replaceChildren(...(art ? [art] : []));
+    this.scene.append(...rest);
     if (focused) this.scene.querySelector<HTMLButtonElement>('.realm-main button:not(:disabled)')?.focus();
   }
 
@@ -361,7 +366,7 @@ export class LifeView {
 /** 十年以上只說整年，按鈕才放得下 */
 const roughly = (months: number): string => `約${duration(months >= 120 ? Math.round(months / 12) * 12 : months)}`;
 
-/** 有自己畫面的秘境；雲夢古洞仍用地圖與遇敵卡 */
+/** 有資源與行囊的秘境；雲夢古洞的行動與遇敵另外處理 */
 const expeditionOf = ({ delve }: Life): Exploring | null => (delve && delve.kind !== 'cave' ? delve : null);
 
 /** 散修，或宗門與階級 */
