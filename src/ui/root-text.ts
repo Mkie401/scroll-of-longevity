@@ -16,10 +16,11 @@ export function rootSpeed(life: Life): string {
 
 /** 單靈根的純度優勢，或特殊靈根的長處與代價；其他靈根沒有 */
 export function rootTraits(life: Life): string {
-  const { purity, majorBonus, special } = rootGrade(life.roots);
+  const { purity, majorBonus, special, ownDamage } = rootGrade(life.roots);
   const parts: string[] = [];
   if (purity) parts.push(`相剋時傷害 ${signed(purity.advantage)}（尋常 ${signed(balance.battle.advantage)}），受制時 ${signed(purity.disadvantage)}（尋常 ${signed(balance.battle.disadvantage)}）`);
   if (majorBonus) parts.push(`突破大境界成功率 ${signed(majorBonus)}`);
+  if (ownDamage) parts.push(`本屬性技法傷害 ${signed(ownDamage)}`);
   if (special) parts.push('不受五行相剋影響');
   const { majorBonus: tribulation, combat = {}, meritFactor, exceptSect } = rootDrawback(life) ?? {};
   if (tribulation) parts.push(`雷劫易動，突破大境界成功率 ${signed(tribulation)}`);

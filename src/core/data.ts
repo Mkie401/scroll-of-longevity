@@ -92,7 +92,8 @@ export interface RootGrade {
   majorBonus?: number;
   /** 靈氣純粹，五行相剋與受制時改用這組數值 */
   purity?: { advantage: number; disadvantage: number };
-  /** 對金丹品級的助益，0 到 1 */
+  /** 施展本屬性技法時的傷害加成 */
+  ownDamage?: number;
   /** 結丹評分中的靈根底蘊 */
   coreScore: number;
   /** 每級「根骨」強化對權重的倍率 */

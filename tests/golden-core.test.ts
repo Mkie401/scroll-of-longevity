@@ -42,7 +42,7 @@ describe('結丹評分', () => {
   it('門檻與品級照設定，心魔戰依剩餘氣血給分', () => {
     expect([0, 39, 40, 59, 60, 79, 80, 94, 95, 100].map((score) => coreGradeFor(score).id)).toEqual(
       ['lower', 'lower', 'middle', 'middle', 'upper', 'upper', 'supreme', 'supreme', 'flawless', 'flawless']);
-    expect([1, 0.5, 0.05].map(demonScore)).toEqual([20, 10, 5]);
+    expect([1, 0.5, 0.05].map(demonScore)).toEqual([20, 13, 6]);
     expect(nextCoreGrade(byId(grades, 'supreme')).id).toBe('flawless');
     expect(nextCoreGrade(byId(grades, 'flawless')).id).toBe('flawless');
   });
@@ -80,8 +80,9 @@ describe('心魔戰', () => {
     expect(demon.stats.attack / self.stats.attack).toBeCloseTo(balance.innerDemon.power, 1);
     const power = (change: Partial<Life>) => demonFighter({ ...life, ...change }).stats.hp;
     expect(power({ attributes: { insight: 5, mood: 9, luck: 5 } })).toBeLessThan(power({}));
-    expect(power({ upgrades: { upg_still_well: 2 } }) / power({})).toBeCloseTo(0.8, 1);
-    expect(power({ scenarios: ['scn_inner_demon_master'] }) / power({})).toBeCloseTo(1.35, 1);
+    // 輪迴樹的倍數是六項屬性相乘後的整體強度
+    expect((power({ upgrades: { upg_still_well: 2 } }) / power({})) ** 6).toBeCloseTo(0.8, 1);
+    expect((power({ scenarios: ['scn_inner_demon_master'] }) / power({})) ** 6).toBeCloseTo(1.35, 1);
     expect(demonWinRate({ ...life, scenarios: ['scn_inner_demon_master'] })).toBeLessThan(demonWinRate(life));
   });
 
@@ -95,8 +96,23 @@ describe('心魔戰', () => {
     expect(outcome.battle).toMatchObject({ enemyId: null, deadly: false, report: { winner: 'enemy' } });
   });
 
+  it('久戰不下時以剩餘氣血論勝負，不分高下算守住，落後也不算大敗', () => {
+    // 木靈根回復綿長，最容易打成僵局
+    const { life } = ready(5, { roots: ['wood'], attributes: { insight: 5, mood: 5, luck: 5 }, physique: 'evergreen',
+      knownArts: ['changqingArt'], loadout: { art: 'changqingArt', second: null, formation: null, skills: [] }, knownSkills: [] });
+    const fights = Array.from({ length: 60 }, (_, seed) => fightDemon(structuredClone(life), new Rng(seed)));
+    const drawn = fights.filter(({ battle }) => battle.report.timeout);
+    expect(drawn.length).toBeGreaterThan(0);
+    for (const { battle: { report }, health, won, crushed } of drawn) {
+      const demon = report.rounds.at(-1)!.lines.at(-1)!.hp.enemy / report.maxHp.enemy;
+      expect(won).toBe(health >= demon);
+      expect(crushed).toBe(false);
+    }
+  });
+
   it('不會走火入魔的體質，大敗也不受心魔反噬', () => {
-    const hard = ready(5, { scenarios: ['scn_inner_demon_master'], attributes: { insight: 5, mood: 1, luck: 5 }, physique: 'bornDao' });
+    const hard = ready(5, { scenarios: ['scn_inner_demon_master'], attributes: { insight: 5, mood: 1, luck: 5 }, physique: 'bornDao',
+      knownSkills: ['goldSlash', 'goldRend'], loadout: { art, second: null, formation: null, skills: ['goldSlash', 'goldRend'] } });
     let crushed = 0;
     for (let seed = 0; seed < 200; seed++) {
       if (fightDemon(structuredClone(hard.life), new Rng(seed)).crushed) crushed += 1;
