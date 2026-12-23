@@ -326,6 +326,7 @@ button:disabled { cursor: not-allowed; }
 .realm-art .moss-tuft { fill: var(--moss); opacity: 0.75; }
 .realm-art .beam { opacity: 0.4; }
 .realm-art .mirage-shape { fill: var(--near); stroke: var(--near); stroke-width: 2; }
+:root[data-theme='dark'] .realm-art .mirage-shape { fill: var(--mist); stroke: var(--mist); }
 .realm-art stop.mist { stop-color: var(--mist); }
 .realm-art stop.glow { stop-color: var(--glow); }
 .realm-art stop.moss { stop-color: var(--moss); }
@@ -486,7 +487,7 @@ button:disabled { cursor: not-allowed; }
 .spot.unseen { border: 0; background: radial-gradient(closest-side, var(--fog), transparent); opacity: 1; }
 .realm { --fog: rgb(222 180 116 / 0.75); }
 :root[data-theme='dark'] .realm { --fog: rgb(110 78 52 / 0.42); }
-.spot.false { border-style: dashed; background: none; color: var(--ink-soft); }
+.spot.false { border-style: dashed; background: var(--panel); color: var(--ink-soft); }
 .spot.false > svg { opacity: 0.5; stroke-dasharray: 2 4; }
 .spot em { position: absolute; left: 4px; top: 4px; width: 1.5em; border: 1px solid currentcolor; border-radius: 2px; color: var(--cinnabar); font-size: 0.72rem; font-style: normal; line-height: 1.4; opacity: 0.8; }
 .spot.here { border: 2px solid var(--gild); background: var(--primary); color: var(--on-accent); opacity: 1; z-index: 1; }
