@@ -21,6 +21,7 @@ import pillsJson from '../data/pills.json';
 import realmsJson from '../data/realms.json';
 import relicsJson from '../data/relics.json';
 import rootsJson from '../data/roots.json';
+import groundsJson from '../data/sect-grounds.json';
 import sectsJson from '../data/sects.json';
 import shopJson from '../data/shop.json';
 import skillsJson from '../data/skills.json';
@@ -446,6 +447,8 @@ export interface Passive {
   ward?: boolean;
   /** 該回合先出手時的傷害加成 */
   firstStrike?: number;
+  /** 開戰第一回合的傷害加成 */
+  onset?: number;
   /** 受到攻擊後，令攻擊者無法行動的機率 */
   retaliate?: { status: ControlStatus; chance: number };
   poisonDamage?: number;
@@ -986,6 +989,78 @@ export interface Sect {
   joinText: string;
 }
 
+/** 宗門地圖上的一處：共用設施、住處，或該宗專屬的設施 */
+export type PlaceKind = 'gate' | 'hall' | 'missions' | 'library' | 'pills' | 'arena' | 'ancestral' | 'room' | 'facility';
+
+export type FacilityEffect =
+  /** 暫時放大一件裝備的效果 */
+  | { type: 'temper'; slot: 'sword' | 'robe'; factor: number; months: number }
+  /** 依大境界增加壽元 */
+  | { type: 'herb'; years: number[]; merit: number }
+  /** 清毒散，丹毒開放後才有作用 */
+  | { type: 'antidote'; max: number; merit: number }
+  /** 裝備中的每門技法增加熟練度 */
+  | { type: 'mastery'; points: number }
+  | { type: 'fire'; gainMonths: number; burnChance: number }
+  /** 打坐較慢，但氣血與防禦永久提高 */
+  | { type: 'burden'; sitFactor: number; hp: number; defense: number }
+  | { type: 'swordInsight'; base: number; perInsight: number; talentChance: number; pursuit: number; maxPursuit: number; talents: { id: string; name: string; passive: Passive }[] }
+  | { type: 'prison'; strength: number }
+  | { type: 'sacrifice'; hp?: number; years?: number; merit: number };
+
+export interface FacilityOption {
+  id: string;
+  label: string;
+  months: number;
+  /** 隨大境界放大 */
+  stones: number;
+  text: string;
+  failText?: string;
+  limit?: { count: number; per: 'realm' | 'life' };
+  effect: FacilityEffect;
+}
+
+/** 一宗一處的專屬設施 */
+export interface Facility {
+  sect: string;
+  id: string;
+  name: string;
+  minRank: number;
+  description: string;
+  options: FacilityOption[];
+}
+
+/** 宗風：身為門下弟子時生效 */
+export interface SectCustom {
+  sect: string;
+  text: string;
+  /** 還沒有效果的原因 */
+  pending?: string;
+  /** 心魔戰首回合的傷害加成 */
+  demonOnset?: number;
+  boutMerit?: number;
+  boutGrowth?: { hp: number; defense: number; max: number };
+  /** 在宗門靜養時，經脈恢復的倍速 */
+  meridianRest?: number;
+  /** 算作水域的地點，與在那裡遊歷的奇遇倍率 */
+  waters?: string[];
+  waterFactor?: number;
+  tradeChance?: number;
+  escapeLoss?: number;
+  /** 晉升到各階另須在大比勝過的場數 */
+  promotionBouts?: number[];
+  libraryDiscount?: number;
+  sacrifices?: FacilityOption[];
+}
+
+/** 一座宗門的內部地圖 */
+export interface SectGround {
+  sect: string;
+  room: { name: string; text: string };
+  at: Partial<Record<PlaceKind, [number, number]>>;
+  paths: [PlaceKind, PlaceKind][];
+}
+
 export interface Rank {
   id: string;
   name: string;
@@ -1034,6 +1109,12 @@ export const sectRules = sectsJson as unknown as {
   sects: Sect[];
 };
 export const { sects, ranks, missions } = sectRules;
+export const { places: sectPlaces, facilities, customs, grounds } = groundsJson as unknown as {
+  places: { id: PlaceKind; name: string; text: string }[];
+  facilities: Facility[];
+  customs: SectCustom[];
+  grounds: SectGround[];
+};
 export const gearRules = gearJson as unknown as {
   slots: { id: GearSlot; name: string }[];
   tiers: string[];

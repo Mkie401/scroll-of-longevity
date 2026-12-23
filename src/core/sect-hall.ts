@@ -11,16 +11,15 @@ import type { Rng } from './rng';
 import { addMerit, championFlag, departSect, expose, rankOf, rivalsOf, sectOf } from './sect';
 import { realmIndex } from './stages';
 import { advanceMonth } from './time';
+import { customOf, growBody } from './training';
 import type { Encounter, Life, LivingSave } from './types';
 
 /** 宗門裡的事都要親自回山門辦理 */
-function requireHall(life: Life) {
+export function requireHall(life: Life) {
   const sect = sectOf(life);
   if (!sect || life.location !== sect.location) throw new Error('須回到自家山門');
   return sect;
 }
-
-export const isHome = (life: Life): boolean => sectOf(life)?.location === life.location;
 
 export interface MissionResult {
   died: boolean;
@@ -83,6 +82,7 @@ export function offersFor(life: Life): Offer[] {
   const sect = sectOf(life);
   if (!sect) return [];
   const { prices, pills } = sectRules;
+  const discount = customOf(life)?.libraryDiscount ?? 1;
   const offer = (item: Omit<Offer, 'blocked'>, reason: string | null): Offer => ({
     ...item,
     blocked: reason ??
@@ -90,10 +90,10 @@ export function offersFor(life: Life): Offer[] {
         : life.sect!.merit < item.merit ? '貢獻不足' : null),
   });
   return [
-    offer({ id: sect.art, kind: 'art', name: byId(arts, sect.art).name, merit: prices.art, minRank: 0 },
+    offer({ id: sect.art, kind: 'art', name: byId(arts, sect.art).name, merit: Math.round(prices.art * discount), minRank: 0 },
       life.knownArts.includes(sect.art) ? '已習得' : canStudy(life, byId(arts, sect.art)) ? null : CRIPPLED),
     ...sect.skills.map((id, rank) => offer(
-      { id, kind: 'skill', name: byId(skills, id).name, merit: [0, prices.inner, prices.true][rank]!, minRank: rank },
+      { id, kind: 'skill', name: byId(skills, id).name, merit: Math.round([0, prices.inner, prices.true][rank]! * discount), minRank: rank },
       life.knownSkills.includes(id) ? '已習得' : bodyAllowsSkill(life, byId(skills, id)) ? null : CRIPPLED)),
     ...pills.map(({ good, merit, minRank }) => offer(
       { id: good, kind: 'pill', name: byId(goods, good).name, merit, minRank },
@@ -158,14 +158,18 @@ export function finishBout(save: LivingSave, rng: Rng, won: boolean): string[] {
   const { life } = save;
   const { strengths, merit, championEffects } = sectRules.tournament;
   const wins = life.tournament! + (won ? 1 : 0);
+  const custom = customOf(life);
+  const { bouts } = life.training;
+  bouts[life.sect!.id] = Math.max(bouts[life.sect!.id] ?? 0, wins);
+  const growth = won && custom?.boutGrowth ? growBody(life, 'bout', custom.boutGrowth) : [];
   if (won && wins < strengths.length) {
     nextBout(life, wins);
-    return [`晉級第${['二', '三'][wins - 1]}場`];
+    return [`晉級第${['二', '三'][wins - 1]}場`, ...growth];
   }
   life.tournament = null;
   const champion = wins === strengths.length;
   const title = champion ? '奪得魁首' : `止步第${['一', '二', '三'][wins]}場`;
-  const notes = [`宗門大比${title}`, addMerit(life, merit[wins]!) ?? ''];
+  const notes = [`宗門大比${title}`, addMerit(life, Math.round(merit[wins]! * (custom?.boutMerit ?? 1))) ?? '', ...growth];
   if (champion) {
     const flag = championFlag(life.sect!.id);
     if (!life.flags.includes(flag)) life.flags.push(flag);

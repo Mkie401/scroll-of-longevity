@@ -188,7 +188,7 @@ function createUnit(side: Side, fighter: Fighter, opponentRealm: number, rng: Rn
 }
 
 type PassiveSum = 'damage' | 'heavySkill' | 'skillDamage' | 'alternate' | 'healing' | 'burn' | 'control' | 'extraHit' | 'haste' | 'pursuit' | 'critical' | 'guard' | 'thrift'
-  | 'senseGuard' | 'steadfast' | 'firstStrike' | 'poisonDamage' | 'hitPoison' | 'corrode' | 'fury' | 'leech' | 'pursuitLeech' | 'soulDrain';
+  | 'senseGuard' | 'steadfast' | 'firstStrike' | 'onset' | 'poisonDamage' | 'hitPoison' | 'corrode' | 'fury' | 'leech' | 'pursuitLeech' | 'soulDrain';
 
 const passiveSum = (unit: Unit, key: PassiveSum): number =>
   unit.passives.reduce((sum, passive) => sum + (passive[key] ?? 0), 0);
@@ -291,7 +291,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     const pierced = sense && statOf(actor, 'spirit') > statOf(target, 'spirit') ? 1 : ignoreDefense;
     const corroded = Math.min(balance.battle.maxCorrode, Math.floor(target.poison.stacks / 5) * passiveSum(actor, 'corrode'));
     const defense = statOf(target, 'defense') * (1 - pierced) * (1 - corroded);
-    const bonus = extra + passiveSum(actor, 'damage') + defianceOf(actor, 'damage') + (actor.leading ? passiveSum(actor, 'firstStrike') : 0) + (element
+    const bonus = extra + passiveSum(actor, 'damage') + defianceOf(actor, 'damage') + (actor.leading ? passiveSum(actor, 'firstStrike') : 0) + (rounds.length === 1 ? passiveSum(actor, 'onset') : 0) + (element
       ? actor.passives.reduce((sum, p) => sum + (p.elementDamage?.[element] ?? 0), 0)
       : 0);
     // 攻防相等時減傷一半；攻防同比成長時，各境界的戰鬥長度維持一致

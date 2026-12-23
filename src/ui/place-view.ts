@@ -93,6 +93,11 @@ export function openShop({ currentSave, dispatch }: AppContext): void {
             type: 'button', class: 'button', disabled: reason !== null,
             onClick: () => {
               dispatch({ type: 'buy', id: good.id });
+              const after = currentSave();
+              if (after.phase === 'life' && after.life.adventure) {
+                body.closest('dialog')?.close();
+                return;
+              }
               render();
               body.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus();
             },

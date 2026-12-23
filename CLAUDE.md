@@ -16,9 +16,10 @@
 
 ## 結構
 
-- `src/data/*.json`：所有內容與數值（境界、出身、靈根、後果、技法、功法、靈根天賦、體質、輪迴樹、地圖、奇遇、秘境、坊市、破境丹藥、宗門、宗門秘傳、主線線索、劇情人物、召喚物、敵人、裝備、飾品、結局、成就、文案）
+- `src/data/*.json`：所有內容與數值（境界、出身、靈根、後果、技法、功法、靈根天賦、體質、輪迴樹、地圖、奇遇、秘境、坊市、破境丹藥、宗門、宗門秘傳、宗門內部地圖與設施、主線線索、劇情人物、召喚物、敵人、裝備、飾品、結局、成就、文案）
 - `src/core/`：遊戲規則，不碰 DOM。`game.ts` 的 `act(save, action)` 是改變狀態的唯一入口；`battle.ts` 是不碰存檔的戰鬥模擬，`fighter.ts` 把角色整理成戰鬥單位，`travel.ts` 處理移動、遊歷、遇敵與坊市；`expedition.ts` 是秘境的入口；`adventure.ts` 處理奇遇的觸發與選擇；`rewards.ts` 的 `applyEffects` 統一套用奇遇、商品與戰利品的效果
-- 宗門（`sects.json`）：`sect.ts` 是身份、入門、晉升與離開，`sect-hall.ts` 是差事、兌換、大比與敵宗。鎮派功法用 `layers`，每層寫當時的完整效果；`arts.ts` 決定目前生效的功法與能用的技法。十八宗都已開放。新增宗門只加資料：宗門、地點、功法、三門技法、弟子，圖示在 `map-view.ts`
+- 宗門（`sects.json`）：`sect.ts` 是身份、入門、晉升與離開，`sect-hall.ts` 是差事、兌換、大比與敵宗。鎮派功法用 `layers`，每層寫當時的完整效果；`arts.ts` 決定目前生效的功法與能用的技法。十八宗都已開放。新增宗門只加資料：宗門、地點、功法、三門技法、弟子、內部地圖，圖示在 `map-view.ts`，景色在 `sect-scenery.ts`
+- 宗門內部（`sect-grounds.json`）：`places` 是各宗共用的設施，`facilities` 是專屬設施，`customs` 是宗風，`grounds` 是十八宗的內部地圖。設施由 `facility.ts` 的 `applyFacility`（action `useFacility`）使用，宗風用 `training.ts` 的 `customOf` 讀取，成果記在 `life.training`，不跨世保留。目前只有七宗有專屬設施與宗風，其餘十一宗等使用者決定，不要自行補。清毒散（等丹毒）尚未生效，介面要照實標明。畫面在 `ground-view.ts`，各宗景色在 `sect-scenery.ts`，由 `life-view.ts` 與各州地圖切換，對話框在 `sect-view.ts`
 - 流派（`roots.json` 的 `schools`：體、丹、神識、魂、血、魅、屍、無相）：借用技法的 `element` 欄位但不是靈根，不參與相剋；流派技法學會就能用，只由宗門傳授。`anyRoot` 的技法不看靈根
 - 召喚物（`minions.json`）：丹靈、屍傀、怨魂，跟在主人之後出手；沒有 `ethereal` 的會替主人擋招。新增戰鬥效果要同時改 `battle.ts`、`mastery.ts` 的 `strengthen`、`skill-text.ts` 與 `choreography.ts`；會持續的效果還要在 `battle-status.ts` 的 `statusesOf` 加一項，並在 `status-icon.ts` 畫圖示，血條下方的狀態框才看得到
 - 裝備（`gear.json`、`gear.ts`）：劍、衣服、靈寶各一格，效果沿用 `Passive`，說明由 `describePassive` 產生。來源只有奇遇的 `gear` 效果、遊歷與宗門差事；戰鬥是否掉落看 `encounter.gearChance`。不跨世保留

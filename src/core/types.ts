@@ -26,7 +26,7 @@ export interface Affliction {
 
 /** 遊歷遇上、尚未決定迎戰或避開的敵人 */
 /** 宗門帶來的戰鬥：戰爭、大比、離宗比試與追殺 */
-export type EncounterKind = 'war' | 'tournament' | 'leaving' | 'pursuit' | 'heirloom';
+export type EncounterKind = 'war' | 'tournament' | 'leaving' | 'pursuit' | 'heirloom' | 'prison';
 
 export interface Encounter {
   enemyId: string;
@@ -54,6 +54,24 @@ export interface Membership {
   totalMerit: number;
   /** 入門時的年齡（月） */
   joinedAge: number;
+}
+
+/** 在宗門的設施裡練出來、這一世有效的東西 */
+export interface Training {
+  /** 開過鋒的裝備與剩餘月數 */
+  tempered: { id: string; monthsLeft: number }[];
+  /** 氣血與防禦的永久增減（比例） */
+  body: { hp: number; defense: number };
+  /** 在劍塚悟得的天賦 */
+  insights: string[];
+  /** 御劍追擊強化過幾次 */
+  pursuit: number;
+  /** 收著的清毒散。丹毒還沒開放，目前沒有作用 */
+  antidotes: number;
+  /** 有次數限制的事各做過幾次 */
+  uses: Record<string, number>;
+  /** 在各宗門的大比中，單屆最多勝過幾場 */
+  bouts: Record<string, number>;
 }
 
 /** 叛門後的追殺 */
@@ -192,6 +210,7 @@ export interface Life {
   /** 離宗後，鎮派功法停留在當時的層數 */
   artLimits: Record<string, number>;
   pursuit: Pursuit | null;
+  training: Training;
   /** 這一世得到的宗門秘傳 */
   heirlooms: string[];
   /** 這一世新得到的主線線索，結算時計點 */
@@ -280,7 +299,7 @@ export interface Meta {
 }
 
 interface SaveBase {
-  version: 15;
+  version: 16;
   /** 亂數狀態一併存檔，重新整理也無法改變結果 */
   rng: number;
   worldMonths: number;

@@ -1,19 +1,20 @@
 import { boonFactor } from './boons';
 import { balance, texts } from './data';
+import { customOf, isHome } from './training';
 import { addLog, cultivationMultiplier, isFull, remainingMonths, requirementOf, sittingGain } from './life';
 import type { Rng } from './rng';
 import { realmOf } from './stages';
 import type { LivingSave } from './types';
 
-export type Activity = 'sit' | 'rest' | 'seclusion' | 'travel';
+export type Activity = 'sit' | 'rest' | 'seclusion' | 'travel' | 'burden';
 
-/** 推進一個月。所有會花時間的行動都經過這裡，回傳壽元是否已盡。 */
-export function advanceMonth(save: LivingSave, rng: Rng, activity: Activity): boolean {
+/** 推進一個月。所有會花時間的行動都經過這裡，回傳壽元是否已盡。burden 是負重打坐，修為乘上 sitFactor，也不算沉澱。 */
+export function advanceMonth(save: LivingSave, rng: Rng, activity: Activity, sitFactor = 1): boolean {
   const { life } = save;
   if (activity === 'sit' && isFull(life)) life.settledMonths += 1;
   const gain =
-    activity === 'sit'
-      ? sittingGain(life)
+    activity === 'sit' || activity === 'burden'
+      ? sittingGain(life) * sitFactor
       : realmOf(life.stage).passiveGain * cultivationMultiplier(life);
   const { variance: spread, luckPerPoint } = balance.cultivation;
   if (gain > 0) {
@@ -29,7 +30,10 @@ export function advanceMonth(save: LivingSave, rng: Rng, activity: Activity): bo
   life.ageMonths += 1;
   save.worldMonths += 1;
 
+  life.training.tempered = life.training.tempered.flatMap((item) => (item.monthsLeft > 1 ? [{ ...item, monthsLeft: item.monthsLeft - 1 }] : []));
+
   const resting = activity === 'rest';
+  const mending = isHome(life) ? customOf(life)?.meridianRest ?? 1 : 1;
   life.afflictions = life.afflictions.filter((affliction) => {
     if (affliction.monthsLeft !== undefined) {
       // 靜養加倍恢復負面狀態，但不縮短壽元大損帶來的短暫增益
@@ -37,7 +41,7 @@ export function advanceMonth(save: LivingSave, rng: Rng, activity: Activity): bo
       return affliction.monthsLeft > 0;
     }
     if (affliction.restMonthsLeft !== undefined && resting) {
-      affliction.restMonthsLeft -= 1;
+      affliction.restMonthsLeft -= affliction.id === 'meridian' ? mending : 1;
       return affliction.restMonthsLeft > 0;
     }
     return true;

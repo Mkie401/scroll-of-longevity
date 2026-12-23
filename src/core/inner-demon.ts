@@ -4,6 +4,7 @@ import { balance, texts } from './data';
 import { payFate, playerFighter, profileOf, type BattleResult } from './fighter';
 import { practise } from './mastery';
 import { Rng } from './rng';
+import { customOf } from './training';
 import type { CombatId, Life } from './types';
 
 const rules = balance.innerDemon;
@@ -16,10 +17,17 @@ export function demonFighter(life: Life): Fighter {
   return { ...self, name: '心魔', stats, luck: 5 };
 }
 
+/** 迎戰心魔的自己；宗風只助本人，心魔學不去 */
+function challenger(life: Life): Fighter {
+  const self = playerFighter(life);
+  const onset = customOf(life)?.demonOnset;
+  return onset ? { ...self, passives: [...self.passives, { onset }] } : self;
+}
+
 /** 勝過心魔的機率。固定種子，同樣的狀態看到的數字不會跳動 */
 export function demonWinRate(life: Life, trials = 200): number {
   const rng = new Rng(20261223);
-  const [player, demon] = [playerFighter(life), demonFighter(life)];
+  const [player, demon] = [challenger(life), demonFighter(life)];
   let wins = 0;
   for (let i = 0; i < trials; i++) if (simulateBattle(player, demon, rng).winner === 'player') wins += 1;
   return wins / trials;
@@ -35,7 +43,7 @@ export interface DemonBattle {
 }
 
 export function fightDemon(life: Life, rng: Rng): DemonBattle {
-  const report = simulateBattle(playerFighter(life), demonFighter(life), rng);
+  const report = simulateBattle(challenger(life), demonFighter(life), rng);
   const battle: BattleResult = {
     report, deadly: false, enemyId: null, enemyStage: life.stage, playerName: life.name, playerStage: life.stage, notes: [], ...profileOf(life),
   };
