@@ -1,15 +1,19 @@
 import { applyConsequence, settledBonus, settlingMonthsLeft } from './breakthrough';
-import { arts, balance, byId, consequences, elements, gearRules, origins, pills, relicRules, sects, skills, spoils, type Art, type Effect, type Skill } from './data';
+import { arts, balance, byId, consequences, elements, gearItems, gearRules, origins, pills, relicRules, sects, skills, spoils, type Art, type Effect, type Skill } from './data';
+import { canStudy, canUseSkill, skillSlots } from './arts';
 import { gainClue } from './clues';
+import { bodyAllowsSkill } from './crippled';
 import { meetEnemy } from './foes';
 import { gainGear, rollGear } from './gear';
-import { clampAttribute, isFull, monthlyGain } from './life';
+import { clampAttribute, isFull, monthlyGain, requirementOf } from './life';
+import { MASTERY_MAX, masteryLevel, masteryName, masteryPoints } from './mastery';
 import { gainPill, rollPill } from './pills';
-import { describeBoons } from './boons';
+import { boonFactor, describeBoons } from './boons';
+import { physiqueOf } from './physique';
 import { claimRelic } from './relics';
 import type { Rng } from './rng';
 import { addMerit, enterSect, matchingSects, rivalsOf, sectOf, whyCannotJoin } from './sect';
-import { LAST_STAGE, realmIndex, requiredCultivation } from './stages';
+import { LAST_STAGE, realmIndex } from './stages';
 import { advanceMonth } from './time';
 import type { AttributeId, Life, LivingSave } from './types';
 
@@ -22,13 +26,13 @@ export function scaleStones(life: Life, value: number): number {
 
 /** 坊市價格，商賈出身另有折扣 */
 export const priceOf = (life: Life, value: number): number =>
-  Math.round(scaleStones(life, value) * (byId(origins, life.originId).discount ?? 1));
+  Math.round(scaleStones(life, value) * (byId(origins, life.originId).discount ?? 1) * boonFactor(life, 'priceFactor'));
 
 /** 遊歷、差事與奇遇的修為以打坐月數計；境界愈高，一次際遇抵得上愈久的苦修 */
 export function gainCultivation(life: Life, sittingMonths: number): number {
   const before = life.cultivation;
   const months = sittingMonths * balance.travel.gainByRealm[realmIndex(life.stage)]!;
-  life.cultivation = Math.min(requiredCultivation(life.stage), before + monthlyGain(life) * months);
+  life.cultivation = Math.min(requirementOf(life), before + monthlyGain(life) * months);
   return life.cultivation - before;
 }
 
@@ -41,6 +45,8 @@ export function inflict(save: LivingSave, rng: Rng, id: string): string | undefi
   const { life } = save;
   if (life.afflictions.some((affliction) => affliction.id === id)) return undefined;
   const consequence = byId(consequences, id);
+  const body = physiqueOf(life);
+  if (body?.immune?.includes(id)) return `${body.name}使你免去${consequence.name}`;
   if (CURABLE.includes(id) && life.flags.includes(MEDICINE)) {
     life.flags = life.flags.filter((flag) => flag !== MEDICINE);
     return `服下醫者的療傷丹，免去${consequence.name}`;
@@ -56,16 +62,16 @@ export function inflict(save: LivingSave, rng: Rng, id: string): string | undefi
 export function learnableSkills(life: Life): Skill[] {
   const everything = life.knownArts.some((id) => byId(arts, id).layers?.some((layer) => layer.passive.anyElement));
   return skills.filter((s) =>
-    !life.knownSkills.includes(s.id) &&
+    !life.knownSkills.includes(s.id) && bodyAllowsSkill(life, s) &&
     s.rank === 'outer' && elements.some(({ id }) => id === s.element) && (everything || life.roots.includes(s.element)));
 }
 
 /** 奇遇與秘境才有的機緣：不拘靈根的罕見技法 */
-const rareSkills = (life: Life): Skill[] => skills.filter((s) => s.rank === 'wander' && !life.knownSkills.includes(s.id));
+const rareSkills = (life: Life): Skill[] => skills.filter((s) => s.rank === 'wander' && !life.knownSkills.includes(s.id) && bodyAllowsSkill(life, s));
 
 /** 秘境專屬與宗門的鎮派功法不會在其他地方出現 */
 export const learnableArts = (life: Life): Art[] =>
-  arts.filter((art) => !art.secret && !art.sect && !life.knownArts.includes(art.id));
+  arts.filter((art) => !art.secret && !art.sect && !art.basic && !life.knownArts.includes(art.id) && canStudy(life, art));
 
 /** 這些效果對現在的角色毫無作用時回傳原因，避免白花靈石或貢獻 */
 export function whyUseless(life: Life, effects: Effect[]): string | null {
@@ -97,8 +103,44 @@ export function learnSkill(life: Life, skill: Skill): string {
 
 export function learnArt(life: Life, art: Art): string {
   life.knownArts.push(art.id);
-  life.loadout.art ??= art.id;
+  if (canStudy(life, art)) life.loadout.art ??= art.id;
   return `習得功法「${art.name}」`;
+}
+
+/** 殘軀另起爐灶：裝上新的功法與技法，舊技法散去，一部分熟練度化入新技法 */
+export function relearn(life: Life, art: Art, skill: Skill, text: string): string[] {
+  const { masteryRatio, floor } = balance.relearn;
+  const notes: string[] = [];
+  if (!life.knownArts.includes(art.id)) notes.push(learnArt(life, art));
+  if (!life.knownSkills.includes(skill.id)) {
+    life.knownSkills.push(skill.id);
+    notes.push(`習得技法「${skill.name}」`);
+  }
+  life.loadout.art = art.id;
+  if (life.loadout.second && (life.loadout.second === art.id || !canStudy(life, byId(arts, life.loadout.second)))) life.loadout.second = null;
+
+  const scattered = life.knownSkills.filter((id) => !bodyAllowsSkill(life, byId(skills, id)));
+  const spent = scattered.reduce((sum, id) => sum + masteryPoints(life, id), 0);
+  for (const id of scattered) delete life.mastery[id];
+  // 修為本身也算底子，境界高的人不會從一重練起
+  const most = balance.mastery.levels[MASTERY_MAX - 1]!.need;
+  life.mastery[skill.id] = Math.min(most, Math.max(floor[realmIndex(life.maxStage)]!, masteryPoints(life, skill.id) + Math.round(spent * masteryRatio)));
+
+  const kept = life.loadout.skills.filter((id) => id !== skill.id && canUseSkill(life, byId(skills, id)));
+  life.loadout.skills = [skill.id, ...kept].slice(0, skillSlots(life));
+  notes.push(`${text.replace('{}', life.roots.includes('sword') ? '劍意' : '靈力')}，${skill.name}直達${masteryName(masteryLevel(life, skill.id))}`);
+  return notes;
+}
+
+/** 險中求道：奇遇與秘境的靈石與修為加倍，裝備容易高出一階 */
+export function enrich(life: Life, effects: Effect[]): Effect[] {
+  const bounty = boonFactor(life, 'bountyFactor');
+  if (bounty === 1) return effects;
+  return effects.map((effect) => {
+    if (effect.type === 'cultivation') return { ...effect, months: effect.months * bounty };
+    if (effect.type === 'stones' && effect.value > 0) return { ...effect, value: effect.value * bounty };
+    return effect.type === 'gear' ? { ...effect, better: true } : effect;
+  });
 }
 
 export interface EffectResult {
@@ -153,6 +195,9 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
         else cultivate(balance.adventure.fallbackMonths);
         break;
       }
+      case 'relearn':
+        notes.push(...relearn(life, byId(arts, effect.art), byId(skills, effect.skill), effect.text));
+        break;
       case 'affliction': {
         const note = inflict(save, rng, effect.id);
         if (note) notes.push(note);
@@ -208,13 +253,22 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
       }
       case 'relic': {
         const relic = claimRelic(save, rng);
-        if (relic) notes.push(`得到飾品「${relic.name}」，${describeBoons(relic.effects)}，此後每一世都帶著`);
+        if (relic) notes.push(`得到飾品「${relic.name}」，${describeBoons(relic.effects)}，${life.relics.includes(relic.id) ? '已戴在身上' : '欄位已滿，下一世可以選帶'}`);
         else notes.push(...applyEffects(save, rng, relicRules.exhausted).notes);
+        break;
+      }
+      case 'reclaim': {
+        const { marked } = save.meta;
+        if (!marked) break;
+        save.meta.marked = null;
+        const known = marked.kind === 'gear' ? life.gear.owned : life.knownSkills;
+        if (known.includes(marked.id)) cultivate(balance.adventure.fallbackMonths);
+        else notes.push(marked.kind === 'gear' ? gainGear(life, byId(gearItems, marked.id)) : learnSkill(life, byId(skills, marked.id)));
         break;
       }
       case 'joinSect': {
         const options = effect.sect === 'match' ? matchingSects(life) : sects.filter((s) => s.id === effect.sect && !whyCannotJoin(life, s));
-        if (options.length) notes.push(...enterSect(life, save.meta, rng.pick(options)));
+        if (options.length) notes.push(...enterSect(life, save.meta, rng.pick(options), rng));
         break;
       }
       case 'wait':

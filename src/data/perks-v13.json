@@ -1,0 +1,30 @@
+{
+  "nodes": [
+    {"id": "spark", "costs": [5, 10, 20], "effects": {"lifespanYears": 5}},
+    {"id": "root1", "costs": [15, 30], "effects": {"rootQuality": 1}},
+    {"id": "root2", "costs": [25, 45], "effects": {"rootQuality": 1}},
+    {"id": "manyRoots", "costs": [20], "effects": {"rootQuality": -8}},
+    {"id": "root3", "costs": [40, 70], "effects": {"rootQuality": 1}},
+    {"id": "specialRoot", "costs": [45], "effects": {"specialRootFactor": 2.5}},
+    {"id": "insight1", "costs": [15, 25, 40], "effects": {"attributes": {"insight": 1}}},
+    {"id": "mood1", "costs": [15, 25, 40], "effects": {"attributes": {"mood": 1}}},
+    {"id": "insight2", "costs": [25, 50], "effects": {"attributes": {"insight": 1}}},
+    {"id": "mood2", "costs": [25, 50], "effects": {"attributes": {"mood": 1}}},
+    {"id": "steadfast", "costs": [30, 50, 80], "effects": {"breakthroughBonus": 0.03}, "stepEffects": {"breakthroughBonus": 0.01}},
+    {"id": "allIn", "costs": [40], "effects": {"breakthroughBonus": 0.08, "mediumSeverity": 0.1}},
+    {"id": "body1", "costs": [12, 20, 30, 45, 60], "effects": {"combat": {"hp": 0.1}}, "stepEffects": {"combat": {"hp": 0.03}}},
+    {"id": "strength", "costs": [18, 28, 40, 55, 75], "effects": {"combat": {"attack": 0.1}}, "stepEffects": {"combat": {"attack": 0.03}}},
+    {"id": "swift", "costs": [18, 28, 40, 55, 75], "effects": {"combat": {"speed": 0.1}}, "stepEffects": {"combat": {"speed": 0.03}}},
+    {"id": "startingArt", "costs": [35], "effects": {"startingArts": 1}},
+    {"id": "longevity", "costs": [25, 45, 70], "effects": {"lifespanYears": 10}},
+    {"id": "startingSkill", "costs": [45], "effects": {"startingSkills": 1}},
+    {"id": "luck1", "costs": [12, 22, 36], "effects": {"attributes": {"luck": 1}}},
+    {"id": "luck2", "costs": [20, 45], "effects": {"attributes": {"luck": 1}}},
+    {"id": "seclusion", "costs": [20], "effects": {"deadlyFactor": 0.5, "winGainFactor": 0.75}},
+    {"id": "comprehend", "costs": [25, 40, 60], "effects": {"lootFactor": 1.3}, "stepEffects": {"lootFactor": 1.1}},
+    {"id": "daring", "costs": [30], "effects": {"deadlyFactor": 2, "winGainFactor": 1.5}},
+    {"id": "purse", "costs": [12, 18, 26, 36, 48], "effects": {"startingStones": 30}},
+    {"id": "destined", "costs": [35, 55, 80], "effects": {"adventureFactor": 1.3}, "stepEffects": {"adventureFactor": 1.1}},
+    {"id": "demonFate", "costs": [20], "effects": {"demonicFactor": 4}}
+  ]
+}

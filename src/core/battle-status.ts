@@ -66,16 +66,33 @@ function dotStatuses({ dots }: Unit): BattleStatus[] {
   });
 }
 
+/** 氣血低到觸發「向死而生」時的加成 */
+export const defianceOf = ({ hp, stats, passives }: Unit, key: 'damage' | 'spirit'): number =>
+  passives.reduce((sum, { defiance }) => sum + (defiance && hp < stats.hp * defiance.below ? defiance[key] ?? 0 : 0), 0);
+
+/** 不朽道軀疊加的防禦與回復效果 */
+export const ascendBonus = ({ ascension, passives }: Unit): number =>
+  ascension * passives.reduce((sum, { ascend }) => sum + (ascend?.step ?? 0), 0);
+
 /** 此刻身上所有的增益與減益，增益在前 */
 export function statusesOf(unit: Unit): BattleStatus[] {
-  const { control, poison, confused, seals, wards, freeCasts, empowered, guarding, steady, goesFirst, formation, undying, skills } = unit;
+  const { control, poison, confused, seals, wards, freeCasts, empowered, guarding, steady, goesFirst, formation, rebirths, skills, shield, sanctity, nullify, ascension } = unit;
   const list: BattleStatus[] = [...modifierStatuses(unit), ...dotStatuses(unit)];
   // 每一行戰報都要拍一次快照，沒有的狀態不組字
   const add = (active: unknown, status: () => BattleStatus) => {
     if (active) list.push(status());
   };
   add(formation, () => ({ id: 'formation', good: true, name: `${formation?.rule.name}．${formation?.blades}劍`, detail: '每回合隨你出手，劍數逐回合增加', count: formation?.blades }));
-  add(undying, () => ({ id: 'undying', good: true, name: '生機不絕', detail: `氣血耗盡時重生一次，回復 ${percent(undying)} 氣血` }));
+  const [rebirth] = rebirths;
+  add(rebirth, () => ({ id: 'undying', good: true, name: rebirths.length > 1 ? `生機不絕 x${rebirths.length}` : '生機不絕', detail: `氣血耗盡時重生一次，回復 ${percent(rebirth!.ratio)} 氣血` }));
+  add(shield.amount, () => ({ id: 'shield', good: true, name: '劍氣護盾', detail: `還能承受 ${shield.amount} 點傷害，被擊破時反擊一次`, count: shield.amount }));
+  add(sanctity, () => ({ id: 'sanctity', good: true, name: '道心清明', detail: '免疫一切負面狀態', rounds: sanctity }));
+  add(nullify?.wait === 0, () => ({ id: 'nullify', good: true, name: '萬法不侵', detail: '化去下一次敵方技法的傷害' }));
+  add(ascension, () => ({ id: 'ascend', good: true, name: `不朽 x${ascension}`, detail: `防禦與回復效果 +${percent(ascendBonus(unit))}`, count: ascension }));
+  const [damage, spirit] = [defianceOf(unit, 'damage'), defianceOf(unit, 'spirit')];
+  add(damage || spirit, () => ({
+    id: 'defiance', good: true, name: '向死而生', detail: [damage && `所有傷害 ${signed(damage)}`, spirit && `神識 ${signed(spirit)}`].filter(Boolean).join('，'),
+  }));
   add(guarding.value, () => ({ id: 'guard', good: true, name: `減傷 ${percent(guarding.value)}`, detail: '受到的攻擊傷害降低', rounds: guarding.roundsLeft }));
   add(wards, () => ({ id: 'ward', good: true, name: wards > 1 ? `護身 x${wards}` : '護身', detail: `抵擋接下來 ${wards} 次攻擊`, count: wards }));
   add(steady, () => ({ id: 'steady', good: true, name: '不受控制', detail: '免疫暈眩、石化、凍結等控制', rounds: steady }));

@@ -1,41 +1,292 @@
 {
+  "schemaVersion": "1.0.0",
   "branches": [
-    { "id": "root", "name": "根骨", "column": 0.5 },
-    { "id": "heart", "name": "心性", "column": 2.5 },
-    { "id": "body", "name": "體魄", "column": 4.5 },
-    { "id": "fate", "name": "命數", "column": 6.5 }
+    { "id": "root", "name": "起點" },
+    { "id": "root_bone", "name": "根骨" },
+    { "id": "mindset", "name": "心性" },
+    { "id": "physique", "name": "體魄" },
+    { "id": "destiny", "name": "命數" }
   ],
-  "nodes": [
-    { "id": "spark", "name": "一點靈明", "description": "每級壽元 +5 年", "costs": [5, 10, 20], "requires": [], "at": [3.5, 0], "effects": { "lifespanYears": 5 } },
-
-    { "id": "root1", "name": "洗練根骨", "description": "每級根骨 +1，單、雙與特殊靈根更容易出現", "costs": [15, 30], "requires": ["spark"], "at": [0.5, 1], "effects": { "rootQuality": 1 } },
-    { "id": "root2", "name": "脫胎", "description": "每級根骨 +1，與洗練根骨疊加", "costs": [25, 45], "requires": ["root1"], "at": [0, 2], "effects": { "rootQuality": 1 } },
-    { "id": "manyRoots", "name": "五行同源", "description": "四靈根與五靈根更容易出現，會蓋過其他根骨節點。適合收集各靈根的首次獎勵", "costs": [20], "requires": ["root1"], "at": [1, 2], "toggle": true, "effects": { "rootQuality": -8 } },
-    { "id": "root3", "name": "換骨", "description": "每級根骨 +1，與前兩個節點疊加", "costs": [40, 70], "requires": ["root2"], "at": [0, 3], "effects": { "rootQuality": 1 } },
-    { "id": "specialRoot", "name": "天眷異稟", "description": "雷、冰、毒、劍四種特殊靈根的出現權重變為 2.5 倍", "costs": [45], "requires": ["root2"], "at": [1, 3], "toggle": true, "effects": { "specialRootFactor": 2.5 } },
-
-    { "id": "insight1", "name": "宿慧未泯", "description": "每級悟性 +1，屬性最高為 10", "costs": [15, 25, 40], "requires": ["spark"], "at": [2, 1], "effects": { "attributes": { "insight": 1 } } },
-    { "id": "mood1", "name": "靜水照心", "description": "每級心境 +1，屬性最高為 10", "costs": [15, 25, 40], "requires": ["spark"], "at": [3, 1], "effects": { "attributes": { "mood": 1 } } },
-    { "id": "insight2", "name": "一點即通", "description": "每級悟性再 +1，屬性最高為 10", "costs": [25, 50], "requires": ["insight1"], "at": [2, 2], "effects": { "attributes": { "insight": 1 } } },
-    { "id": "mood2", "name": "古井無波", "description": "每級心境再 +1，屬性最高為 10", "costs": [25, 50], "requires": ["mood1"], "at": [3, 2], "effects": { "attributes": { "mood": 1 } } },
-    { "id": "steadfast", "name": "道心不移", "description": "突破成功率 +3%，之後每級 +1%", "costs": [30, 50, 80], "requires": ["insight2", "mood2"], "at": [2.5, 3], "effects": { "breakthroughBonus": 0.03 }, "stepEffects": {"breakthroughBonus": 0.01} },
-    { "id": "allIn", "name": "破釜沉舟", "description": "突破成功率 +8%，但失敗時出現中度後果的機率 +10%", "costs": [40], "requires": ["steadfast"], "at": [2.5, 4], "toggle": true, "effects": { "breakthroughBonus": 0.08, "mediumSeverity": 0.1 } },
-
-    { "id": "body1", "name": "銅皮鐵骨", "description": "氣血 +10%，之後每級 +3%", "costs": [12, 20, 30, 45, 60], "requires": ["spark"], "at": [4.5, 1], "effects": { "combat": { "hp": 0.1 } }, "stepEffects": {"combat": {"hp": 0.03}} },
-    { "id": "strength", "name": "力能扛鼎", "description": "攻擊 +10%，之後每級 +3%", "costs": [18, 28, 40, 55, 75], "requires": ["body1"], "at": [4, 2], "effects": { "combat": { "attack": 0.1 } }, "stepEffects": {"combat": {"attack": 0.03}} },
-    { "id": "swift", "name": "身輕如燕", "description": "速度 +10%，之後每級 +3%", "costs": [18, 28, 40, 55, 75], "requires": ["body1"], "at": [5, 2], "effects": { "combat": { "speed": 0.1 } }, "stepEffects": {"combat": {"speed": 0.03}} },
-    { "id": "startingArt", "name": "宿世武學", "description": "開局就會一門隨機功法，並自動主修", "costs": [35], "requires": ["strength"], "at": [4, 3], "effects": { "startingArts": 1 } },
-    { "id": "longevity", "name": "延年益壽", "description": "每級壽元 +10 年", "costs": [25, 45, 70], "requires": ["swift"], "at": [5, 3], "effects": { "lifespanYears": 10 } },
-    { "id": "startingSkill", "name": "前塵絕學", "description": "開局多會一門符合靈根的技法，並自動裝上", "costs": [45], "requires": ["startingArt", "longevity"], "at": [4.5, 4], "effects": { "startingSkills": 1 } },
-
-    { "id": "luck1", "name": "積攢福緣", "description": "每級運氣 +1，屬性最高為 10", "costs": [12, 22, 36], "requires": ["spark"], "at": [6.5, 1], "effects": { "attributes": { "luck": 1 } } },
-    { "id": "luck2", "name": "福澤綿長", "description": "每級運氣再 +1，屬性最高為 10", "costs": [20, 45], "requires": ["luck1"], "at": [6, 2], "effects": { "attributes": { "luck": 1 } } },
-    { "id": "seclusion", "name": "避世清修", "description": "遊歷遇上死鬥的機率減半，但得勝時的修為少四分之一", "costs": [20], "requires": ["luck1"], "at": [7, 2], "toggle": true, "effects": { "deadlyFactor": 0.5, "winGainFactor": 0.75 } },
-    { "id": "comprehend", "name": "觸類旁通", "description": "戰勝後領悟功法或技法的機率 +30%，之後每級 +10%", "costs": [25, 40, 60], "requires": ["luck2"], "at": [6, 3], "effects": { "lootFactor": 1.3 }, "stepEffects": {"lootFactor": 1.1} },
-    { "id": "daring", "name": "險中求道", "description": "遊歷遇上死鬥的機率加倍，得勝時的修為多一半", "costs": [30], "requires": ["luck2", "seclusion"], "at": [7, 3], "toggle": true, "effects": { "deadlyFactor": 2, "winGainFactor": 1.5 } },
-
-    { "id": "purse", "name": "囊中有物", "description": "每級開局多帶 30 靈石", "costs": [12, 18, 26, 36, 48], "requires": ["spark"], "at": [5.5, 1], "effects": { "startingStones": 30 } },
-    { "id": "destined", "name": "塵緣未盡", "description": "遊歷時觸發奇遇的機率 +30%，之後每級 +10%", "costs": [35, 55, 80], "requires": ["comprehend"], "at": [6, 4], "effects": { "adventureFactor": 1.3 }, "stepEffects": {"adventureFactor": 1.1} },
-    { "id": "demonFate", "name": "魔緣纏身", "description": "魔道相關的奇遇出現機率變為 4 倍", "costs": [20], "requires": ["daring"], "at": [7, 4], "toggle": true, "effects": { "demonicFactor": 4 } }
+  "scenarioCategories": [
+    { "id": "origin_build", "name": "開局流派" },
+    { "id": "cultivation_pace", "name": "修行節奏" },
+    { "id": "combat_rule", "name": "戰鬥法則" },
+    { "id": "world_karma", "name": "世間因果" }
+  ],
+  "upgrades": [
+    {
+      "id": "upg_spark_of_spirit", "name": "一點靈明", "branch": "root", "tier": 0, "prerequisites": [], "prereqMode": "all", "maxLevel": 3, "costs": [10, 18, 28],
+      "description": "基礎修為獲取每級 +10%；點滿後解鎖練氣期連續打坐功能。",
+      "effects": [
+        { "type": "cultivation_gain_pct", "valuesByLevel": [0.1, 0.2, 0.3] },
+        { "type": "unlock_feature", "feature": "qi_refining_batch_meditate", "minLevel": 3 }
+      ]
+    },
+    {
+      "id": "upg_refine_roots", "name": "洗練根骨", "branch": "root_bone", "tier": 1, "prerequisites": ["upg_spark_of_spirit"], "prereqMode": "all", "maxLevel": 2, "costs": [25, 40],
+      "description": "提高單、雙靈根出現機率，降低四、五靈根機率。",
+      "effects": [{ "type": "high_tier_root_weight_pct", "valuesByLevel": [0.15, 0.3] }]
+    },
+    {
+      "id": "upg_shed_mortal_shell", "name": "脫胎", "branch": "root_bone", "tier": 2, "prerequisites": ["upg_refine_roots"], "prereqMode": "all", "maxLevel": 2, "costs": [30, 45],
+      "description": "提高聖體、道體、混沌體的開局出現機率。",
+      "effects": [{ "type": "high_tier_constitution_weight_pct", "valuesByLevel": [0.2, 0.45] }]
+    },
+    {
+      "id": "upg_reshape_body", "name": "重塑仙軀", "branch": "root_bone", "tier": 3, "prerequisites": ["upg_shed_mortal_shell"], "prereqMode": "all", "maxLevel": 2, "costs": [30, 50],
+      "description": "1 級：開局體質免費重抽 +2 次；2 級：開局體質由三選一改為五選一。",
+      "effects": [
+        { "type": "constitution_reroll_bonus", "valuesByLevel": [2, 2] },
+        { "type": "constitution_pick_count", "valuesByLevel": [3, 5] }
+      ]
+    },
+    {
+      "id": "upg_change_bones", "name": "換骨", "branch": "root_bone", "tier": 4, "prerequisites": ["upg_reshape_body"], "prereqMode": "all", "maxLevel": 2, "costs": [40, 60],
+      "description": "所有大境界突破的基礎成功率每級 +5%。",
+      "effects": [{ "type": "major_breakthrough_rate_flat", "valuesByLevel": [0.05, 0.1] }]
+    },
+    {
+      "id": "upg_innate_wisdom", "name": "宿慧未泯", "branch": "mindset", "tier": 1, "prerequisites": ["upg_spark_of_spirit"], "prereqMode": "all", "maxLevel": 3, "costs": [15, 22, 30],
+      "description": "提升初始悟性，功法與技法熟練度獲取加快。",
+      "note": "屬性最高為 10；功法沒有熟練度，加快的是技法。",
+      "effects": [
+        { "type": "init_comprehension_flat", "valuesByLevel": [2, 4, 6] },
+        { "type": "skill_proficiency_gain_pct", "valuesByLevel": [0.1, 0.2, 0.35] }
+      ]
+    },
+    {
+      "id": "upg_calm_water", "name": "靜水照心", "branch": "mindset", "tier": 1, "prerequisites": ["upg_spark_of_spirit"], "prereqMode": "all", "maxLevel": 3, "costs": [15, 22, 30],
+      "description": "提升初始心境，降低突破走火入魔機率。",
+      "note": "屬性最高為 10。",
+      "effects": [
+        { "type": "init_mindset_flat", "valuesByLevel": [2, 4, 6] },
+        { "type": "qi_deviation_chance_pct", "valuesByLevel": [-0.08, -0.16, -0.25] }
+      ]
+    },
+    {
+      "id": "upg_instant_insight", "name": "一點即通", "branch": "mindset", "tier": 2, "prerequisites": ["upg_innate_wisdom"], "prereqMode": "all", "maxLevel": 2, "costs": [25, 40],
+      "description": "丹毒消退速度加快，突破前繼續打坐累積的成功率上限提高。",
+      "pending": "丹毒尚未開放，目前只有沉澱上限生效。",
+      "effects": [
+        { "type": "pill_toxicity_decay_pct", "valuesByLevel": [0.25, 0.5] },
+        { "type": "meditate_breakthrough_cap_flat", "valuesByLevel": [0.05, 0.1] }
+      ]
+    },
+    {
+      "id": "upg_still_well", "name": "古井無波", "branch": "mindset", "tier": 2, "prerequisites": ["upg_calm_water"], "prereqMode": "all", "maxLevel": 2, "costs": [25, 40],
+      "description": "大境界突破前的心魔戰難度降低，且輕、中度失敗懲罰減輕。",
+      "pending": "心魔戰尚未開放，目前只有輕、中度後果的機率降低。",
+      "effects": [
+        { "type": "inner_demon_power_pct", "valuesByLevel": [-0.1, -0.2] },
+        { "type": "breakthrough_fail_severity_reduction", "valuesByLevel": [0.15, 0.3] }
+      ]
+    },
+    {
+      "id": "upg_unwavering_dao", "name": "道心不移", "branch": "mindset", "tier": 3, "prerequisites": ["upg_instant_insight", "upg_still_well"], "prereqMode": "any", "maxLevel": 2, "costs": [35, 55],
+      "description": "1 級：提前於金丹期解鎖輔修功法（效果五折）；2 級：元嬰期輔修效果提早達八折。",
+      "effects": [
+        { "type": "secondary_manual_unlock_realm", "valuesByLevel": [3, 3] },
+        { "type": "secondary_manual_nascent_ratio", "valuesByLevel": [0.5, 0.8] }
+      ]
+    },
+    {
+      "id": "upg_iron_bones", "name": "銅皮鐵骨", "branch": "physique", "tier": 1, "prerequisites": ["upg_spark_of_spirit"], "prereqMode": "all", "maxLevel": 3, "costs": [12, 20, 30],
+      "description": "初始氣血與防禦按百分比提升。",
+      "effects": [
+        { "type": "base_hp_pct", "valuesByLevel": [0.08, 0.16, 0.25] },
+        { "type": "base_def_pct", "valuesByLevel": [0.08, 0.16, 0.25] }
+      ]
+    },
+    {
+      "id": "upg_mighty_strength", "name": "力能扛鼎", "branch": "physique", "tier": 1, "prerequisites": ["upg_spark_of_spirit"], "prereqMode": "all", "maxLevel": 3, "costs": [12, 20, 30],
+      "description": "初始攻擊與速度按百分比提升。",
+      "effects": [
+        { "type": "base_atk_pct", "valuesByLevel": [0.08, 0.16, 0.25] },
+        { "type": "base_spd_pct", "valuesByLevel": [0.06, 0.12, 0.2] }
+      ]
+    },
+    {
+      "id": "upg_longevity", "name": "延年益壽", "branch": "physique", "tier": 2, "prerequisites": ["upg_iron_bones", "upg_mighty_strength"], "prereqMode": "any", "maxLevel": 3, "costs": [20, 32, 48],
+      "description": "基礎壽元上限提升。",
+      "effects": [{ "type": "lifespan_cap_pct", "valuesByLevel": [0.1, 0.2, 0.35] }]
+    },
+    {
+      "id": "upg_past_life_martial", "name": "宿世武學", "branch": "physique", "tier": 3, "prerequisites": ["upg_longevity"], "prereqMode": "all", "maxLevel": 1, "costs": [35],
+      "description": "開局保留上一世最高熟練度技法的 1 重熟練度繼承權。",
+      "note": "這一世再學會同一門技法時，直接從二重開始；不靠宗門傳授的技法，靈根相合時開局就會。",
+      "effects": [{ "type": "inherit_top_skill_proficiency_level", "valuesByLevel": [1] }]
+    },
+    {
+      "id": "upg_past_life_relic", "name": "前塵遺物", "branch": "physique", "tier": 4, "prerequisites": ["upg_past_life_martial"], "prereqMode": "all", "maxLevel": 1, "costs": [50],
+      "description": "結算時可指定 1 件裝備或非宗門技法刻上印記，下世達築基或金丹期觸發奇遇取回。",
+      "effects": [{ "type": "reincarnation_relic_slots", "valuesByLevel": [1] }]
+    },
+    {
+      "id": "upg_accumulate_fortune", "name": "積攢福緣", "branch": "destiny", "tier": 1, "prerequisites": ["upg_spark_of_spirit"], "prereqMode": "all", "maxLevel": 3, "costs": [18, 28, 40],
+      "description": "初始運氣值每級 +1（同步提高奇遇與戰鬥高骰值機率）。",
+      "note": "屬性最高為 10。",
+      "effects": [{ "type": "init_luck_flat", "valuesByLevel": [1, 2, 3] }]
+    },
+    {
+      "id": "upg_full_pouch", "name": "囊中有物", "branch": "destiny", "tier": 1, "prerequisites": ["upg_spark_of_spirit"], "prereqMode": "all", "maxLevel": 3, "costs": [12, 20, 30],
+      "description": "開局初始靈石增加，坊市買賣折扣提升。",
+      "effects": [
+        { "type": "init_spirit_stones_flat", "valuesByLevel": [150, 400, 800] },
+        { "type": "market_discount_pct", "valuesByLevel": [0.05, 0.1, 0.15] }
+      ]
+    },
+    {
+      "id": "upg_lasting_blessing", "name": "福澤綿長", "branch": "destiny", "tier": 2, "prerequisites": ["upg_accumulate_fortune", "upg_full_pouch"], "prereqMode": "any", "maxLevel": 2, "costs": [35, 55],
+      "description": "跨世秘境飾品的可攜帶欄位每級 +1（預設 2 格，點滿可帶 4 格）。",
+      "effects": [{ "type": "secret_realm_accessory_slots_bonus", "valuesByLevel": [1, 2] }]
+    },
+    {
+      "id": "upg_broad_destiny", "name": "觸類旁通", "branch": "destiny", "tier": 3, "prerequisites": ["upg_lasting_blessing"], "prereqMode": "all", "maxLevel": 2, "costs": [25, 40],
+      "description": "特殊出身的隨機出現機率提高，且輪迴點直購特殊出身享折扣。",
+      "unavailable": "特殊出身尚未開放。這個節點暫時不能點，後面的節點可以直接越過它。",
+      "effects": [
+        { "type": "special_origin_chance_pct", "valuesByLevel": [0.15, 0.35] },
+        { "type": "special_origin_buy_discount_pct", "valuesByLevel": [0.15, 0.3] }
+      ]
+    },
+    {
+      "id": "upg_unfinished_karma", "name": "塵緣未盡", "branch": "destiny", "tier": 4, "prerequisites": ["upg_broad_destiny"], "prereqMode": "all", "maxLevel": 2, "costs": [40, 60],
+      "description": "1 級：解鎖無名當主跨世帳本；2 級：每世可挑一座秘境二次進入。",
+      "pending": "無名當主尚未登場，1 級目前沒有作用，點到 2 級才有效果。",
+      "effects": [
+        { "type": "unlock_feature", "feature": "pawnbroker_cross_life_ledger", "minLevel": 1 },
+        { "type": "secret_realm_extra_entries_per_life", "valuesByLevel": [0, 1] }
+      ]
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "scn_heavenly_talent", "name": "天眷異稟", "category": "origin_build", "unlockCost": 25, "pointBonusPct": 0, "mutuallyExclusiveWith": ["scn_five_elements", "scn_mortal_body"],
+      "description": "必出特殊靈根（雷、冰、毒、劍）；該世突破大境界所需修為 +10%。",
+      "modifiers": [
+        { "type": "force_root_pool", "value": "special_only" },
+        { "type": "breakthrough_exp_req_pct", "value": 0.1 }
+      ]
+    },
+    {
+      "id": "scn_five_elements", "name": "五行同源", "category": "origin_build", "unlockCost": 20, "pointBonusPct": 0.15, "mutuallyExclusiveWith": ["scn_heavenly_talent", "scn_mortal_body"],
+      "description": "開局鎖定為五靈根（前期最慢，化神期達成五行圓滿後轉強）。",
+      "pending": "化神尚未開放，五行圓滿還達不到。",
+      "modifiers": [{ "type": "force_root_pool", "value": "five_elements" }]
+    },
+    {
+      "id": "scn_mortal_body", "name": "凡軀求道", "category": "origin_build", "unlockCost": 20, "pointBonusPct": 0.15, "mutuallyExclusiveWith": ["scn_heavenly_talent", "scn_five_elements"],
+      "description": "開局鎖定為無靈根，免費自帶體修基礎功法，專走凡人證道路線。",
+      "unavailable": "無靈根尚未開放。",
+      "modifiers": [
+        { "type": "force_root_pool", "value": "none" },
+        { "type": "grant_starting_manual", "value": "manual_body_basic" }
+      ]
+    },
+    {
+      "id": "scn_broken_vessel", "name": "殘軀問道", "category": "origin_build", "unlockCost": 25, "pointBonusPct": 0.2, "mutuallyExclusiveWith": [],
+      "description": "開局自帶癱瘓或筋脈俱損，並立即獲贈對應神識或體修起手功法與天賦「向死而生」。",
+      "modifiers": [
+        { "type": "starting_severe_injury", "value": "random_paralyzed_or_meridian" },
+        { "type": "grant_starting_talent", "value": "talent_born_from_death" }
+      ]
+    },
+    {
+      "id": "scn_battle_cultivation", "name": "以戰養道", "category": "cultivation_pace", "unlockCost": 25, "pointBonusPct": 0, "mutuallyExclusiveWith": [],
+      "description": "打坐修為 -60%，但所有戰鬥獲勝取得的修為翻倍。",
+      "modifiers": [
+        { "type": "meditate_exp_pct", "value": -0.6 },
+        { "type": "combat_win_exp_pct", "value": 1.0 }
+      ]
+    },
+    {
+      "id": "scn_inner_demon_master", "name": "心魔為師", "category": "cultivation_pace", "unlockCost": 30, "pointBonusPct": 0.15, "mutuallyExclusiveWith": [],
+      "description": "心魔戰難度大幅提升，但勝後可隨機竊取一項天賦，或讓金丹品級跳升一階。",
+      "unavailable": "心魔戰尚未開放。",
+      "modifiers": [
+        { "type": "inner_demon_power_pct", "value": 0.35 },
+        { "type": "inner_demon_win_reward", "value": "steal_talent_or_core_grade_up" }
+      ]
+    },
+    {
+      "id": "scn_burn_the_boats", "name": "破釜沉舟", "category": "cultivation_pace", "unlockCost": 35, "pointBonusPct": 0.25, "mutuallyExclusiveWith": [],
+      "description": "放棄突破失敗的輕、中度保護（失敗即重度後果或身死），但全境界突破率大幅提高、修為獲取 +25%。",
+      "modifiers": [
+        { "type": "breakthrough_fail_min_tier", "value": "severe" },
+        { "type": "major_breakthrough_rate_flat", "value": 0.15 },
+        { "type": "cultivation_gain_pct", "value": 0.25 }
+      ]
+    },
+    {
+      "id": "scn_pill_sha_body", "name": "藥煞入體", "category": "cultivation_pace", "unlockCost": 25, "pointBonusPct": 0, "mutuallyExclusiveWith": [],
+      "description": "無視丹毒的藥效遞減，但累積丹毒轉為藥煞：戰鬥每回合扣血並等比增傷。",
+      "unavailable": "丹毒尚未開放。",
+      "modifiers": [
+        { "type": "ignore_pill_toxicity_penalty", "value": true },
+        { "type": "enable_mechanic", "value": "pill_sha_berserk" }
+      ]
+    },
+    {
+      "id": "scn_all_in_two_slots", "name": "孤注一擲", "category": "combat_rule", "unlockCost": 30, "pointBonusPct": 0.15, "mutuallyExclusiveWith": [],
+      "description": "技能欄位永久鎖死在 2 格，但裝備技法冷卻 -1 回合、傷害 +40%。",
+      "modifiers": [
+        { "type": "max_skill_slots_override", "value": 2 },
+        { "type": "skill_cd_flat", "value": -1 },
+        { "type": "skill_damage_pct", "value": 0.4 }
+      ]
+    },
+    {
+      "id": "scn_dual_alignment", "name": "正魔雙修", "category": "combat_rule", "unlockCost": 30, "pointBonusPct": 0, "mutuallyExclusiveWith": ["scn_hermit_cultivator"],
+      "description": "打破陣營限制，可跨陣營裝備 1 門技法；宗門比武與遊歷有機率遭識破引發追殺。",
+      "note": "拜入宗門時，暗中習得敵對陣營的一門技法；裝在身上時，每次大比或遊歷有 15% 機率遭識破。",
+      "modifiers": [
+        { "type": "cross_alignment_skill_slots", "value": 1 },
+        { "type": "exposure_hunt_risk_pct", "value": 0.15 }
+      ]
+    },
+    {
+      "id": "scn_burn_lifespan", "name": "燃壽搏命", "category": "combat_rule", "unlockCost": 25, "pointBonusPct": 0, "mutuallyExclusiveWith": [],
+      "description": "突破前與死鬥中解鎖主動按鈕：燃燒 20% 剩餘壽元，換取突破率 +30% 或該戰全屬性暴漲。",
+      "modifiers": [{ "type": "enable_action", "value": "burn_lifespan_20_pct" }]
+    },
+    {
+      "id": "scn_reverse_elements", "name": "五行逆轉", "category": "combat_rule", "unlockCost": 25, "pointBonusPct": 0, "mutuallyExclusiveWith": [],
+      "description": "被五行剋制時不再減傷，改為每次受剋制攻擊時回復 10% 靈力並反彈 30% 傷害。",
+      "note": "特殊靈根不參與五行相剋，不會觸發。",
+      "modifiers": [{ "type": "elemental_disadvantage_mode", "value": "reflect_30_mana_10" }]
+    },
+    {
+      "id": "scn_demonic_affinity", "name": "魔緣纏身", "category": "world_karma", "unlockCost": 20, "pointBonusPct": 0, "mutuallyExclusiveWith": ["scn_hermit_cultivator"],
+      "description": "魔道收徒與魔修奇遇機率大幅上升，初始正派好感較低。",
+      "pending": "好感尚未開放，目前只有魔道奇遇增加。",
+      "modifiers": [
+        { "type": "demonic_event_weight_pct", "value": 1.0 },
+        { "type": "init_righteous_reputation", "value": -20 }
+      ]
+    },
+    {
+      "id": "scn_hermit_cultivator", "name": "避世清修", "category": "world_karma", "unlockCost": 20, "pointBonusPct": 0, "mutuallyExclusiveWith": ["scn_demonic_affinity", "scn_dual_alignment"],
+      "description": "無法加入宗門，但散修與洞府奇遇大增，免疫宗門戰爭與宗門仇敵追殺。",
+      "pending": "洞府尚未開放，目前增加的是傳承、寶物與人物類奇遇。",
+      "modifiers": [
+        { "type": "disable_sect_join", "value": true },
+        { "type": "rogue_event_weight_pct", "value": 0.8 },
+        { "type": "disable_sect_enemies", "value": true }
+      ]
+    },
+    {
+      "id": "scn_seek_dao_in_peril", "name": "險中求道", "category": "world_karma", "unlockCost": 30, "pointBonusPct": 0.15, "mutuallyExclusiveWith": [],
+      "description": "凶險奇遇與死鬥機率大增，但所有奇遇與秘境的資源掉落品質翻倍。",
+      "modifiers": [
+        { "type": "danger_event_weight_pct", "value": 0.6 },
+        { "type": "loot_quality_multiplier", "value": 2.0 }
+      ]
+    },
+    {
+      "id": "scn_old_acquaintance", "name": "故人重逢", "category": "world_karma", "unlockCost": 25, "pointBonusPct": 0, "mutuallyExclusiveWith": [],
+      "description": "上一世關係最深的固定劇情人物將帶著強烈既視感提前登場，並解鎖隱藏分支。",
+      "unavailable": "目前只有醫者一脈登場，等其他人物的劇情開放。",
+      "modifiers": [{ "type": "trigger_top_npc_karma_echo", "value": true }]
+    }
   ]
 }

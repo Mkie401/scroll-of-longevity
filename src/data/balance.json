@@ -65,7 +65,9 @@
       { "id": "supreme", "name": "極品金丹", "minScore": 7, "cultivation": 1.35, "combat": 1.15 }
     ]
   },
+  "burnLifespan": { "share": 0.2, "breakthroughBonus": 0.3, "stats": 0.5 },
   "secondArt": { "minStage": 9, "factor": 0.5 },
+  "relearn": { "masteryRatio": 0.5, "floor": [0, 60, 200, 500] },
   "deviationArtFactor": { "righteous": 0.5, "demonic": 1.2 },
   "mastery": {
     "names": ["一重", "二重", "三重", "四重", "五重"],

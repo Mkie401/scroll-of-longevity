@@ -1,6 +1,7 @@
-import { canStudySecond, canUseSkill, describeArt } from '../core/arts';
+import { canStudy, canStudySecond, canUseSkill, describeArt, secondFactor, skillSlots } from '../core/arts';
 import { boostedStats } from '../core/battle';
-import { describeBoons } from '../core/boons';
+import { boonSum, describeBoons } from '../core/boons';
+import { bodyAllowsSkill } from '../core/crippled';
 import {
   arts, balance, byId, elements, gearItems, gearRules, heirlooms, pills, realms, relics, skills, texts, type Art, type GearItem, type Heirloom, type Pill, type Relic, type Skill,
 } from '../core/data';
@@ -8,7 +9,7 @@ import { STAT_NAMES, describePassive, slotName } from '../core/gear';
 import { masteryLevel, masteryName, masteryPoints, nextNeed, ownSkill, refineSkill } from '../core/mastery';
 import { describePill, pillCount } from '../core/pills';
 import { stageName } from '../core/stages';
-import { playerFighter, skillSlots } from '../core/travel';
+import { playerFighter } from '../core/travel';
 import type { CombatId, GearSlot, Life, Loadout } from '../core/types';
 import type { AppContext } from './app';
 import { playerLook } from './battle/look';
@@ -52,7 +53,7 @@ interface Slot {
 }
 
 const RANK_GRADES: Record<Skill['rank'], number> = { outer: 0, inner: 1, true: 2, wander: 3, secret: 3 };
-const gradeOfArt = (art: Art): number => (art.secret ? 3 : art.sect ? 2 : 0);
+const gradeOfArt = (art: Art): number => (art.secret ? 3 : art.sect ? 2 : art.basic ? 1 : 0);
 const gradeOfPill = ({ target }: Pill): number => Math.max(0, realms.findIndex(({ id }) => id === target));
 const gradeNames = (tab: Tab): string[] => (tab === 'gear' ? [...gearRules.tiers, '輪迴'] : texts.grades);
 
@@ -66,7 +67,7 @@ const relations = elements
   .flatMap((e) => (e.overcomes ? [`${e.name}剋${byId(elements, e.overcomes).name}`] : []))
   .join('，');
 const NOTES: Record<Tab, string> = {
-  gear: '裝備只在戰鬥中生效，這一世結束後不會留下。飾品不佔欄位，全部同時生效，每一世都帶著。',
+  gear: '裝備只在戰鬥中生效，這一世結束後不會留下。飾品跨世保留，投胎前選定要帶的幾件。',
   arts: `輪到你出手時，依格位由上而下施放第一門能用的技法。${relations}，相剋時傷害提高。`,
 };
 
@@ -121,7 +122,7 @@ function slotsOf(life: Life, tab: Tab): Slot[] {
   const artSlot = (label: string, id: string | null, locked?: string): Slot =>
     ({ label, side: 'left', type: 'art', locked, item: id ? artEntry(life, byId(arts, id)) : undefined });
   const open = skillSlots(life);
-  const most = Math.max(...realms.map((realm) => realm.skillSlots));
+  const most = boonSum(life, 'skillSlots') || Math.max(...realms.map((realm) => realm.skillSlots));
   return [
     artSlot('主修', art),
     artSlot('輔修', second, canStudySecond(life) ? undefined : `${stageName(balance.secondArt.minStage).slice(0, 2)}\n後開啟`),
@@ -306,7 +307,7 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
         button('卸下', () => change(life, { skills: equipped.filter((s) => s !== id) })),
       ]
       : !canUseSkill(life, skill)
-        ? [button('靈根不合', () => {}, { disabled: true })]
+        ? [button(bodyAllowsSkill(life, skill) ? '靈根不合' : '殘軀難施', () => {}, { disabled: true })]
         : equipped.length < skillSlots(life)
           ? [button('裝上', () => change(life, { skills: [...equipped, id] }), { primary: true })]
           // 欄位滿了就直接頂替其中一門，順位不變
@@ -319,8 +320,8 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
     const second = life.loadout.second === art.id;
     return {
       title: `${art.name}${active ? '（主修）' : second ? '（輔修）' : ''}`,
-      lines: [describeArt(life, art), ...(canStudySecond(life) ? [`輔修時效果為 ${percent(balance.secondArt.factor)}`] : [])],
-      controls: [
+      lines: [describeArt(life, art), ...(canStudySecond(life) ? [`輔修時效果為 ${percent(secondFactor(life))}`] : [])],
+      controls: !canStudy(life, art) ? [button('殘軀難修', () => {}, { disabled: true })] : [
         canStudySecond(life) && !active && button(second ? '停止輔修' : '輔修', () => change(life, { second: second ? null : art.id })),
         button(active ? '停修' : '主修', () => change(life, { art: active ? null : art.id }), { primary: !active }),
       ],
