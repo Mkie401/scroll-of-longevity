@@ -180,6 +180,8 @@ button:disabled { cursor: not-allowed; }
   .map-tabs { display: grid; grid-template-columns: 1fr 1fr; left: 14px; gap: 4px; }
   .map-tabs .quick { padding: 0 5px; font-size: 0.78rem; }
 }
+.map-tabs .quick { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.map-tabs small { font-size: 0.78em; opacity: 0.8; }
 .map-tabs .quick[aria-pressed='true'] { background: var(--malachite); color: var(--on-accent); }
 .map, .map-art, .map-nodes { position: absolute; inset: 0; width: 100%; height: 100%; }
 .map-ridge { fill: none; stroke: var(--ink); stroke-width: 1.5; opacity: 0.7; }
@@ -535,12 +537,17 @@ button:disabled { cursor: not-allowed; }
 .gauge.enemy .gauge-name span:last-child { margin: 0 auto 0 0; }
 .gauge.enemy i::before, .gauge.enemy i::after { transform-origin: left; }
 .gauge.player i.qi { margin-left: auto; }
-/* 靈力下方的狀態框：增益填底色，減益只有外框，不只靠顏色區分 */
-.statuses { display: flex; flex-wrap: wrap; gap: 3px 5px; min-height: 30px; max-height: 73px; margin: 5px 0 0; padding: 3px 5px; border: 2px solid var(--block); background: var(--paper-veil); overflow: hidden; list-style: none; font-size: 0.8rem; line-height: 18px; }
-.statuses li { display: flex; align-items: center; gap: 4px; padding: 0 6px; border: 1px solid var(--malachite); background: var(--malachite); color: var(--on-accent); white-space: nowrap; }
-.statuses .debuff { border-color: var(--cinnabar); background: var(--paper-light); color: var(--cinnabar); }
-.statuses .none { border-color: transparent; background: none; color: var(--ink-soft); }
-.statuses small { padding-left: 4px; border-left: 1px solid; font-size: 0.92em; font-variant-numeric: tabular-nums; line-height: 1; }
+/* 靈力下方的狀態框：只放圖示，滑鼠移上去才顯示說明。增益是實心圓角，減益是方角外框，不只靠顏色區分 */
+.statuses { display: flex; flex-wrap: wrap; gap: 6px 10px; min-height: 42px; margin: 5px 0 0; padding: 4px 10px; border: 2px solid var(--block); background: var(--paper-veil); list-style: none; }
+.statuses li { position: relative; width: 30px; height: 30px; border: 1px solid var(--malachite); border-radius: 7px; background: var(--malachite); color: var(--on-accent); cursor: help; }
+.statuses .debuff { border: 2px solid var(--cinnabar); border-radius: 0; background: var(--paper-light); color: var(--cinnabar); }
+.statuses svg { display: block; width: 100%; height: 100%; padding: 2px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.statuses .trend { fill: currentColor; stroke: none; }
+.statuses small { position: absolute; right: -7px; bottom: -4px; min-width: 12px; padding: 0 2px; background: var(--block); color: var(--on-block); font-size: 0.66rem; font-variant-numeric: tabular-nums; line-height: 12px; text-align: center; }
+.status-tip { position: absolute; top: calc(100% + 8px); left: -2px; z-index: 3; display: none; flex-direction: column; width: max-content; max-width: 260px; padding: 6px 12px; border: 1px solid var(--block); background: var(--paper-light); color: var(--ink); font-size: 0.9rem; line-height: 1.5; pointer-events: none; }
+.gauge.player .status-tip { right: -2px; left: auto; }
+.statuses li:is(:hover, :focus-visible) { outline: 2px solid var(--ink); outline-offset: 1px; }
+.statuses li:is(:hover, :focus-visible) .status-tip { display: flex; }
 .gauge.player .statuses { justify-content: flex-end; }
 .round { display: flex; flex-direction: column; align-items: center; padding: 4px 0; background: var(--block); color: var(--on-block); line-height: 1.25; }
 .round span { font-size: 0.78rem; }
@@ -565,8 +572,8 @@ button:disabled { cursor: not-allowed; }
   .gauge-name b { font-size: 1.1rem; }
   .gauge i.hp { height: 18px; }
   .gauge i.qi { height: 7px; }
-  .statuses { gap: 2px 4px; min-height: 24px; max-height: 61px; margin-top: 4px; padding: 2px 3px; font-size: 0.72rem; line-height: 14px; }
-  .statuses li { gap: 3px; padding: 0 4px; }
+  .statuses { gap: 5px 9px; min-height: 34px; margin-top: 4px; padding: 3px 8px; }
+  .statuses li { width: 24px; height: 24px; }
   .report-lines { height: calc(var(--report-line) * (4 - var(--fewer, 0))); }
   .battle .slip-choices { margin-top: 14px; }
   .battle-bar { gap: 12px; margin: 12px 0; font-size: 0.92rem; }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { isEligible } from '../src/core/adventure';
 import { adventureCategories, adventures, arts, byId, consequences, enemies, goods, locations, map, spoils, type Effect } from '../src/core/data';
 import { act } from '../src/core/game';
-import { stageName, stageRange } from '../src/core/stages';
+import { realmIndex, stageName, stageRange } from '../src/core/stages';
 import { gapReward } from '../src/core/travel';
 import { monthlyGain } from '../src/core/life';
 import { foesMet, threatOf, travelMonths } from '../src/core/map';
@@ -61,6 +61,29 @@ describe('敵人境界', () => {
         }
       }
     }
+  });
+
+  it('每一州對應一個大境界，敵人與進出門檻都落在其中', () => {
+    for (const { id, realm } of map.regions) {
+      const places = locations.filter(({ region }) => region === id);
+      for (const { name, foes } of places) if (foes) expect(foes.map(realmIndex), name).toEqual([realm, realm]);
+      // 宗門與通往宗門的城，築基就能去；雲夢古洞、問天塔等秘境各有門檻，但不離開所在州的境界
+      for (const { name, kind, minStage } of places) {
+        if (kind === 'sect' || name === '寒關城') expect(minStage, name).toBe(3);
+        else expect(realmIndex(minStage), name).toBe(realm);
+      }
+    }
+  });
+
+  it('築基就走得到每一個宗門', () => {
+    const { life } = at('village', { stage: 3 });
+    for (const { id, kind, name } of locations) if (kind === 'sect') expect(travelMonths(life, id), name).not.toBeNull();
+  });
+
+  it('身在修為不足的地方時能退出來，但不能再往深處走', () => {
+    const { life } = at('shipGrave', { stage: 5 });
+    expect(travelMonths(life, 'city')).toBeGreaterThan(0);
+    expect(travelMonths(life, 'mirage')).toBeNull();
   });
 
   it('每個境界至少有三處敵人相當的地點可去', () => {

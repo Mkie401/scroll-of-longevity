@@ -1,4 +1,4 @@
-import { byId, locations, map, type Location } from '../core/data';
+import { byId, locations, map, realms, type Location } from '../core/data';
 import { sectOf } from '../core/sect';
 import { foesMet, isOpenTo, threatOf } from '../core/map';
 import { Rng } from '../core/rng';
@@ -200,14 +200,14 @@ export function createMap(onSelect: (location: Location) => void): MapView {
     }
     element.querySelector('.map-art')?.remove();
     element.prepend(art.get(shown)!);
-    tabs.replaceChildren(...map.regions.map(({ id, name }) => h('button', {
+    tabs.replaceChildren(...map.regions.map(({ id, name, realm }) => h('button', {
       type: 'button', class: 'quick', 'aria-pressed': String(id === shown), 'data-region': id,
       onClick: () => {
         shown = id;
         update(save);
         tabs.querySelector<HTMLButtonElement>(`[data-region="${id}"]`)?.focus();
       },
-    }, name)));
+    }, name, h('small', {}, realms[realm]!.name))));
     const home = sectOf(life)?.location;
     nodes.replaceChildren(...locations.filter((l) => l.region === shown).map((location) => {
       const here = life.location === location.id;

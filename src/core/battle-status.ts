@@ -11,11 +11,17 @@ export interface BattleStatus {
   detail: string;
   /** 剩餘回合；次數型或整場有效的狀態沒有 */
   rounds?: number;
+  /** 層數、次數或劍數 */
+  count?: number;
 }
 
 export const STATUS_NAMES = {
   burn: '灼燒', chill: '寒氣', stun: '暈眩', petrify: '石化', freeze: '凍結', paralyze: '麻痺', charm: '魅惑',
 } as const;
+
+/** 暈眩、石化等控制，以各自的名稱為 id */
+const controlId = (name?: string): string =>
+  Object.entries(STATUS_NAMES).find(([, label]) => label === name)?.[0] ?? 'stun';
 
 const percent = (value: number): string => `${+(Math.abs(value) * 100).toFixed(1)}%`;
 const signed = (value: number): string => `${value > 0 ? '+' : '-'}${percent(value)}`;
@@ -68,17 +74,17 @@ export function statusesOf(unit: Unit): BattleStatus[] {
   const add = (active: unknown, status: () => BattleStatus) => {
     if (active) list.push(status());
   };
-  add(formation, () => ({ id: 'formation', good: true, name: `${formation?.rule.name}．${formation?.blades}劍`, detail: '每回合隨你出手，劍數逐回合增加' }));
+  add(formation, () => ({ id: 'formation', good: true, name: `${formation?.rule.name}．${formation?.blades}劍`, detail: '每回合隨你出手，劍數逐回合增加', count: formation?.blades }));
   add(undying, () => ({ id: 'undying', good: true, name: '生機不絕', detail: `氣血耗盡時重生一次，回復 ${percent(undying)} 氣血` }));
   add(guarding.value, () => ({ id: 'guard', good: true, name: `減傷 ${percent(guarding.value)}`, detail: '受到的攻擊傷害降低', rounds: guarding.roundsLeft }));
-  add(wards, () => ({ id: 'ward', good: true, name: wards > 1 ? `護身 x${wards}` : '護身', detail: `抵擋接下來 ${wards} 次攻擊` }));
+  add(wards, () => ({ id: 'ward', good: true, name: wards > 1 ? `護身 x${wards}` : '護身', detail: `抵擋接下來 ${wards} 次攻擊`, count: wards }));
   add(steady, () => ({ id: 'steady', good: true, name: '不受控制', detail: '免疫暈眩、石化、凍結等控制', rounds: steady }));
   add(goesFirst, () => ({ id: 'initiative', good: true, name: '先手', detail: '下回合必定先出手' }));
-  add(freeCasts, () => ({ id: 'freeCast', good: true, name: `免靈力 x${freeCasts}`, detail: `接下來 ${freeCasts} 門技法不耗靈力` }));
+  add(freeCasts, () => ({ id: 'freeCast', good: true, name: `免靈力 x${freeCasts}`, detail: `接下來 ${freeCasts} 門技法不耗靈力`, count: freeCasts }));
   add(empowered.value, () => ({ id: 'empower', good: true, name: `召喚物 +${percent(empowered.value)}`, detail: '召喚物攻擊提高', rounds: empowered.roundsLeft }));
-  add(control, () => ({ id: 'control', good: false, name: control?.name ?? '', detail: '輪到自己時無法行動', rounds: control?.turns }));
+  add(control, () => ({ id: controlId(control?.name), good: false, name: control?.name ?? '', detail: '輪到自己時無法行動', rounds: control?.turns }));
   add(poison.stacks, () => ({
-    id: 'poison', good: false, name: `中毒 x${poison.stacks}`, detail: `每回合結束損失約 ${Math.max(1, Math.round(poison.stacks * poison.amount))} 點氣血，不會自行消退`,
+    id: 'poison', good: false, name: `中毒 x${poison.stacks}`, detail: `每回合結束損失約 ${Math.max(1, Math.round(poison.stacks * poison.amount))} 點氣血，不會自行消退`, count: poison.stacks,
   }));
   add(confused, () => ({ id: 'confuse', good: false, name: '迷亂', detail: `下一次攻擊有 ${percent(confused)} 機率打向自己` }));
   for (const [id, rounds] of seals) {

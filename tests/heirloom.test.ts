@@ -12,6 +12,7 @@ import { championFlag } from '../src/core/sect';
 import { playerFighter } from '../src/core/travel';
 import type { Life, LivingSave } from '../src/core/types';
 import { born, living, search } from './helpers';
+import { hasStatusIcon } from '../src/ui/status-icon';
 
 const heirloom = (id: string) => byId(heirlooms, id);
 const fighter = (change: Partial<Fighter> = {}): Fighter => ({
@@ -34,6 +35,20 @@ function ready(sectId: string, change: Partial<Life> = {}, seed = 1): LivingSave
 }
 
 describe('狀態框', () => {
+  it('每一種狀態都有自己的圖示', () => {
+    const seen = new Set<string>();
+    for (const skill of skills) {
+      for (let seed = 0; seed < 4; seed++) {
+        const caster = fighter({ skills: [skill], elements: [skill.element], stats: { ...stageStats(6), hp: 4000 } });
+        for (const line of linesOf(fight(caster, fighter({ name: '乙', stats: { ...stageStats(6), hp: 4000 } }), seed))) {
+          for (const { id } of [...line.statuses.player, ...line.statuses.enemy]) seen.add(id);
+        }
+      }
+    }
+    expect(seen.size).toBeGreaterThan(12);
+    for (const id of seen) expect(hasStatusIcon(id), id).toBe(true);
+  });
+
   it('增益與減益記在承受的一方，附上剩餘回合', () => {
     const lines = linesOf(fight(fighter({ skills: [byId(skills, 'blazingBody'), byId(skills, 'fireball')] })));
     const cast = lines.find(({ action }) => action.type === 'skill' && action.skillId === 'blazingBody')!;

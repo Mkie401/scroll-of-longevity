@@ -14,24 +14,25 @@ export function ferryHome(life: Life): Location | null {
 export const isOpenTo = (life: Life, location: Location): boolean =>
   life.stage >= location.minStage || ferryHome(life)?.id === location.id;
 
-/** 只走境界允許的地點，回傳到達目的地最少要花的月數；走不到則為 null。 */
+/** 只走境界允許的地點；身在修為不足之處（例如地圖改版前就在那裡）時可以一路退出來。回傳到達目的地最少要花的月數；走不到則為 null。 */
 export function travelMonths(life: Life, to: string): number | null {
   const distance = new Map([[life.location, 0]]);
   const queue = [life.location];
   const home = ferryHome(life);
   const roads: typeof map.roads = home ? [...map.roads, [map.ferry.from, home.id, map.ferry.months]] : map.roads;
+  const stranded = !isOpenTo(life, locationOf(life));
   // 找到更短的路就重新排入，直到沒有路程可以再縮短
   for (const current of queue) {
     for (const [a, b, months = 1] of roads) {
       if (a !== current && b !== current) continue;
       const next = a === current ? b : a;
       const total = distance.get(current)! + months;
-      if (total >= (distance.get(next) ?? Infinity) || !isOpenTo(life, byId(locations, next))) continue;
+      if (total >= (distance.get(next) ?? Infinity) || !(stranded || isOpenTo(life, byId(locations, next)))) continue;
       distance.set(next, total);
       queue.push(next);
     }
   }
-  return distance.get(to) ?? null;
+  return isOpenTo(life, byId(locations, to)) ? distance.get(to) ?? null : null;
 }
 
 const clamp = (value: number, [low, high]: [number, number]) => Math.min(high, Math.max(low, value));

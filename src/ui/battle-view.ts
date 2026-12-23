@@ -9,6 +9,7 @@ import { h } from './dom';
 import { chineseNumber } from './format';
 import { innateText, physiqueGrade } from './physique-view';
 import { describeSkill, skillLabel } from './skill-text';
+import { statusIcon } from './status-icon';
 import { createBackdrop } from './landscape';
 import { playerLook } from './battle/look';
 import { finale, perform } from './battle/choreography';
@@ -43,10 +44,26 @@ function chip(name: string, description: string): HTMLElement {
 }
 
 /** 增益用底色、減益用外框區分，不只靠顏色；說明在滑鼠停留時顯示 */
-function statusBadge({ id, good, name, detail, rounds }: BattleStatus): HTMLElement {
-  const lasting = rounds ? `，剩${rounds}回合` : '';
-  return h('li', { class: good ? 'buff' : 'debuff', 'data-status': id, title: `${good ? '增益' : '減益'}：${detail}${lasting}` },
-    name, rounds !== undefined && h('small', {}, String(rounds)));
+function statusBadge(): { element: HTMLElement; update: (status: BattleStatus) => void } {
+  const element = h('li', { tabindex: 0 });
+  let drawn = '';
+  return {
+    element,
+    update: (status) => {
+      const { id, good, name, detail, rounds, count } = status;
+      const lasting = rounds ? `剩${rounds}回合` : '';
+      const key = `${id}|${good}|${name}|${detail}|${rounds}|${count}`;
+      if (key === drawn) return;
+      drawn = key;
+      element.className = good ? 'buff' : 'debuff';
+      element.dataset.status = id;
+      const amount = count ?? rounds;
+      element.replaceChildren(
+        statusIcon(status),
+        ...(amount === undefined ? [] : [h('small', { 'aria-hidden': 'true' }, String(amount))]),
+        h('div', { class: 'status-tip' }, h('b', {}, name), h('span', {}, detail), ...(lasting ? [h('span', {}, lasting)] : [])));
+    },
+  };
 }
 
 function chipGroup(label: string, chips: HTMLElement[]): HTMLElement {
@@ -111,6 +128,7 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
     const track = (kind: 'hp' | 'qi') => h('i', { class: kind });
     const [hpTrack, qiTrack] = [track('hp'), track('qi')];
     const value = h('span', {}, String(report.maxHp[side]));
+    const badges = new Map<string, ReturnType<typeof statusBadge>>();
     const statuses = h('ul', { class: 'statuses', 'aria-label': '狀態' });
     return {
       element: h('section', { class: `gauge ${side}` },
@@ -120,7 +138,16 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
         hpTrack.style.setProperty('--ratio', String(current / report.maxHp[side]));
       },
       setStatuses: (list: BattleStatus[]) => {
-        statuses.replaceChildren(...(list.length ? list.map(statusBadge) : [h('li', { class: 'none' }, '無狀態')]));
+        // 還在的狀態沿用原本的圖示，滑鼠停在上面時說明才不會閃掉
+        for (const id of badges.keys()) if (!list.some((status) => status.id === id)) badges.delete(id);
+        const shown = list.map((status) => {
+          const badge = badges.get(status.id) ?? statusBadge();
+          badges.set(status.id, badge);
+          badge.update(status);
+          return badge.element;
+        });
+        if (shown.length === statuses.children.length && shown.every((element, i) => element === statuses.children[i])) return;
+        statuses.replaceChildren(...shown);
       },
       setQi: (current: number) => qiTrack.style.setProperty('--ratio', String(current / report.maxQi[side])),
     };

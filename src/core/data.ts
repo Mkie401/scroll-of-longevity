@@ -838,7 +838,8 @@ export const adventureCategories: { id: string; name: string }[] = adventuresJso
 export const spoils = adventuresJson.spoils as { id: string; effects: Effect[] }[];
 export const map = mapJson as unknown as {
   start: string;
-  regions: { id: string; name: string }[];
+  /** realm 是這一州對應的大境界（realms 的次序），州內敵人都落在其中 */
+  regions: { id: string; name: string; realm: number }[];
   locations: Location[];
   /** 第三項為路程月數，省略為一個月 */
   roads: [string, string, number?][];
