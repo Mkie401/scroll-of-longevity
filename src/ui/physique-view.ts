@@ -1,6 +1,6 @@
 import { byId, consequences, innateSkills, physiqueGrades, physiqueRules, physiques, routes, type Physique } from '../core/data';
 import { describePassive } from '../core/gear';
-import { isMatched, physiqueOf, physiquePassive, redrawCost } from '../core/physique';
+import { freeRedrawsLeft, isMatched, physiqueOdds, physiqueOf, physiquePassive, redrawCost } from '../core/physique';
 import type { Life } from '../core/types';
 import type { AppContext } from './app';
 import { h } from './dom';
@@ -80,7 +80,7 @@ export function physiquePicker(context: AppContext, onSelect: (id: string | null
     if (save.phase !== 'life' || !save.life.physiqueDraw) return;
     const { life, meta } = save;
     const cost = redrawCost(life);
-    const label = cost === null ? '重抽次數已盡' : cost === 0 ? '重抽體質（免費一次）' : `重抽體質（${cost} 輪迴點數）`;
+    const label = cost === null ? '重抽次數已盡' : cost === 0 ? `重抽體質（免費，剩 ${freeRedrawsLeft(life)} 次）` : `重抽體質（${cost} 輪迴點數）`;
     element.replaceChildren(
       h('div', { class: 'physiques-head' },
         h('h2', {}, '體質'),
@@ -92,7 +92,7 @@ export function physiquePicker(context: AppContext, onSelect: (id: string | null
           render();
           document.querySelector<HTMLButtonElement>('[data-action="redraw"]')?.focus({ preventScroll: true });
         } }, label)),
-      h('p', { class: 'note' }, `${physiqueGrades.map(({ name, weight }) => `${name} ${percent(weight / physiqueGrades.reduce((sum, g) => sum + g.weight, 0))}`).join('，')}。路線由主修功法決定，沒有時看最前面的屬性技法；相合時加成變為 ${physiqueRules.matchFactor} 倍，壽元、心境、突破與神通不變。`),
+      h('p', { class: 'note' }, `${physiqueOdds(life).map(({ name, chance }) => `${name} ${percent(chance)}`).join('，')}。路線由主修功法決定，沒有時看最前面的屬性技法；相合時加成變為 ${physiqueRules.matchFactor} 倍，壽元、心境、突破與神通不變。`),
       h('div', { class: 'physique-cards' }, ...life.physiqueDraw!.options.map((id) =>
         card(life, byId(physiques, id), id === selected, () => {
           selected = id;

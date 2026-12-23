@@ -9,7 +9,7 @@ import { Rng } from '../src/core/rng';
 import { parseSave } from '../src/core/save';
 import { requiredCultivation } from '../src/core/stages';
 import type { Life, LivingSave } from '../src/core/types';
-import { born, living, run, search } from './helpers';
+import { born, living, outdated, run, search } from './helpers';
 
 const at = (location: string, change: Partial<Life> = {}, seed = 1) => born(seed, { location, lifespanMonths: 12000, stones: 5000, ...change });
 /** 換個地方與境界，回來時觸發下一段 */
@@ -170,14 +170,13 @@ describe('主線線索', () => {
   });
 
   it('第 11 版存檔取得的五宗線索直接對應到碎片', () => {
-    const old = JSON.parse(JSON.stringify(at('market')));
-    old.version = 11;
+    const old = outdated(at('market'), 11);
     old.meta.clues = ['taibai', 'danding'];
     old.life.clues = ['danding'];
     delete old.meta.pages;
     delete old.meta.echoes;
     const save = living(parseSave(JSON.stringify(old)));
-    expect(save).toMatchObject({ version: 13, meta: { clues: ['taibai', 'danding'], pages: [], echoes: [] }, life: { clues: ['danding'] } });
+    expect(save).toMatchObject({ version: 14, meta: { clues: ['taibai', 'danding'], pages: [], echoes: [] }, life: { clues: ['danding'] } });
     expect(save.meta.clues.map((id) => byId(clueEntries, id).name)).toEqual(['正派秘辛．其一', '正派秘辛．其五']);
     expect(pages.length).toBeGreaterThan(0);
   });

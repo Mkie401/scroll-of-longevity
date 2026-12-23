@@ -11,7 +11,7 @@ import { parseSave } from '../src/core/save';
 import { requiredCultivation } from '../src/core/stages';
 import { activeTalents } from '../src/core/travel';
 import type { Life } from '../src/core/types';
-import { born, living, run } from './helpers';
+import { born, living, outdated, run } from './helpers';
 
 const offered = (id: string, change = {}) => born(1, { physiqueDraw: { options: [id], redraws: 0 }, ...change });
 const life = (physique: string | null, change: Partial<Life> = {}) => born(1, { originId: 'orphan', roots: ['fire'], physique, attributes: { insight: 5, mood: 5, luck: 5 }, ...change }).life;
@@ -220,11 +220,11 @@ describe('舊存檔的體質', () => {
     expect(Object.keys(legacyPhysiques)).toHaveLength(23);
     for (const [old, successor] of Object.entries(legacyPhysiques)) {
       const save = born(1, { physique: 'bedrock', lifespanMonths: 2000 });
-      const text = JSON.stringify({ ...save, version: 12, life: { ...save.life, physique: old } });
+      const text = JSON.stringify(outdated({ ...save, life: { ...save.life, physique: old } }, 12));
       expect(living(parseSave(text)).life).toMatchObject({ physique: successor, lifespanMonths: 2000 });
     }
     const undecided = born(1);
-    const text = JSON.stringify({ ...undecided, version: 12, life: { ...undecided.life, physiqueDraw: { options: ['stoneBone', 'greatSun', 'tortoise'], redraws: 1 } } });
+    const text = JSON.stringify(outdated({ ...undecided, life: { ...undecided.life, physiqueDraw: { options: ['stoneBone', 'greatSun', 'tortoise'], redraws: 1 } } }, 12));
     const { options, redraws } = living(parseSave(text)).life.physiqueDraw!;
     expect(options.every((id) => physiques.some((p) => p.id === id))).toBe(true);
     expect(redraws).toBe(1);

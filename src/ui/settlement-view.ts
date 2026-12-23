@@ -6,7 +6,7 @@ import type { AppContext } from './app';
 import { h } from './dom';
 import { ageYears } from './format';
 import { perkSummary } from './perk-tree-view';
-import { relicSummary } from './relic-view';
+import { keepsakePicker, relicSummary } from './relic-view';
 import { themeButton } from './theme';
 
 /** 活得久的一世大事紀很長，只留轉折，略過尋常奇遇 */
@@ -44,7 +44,8 @@ export function settlementView(
         h('tr', {}, h('th', { scope: 'row' }, '本世所得'), h('td', {}, String(settlement.total)))),
     ),
     perkSummary(meta, context),
-    relicSummary(meta),
+    keepsakePicker(settlement, meta, context),
+    relicSummary(meta, context),
     h(
       'div',
       { class: 'row' },

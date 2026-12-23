@@ -1,5 +1,5 @@
 import { balance, texts } from './data';
-import { addLog, cultivationMultiplier, isFull, monthlyGain, remainingMonths, requirementOf } from './life';
+import { addLog, cultivationMultiplier, isFull, remainingMonths, requirementOf, sittingGain } from './life';
 import type { Rng } from './rng';
 import { realmOf } from './stages';
 import type { LivingSave } from './types';
@@ -12,7 +12,7 @@ export function advanceMonth(save: LivingSave, rng: Rng, activity: Activity): bo
   if (activity === 'sit' && isFull(life)) life.settledMonths += 1;
   const gain =
     activity === 'sit'
-      ? monthlyGain(life)
+      ? sittingGain(life)
       : realmOf(life.stage).passiveGain * cultivationMultiplier(life);
   const { variance: spread, luckPerPoint } = balance.cultivation;
   if (gain > 0) {

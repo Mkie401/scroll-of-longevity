@@ -2,9 +2,9 @@ import { adventures, balance, byId, clueEntries, clues, pages, type Adventure, t
 import { addChronicle, addLog } from './life';
 import { locationOf } from './map';
 import { fitsSect, sectOf } from './sect';
-import { boonFactor } from './boons';
+import { boonFactor, boonSum } from './boons';
 import { isComplete } from './clues';
-import { applyEffects, scaleStones } from './rewards';
+import { applyEffects, enrich, scaleStones } from './rewards';
 import type { Rng } from './rng';
 import type { LivingSave, Meta } from './types';
 
@@ -53,13 +53,21 @@ export function isEligible({ life, meta }: LivingSave, adventure: Adventure, { d
   );
 }
 
+/** 無門無派的人在野外容易遇上的奇遇 */
+const ROGUE = ['legacy', 'treasure', 'people'];
+
+/** 會引人入門的奇遇 */
+const invites = ({ choices = [] }: Adventure): boolean => choices.some(({ outcomes }) => outcomes.some(({ effects }) => effects.some(({ type }) => type === 'joinSect')));
+
 /** 抽出一段奇遇並記入跨世圖鑑，可限定類別。沒有選項的日常小奇遇當場結算。 */
 export function meetAdventure(save: LivingSave, rng: Rng, category?: string, setting?: Setting): Story | undefined {
   const { life } = save;
-  const demonic = boonFactor(life, 'demonicFactor');
-  const pool = adventures.filter((a) => (!category || a.category === category) && isEligible(save, a, setting));
+  const favor = (a: Adventure) => (a.demonic ? boonFactor(life, 'demonicFactor') : 1) *
+    (ROGUE.includes(a.category) ? boonFactor(life, 'rogueFactor') : 1) * (a.category === 'peril' ? boonFactor(life, 'dangerFactor') : 1);
+  const recluse = boonSum(life, 'hermit') > 0;
+  const pool = adventures.filter((a) => (!category || a.category === category) && isEligible(save, a, setting) && !(recluse && invites(a)));
   if (pool.length === 0) return undefined;
-  return begin(save, rng, rng.weighted(pool, (a) => a.weight * (a.demonic ? demonic : 1)));
+  return begin(save, rng, rng.weighted(pool, (a) => a.weight * favor(a)));
 }
 
 /** 開始一段奇遇：記入圖鑑，有選項的留給玩家決定，沒有的當場結算 */
@@ -113,7 +121,7 @@ function resolve(
   const known = [...save.meta.clues];
   const outcome = rng.weighted(open, ({ weight = 1, favors }) =>
     weight * (favors ? Math.max(0.1, 1 + (life.attributes[favors] - 5) * balance.adventure.favorPerPoint) : 1));
-  const { notes, died } = applyEffects(save, rng, outcome.effects);
+  const { notes, died } = applyEffects(save, rng, enrich(life, outcome.effects));
   const readings = outcome.effects.flatMap((effect): Reading[] =>
     effect.type === 'page' ? [byId(pages, effect.id)]
       : effect.type === 'clue' && !known.includes(effect.id) ? [readClue(save.meta, effect.id)] : []);

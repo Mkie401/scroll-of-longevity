@@ -15,6 +15,7 @@ import minionsJson from '../data/minions.json';
 import names from '../data/names.json';
 import originsJson from '../data/origins.json';
 import perksJson from '../data/perks.json';
+import legacyPerksJson from '../data/perks-v13.json';
 import physiquesJson from '../data/physiques.json';
 import pillsJson from '../data/pills.json';
 import realmsJson from '../data/realms.json';
@@ -186,51 +187,134 @@ export interface School {
 }
 
 /** 輪迴樹節點與飾品共用的跨世加成 */
+/** 輪迴樹、情境與飾品共用的效果。沒寫明的，數值一律相加，Factor 結尾的一律相乘 */
 export interface BoonEffects {
   attributes?: Partial<Record<AttributeId, number>>;
   /** 加成比例，0.1 為 +10% */
   combat?: Partial<Record<CombatId, number>>;
+  /** 戰鬥中一直生效的被動 */
+  passive?: Passive;
   lifespanYears?: number;
-  rootQuality?: number;
-  specialRootFactor?: number;
+  /** 各大境界壽元的倍率 */
+  lifespanFactor?: number;
   breakthroughBonus?: number;
+  /** 只在突破大境界時生效 */
+  majorBonus?: number;
+  /** 衝擊大境界前多積累的修為比例 */
+  majorRequirement?: number;
+  /** 沉澱能提高的成功率上限 */
+  settleCap?: number;
   /** 突破失敗時，中度後果增加的機率 */
   mediumSeverity?: number;
-  startingArts?: number;
-  startingSkills?: number;
+  /** 突破失敗時，輕、中度後果機率的倍率 */
+  mildFactor?: number;
+  /** 突破失敗必有重度後果 */
+  onlySevere?: number;
+  deviationFactor?: number;
   deadlyFactor?: number;
   winGainFactor?: number;
   lootFactor?: number;
   startingStones?: number;
+  /** 坊市價格的倍率 */
+  priceFactor?: number;
   adventureFactor?: number;
+  /** 各類奇遇的權重倍率 */
   demonicFactor?: number;
+  rogueFactor?: number;
+  dangerFactor?: number;
   /** 所有修為獲得量的倍率 */
   cultivationFactor?: number;
+  /** 只影響打坐 */
+  sitFactor?: number;
+  masteryFactor?: number;
+  /** 單、雙靈根的權重增加、四、五靈根減少的比例 */
+  highRoot?: number;
+  /** 靈體以外的體質權重增加的比例 */
+  highPhysique?: number;
+  /** 開局鎖定的靈根 */
+  rootPool?: RootGrade['id'];
+  freeRedraws?: number;
+  extraChoices?: number;
+  /** 練氣期可以一口氣坐至瓶頸 */
+  batchSit?: number;
+  /** 第幾個大境界起可以輔修，1 起算 */
+  secondRealm?: number;
+  /** 元嬰期輔修的效果 */
+  secondRatio?: number;
+  /** 上一世最熟練的技法保留幾重 */
+  inheritSkill?: number;
+  /** 結算時能在幾件東西刻上印記 */
+  keepsakes?: number;
+  relicSlots?: number;
+  /** 每一世能再進幾座去過的秘境 */
+  extraRealms?: number;
+  /** 帶著殘軀投胎 */
+  startCrippled?: number;
+  /** 技法欄位鎖死在幾格 */
+  skillSlots?: number;
+  /** 能偷學幾門敵對陣營的技法 */
+  crossSkills?: number;
+  /** 裝著敵對陣營的技法時，每次遭識破的機率 */
+  exposure?: number;
+  burnLifespan?: number;
+  /** 不入宗門 */
+  hermit?: number;
+  noSectEnemies?: number;
+  /** 奇遇與秘境所得的倍率 */
+  bountyFactor?: number;
 }
 
-/** 輪迴樹的節點。與戰鬥中的 Talent（靈根天賦）是兩回事 */
+/** 設定檔裡的一項效果；valuesByLevel 是升到該級時的總值 */
+export interface PerkEffect {
+  type: string;
+  valuesByLevel?: number[];
+  feature?: string;
+  minLevel?: number;
+}
+
+/** 輪迴樹的強化節點。與戰鬥中的 Talent（靈根天賦）是兩回事 */
 export interface Perk {
   id: string;
   name: string;
-  description: string;
-  /** 依序為點亮與每次升級的花費，長度就是最高級數；特殊節點只有一級 */
+  branch: string;
+  tier: number;
+  prerequisites: string[];
+  prereqMode: 'all' | 'any';
+  maxLevel: number;
+  /** 依序為點亮與每次升級的花費 */
   costs: number[];
-  /** 前置節點，點亮任一個即可 */
-  requires: string[];
-  /** 畫面位置：第幾欄、由下往上第幾層 */
-  at: [number, number];
-  /** 點亮後可由玩家開啟或關閉 */
-  toggle?: boolean;
-  /** 第一級的效果 */
-  effects: BoonEffects;
-  /** 第二級起每級增加的效果，省略時與第一級相同 */
-  stepEffects?: BoonEffects;
+  description: string;
+  /** 補充的規則 */
+  note?: string;
+  /** 依賴未開放的系統、目前沒有作用的部分 */
+  pending?: string;
+  /** 整個節點都還沒有作用的原因：不能點，也不擋住後面的節點 */
+  unavailable?: string;
+  effects: PerkEffect[];
 }
 
-export interface PerkBranch {
+/** 輪迴情境：解鎖後每一世投胎前選擇要不要開啟 */
+export interface Scenario {
   id: string;
   name: string;
-  column: number;
+  category: string;
+  unlockCost: number;
+  /** 開啟的那一世，結算點數的加成 */
+  pointBonusPct: number;
+  mutuallyExclusiveWith: string[];
+  description: string;
+  note?: string;
+  pending?: string;
+  unavailable?: string;
+  modifiers: { type: string; value: unknown }[];
+}
+
+/** 改版前的輪迴樹節點，供退還點數與進行中的一世沿用 */
+export interface LegacyPerk {
+  id: string;
+  costs: number[];
+  effects: BoonEffects;
+  stepEffects?: BoonEffects;
 }
 
 export type ControlStatus = 'stun' | 'petrify' | 'freeze' | 'paralyze' | 'charm';
@@ -327,6 +411,10 @@ export interface Passive {
   elementDamage?: Record<string, number>;
   /** 所有傷害的加成 */
   damage?: number;
+  /** 所有技法的傷害加成，普通攻擊不算 */
+  skillDamage?: number;
+  /** 五行逆轉：受制時不減傷；受剋制的技法所傷時，反彈傷害並回復靈力 */
+  reversed?: { reflect: number; qi: number };
   /** 冷卻長的技法傷害加成 */
   heavySkill?: number;
   /** 連續使用不同屬性技法時的傷害加成 */
@@ -415,7 +503,7 @@ export interface GearItem {
   lore: string;
 }
 
-/** 飾品：秘境最深處的獎勵，得到後每一世都帶著，全部同時生效 */
+/** 飾品：秘境最深處的獎勵，跨世保留，每一世選幾件帶上 */
 export interface Relic {
   id: string;
   name: string;
@@ -594,6 +682,8 @@ export type Effect =
   | { type: 'gear'; slot?: GearSlot; better?: boolean }
   /** 一件從未得到過的飾品，跨世保留 */
   | { type: 'relic' }
+  /** 取回上一世刻下印記的東西 */
+  | { type: 'reclaim' }
   /** match 為靈根相合的宗門 */
   | { type: 'joinSect'; sect: string }
   /** enemyId 可用 @own 或 @rival 指同門或敵宗弟子，@local 指所在地的敵人 */
@@ -626,7 +716,7 @@ export interface Aside {
   text: string;
 }
 
-export type Occasion = 'travel' | 'sit' | 'settle' | 'story' | 'crisis';
+export type Occasion = 'travel' | 'sit' | 'settle' | 'story' | 'crisis' | 'keepsake';
 
 /** 奇遇。日常小奇遇只有 outcomes，其餘由玩家在 choices 中選擇 */
 export interface Adventure {
@@ -958,6 +1048,8 @@ export const gearRules = gearJson as unknown as {
 export const gearItems = gearRules.items;
 export const expeditions = expeditionsJson as unknown as Expeditions;
 export const relicRules = relicsJson as unknown as {
+  /** 預設每一世能帶幾件 */
+  slots: number;
   /** 每一件都得到過之後改給的獎勵 */
   exhausted: Effect[];
   relics: Relic[];
@@ -982,7 +1074,10 @@ export const skills = skillsJson as Skill[];
 export const arts = artsJson as Art[];
 export const talents = talentsJson as Talent[];
 export const enemies = enemiesJson as Enemy[];
-export const perks = perksJson.nodes as Perk[];
+export const perks = perksJson.upgrades as Perk[];
+export const scenarios = perksJson.scenarios as Scenario[];
+export const scenarioCategories: { id: string; name: string }[] = perksJson.scenarioCategories;
+export const legacyPerks = legacyPerksJson.nodes as unknown as LegacyPerk[];
 export const characters: Character[] = (charactersJson as unknown as Character[]).map((person) => ({
   ...person, beats: person.beats.map((beat) => ({ ...beat, category: 'story', during: 'story', weight: 1 })),
 }));
@@ -1013,7 +1108,7 @@ export const physiqueRules = physiquesJson.rules;
 export const innateSkills: Skill[] = physiques.flatMap(({ innate }) =>
   innate ? [{ id: innate.id, name: innate.name, element: 'none', effects: innate.effects, rank: 'wander', cooldown: 0, qiCost: 0 }] : []);
 export const goods = shopJson as Good[];
-export const perkBranches: PerkBranch[] = perksJson.branches;
+export const perkBranches: { id: string; name: string }[] = perksJson.branches;
 
 export function byId<T extends { id: string }>(items: readonly T[], id: string): T {
   const item = items.find((candidate) => candidate.id === id);

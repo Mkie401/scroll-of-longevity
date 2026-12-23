@@ -1,25 +1,33 @@
-import { byId, perks, relics, type BoonEffects } from './data';
+import { byId, relics, type BoonEffects, type Passive } from './data';
 import { STAT_NAMES } from './gear';
-import { effectsAt, perkLevel } from './perks';
+import { treeEffects } from './perks';
 import type { AttributeId, CombatId, Life } from './types';
 
-/** 可加總的效果；倍率類另外以相乘計算 */
-type SumKey = 'lifespanYears' | 'rootQuality' | 'breakthroughBonus' | 'mediumSeverity' | 'startingStones' | 'startingArts' | 'startingSkills';
-type FactorKey = 'specialRootFactor' | 'deadlyFactor' | 'winGainFactor' | 'adventureFactor' | 'demonicFactor' | 'lootFactor' | 'cultivationFactor';
+type NumberKey = { [K in keyof BoonEffects]-?: BoonEffects[K] extends number | undefined ? K : never }[keyof BoonEffects];
+type FactorKey = Extract<NumberKey, `${string}Factor`>;
+type SumKey = Exclude<NumberKey, FactorKey>;
 
-/** 跨世帶來的加成：輪迴樹節點與飾品 */
-export type Boons = Partial<Pick<Life, 'perks' | 'relics'>>;
+/** 跨世帶來的加成：輪迴樹的節點與情境、飾品，以及改版前投胎時的加成 */
+export type Boons = Partial<Pick<Life, 'upgrades' | 'scenarios' | 'relics' | 'carried'>>;
 
-const effectsOf = ({ perks: ids = [], relics: held = [] }: Boons): BoonEffects[] => [
-  ...[...new Set(ids)].map((id) => effectsAt(byId(perks, id), perkLevel(ids, id))),
-  ...held.map((id) => byId(relics, id).effects),
+const effectsOf = (boons: Boons): BoonEffects[] => [
+  ...treeEffects(boons),
+  ...(boons.carried ?? []),
+  ...(boons.relics ?? []).map((id) => byId(relics, id).effects),
 ];
+
+/** 只看輪迴樹，不含飾品 */
+export const treeOnly = ({ upgrades, scenarios, carried }: Boons): Boons => ({ upgrades, scenarios, carried });
 
 export const boonSum = (boons: Boons, key: SumKey): number =>
   effectsOf(boons).reduce((sum, effects) => sum + (effects[key] ?? 0), 0);
 
 export const boonFactor = (boons: Boons, key: FactorKey): number =>
   effectsOf(boons).reduce((product, effects) => product * (effects[key] ?? 1), 1);
+
+export const boonPassives = (boons: Boons): Passive[] => effectsOf(boons).flatMap(({ passive }) => passive ?? []);
+
+export const boonRootPool = (boons: Boons): string | undefined => effectsOf(boons).find(({ rootPool }) => rootPool)?.rootPool;
 
 export const boonAttribute = (boons: Boons, id: AttributeId): number =>
   effectsOf(boons).reduce((sum, effects) => sum + (effects.attributes?.[id] ?? 0), 0);
@@ -43,7 +51,6 @@ export function describeBoons(effects: BoonEffects): string {
   const amounts: [string, string | number | undefined][] = [
     ['修為獲得', beyond(effects.cultivationFactor)],
     ['壽元', effects.lifespanYears && `${effects.lifespanYears} 年`],
-    ['根骨', effects.rootQuality],
     ['悟性', attributes.insight],
     ['心境', attributes.mood],
     ['運氣', attributes.luck],
@@ -53,7 +60,24 @@ export function describeBoons(effects: BoonEffects): string {
     ['奇遇機率', beyond(effects.adventureFactor)],
     ['開局靈石', effects.startingStones],
   ];
+  amounts.push(
+    ['壽元', beyond(effects.lifespanFactor)],
+    ['突破大境界成功率', share(effects.majorBonus)],
+    ['沉澱上限', share(effects.settleCap)],
+    ['單、雙靈根機率權重', share(effects.highRoot)],
+    ['高階體質機率權重', share(effects.highPhysique)],
+    ['熟練度獲得', beyond(effects.masteryFactor)],
+    ['體質免費重抽', effects.freeRedraws && `${effects.freeRedraws} 次`],
+    ['體質選項', effects.extraChoices],
+    ['飾品欄位', effects.relicSlots],
+    ['再入秘境', effects.extraRealms && `${effects.extraRealms} 次`],
+  );
   const parts = amounts.flatMap(([name, value]) => (value ? [`${name} +${value}`] : []));
   if (effects.deadlyFactor && effects.deadlyFactor < 1) parts.push(`死鬥機率 -${share(1 - effects.deadlyFactor)}`);
+  const lowered: [string, number | undefined][] = [['走火入魔機率', effects.deviationFactor], ['輕、中度後果機率', effects.mildFactor], ['坊市價格', effects.priceFactor]];
+  for (const [name, factor] of lowered) if (factor) parts.push(`${name} -${share(1 - factor)}`);
+  if (effects.batchSit) parts.push('練氣期可坐至瓶頸');
+  if (effects.secondRealm) parts.push('金丹起可輔修，效果五折');
+  if (effects.secondRatio) parts.push(`元嬰輔修效果 ${share(effects.secondRatio)}`);
   return parts.join('，');
 }

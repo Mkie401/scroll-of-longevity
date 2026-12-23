@@ -1,4 +1,5 @@
 import { artElement } from './arts';
+import { boonSum, type Boons } from './boons';
 import { arts, byId, physiqueGrades, physiqueRules, physiques, routes, sects, skills, type Faction, type Passive, type Physique } from './data';
 import { addChronicle, addLog, clampAttribute } from './life';
 import { scalePassive } from './passive';
@@ -37,12 +38,21 @@ export function physiquePassives(life: Life): Passive[] {
 
 export const physiqueLifespan = (life: Life): number => physiqueOf(life)?.lifespanFactor ?? 1;
 
+/** 各品階的權重；輪迴樹提高靈體以外的 */
+const gradeWeight = (boons: Boons, { id, weight }: { id: string; weight: number }): number => (id === 'spirit' ? weight : weight * (1 + boonSum(boons, 'highPhysique')));
+
+/** 抽一次時各品階的機率 */
+export function physiqueOdds(life: Life): { name: string; chance: number }[] {
+  const total = physiqueGrades.reduce((sum, grade) => sum + gradeWeight(life, grade), 0);
+  return physiqueGrades.map((grade) => ({ name: grade.name, chance: gradeWeight(life, grade) / total }));
+}
+
 /** 抽出幾種互不相同的體質：先定品階，再從該品階中挑一種 */
-export function drawPhysiques(rng: Rng): string[] {
+export function drawPhysiques(rng: Rng, boons: Boons = {}, count = physiqueRules.choices + boonSum(boons, 'extraChoices')): string[] {
   const drawn: string[] = [];
-  while (drawn.length < physiqueRules.choices) {
+  while (drawn.length < count) {
     const left = physiques.filter(({ id }) => !drawn.includes(id));
-    const grade = rng.weighted(physiqueGrades.filter(({ id }) => left.some((p) => p.grade === id)), ({ weight }) => weight);
+    const grade = rng.weighted(physiqueGrades.filter(({ id }) => left.some((p) => p.grade === id)), (grade) => gradeWeight(boons, grade));
     drawn.push(rng.pick(left.filter((p) => p.grade === grade.id)).id);
   }
   return drawn;
@@ -50,14 +60,18 @@ export function drawPhysiques(rng: Rng): string[] {
 
 /** 下一次重抽的花費，不能再抽時為 null */
 export const redrawCost = (life: Life): number | null =>
-  life.physiqueDraw ? physiqueRules.redrawCosts[life.physiqueDraw.redraws] ?? null : null;
+  life.physiqueDraw ? physiqueRules.redrawCosts[Math.max(0, life.physiqueDraw.redraws - boonSum(life, 'freeRedraws'))] ?? null : null;
+
+/** 還能免費重抽幾次 */
+export const freeRedrawsLeft = (life: Life): number =>
+  life.physiqueDraw ? Math.max(0, physiqueRules.redrawCosts.filter((cost) => cost === 0).length + boonSum(life, 'freeRedraws') - life.physiqueDraw.redraws) : 0;
 
 export function redrawPhysiques(life: Life, meta: Meta, rng: Rng): void {
   const cost = redrawCost(life);
   if (!life.physiqueDraw || cost === null) throw new Error('不能再重抽體質');
   if (cost > meta.points) throw new Error('輪迴點數不足');
   meta.points -= cost;
-  life.physiqueDraw = { options: drawPhysiques(rng), redraws: life.physiqueDraw.redraws + 1 };
+  life.physiqueDraw = { options: drawPhysiques(rng, life), redraws: life.physiqueDraw.redraws + 1 };
 }
 
 /** 選定這一世的體質，之後不能更換 */

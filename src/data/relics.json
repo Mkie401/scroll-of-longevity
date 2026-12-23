@@ -1,4 +1,5 @@
 {
+  "slots": 2,
   "exhausted": [{ "type": "cultivation", "months": 12 }, { "type": "stones", "value": 80 }],
   "relics": [
     {"id": "auraRing", "name": "聚靈環", "effects": {"cultivationFactor": 1.04}, "look": {"color": "#8fc7a4", "shape": "ring"}, "lore": "戴著它打坐，靈氣像認得路。"},

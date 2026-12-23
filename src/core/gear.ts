@@ -64,6 +64,8 @@ export function describePassive(passive: Passive): string {
     parts.push(`氣血低於 ${signed(below).slice(1)} 時，${[damage && `所有傷害 ${signed(damage)}`, spirit && `神識 ${signed(spirit)}`].filter(Boolean).join('，')}`);
   }
   if (passive.senseGuard) parts.push(`受到的神識傷害 -${signed(passive.senseGuard).slice(1)}`);
+  if (passive.skillDamage) parts.push(`技法傷害 ${signed(passive.skillDamage)}`);
+  if (passive.reversed) parts.push(`五行受制時不減傷；受剋制的技法所傷時，反彈 ${signed(passive.reversed.reflect).slice(1)} 傷害並回復 ${signed(passive.reversed.qi).slice(1)} 靈力`);
   if (passive.steadfast) parts.push(`${signed(passive.steadfast).slice(1)} 機率抵抗控制與迷亂`);
   if (passive.ward) parts.push('開戰時抵擋對方第一次攻擊');
   return parts.join('，');

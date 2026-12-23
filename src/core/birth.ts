@@ -1,19 +1,24 @@
-import { arts, balance, byId, elements, map, names, origins, realms, rootGrades, sectRules, sects, skills, type Origin } from './data';
+import { adventures, arts, balance, byId, consequences, elements, map, names, origins, realms, rootGrades, sectRules, sects, skills, type Origin } from './data';
 import { bareHands } from './gear';
 import { addChronicle, addLog, clampAttribute, rootName } from './life';
 import { drawPhysiques } from './physique';
 import type { Rng } from './rng';
 import { enterSect } from './sect';
-import { boonAttribute, boonFactor, boonSum, type Boons } from './boons';
+import { canUseSkill, skillSlots } from './arts';
+import { boonAttribute, boonFactor, boonRootPool, boonSum, type Boons } from './boons';
+import { isWorldly } from './keepsake';
+import { relicSlots } from './relics';
+import { relearn } from './rewards';
 import type { AttributeId, Life, Meta } from './types';
 
 function rollRoots(rng: Rng, origin: Origin, boons: Boons): string[] {
-  const quality = boonSum(boons, 'rootQuality') + (origin.rootQuality ?? 0);
-  const specialFactor = boonFactor(boons, 'specialRootFactor') * (origin.specialRootFactor ?? 1);
+  const quality = origin.rootQuality ?? 0;
+  const favor = boonSum(boons, 'highRoot');
+  const locked = boonRootPool(boons);
+  const lean = (id: string) => (['single', 'double'].includes(id) ? 1 + favor : ['quad', 'penta'].includes(id) ? 1 - favor : 1);
   const grade = rng.weighted(
-    rootGrades,
-    (g) =>
-      g.weight * g.qualityFactor ** quality * (g.special ? specialFactor : 1),
+    rootGrades.filter(({ id }) => !locked || id === locked),
+    (g) => g.weight * g.qualityFactor ** quality * lean(g.id) * (g.special ? origin.specialRootFactor ?? 1 : 1),
   );
   const pool = elements.filter((element) => element.special === grade.special);
   const chosen = new Set(rng.sample(pool, grade.count).map((element) => element.id));
@@ -53,7 +58,7 @@ export function sectlessStart(): Pick<
 function bornInSect(life: Life, meta: Meta, rng: Rng): void {
   const { matched, other } = sectRules.heirWeights;
   const sect = rng.weighted(sects.filter((s) => !s.element || life.roots.includes(s.element)), (s) => (s.element ? matched : other));
-  enterSect(life, meta, sect);
+  enterSect(life, meta, sect, rng);
   life.knownArts.push(sect.art);
   life.loadout.art ??= sect.art;
   life.location = sect.location;
@@ -64,22 +69,35 @@ function grantLegacy(life: Life, rng: Rng): void {
   const origin = byId(origins, life.originId);
   life.stones = boonSum(life, 'startingStones') + (origin.stones ?? 0);
   life.flags.push(...(origin.flags ?? []));
-  const artCount = boonSum(life, 'startingArts') + (origin.startingArts ?? 0);
-  if (artCount > 0) {
-    life.knownArts = rng.sample(arts.filter((art) => !art.secret && !art.sect), artCount).map((art) => art.id);
+  if (origin.startingArts) {
+    life.knownArts = rng.sample(arts.filter((art) => !art.secret && !art.sect && !art.basic), origin.startingArts).map((art) => art.id);
     life.loadout.art = life.knownArts[0] ?? null;
   }
-  const slots = realms[0]?.skillSlots ?? 0;
-  const pool = skills.filter((s) => s.rank !== 'true' && s.rank !== 'secret' && life.roots.includes(s.element) && !life.knownSkills.includes(s.id));
-  for (const { id } of rng.sample(pool, Math.min(pool.length, boonSum(life, 'startingSkills')))) {
-    life.knownSkills.push(id);
-    if (life.loadout.skills.length < slots) life.loadout.skills.push(id);
+  const { remembered } = life;
+  if (!remembered || life.knownSkills.includes(remembered)) return;
+  const skill = byId(skills, remembered);
+  if (!isWorldly(skill) || !canUseSkill(life, skill)) return;
+  life.knownSkills.push(remembered);
+  if (life.loadout.skills.length < skillSlots(life)) life.loadout.skills.push(remembered);
+}
+
+/** 殘軀問道：一出生就是癱瘓或筋脈俱損，立即換上破局奇遇裡的第一條路 */
+function startCrippled(life: Life, rng: Rng): void {
+  const { id, name, effect, crippled } = rng.pick(consequences.filter((consequence) => consequence.crippled));
+  life.afflictions.push({ id });
+  life.adventures.push(crippled!.relief);
+  addChronicle(life, `生來${name}。${effect}。`, 'bad');
+  const [path] = byId(adventures, crippled!.relief).choices!;
+  for (const gift of path!.outcomes[0]!.effects) {
+    if (gift.type === 'relearn') addLog(life, `${relearn(life, byId(arts, gift.art), byId(skills, gift.skill), gift.text).join('，')}。`, 'good');
   }
 }
 
-export function createLife(rng: Rng, active: string[], meta: Meta): Life {
-  const origin = rng.pick(origins);
-  const boons: Boons = { perks: active, relics: meta.relics };
+export function createLife(rng: Rng, meta: Meta): Life {
+  const worn = meta.equipped.slice(0, relicSlots(meta));
+  const boons = { upgrades: { ...meta.upgrades }, scenarios: [...meta.scenariosOn], relics: worn };
+  const recluse = boonSum(boons, 'hermit') > 0;
+  const origin = rng.pick(origins.filter(({ bornInSect: inside }) => !(recluse && inside)));
   const roots = rollRoots(rng, origin, boons);
   const { min, max } = balance.attributeRoll;
   const roll = (id: AttributeId) =>
@@ -95,7 +113,7 @@ export function createLife(rng: Rng, active: string[], meta: Meta): Life {
     attributes,
     birthMood: attributes.mood,
     ageMonths: balance.startAgeYears * 12,
-    lifespanMonths: (firstRealm.lifespanYears + (origin.lifespanYears ?? 0) + boonSum(boons, 'lifespanYears')) * 12,
+    lifespanMonths: Math.round((firstRealm.lifespanYears * boonFactor(boons, 'lifespanFactor') + (origin.lifespanYears ?? 0) + boonSum(boons, 'lifespanYears')) * 12),
     stage: 0,
     maxStage: 0,
     cultivation: 0,
@@ -108,15 +126,17 @@ export function createLife(rng: Rng, active: string[], meta: Meta): Life {
     afflictions: [],
     lifespanWarned: false,
     ...startingKit(rng.pick(skills.filter((s) => s.starter && roots.includes(s.element))).id),
-    perks: [...active],
-    relics: [...meta.relics],
+    ...boons,
+    remembered: boonSum(boons, 'inheritSkill') ? meta.lastSkill : null,
+    crossSkill: null,
     chronicle: [],
     log: [],
   };
   grantLegacy(life, rng);
   addChronicle(life, `生為${byId(origins, origin.id).name}，身具${rootName(roots)}，踏入仙途。`, 'milestone');
   if (origin.bornInSect) bornInSect(life, meta, rng);
+  if (boonSum(life, 'startCrippled')) startCrippled(life, rng);
   addLog(life, origin.intro);
-  life.physiqueDraw = { options: drawPhysiques(rng), redraws: 0 };
+  life.physiqueDraw = { options: drawPhysiques(rng, life), redraws: 0 };
   return life;
 }

@@ -1,6 +1,6 @@
 import { isAttuned } from './arts';
 import { balance, byId, consequences, elements, locations, origins, physiques, ranks, rootGrades, sects, type RootGrade } from './data';
-import { boonCombat, boonFactor } from './boons';
+import { boonCombat, boonFactor, boonSum } from './boons';
 import { LAST_STAGE, isMajorStage, realmIndex, realmOf, requiredCultivation, subMultiplier } from './stages';
 import type { CombatId, EntryKind, Life } from './types';
 
@@ -92,6 +92,9 @@ export function monthlyGain(life: Life): number {
   return (sit * auraOf(life) + realm.passiveGain) * cultivationMultiplier(life);
 }
 
+/** 打坐一個月的平均修為；情境只影響打坐，不影響以打坐月數計算的其他收穫 */
+export const sittingGain = (life: Life): number => monthlyGain(life) * boonFactor(life, 'sitFactor');
+
 export function remainingMonths(life: Life): number {
   return Math.max(0, life.lifespanMonths - life.ageMonths);
 }
@@ -101,7 +104,7 @@ const bodyOf = (life: Life) => (life.physique ? byId(physiques, life.physique) :
 /** 這一階圓滿所需的修為；有些體質衝擊大境界前要積累更多 */
 export function requirementOf(life: Life): number {
   const upcoming = life.stage < LAST_STAGE && isMajorStage(life.stage + 1);
-  return Math.round(requiredCultivation(life.stage) * (1 + (upcoming ? bodyOf(life)?.majorRequirement ?? 0 : 0)));
+  return Math.round(requiredCultivation(life.stage) * (1 + (upcoming ? (bodyOf(life)?.majorRequirement ?? 0) + boonSum(life, 'majorRequirement') : 0)));
 }
 
 export function isFull(life: Life): boolean {

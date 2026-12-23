@@ -23,7 +23,7 @@ export function birthView(save: Save, context: AppContext): HTMLElement {
       ? '傳說時代之後，再無一人渡過仙劫。你在混沌中聽見一聲鐘響，該去人間走一遭了。'
       : `鐘聲又響。這將是你的第${chineseNumber(meta.lives + 1)}世，出身與靈根皆由天定，體質則由你從緣分裡挑一種。`),
     (!firstLife || meta.points > 0) && perkSummary(meta, context),
-    relicSummary(meta),
+    relicSummary(meta, context),
     h(
       'div',
       { class: 'row' },

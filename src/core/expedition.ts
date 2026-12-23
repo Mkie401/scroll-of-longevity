@@ -1,14 +1,15 @@
+import { boonSum } from './boons';
 import { byId, expeditions, map, texts } from './data';
 import { meetEnemy } from './foes';
 import { leaveWith } from './haul';
 import { addChronicle, addLog } from './life';
 import { locationOf } from './map';
 import { crossMaze, enterMaze, retreatInMaze, winInMaze } from './maze';
-import { applyEffects } from './rewards';
+import { applyEffects, enrich } from './rewards';
 import type { Rng } from './rng';
 import { advanceMonth } from './time';
 import { climbTower, enterTower, isLanding, retreatInTower, winInTower } from './tower';
-import type { CaveDelve, LivingSave } from './types';
+import type { CaveDelve, Life, LivingSave } from './types';
 import { embark, kindle, retreatAtSea, sail, sailHome, winAtSea } from './voyage';
 
 const caveFloor = ({ floor }: CaveDelve) => map.secretRealm.floors[floor]!;
@@ -19,13 +20,20 @@ function meetWarden({ life }: LivingSave, rng: Rng, delve: CaveDelve): void {
   addLog(life, `${locationOf(life).name}，${floor.name}。${enemy.name}守在路中央。`, floor.deadly ? 'bad' : 'normal');
 }
 
+/** 每個秘境一世只能去一次；塵緣未盡能挑一座再去 */
+export function canEnterRealm({ realmsVisited, ...life }: Life, id: string): boolean {
+  const visits = realmsVisited.filter((other) => other === id).length;
+  const repeats = realmsVisited.length - new Set(realmsVisited).size;
+  return visits === 0 || (visits === 1 && repeats < boonSum(life, 'extraRealms'));
+}
+
 /** 進入所在地的秘境，每個秘境一世只能進去一次，中途離開也算。回傳壽元是否在途中耗盡 */
 export function enterRealm(save: LivingSave, rng: Rng, oil = 0): boolean {
   const { life } = save;
   const { realm, name, id } = locationOf(life);
   if (life.delve) throw new Error('已經身在秘境');
   if (!realm) throw new Error('這裡沒有秘境');
-  if (life.realmsVisited.includes(id)) throw new Error('這一世已經進去過了');
+  if (!canEnterRealm(life, id)) throw new Error('這一世已經進去過了');
   if (realm === 'cave') life.delve = { kind: 'cave', floor: 0, cleared: false };
   else if (realm === 'tower') life.delve = enterTower(rng);
   else if (realm === 'maze') life.delve = enterMaze(life, rng);
@@ -100,7 +108,7 @@ export function winInRealm(save: LivingSave, rng: Rng): string[] {
   const { delve } = life;
   switch (delve?.kind) {
     case 'cave': {
-      const { notes } = applyEffects(save, rng, caveFloor(delve).rewards);
+      const { notes } = applyEffects(save, rng, enrich(life, caveFloor(delve).rewards));
       delve.cleared = true;
       if (delve.floor === map.secretRealm.floors.length - 1) {
         life.delve = null;

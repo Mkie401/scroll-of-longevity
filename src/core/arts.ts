@@ -1,7 +1,8 @@
 import { arts, balance, byId, schools, sects, skills, type Art, type Passive, type Skill } from './data';
+import { boonSum } from './boons';
 import { bodyAllowsArt, bodyAllowsSkill } from './crippled';
 import { scalePassive } from './passive';
-import { realmIndex } from './stages';
+import { realmIndex, realmOf } from './stages';
 import type { Life, Loadout } from './types';
 
 /** 功法的屬性：流派功法自己寫明，鎮派功法看宗門的靈根，沒有的看宗門技法 */
@@ -34,7 +35,17 @@ export interface ActiveArt {
   passive: Passive;
 }
 
-export const canStudySecond = (life: Life): boolean => life.stage >= balance.secondArt.minStage;
+/** 從哪個階段起可以輔修；輪迴樹能提前 */
+export function canStudySecond(life: Life): boolean {
+  const realm = boonSum(life, 'secondRealm');
+  return life.stage >= balance.secondArt.minStage || (realm > 0 && realmIndex(life.stage) >= realm - 1);
+}
+
+/** 輔修功法的效果 */
+export const secondFactor = (life: Life): number =>
+  (life.stage >= balance.secondArt.minStage && boonSum(life, 'secondRatio')) || balance.secondArt.factor;
+
+export const skillSlots = (life: Life): number => boonSum(life, 'skillSlots') || realmOf(life.stage).skillSlots;
 
 /** 正在生效的主修與輔修功法 */
 export function activeArts(life: Life, loadout: Loadout = life.loadout): ActiveArt[] {
@@ -50,7 +61,7 @@ export function activeArts(life: Life, loadout: Loadout = life.loadout): ActiveA
     if (!base) return [];
     // 魔氣入體：正派功法打折，魔道功法反而更順
     const tainted = art.sect && life.afflictions.some((a) => a.id === 'deviation');
-    const factor = (second ? balance.secondArt.factor : 1) *
+    const factor = (second ? secondFactor(life) : 1) *
       (tainted ? balance.deviationArtFactor[byId(sects, art.sect!).faction] : 1);
     return [{ art, second, passive: factor === 1 ? base : scalePassive(base, factor) }];
   });

@@ -1,13 +1,12 @@
 import { sectlessStart, startingKit, wanderingStart } from './birth';
 import {
-  adventures, arts, balance, byId, clueEntries, consequences, elements, endings, enemies, expeditions, gearItems, gearRules, heirlooms, legacyPhysiques, locations, map, origins, pages, perks, physiques, pills, ranks, relics, sectRules, sects, skills, spoils,
+  adventures, arts, balance, byId, clueEntries, consequences, elements, endings, enemies, expeditions, gearItems, gearRules, heirlooms, legacyPerks, legacyPhysiques, locations, map, origins, pages, perks, physiques, pills, ranks, relicRules, relics, scenarios, sectRules, sects, skills, spoils, type BoonEffects, type LegacyPerk,
 } from './data';
 import { bareHands } from './gear';
 import { newSave } from './game';
 import { rootGrade } from './life';
 import { pillFor } from './pills';
 import { drawPhysiques } from './physique';
-import { perkLevel } from './perks';
 import { Rng } from './rng';
 import { LAST_STAGE } from './stages';
 import { championFlag } from './sect';
@@ -225,6 +224,38 @@ function upgradeFromV12(save: Json): void {
   save.version = 13;
 }
 
+/** 第 14 版換了輪迴樹：花掉的點數全額退還，進行中的一世沿用投胎時的加成與飾品 */
+function upgradeFromV13(save: Json): void {
+  const meta = requireObject(save.meta, 'meta');
+  requireNumbers(meta, ['points']);
+  requireArrays(meta, ['perks', 'perksOff', 'relics']);
+  const refund = countLevels(meta.perks as string[]).reduce((sum, [perk, level]) => sum + perk.costs.slice(0, level).reduce((a, b) => a + b, 0), 0);
+  meta.points = Number(meta.points) + refund;
+  delete meta.perks;
+  delete meta.perksOff;
+  Object.assign(meta, {
+    upgrades: {}, scenarios: [], scenariosOn: [], equipped: (meta.relics as string[]).slice(0, relicRules.slots), marked: null, lastSkill: null,
+  });
+  if (save.phase === 'life') {
+    const life = requireObject(save.life, 'life');
+    requireArrays(life, ['perks', 'log']);
+    const carried = countLevels(life.perks as string[]).flatMap(([{ effects, stepEffects = effects }, level]) => [effects, ...Array<BoonEffects>(level - 1).fill(stepEffects)]);
+    delete life.perks;
+    Object.assign(life, { upgrades: {}, scenarios: [], carried, remembered: null, crossSkill: null });
+    if (refund) (life.log as Entry[]).push({ age: Number(life.ageMonths), text: `輪迴樹重新生長，退還 ${refund} 輪迴點數。這一世仍沿用原本的加成。`, kind: 'milestone' });
+  }
+  if (save.phase === 'settlement') requireObject(save.settlement, 'settlement').keepsakes = [];
+  save.version = 14;
+}
+
+/** 舊輪迴樹以重複的 id 記錄等級；超出上限的部分不計 */
+function countLevels(ids: string[]): [LegacyPerk, number][] {
+  return [...new Set(ids)].map((id) => {
+    const perk = byId(legacyPerks, id);
+    return [perk, Math.min(perk.costs.length, ids.filter((other) => other === id).length)];
+  });
+}
+
 function checkClues(value: Json): void {
   requireArrays(value, ['clues']);
   (value.clues as string[]).forEach((id) => byId(clueEntries, id));
@@ -333,12 +364,22 @@ function checkDelve(delve: Json): void {
   } else throw wrong();
 }
 
-function checkPerks(value: Json, keys: string[]): void {
+function checkTree(value: Json, keys: string[]): void {
+  const levels = requireObject(value.upgrades, 'upgrades');
+  for (const [id, level] of Object.entries(levels)) {
+    if (!Number.isInteger(level) || (level as number) < 1 || (level as number) > byId(perks, id).costs.length) throw new Error('存檔欄位有誤：upgrades');
+  }
   requireArrays(value, keys);
   for (const key of keys) {
     const ids = value[key] as string[];
-    if (ids.some((id) => perkLevel(ids, id) > byId(perks, id).costs.length)) throw new Error(`存檔欄位有誤：${key}`);
+    ids.forEach((id) => byId(scenarios, id));
+    if (new Set(ids).size !== ids.length) throw new Error(`存檔欄位有誤：${key}`);
   }
+}
+
+function checkKeepsake(value: unknown): void {
+  const { kind, id } = requireObject(value, 'keepsake');
+  byId<{ id: string }>(kind === 'gear' ? gearItems : skills, String(id));
 }
 
 /** 驗證外來存檔的結構，並把舊版本轉換成目前版本。 */
@@ -362,15 +403,21 @@ export function parseSave(text: string): Save {
   if (save.version === 10) upgradeFromV10(save);
   if (save.version === 11) upgradeFromV11(save);
   if (save.version === 12) upgradeFromV12(save);
-  if (save.version !== 13) throw new Error('不支援這個存檔版本');
+  if (save.version === 13) upgradeFromV13(save);
+  if (save.version !== 14) throw new Error('不支援這個存檔版本');
   requireNumbers(save, ['rng', 'worldMonths']);
 
   const meta = requireObject(save.meta, 'meta');
   requireNumbers(meta, ['points', 'lives', 'timesSlain']);
   requireArrays(meta, ['achievements', 'rootRealms', 'endingsSeen', 'severeSeen']);
   requireObject(meta.originCounts, 'originCounts');
-  checkPerks(meta, ['perks', 'perksOff']);
+  checkTree(meta, ['scenarios', 'scenariosOn']);
   checkRelics(meta);
+  requireArrays(meta, ['equipped']);
+  if (!(meta.equipped as string[]).every((id) => (meta.relics as string[]).includes(id))) throw new Error('存檔欄位有誤：equipped');
+  if (!(meta.scenariosOn as string[]).every((id) => (meta.scenarios as string[]).includes(id))) throw new Error('存檔欄位有誤：scenariosOn');
+  if (meta.lastSkill !== null) byId(skills, String(meta.lastSkill));
+  if (meta.marked !== null) checkKeepsake(meta.marked);
   checkClues(meta);
   requireArrays(meta, ['pages', 'echoes']);
   (meta.pages as string[]).forEach((id) => byId(pages, id));
@@ -387,7 +434,8 @@ export function parseSave(text: string): Save {
     requireArrays(life, ['afflictions', 'log']);
     checkEntries(life.log);
     checkCombat(life);
-    checkPerks(life, ['perks']);
+    checkTree(life, ['scenarios']);
+    for (const key of ['remembered', 'crossSkill']) if (life[key] !== null) byId(skills, String(life[key]));
     checkWandering(life);
     checkSect(life);
     checkGear(life);

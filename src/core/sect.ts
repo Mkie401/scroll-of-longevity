@@ -1,7 +1,9 @@
 import { arts, byId, map, ranks, sectRules, sects, skills, type Adventure, type Rank, type Sect } from './data';
 import { addChronicle, addLog, rootDrawback } from './life';
-import { artLayer } from './arts';
+import { artLayer, canUseSkill } from './arts';
+import { boonSum } from './boons';
 import { isOpenTo, locationOf } from './map';
+import type { Rng } from './rng';
 import type { Life, Meta } from './types';
 
 /** 叛出魔宗後留下的線頭，活到壽終可得「叛門者」結局 */
@@ -21,6 +23,7 @@ export const sectAt = (location: string): Sect | undefined => sects.find((sect) 
 export const rivalsOf = (sect: Sect): Sect[] => sects.filter((other) => other.faction !== sect.faction);
 
 export function whyCannotJoin(life: Life, sect: Sect): string | null {
+  if (boonSum(life, 'hermit')) return '這一世避世清修，不入宗門';
   if (life.sect) return life.sect.id === sect.id ? '你已是門下弟子' : '須先離開原本的宗門';
   if (life.formerSects.includes(sect.id)) return '離開過的宗門不再收留';
   if (life.stage < ranks[0]!.minStage) return '築基後才能拜入宗門';
@@ -45,7 +48,7 @@ export function fitsSect(life: Life, { sect: need, minRank = 0, only }: Adventur
 }
 
 /** 入門：傳授鎮派功法之外的外門技法，功法須以貢獻兌換 */
-export function enterSect(life: Life, meta: Meta, sect: Sect): string[] {
+export function enterSect(life: Life, meta: Meta, sect: Sect, rng: Rng): string[] {
   const notes = [`拜入${sect.name}`];
   const merit = life.flags.includes(NOTICED) ? sectRules.noticedMerit : 0;
   life.flags = life.flags.filter((flag) => flag !== NOTICED);
@@ -56,17 +59,42 @@ export function enterSect(life: Life, meta: Meta, sect: Sect): string[] {
     life.knownSkills.push(first.id);
     notes.push(`習得技法「${first.name}」`);
   }
+  notes.push(...learnFromRivals(life, sect, rng));
   if (merit) notes.push(`貢獻 +${merit}`);
   addChronicle(life, `拜入${sect.name}，成為${ranks[0]!.name}。`, 'milestone');
   return notes;
 }
 
-export function joinSect(life: Life, meta: Meta, id: string): void {
+/** 正魔雙修：暗中習得敵對陣營的一門外門或內門技法，一世只有一次 */
+function learnFromRivals(life: Life, sect: Sect, rng: Rng): string[] {
+  if (!boonSum(life, 'crossSkills') || life.crossSkill) return [];
+  const pool = rivalsOf(sect).flatMap((rival) => rival.skills.slice(0, 2))
+    .filter((id) => !life.knownSkills.includes(id) && canUseSkill(life, byId(skills, id)));
+  if (pool.length === 0) return [];
+  const id = rng.pick(pool);
+  life.crossSkill = id;
+  life.knownSkills.push(id);
+  return [`暗中習得敵對陣營的技法「${byId(skills, id).name}」`];
+}
+
+/** 裝著敵對陣營的技法行走，可能遭人識破而被追殺 */
+export function expose(life: Life, rng: Rng): string[] {
+  if (!life.crossSkill || !life.loadout.skills.includes(life.crossSkill) || life.pursuit || !rng.chance(boonSum(life, 'exposure'))) return [];
+  const source = sects.find(({ skills: taught }) => taught.includes(life.crossSkill!))!;
+  const hunters = rng.pick(rivalsOf(source).filter(({ id }) => id !== life.sect?.id));
+  life.pursuit = { sect: hunters.id, huntersLeft: sectRules.pursuit.hunters };
+  const text = `有人認出你的${byId(skills, life.crossSkill).name}，${hunters.name}派出了追兵`;
+  addLog(life, `${text}。`, 'bad');
+  addChronicle(life, `正魔雙修遭識破，被${hunters.name}追殺。`, 'bad');
+  return [text];
+}
+
+export function joinSect(life: Life, meta: Meta, id: string, rng: Rng): void {
   const sect = byId(sects, id);
   if (life.location !== sect.location) throw new Error('須親自到山門');
   const reason = whyCannotJoin(life, sect);
   if (reason) throw new Error(reason);
-  const notes = enterSect(life, meta, sect);
+  const notes = enterSect(life, meta, sect, rng);
   addLog(life, `${sect.joinText}${notes.join('，')}。`, 'good');
 }
 

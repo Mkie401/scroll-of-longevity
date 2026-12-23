@@ -1,5 +1,6 @@
 import { byId, enemies, goods, locations, map, type Location } from '../core/data';
 import { ferryHome, foesMet, isOpenTo, locationOf, threatOf, travelMonths } from '../core/map';
+import { canEnterRealm } from '../core/expedition';
 import { priceOf } from '../core/rewards';
 import { sectAt } from '../core/sect';
 import { stageName, stageRange } from '../core/stages';
@@ -19,7 +20,7 @@ const level = (value: number, steps: [number, string][], top: string) =>
 
 /** 每個秘境一世只能去一次 */
 export const realmStatus = (life: Life, location: Location): string =>
-  (life.realmsVisited.includes(location.id) ? '這一世已去過' : '一世只能去一次');
+  (!canEnterRealm(life, location.id) ? '這一世已去過' : life.realmsVisited.includes(location.id) ? '塵緣未盡，可再去一次' : '一世只能去一次');
 
 /** 點選地圖上的地點：看說明，並決定是否前往 */
 export function openPlace(location: Location, save: LivingSave, { dispatch }: AppContext): void {

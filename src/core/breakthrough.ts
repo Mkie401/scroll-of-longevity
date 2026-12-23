@@ -15,7 +15,7 @@ import {
 import { clueFromBreakthrough, gainClue } from './clues';
 import { isOpenTo, locationOf } from './map';
 import { pillCount, pillFor, swallow } from './pills';
-import { boonSum } from './boons';
+import { boonFactor, boonSum, treeOnly } from './boons';
 import { physiqueLifespan, physiqueOf, physiquePassives } from './physique';
 import type { Rng } from './rng';
 import {
@@ -65,12 +65,16 @@ export function settledBonus(life: Life): number {
   return life.settledMonths * balance.breakthrough.settling.perMonth;
 }
 
+/** 最多能沉澱幾個月 */
+const settlingLimit = (life: Life): number =>
+  balance.breakthrough.settling.maxMonths + Math.round(boonSum(life, 'settleCap') / balance.breakthrough.settling.perMonth);
+
 /** 還能再沉澱幾個月；累積到上限，或成功率已達上限時為 0 */
 export function settlingMonthsLeft(life: Life): number {
   if (!canBreakthrough(life)) return 0;
   const { settling } = balance.breakthrough;
   const untilMaxRate = Math.ceil((maxRateFor(life.stage + 1) - rawRate(breakthroughFactors(life))) / settling.perMonth - 1e-6);
-  return Math.max(0, Math.min(settling.maxMonths - life.settledMonths, untilMaxRate));
+  return Math.max(0, Math.min(settlingLimit(life) - life.settledMonths, untilMaxRate));
 }
 
 /** 加成再多也留有失手的可能，大境界的上限較低 */
@@ -82,7 +86,7 @@ const rawRate = (factors: RateFactor[]): number => factors.reduce((sum, factor) 
 export const pillBonus = (life: Life, pill: Pill): number =>
   pill.bonus * (1 + [...activeArts(life).map(({ passive }) => passive), ...physiquePassives(life)].reduce((sum, { pillPotency = 0 }) => sum + pillPotency, 0));
 
-function breakthroughFactors(life: Life, pill?: string): RateFactor[] {
+function breakthroughFactors(life: Life, pill?: string, burning = false): RateFactor[] {
   const rules = balance.breakthrough;
   const major = isMajorStage(life.stage + 1);
   const { breakthroughBonus, majorBonus = 0 } = rootGrade(life.roots);
@@ -96,7 +100,8 @@ function breakthroughFactors(life: Life, pill?: string): RateFactor[] {
     { label: '沉澱', value: settledBonus(life) },
     { label: '丹藥', value: pill ? pillBonus(life, byId(pills, pill)) : 0 },
     { label: '體質', value: physiqueOf(life)?.breakthroughBonus ?? 0 },
-    { label: '輪迴樹', value: boonSum({ perks: life.perks }, 'breakthroughBonus') },
+    { label: '輪迴樹', value: boonSum(treeOnly(life), 'breakthroughBonus') + (major ? boonSum(life, 'majorBonus') : 0) },
+    { label: '燃壽', value: burning ? balance.burnLifespan.breakthroughBonus : 0 },
     { label: '飾品', value: boonSum({ relics: life.relics }, 'breakthroughBonus') },
     ...life.afflictions.map((affliction) => {
       const data = byId(consequences, affliction.id);
@@ -105,17 +110,21 @@ function breakthroughFactors(life: Life, pill?: string): RateFactor[] {
   ].filter((factor) => factor.value !== 0);
 }
 
-export function previewBreakthrough(life: Life, pill?: string): BreakthroughPreview {
+export function previewBreakthrough(life: Life, pill?: string, burning = false): BreakthroughPreview {
   const targetStage = life.stage + 1;
   const major = isMajorStage(targetStage);
   const rules = balance.breakthrough;
   const kind = major ? rules.major : rules.minor;
 
-  const factors = breakthroughFactors(life, pill);
+  const factors = breakthroughFactors(life, pill, burning);
 
   // 某一級沒有可觸發的後果時，機率併入較輕的一級，預覽才會與實際一致
   const severity: Record<Tier, number> = { ...kind.severity };
   severity.medium += boonSum(life, 'mediumSeverity');
+  severity.medium *= boonFactor(life, 'mildFactor');
+  severity.light *= boonFactor(life, 'mildFactor');
+  // 破釜沉舟：失敗就是重度後果，小階段也一樣
+  if (boonSum(life, 'onlySevere')) Object.assign(severity, { light: 0, medium: 0, severe: 1 });
   if (eligible(life, 'severe').length === 0) {
     severity.medium += severity.severe;
     severity.severe = 0;
@@ -159,7 +168,7 @@ function rollConsequence(life: Life, rng: Rng, severity: Record<Tier, number>): 
   for (const tier of TIERS) {
     roll -= severity[tier];
     if (roll >= 0) continue;
-    const deviationFactor = byId(origins, life.originId).deviationFactor ?? 1;
+    const deviationFactor = (byId(origins, life.originId).deviationFactor ?? 1) * boonFactor(life, 'deviationFactor');
     return rng.weighted(
       eligible(life, tier),
       (c) => c.weight * (c.id === 'deviation' ? deviationFactor : 1),
@@ -223,7 +232,7 @@ function coreScore(life: Life, pill?: string): number {
   const rules = balance.goldenCore;
   return rootGrade(life.roots).coreFactor * rules.rootWeight +
     (life.attributes.insight + life.attributes.mood - 10) * rules.attributeWeight +
-    (life.settledMonths / balance.breakthrough.settling.maxMonths) * rules.settledWeight +
+    Math.min(1, life.settledMonths / balance.breakthrough.settling.maxMonths) * rules.settledWeight +
     (pill ? rules.pillWeight : 0);
 }
 
@@ -237,11 +246,21 @@ function formCore(life: Life, rng: Rng, foundation: number): string {
   return grade.name;
 }
 
-export function attemptBreakthrough(save: LivingSave, rng: Rng, pill?: string): BreakthroughOutcome {
+/** 燃燒壽元要付出的月數 */
+export const burnCost = (life: Life): number => Math.floor(remainingMonths(life) * balance.burnLifespan.share);
+
+/** 付出壽元換取一時之力 */
+export function burnLifespan(life: Life): void {
+  if (!boonSum(life, 'burnLifespan')) throw new Error('不懂燃壽之法');
+  life.lifespanMonths -= burnCost(life);
+}
+
+export function attemptBreakthrough(save: LivingSave, rng: Rng, pill?: string, burning = false): BreakthroughOutcome {
   const { life, meta } = save;
   if (!canBreakthrough(life)) throw new Error('尚未達到突破條件');
   if (pill !== undefined && (!pillCount(life, pill) || pillFor(life.stage + 1).id !== pill)) throw new Error('這枚丹藥用不上');
-  const preview = previewBreakthrough(life, pill);
+  if (burning) burnLifespan(life);
+  const preview = previewBreakthrough(life, pill, burning);
   const target = stageName(preview.targetStage);
 
   // 金丹品級看突破前的累積，先算好再清掉
@@ -269,7 +288,7 @@ export function attemptBreakthrough(save: LivingSave, rng: Rng, pill?: string): 
     if (preview.major) {
       // 以增加量計算，保留出身加成與壽元大損的影響
       const gained = realmOf(life.stage).lifespanYears - previousRealm.lifespanYears;
-      life.lifespanMonths += Math.round(gained * 12 * physiqueLifespan(life));
+      life.lifespanMonths += Math.round(gained * 12 * physiqueLifespan(life) * boonFactor(life, 'lifespanFactor'));
       life.lifespanWarned = false;
     }
     if (life.stage === NASCENT_STAGE && crippledOf(life)) life.flags.push(UNBROKEN);

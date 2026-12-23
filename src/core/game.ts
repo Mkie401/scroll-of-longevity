@@ -1,14 +1,16 @@
 import { createLife } from './birth';
 import { begin, chooseOption, meetAdventure, type Story } from './adventure';
 import { beatAt } from './characters';
-import { boonFactor } from './boons';
+import { boonFactor, boonSum } from './boons';
 import { attemptBreakthrough, settlingMonthsLeft, type BreakthroughOutcome } from './breakthrough';
 import { balance, texts } from './data';
 import { wear } from './gear';
 import { seekHeirloom } from './heirloom';
 import { addChronicle, addLog, clampAttribute, isAtCap, isFull } from './life';
-import { activePerks, togglePerk, unlockPerk } from './perks';
+import { mark } from './keepsake';
+import { toggleScenario, unlockPerk, unlockScenario } from './perks';
 import { choosePhysique, redrawPhysiques } from './physique';
+import { toggleRelic } from './relics';
 import { enterRealm, explore, kindleLamp, leaveRealm } from './expedition';
 import { Rng } from './rng';
 import { joinSect, promote } from './sect';
@@ -17,19 +19,25 @@ import { settle } from './settlement';
 import { realmIndex, realmOf } from './stages';
 import { avoidEncounter, buy, equip, fightEncounter, luckFactor, moveTo, travel, type BattleResult } from './travel';
 import { advanceMonth } from './time';
-import type { DeathCause, GearSlot, Life, LivingSave, Loadout, Save } from './types';
+import type { DeathCause, GearSlot, Keepsake, Life, LivingSave, Loadout, Save } from './types';
 
 export type Action =
   | { type: 'reincarnate' }
   | { type: 'choosePhysique'; id: string }
   | { type: 'redrawPhysique' }
   | { type: 'unlockPerk'; id: string }
-  | { type: 'togglePerk'; id: string }
+  | { type: 'unlockScenario'; id: string }
+  /** 下一世要不要開啟這個情境 */
+  | { type: 'toggleScenario'; id: string }
+  /** 下一世要不要帶上這件飾品 */
+  | { type: 'toggleRelic'; id: string }
+  /** 結算時在一件東西上刻印記 */
+  | { type: 'mark'; keepsake: Keepsake }
   | { type: 'rename'; name: string }
   | { type: 'sit'; months: number }
   | { type: 'sitUntilFull' }
   | { type: 'rest' }
-  | { type: 'breakthrough'; pill?: string }
+  | { type: 'breakthrough'; pill?: string; burn?: boolean }
   | { type: 'travel' }
   | { type: 'move'; to: string }
   | { type: 'choose'; index: number }
@@ -48,7 +56,7 @@ export type Action =
   /** 求取自家宗門的秘傳 */
   | { type: 'seekHeirloom' }
   | { type: 'leaveSect'; way: LeavingWay }
-  | { type: 'fight' }
+  | { type: 'fight'; burn?: boolean }
   | { type: 'avoid' }
   | { type: 'equip'; loadout: Loadout }
   | { type: 'wear'; slot: GearSlot; id: string | null }
@@ -70,7 +78,7 @@ export const NAME_MAX = 8;
 
 export function newSave(seed: number): Save {
   return {
-    version: 13,
+    version: 14,
     rng: seed | 0,
     worldMonths: 0,
     phase: 'birth',
@@ -83,11 +91,15 @@ export function newSave(seed: number): Save {
       endingsSeen: [],
       severeSeen: [],
       timesSlain: 0,
-      perks: [],
-      perksOff: [],
+      upgrades: {},
+      scenarios: [],
+      scenariosOn: [],
       adventuresSeen: [],
       sectsJoined: [],
       relics: [],
+      equipped: [],
+      marked: null,
+      lastSkill: null,
       clues: [],
       pages: [],
       echoes: [],
@@ -109,13 +121,18 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
   const base = { version, rng: save.rng, worldMonths, meta };
 
   // 輪迴樹跨世保留，任何階段都能調整，下次投胎時生效
-  if (action.type === 'unlockPerk' || action.type === 'togglePerk') {
-    (action.type === 'unlockPerk' ? unlockPerk : togglePerk)(meta, action.id);
+  if (action.type === 'unlockPerk' || action.type === 'unlockScenario' || action.type === 'toggleScenario' || action.type === 'toggleRelic') {
+    ({ unlockPerk, unlockScenario, toggleScenario, toggleRelic })[action.type](meta, action.id);
+    return { save };
+  }
+  if (action.type === 'mark') {
+    if (save.phase !== 'settlement') throw new Error('結算時才能刻下印記');
+    mark(meta, save.settlement, action.keepsake);
     return { save };
   }
   if (action.type === 'reincarnate') {
     if (save.phase !== 'birth') throw new Error('現在不能投胎');
-    return { save: { ...base, phase: 'life', life: createLife(rng, activePerks(meta), meta) } };
+    return { save: { ...base, phase: 'life', life: createLife(rng, meta) } };
   }
   if (action.type === 'nextLife') {
     if (save.phase !== 'settlement') throw new Error('這一世尚未結束');
@@ -189,7 +206,7 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
       return { save };
     }
     case 'joinSect':
-      joinSect(life, meta, action.id);
+      joinSect(life, meta, action.id, rng);
       return { save };
     case 'mission': {
       const wasFull = isFull(life);
@@ -227,7 +244,7 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
       return avoidEncounter(save, rng) ? end(save, 'secretRealm') : { save };
     case 'fight': {
       const wasFull = isFull(life);
-      const battle = fightEncounter(save, rng);
+      const battle = fightEncounter(save, rng, action.burn);
       if (battle.slainBy) return { ...end(save, battle.slainBy), battle };
       if (!wasFull) announceFull(life);
       return { save, battle };
@@ -240,6 +257,7 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
     case 'sit':
       return sit(save, rng, action.months);
     case 'sitUntilFull':
+      if (!canSitThrough(life)) throw new Error('練氣期須點滿「一點靈明」才能坐至瓶頸');
       return sit(save, rng, Infinity);
     case 'rest': {
       const wasFull = isFull(life);
@@ -257,7 +275,7 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
       return { save };
     }
     case 'breakthrough': {
-      const outcome = attemptBreakthrough(save, rng, action.pill);
+      const outcome = attemptBreakthrough(save, rng, action.pill, action.burn);
       if (outcome.type !== 'death') return { save, outcome };
       const cause = outcome.consequence ? 'daoDeath' : 'lifespan';
       return { ...end(save, cause), outcome };
@@ -271,6 +289,9 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
       return end(save, 'retire');
   }
 }
+
+/** 一口氣坐到瓶頸：築基後人人都會，練氣期要輪迴樹點滿一點靈明；沉澱不受限 */
+export const canSitThrough = (life: Life): boolean => realmIndex(life.stage) > 0 || isFull(life) || life.carried !== undefined || boonSum(life, 'batchSit') > 0;
 
 function sit(save: LivingSave, rng: Rng, months: number): ActionResult {
   const { life } = save;

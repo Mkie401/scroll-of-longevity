@@ -16,7 +16,7 @@ import { parseSave } from '../src/core/save';
 import type { Life, LivingSave } from '../src/core/types';
 import { born, living, run, search } from './helpers';
 
-const calm = { attributes: { insight: 5, mood: 5, luck: 5 }, originId: 'orphan', perks: [], relics: [] };
+const calm = { attributes: { insight: 5, mood: 5, luck: 5 }, originId: 'orphan', upgrades: {}, relics: [] };
 const holding = (art: string | null, held: string[] = []) => ({ art, second: null, formation: null, skills: held });
 const single = (root: string, change: Partial<Life> = {}) => born(1, { ...calm, roots: [root], ...change }).life;
 

@@ -1,3 +1,4 @@
+import { canEnterRealm } from '../core/expedition';
 import { isAwaited } from '../core/characters';
 import { byId, locations, map, realms, type Location } from '../core/data';
 import { sectOf } from '../core/sect';
@@ -213,7 +214,7 @@ export function createMap(onSelect: (location: Location) => void): MapView {
     nodes.replaceChildren(...locations.filter((l) => l.region === shown).map((location) => {
       const here = life.location === location.id;
       const open = isOpenTo(life, location);
-      const awake = location.kind === 'secretRealm' && !life.realmsVisited.includes(location.id);
+      const awake = location.kind === 'secretRealm' && canEnterRealm(life, location.id);
       const mine = location.id === home;
       const awaited = open && isAwaited(save, location.id);
       const status = here ? '所在地' : open ? '' : `${stageName(location.minStage)}可往`;

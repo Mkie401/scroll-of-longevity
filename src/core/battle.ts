@@ -145,8 +145,10 @@ export function elementMultiplier(attack: string | null, defender: string[], { a
 }
 
 /** 這名角色以某種屬性攻擊時的相剋倍率 */
-const relationOf = ({ elements: roots, purity }: Fighter, attack: string | null, defender: string[]): number =>
-  elementMultiplier(attack, defender, attack && roots.includes(attack) ? purity : undefined);
+function relationOf({ elements: roots, purity, passives }: Fighter, attack: string | null, defender: string[]): number {
+  const relation = elementMultiplier(attack, defender, attack && roots.includes(attack) ? purity : undefined);
+  return passives.some(({ reversed }) => reversed) ? Math.max(1, relation) : relation;
+}
 
 function luckBias(fighter: Fighter): number {
   return (fighter.luck - 5) * balance.cultivation.luckPerPoint;
@@ -185,7 +187,7 @@ function createUnit(side: Side, fighter: Fighter, opponentRealm: number, rng: Rn
   };
 }
 
-type PassiveSum = 'damage' | 'heavySkill' | 'alternate' | 'healing' | 'burn' | 'control' | 'extraHit' | 'haste' | 'pursuit' | 'critical' | 'guard' | 'thrift'
+type PassiveSum = 'damage' | 'heavySkill' | 'skillDamage' | 'alternate' | 'healing' | 'burn' | 'control' | 'extraHit' | 'haste' | 'pursuit' | 'critical' | 'guard' | 'thrift'
   | 'senseGuard' | 'steadfast' | 'firstStrike' | 'poisonDamage' | 'hitPoison' | 'corrode' | 'fury' | 'leech' | 'pursuitLeech' | 'soulDrain';
 
 const passiveSum = (unit: Unit, key: PassiveSum): number =>
@@ -521,6 +523,14 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
 
   const costOf = (actor: Unit, skill: Skill) => (actor.freeCasts > 0 ? 0 : Math.round(actor.stats.qi * skill.qiCost * (1 - passiveSum(actor, 'thrift'))));
 
+  /** 五行逆轉：受剋制的技法所傷時，反彈傷害並回復靈力 */
+  function reverse(actor: Unit, target: Unit, dealt: number): string {
+    const rule = target.passives.flatMap(({ reversed }) => reversed ?? [])[0];
+    if (!rule || target.hp <= 0) return '';
+    target.qi = Math.min(target.stats.qi, target.qi + Math.round(target.stats.qi * rule.qi));
+    return `五行逆轉，${actor.name}反受${hurt(actor, dealt * rule.reflect)}點傷害。`;
+  }
+
   function useSkill(actor: Unit, target: Unit, skill: Skill): void {
     actor.qi -= costOf(actor, skill);
     if (skill !== actor.innate?.skill) actor.freeCasts = Math.max(0, actor.freeCasts - 1);
@@ -537,6 +547,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     if (nullified) target.nullify!.wait = target.nullify!.every;
     const element = elementOf(skill, target);
     const extra = ((skill.originalCooldown ?? skill.cooldown) >= balance.battle.heavyCooldown ? passiveSum(actor, 'heavySkill') : 0) +
+      (skill === actor.innate?.skill ? 0 : passiveSum(actor, 'skillDamage')) +
       (actor.lastElement && actor.lastElement !== element ? passiveSum(actor, 'alternate') : 0);
     if (offensive) actor.lastElement = element;
     let total = 0;
@@ -586,9 +597,10 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     const lasting = target.hp > 0 && !stray
       ? [...new Set(skill.effects.map((effect) => applyEffect(actor, target, skill, effect)))].join('')
       : '';
-    const notes = (nullified ? `${target.name}萬法不侵，傷害盡數化去。` : '') + shieldText(absorbed) + lasting + (offensive && !stray ? aftermath(actor, target, total, leech) : '');
+    const reversal = stray || multiplier <= 1 || total === 0 ? '' : reverse(actor, target, total);
+    const notes = (nullified ? `${target.name}萬法不侵，傷害盡數化去。` : '') + shieldText(absorbed) + lasting + (offensive && !stray ? aftermath(actor, target, total, leech) : '') + reversal;
     say(actor.side, { type: 'skill', skillId: skill.id, hits, critical }, `${parts.join('')}。${notes}`, hits > 0 ? { target: target.side, amount: total } : undefined);
-    if (!offensive || stray) return;
+    if (!offensive || stray || over()) return;
     for (let i = 0; i < pursuits; i++) pursue(actor, target, skill.effects.some((effect) => effect.type === 'pursue'));
   }
 

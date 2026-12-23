@@ -58,8 +58,9 @@ export function startApp(root: HTMLElement): void {
       return;
     }
     lifeView = undefined;
-    // 重抽體質時停在原處
-    const top = save.phase === 'life' && root.querySelector('.destiny') ? window.scrollY : 0;
+    // 同一個畫面重畫時（重抽體質、選飾品）停在原處，焦點也留在同一個按鈕上
+    const screen = () => root.querySelector('main')?.className;
+    const [before, top, focus] = [screen(), window.scrollY, (document.activeElement as HTMLElement | null)?.dataset.focus];
     if (save.phase === 'life') {
       root.replaceChildren(
         destinyView(save.life, context, () => {
@@ -72,7 +73,8 @@ export function startApp(root: HTMLElement): void {
     } else {
       root.replaceChildren(settlementView(save, context));
     }
-    window.scrollTo(0, top);
+    window.scrollTo(0, screen() === before ? top : 0);
+    if (focus) root.querySelector<HTMLElement>(`[data-focus="${focus}"]`)?.focus({ preventScroll: true });
   }
 
   function replaceSave(next: Save): void {

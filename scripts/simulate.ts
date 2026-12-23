@@ -1,23 +1,24 @@
 /** 以固定策略自動玩大量輪迴，檢查數值平衡：npm run simulate */
 import { choiceCost } from '../src/core/adventure';
-import { adventures, arts, byId, expeditions, gearItems, heirlooms, locations, missions, perks, physiqueGrades, physiques, rootGrades, sects, skills, type Location } from '../src/core/data';
+import { adventures, arts, byId, expeditions, gearItems, heirlooms, locations, missions, perks, physiqueGrades, physiques, rootGrades, scenarios, sects, skills, type Location } from '../src/core/data';
 import { wornItem } from '../src/core/gear';
-import { act, newSave, type Action } from '../src/core/game';
+import { act, canSitThrough, newSave, type Action } from '../src/core/game';
 import { isAtCap, isFull, rootGrade } from '../src/core/life';
 import { locationOf, threatOf, travelMonths } from '../src/core/map';
 import { reachable } from '../src/core/maze';
 import { isLanding, towerRoom, trialChance } from '../src/core/tower';
 import { hasArrived, heading, kindleCost, lampRisk, oilPrice, returnCost } from '../src/core/voyage';
+import { canEnterRealm } from '../src/core/expedition';
 import { redrawCost } from '../src/core/physique';
 import { pillFor } from '../src/core/pills';
 import { isReachable, nextCost } from '../src/core/perks';
 import { LAST_STAGE } from '../src/core/stages';
-import { canStudy, canUseSkill } from '../src/core/arts';
+import { canStudy, canUseSkill, skillSlots } from '../src/core/arts';
 import { crippledOf } from '../src/core/crippled';
 import { conditionsOf, heirloomOf, trialEncounter } from '../src/core/heirloom';
 import { canPromote, sectOf, whyCannotJoin } from '../src/core/sect';
 import { offersFor, tournamentSchedule } from '../src/core/sect-hall';
-import { estimateWinRate, skillSlots, whyCannotBuy } from '../src/core/travel';
+import { estimateWinRate, whyCannotBuy } from '../src/core/travel';
 import type { Delve, Life, LivingSave, Save } from '../src/core/types';
 
 
@@ -50,7 +51,7 @@ function roaming(save: LivingSave): Action | undefined {
   const go = (to: string): Action | undefined => (life.location === to || travelMonths(life, to) === null ? undefined : { type: 'move', to });
   // 一世只有一次，等到大境界的中期再去，才打得過高一階的守關者
   const unexplored = locations.find(({ id, realm, minStage }) =>
-    realm && life.stage >= Math.max(4, minStage + 1) && !life.realmsVisited.includes(id) && travelMonths(life, id) !== null);
+    realm && life.stage >= Math.max(4, minStage + 1) && canEnterRealm(life, id) && travelMonths(life, id) !== null);
   if (unexplored) {
     const oil = unexplored.realm === 'voyage' ? Math.min(expeditions.voyage.oil.max, Math.floor(life.stones / oilPrice(life))) : 0;
     return go(unexplored.id) ?? { type: 'delve', oil };
@@ -181,18 +182,21 @@ function choose(save: LivingSave, wander: boolean): Action {
   const canCalm = life.attributes.mood < Math.min(10, life.birthMood + 3);
   if (hurt || (isFull(life) && canCalm)) return { type: 'rest' };
   if (isFull(life)) return advance(life);
-  return wander ? { type: 'travel' } : { type: 'sitUntilFull' };
+  return wander ? { type: 'travel' } : canSitThrough(life) ? { type: 'sitUntilFull' } : { type: 'sit', months: 12 };
 }
 
-/** 輪迴樹升滿時的節點，不含可開關的 */
-const fullTree = perks.flatMap((perk) => (perk.toggle ? [] : perk.costs.map(() => perk.id)));
+/** 輪迴樹升滿時的節點，不含情境與尚未開放的 */
+const fullTree = Object.fromEntries(perks.flatMap((perk) => (perk.unavailable ? [] : [[perk.id, perk.costs.length]])));
+const nothing: Record<string, number> = {};
 
-function simulate(wander: boolean, total: number, tree: string[] = []): void {
+function simulate(wander: boolean, total: number, tree = nothing, active: string[] = []): void {
   const rows = new Map<string, Row>();
   const bySect = new Map<string, { lives: number; cap: number; slain: number; heirloom: number }>();
   for (let seed = 0; seed < total; seed++) {
     const start = newSave(seed * 7919);
-    start.meta.perks = [...tree];
+    start.meta.upgrades = { ...tree };
+    start.meta.scenariosOn = active;
+    start.meta.scenarios = active;
     let save: Save = act(start, { type: 'reincarnate' }).save;
     if (save.phase !== 'life') throw new Error('投胎失敗');
     const grade = rootGrade(save.life.roots).id;
@@ -257,7 +261,7 @@ function simulate(wander: boolean, total: number, tree: string[] = []): void {
   }
 
   const percent = (n: number, d: number) => (d ? `${((n / d) * 100).toFixed(0)}%` : '-');
-  console.log(`\n${wander ? '遊歷為主' : '只打坐'}${tree.length ? '，輪迴樹升滿' : ''}`);
+  console.log(`\n${wander ? '遊歷為主' : '只打坐'}${tree === nothing ? '' : '，輪迴樹升滿'}${active.map((id) => `，${byId(scenarios, id).name}`).join('')}`);
   console.table(rootGrades.flatMap(({ id, name }) => {
     const r = rows.get(id);
     return r ? [{
@@ -288,14 +292,15 @@ function growTree(wander: boolean, players: number, lives: number): void {
       for (;;) {
         const { meta }: Save = save;
         const next = perks
-          .filter((perk) => !perk.toggle && isReachable(meta, perk))
+          .filter((perk) => !perk.unavailable && isReachable(meta, perk))
           .flatMap((perk) => ({ id: perk.id, cost: nextCost(meta, perk) ?? Infinity }))
           .sort((a, b) => a.cost - b.cost)[0]!;
         if (next.cost > meta.points) break;
         save = act(save, { type: 'unlockPerk', id: next.id }).save;
       }
-      row.lit += save.meta.perks.length;
-      if (!done && save.meta.perks.length === perks.reduce((sum, perk) => sum + (perk.toggle ? 0 : perk.costs.length), 0)) {
+      const lit = Object.values(save.meta.upgrades).reduce((sum, level) => sum + level, 0);
+      row.lit += lit;
+      if (!done && lit === perks.reduce((sum, perk) => sum + (perk.unavailable ? 0 : perk.costs.length), 0)) {
         done = true;
         finished.push(save.meta.lives);
       }
@@ -314,7 +319,7 @@ function growTree(wander: boolean, players: number, lives: number): void {
     }
   }
   const share = (n: number) => `${((n / players) * 100).toFixed(0)}%`;
-  console.log(`\n輪迴樹，${wander ? '遊歷為主' : '只打坐'}。${finished.length}/${players} 人在 ${lives} 世內升滿非開關節點${finished.length ? `，平均第 ${(finished.reduce((a, b) => a + b, 0) / finished.length).toFixed(0)} 世` : ''}`);
+  console.log(`\n輪迴樹，${wander ? '遊歷為主' : '只打坐'}。${finished.length}/${players} 人在 ${lives} 世內升滿${finished.length ? `，平均第 ${(finished.reduce((a, b) => a + b, 0) / finished.length).toFixed(0)} 世` : ''}`);
   console.table(Object.fromEntries(total.flatMap((row, i) => (i === 0 || (i + 1) % 5 === 0 ? [[`第 ${i + 1} 世`, {
     已點級數: (row.lit / players).toFixed(1), 該世點數: (row.points / players).toFixed(0),
     築基: share(row.foundation), 圓滿: share(row.cap), 死鬥身亡: share(row.slain),
