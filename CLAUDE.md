@@ -1,0 +1,55 @@
+# 長生卷
+
+單人網頁修仙文字遊戲，核心是輪迴。純前端，沒有後端與帳號。
+
+設計文件（遊戲內容與數值的依據）：https://claude.ai/artifact/WjxyKBu8Vo8wDEUMm2G5Jf
+實作前先讀最新版。設計內容不要抄進這份檔案。文件標「決定」的照做，標「建議」的可調整。
+
+## 指令
+
+- `npm install`：安裝套件（Node 22 以上）
+- `npm run dev`：開發伺服器
+- `npm test`：測試；單檔用 `npx vitest run tests/game.test.ts`
+- `npm run typecheck`：型別檢查
+- `npm run build`：產生單一檔案 `dist/index.html`，雙擊即可玩
+- `npm run simulate`：自動玩數千世，改數值後用它檢查平衡
+
+## 結構
+
+- `src/data/*.json`：所有內容與數值（境界、出身、靈根、後果、技法、功法、靈根天賦、體質、輪迴樹、地圖、奇遇、秘境、坊市、破境丹藥、宗門、宗門秘傳、主線線索、召喚物、敵人、裝備、飾品、結局、成就、文案）
+- `src/core/`：遊戲規則，不碰 DOM。`game.ts` 的 `act(save, action)` 是改變狀態的唯一入口；`battle.ts` 是不碰存檔的戰鬥模擬，`travel.ts` 處理移動、遊歷、遇敵與坊市；`expedition.ts` 是秘境的入口；`adventure.ts` 處理奇遇的觸發與選擇；`rewards.ts` 的 `applyEffects` 統一套用奇遇、商品與戰利品的效果
+- 宗門（`sects.json`）：`sect.ts` 是身份、入門、晉升與離開，`sect-hall.ts` 是差事、兌換、大比與敵宗。鎮派功法用 `layers`，每層寫當時的完整效果；`arts.ts` 決定目前生效的功法與能用的技法。十八宗都已開放。新增宗門只加資料：宗門、地點、功法、三門技法、弟子，圖示在 `map-view.ts`
+- 流派（`roots.json` 的 `schools`：體、丹、神識、魂、血、魅、屍、無相）：借用技法的 `element` 欄位但不是靈根，不參與相剋；流派技法學會就能用，只由宗門傳授。`anyRoot` 的技法不看靈根
+- 召喚物（`minions.json`）：丹靈、屍傀、怨魂，跟在主人之後出手；沒有 `ethereal` 的會替主人擋招。新增戰鬥效果要同時改 `battle.ts`、`mastery.ts` 的 `strengthen`、`skill-text.ts` 與 `choreography.ts`；會持續的效果還要在 `battle-status.ts` 的 `statusesOf` 加一項，並在 `status-icon.ts` 畫圖示，血條下方的狀態框才看得到
+- 裝備（`gear.json`、`gear.ts`）：劍、衣服、靈寶各一格，效果沿用 `Passive`，說明由 `describePassive` 產生。來源只有奇遇的 `gear` 效果、遊歷與宗門差事；戰鬥是否掉落看 `encounter.gearChance`。不跨世保留
+- 熟練度（`balance.mastery`、`mastery.ts`）：技法分五重，記在 `life.mastery`，依實戰施放次數累積，不跨世保留。戰鬥一律使用 `ownSkill`／`refineSkill` 算出的技法；敵人的重數隨大境界提高
+- 宗門出身（`bornInSect`）從練氣期就住在山門；修為還到不了自家山門的弟子由 `map.ferry` 的宗門飛舟接送，見 `map.ts` 的 `ferryHome`
+- 破境丹藥（`pills.json`、`pills.ts`）：收在 `life.pills`，突破時選一枚服用，每次限一枚。來源只有奇遇、秘境與宗門，坊市不賣。成功率上限在 `balance.breakthrough.maxRate`
+- 內門與真傳技法只由宗門傳授，`rank: "wander"` 的技法只由奇遇與秘境取得
+- 宗門秘傳（`heirlooms.json`、`heirloom.ts`）：每宗一件，取得條件寫在 `requires` 與 `trial`，物品本身依 `kind` 沿用陣法、技法（`rank: "secret"`）、功法或被動。只留這一世（`life.heirlooms`）。目前只有五宗有，其餘等使用者決定，不要自行補
+- 主線線索（`clues.json`）：跟著秘傳取得，記在 `meta.clues` 永久保留，每條只給一次輪迴點。`text` 刻意留白，等主線定案才填；`hint` 是未取得時的提示
+- 陣法是 `loadout.formation` 的獨立欄位，不佔技法格，出手在主人之後
+- 地圖分州（`regions`），每州對應一個大境界（`realm`），州內的 `foes` 與門檻都落在其中；例外是宗門與寒關城，築基就能去。道路第三項是月數。遊歷的地點用 `foes` 寫敵人境界的上下限，敵人以玩家修為加減後不超出它（`map.ts` 的 `foeStage`），地圖標籤與難易也由此而來；打太弱的對手所得遞減（`balance.travel.gapReward`）。新增地點要有自己的敵人、奇遇，圖示與州的底圖在 `map-view.ts`，且 `foes` 下限的境界至少要有一種敵人出得來
+- 體質（`physiques.json`、`physique.ts`）：只管防禦、氣血、壽元；進攻與修練歸靈根（`roots.json` 倍率、`talents.json` 天賦，愈駁雜愈淡，看 `talentFactor`）。投胎抽三選一，待選清單在 `life.physiqueDraw`，選定後寫進 `life.physique`。路線相合時被動乘 `matchFactor`，壽元與神通不變。神通以 `innateSkills` 進入戰鬥，每場一次、不佔出手，查技法用 `anySkill`
+- 秘境（`expeditions.json`、`expedition.ts`）：地點的 `realm` 決定玩法，每個一世只能去一次（`life.realmsVisited`）。`cave` 雲夢古洞逐層戰鬥（樓層在 `map.secretRealm`）、`tower.ts` 高塔三選一、`maze.ts` 沙海迷宮、`voyage.ts` 燈火航程；進度在 `life.delve`。途中所得先進行囊 `haul`，離開時才由 `haul.ts` 套用。畫面在 `realm-view.ts`。改數值後用 `npm run simulate` 看圓滿率
+- 飾品（`relics.json`、`relics.ts`）：秘境最深處的獎勵，每件只會得到一次，記在 `meta.relics` 並複製到 `life.relics`，全部同時生效。單件效果要保守，因為會一直累積
+- 跨世加成（`boons.ts`）：輪迴樹節點與飾品共用 `BoonEffects`，規則一律用 `boonSum`、`boonFactor` 讀取，不要分開算
+- `src/core/perks.ts`：輪迴樹（`perks.json`）。節點在投胎時寫進 `life.perks`，之後的調整只影響下一世。數值節點可升級：`costs` 每級一項，同一個 id 在 `perks` 清單中出現幾次就是幾級；可開關與改變玩法的節點只有一級。介面上「天賦」專指戰鬥中的靈根天賦，不要用來稱呼輪迴樹節點
+- 奇遇（`adventures.json`）：連鎖以 `flags` 串接，宗門專屬的用 `only` 限定，每個有選項的奇遇至少要有一個不花靈石的選項。主線真相未定，主線類只埋懸念
+- `src/ui/`：畫面，只讀取狀態並送出 action
+- 整備畫面（`loadout-view.ts`）：左邊人物與欄位，右邊格狀物品欄，裝備、丹藥、技法與功法共用同一種格子；圖示在 `item-icon.ts`，品階顏色用 `--grade-*`
+- 色系：深淺兩套都用 `style.css` 開頭的 CSS 變數，新增畫面不要寫死顏色。切換與記憶在 `theme.ts`
+- `src/ui/battle/`：格鬥式戰鬥畫面。`rig.ts` 是小人骨架與動作，`stage.ts` 是舞台、時鐘與特效，`choreography.ts` 把戰報逐行演成動作；敵人造型在 `enemies.json` 的 `look`
+- `tests/`：規則與存檔的測試
+
+技術：TypeScript、Vite、Vitest，不使用前端框架。戰鬥畫面用 Canvas 2D。
+
+## 規則
+
+- 內容與數值一律放 JSON，不寫死在程式裡。
+- 會花時間的行動都經過 `advanceMonth`，壽元與狀態才會一致。
+- 亂數只用 `Rng`，不用 `Math.random`。亂數狀態跟著存檔，重新整理不能改變結果。
+- 修改存檔結構時提高 `version`，並在 `save.ts` 轉換舊存檔，同時更新驗證。
+- 不要在載入途中讀 `localStorage`：以 `file://` 開啟時 Chromium 可能讀到空的，`main.ts` 會等兩個畫面更新後才啟動。
+- 畫面文字用 `h()` 以文字節點加入，不用 `innerHTML`。
+- 介面與文案用繁體中文，任何地方都不使用 emoji。

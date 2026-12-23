@@ -1,0 +1,11 @@
+[
+  { "id": "metalRoot", "name": "金鋒", "root": "metal", "passive": { "elementDamage": { "metal": 0.12 }, "critical": 0.06 } },
+  { "id": "woodRoot", "name": "蔓生", "root": "wood", "passive": { "elementDamage": { "wood": 0.12 }, "control": 0.1 } },
+  { "id": "waterRoot", "name": "疊浪", "root": "water", "passive": { "elementDamage": { "water": 0.12 }, "stats": { "speed": 0.08 } } },
+  { "id": "fireRoot", "name": "熾焰", "root": "fire", "passive": { "elementDamage": { "fire": 0.12 }, "burn": 0.2 } },
+  { "id": "earthRoot", "name": "崩山", "root": "earth", "passive": { "elementDamage": { "earth": 0.12 }, "heavySkill": 0.1 } },
+  { "id": "thunderRoot", "name": "雷行", "root": "thunder", "passive": { "stats": { "speed": 0.15 } } },
+  { "id": "iceRoot", "name": "霜息", "root": "ice", "passive": { "attackSlow": { "value": -0.1, "rounds": 2 } } },
+  { "id": "poisonRoot", "name": "萬毒不侵", "root": "poison", "passive": { "poisonImmune": true, "attackPoison": 1 } },
+  { "id": "swordRoot", "name": "劍骨", "root": "sword", "passive": { "elementDamage": { "sword": 0.15 } } }
+]

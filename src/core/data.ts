@@ -1,0 +1,871 @@
+import achievementsJson from '../data/achievements.json';
+import adventuresJson from '../data/adventures.json';
+import artsJson from '../data/arts.json';
+import balance from '../data/balance.json';
+import cluesJson from '../data/clues.json';
+import consequencesJson from '../data/consequences.json';
+import enemiesJson from '../data/enemies.json';
+import endingsJson from '../data/endings.json';
+import expeditionsJson from '../data/expeditions.json';
+import gearJson from '../data/gear.json';
+import heirloomsJson from '../data/heirlooms.json';
+import mapJson from '../data/map.json';
+import minionsJson from '../data/minions.json';
+import names from '../data/names.json';
+import originsJson from '../data/origins.json';
+import perksJson from '../data/perks.json';
+import physiquesJson from '../data/physiques.json';
+import pillsJson from '../data/pills.json';
+import realmsJson from '../data/realms.json';
+import relicsJson from '../data/relics.json';
+import rootsJson from '../data/roots.json';
+import sectsJson from '../data/sects.json';
+import shopJson from '../data/shop.json';
+import skillsJson from '../data/skills.json';
+import talentsJson from '../data/talents.json';
+import texts from '../data/texts.json';
+import type { AttributeId, CombatId, DeathCause, EncounterKind, EnemyKind, GearSlot, Tier } from './types';
+
+export interface Realm {
+  id: string;
+  name: string;
+  lifespanYears: number;
+  cultivationBase: number;
+  sitGain: number;
+  passiveGain: number;
+  skillSlots: number;
+  /** 突破「進入」該小階段的基礎成功率，起始階段為 null */
+  breakthroughRates: (number | null)[];
+}
+
+export interface Origin {
+  id: string;
+  name: string;
+  intro: string;
+  trait: string;
+  combat?: Partial<Record<CombatId, number>>;
+  attributes?: Partial<Record<AttributeId, number>>;
+  lifespanYears?: number;
+  sitMultiplier?: number;
+  rootQuality?: number;
+  specialRootFactor?: number;
+  deviationFactor?: number;
+  stones?: number;
+  /** 坊市價格的倍率 */
+  discount?: number;
+  startingArts?: number;
+  flags?: string[];
+  bornInSect?: boolean;
+}
+
+export interface RootElement {
+  id: string;
+  name: string;
+  special: boolean;
+  /** 五行相剋：此靈根所剋的靈根 */
+  overcomes?: string;
+}
+
+export interface RootGrade {
+  id: string;
+  name: string;
+  count: number;
+  special: boolean;
+  weight: number;
+  multiplier: number;
+  breakthroughBonus: number;
+  /** 每級「根骨」強化對權重的倍率 */
+  qualityFactor: number;
+  /** 靈根天賦的強弱 */
+  talentFactor: number;
+}
+
+export interface Consequence {
+  id: string;
+  name: string;
+  tier: Tier;
+  weight: number;
+  effect: string;
+  text: string;
+  restMonths?: number;
+  durationMonths?: number;
+  cultivationMultiplier?: number;
+  breakthroughBonus?: number;
+}
+
+export interface Ending {
+  id: string;
+  name: string;
+  cause: DeathCause;
+  minLifeRatio?: number;
+  /** 這一世須留有這個線頭 */
+  flag?: string;
+  points: number;
+  hint: string;
+  text: string;
+}
+
+export type AchievementCondition =
+  | { type: 'realm'; realm: string }
+  | { type: 'lives'; count: number }
+  | { type: 'sameOrigin'; count: number }
+  | { type: 'overcomeRealm' }
+  | { type: 'flag'; flag: string }
+  | { type: 'slain'; count: number }
+  /** 三個欄位都有裝備 */
+  | { type: 'geared' };
+
+export interface Achievement {
+  id: string;
+  name: string;
+  description: string;
+  points: number;
+  condition: AchievementCondition;
+}
+
+/** 召喚物，跟隨施術者出手，並可能替他擋下攻擊 */
+export interface Minion {
+  id: string;
+  name: string;
+  /** 量詞 */
+  unit: string;
+  /** 同時存在的上限 */
+  cap: number;
+  /** 繼承施術者屬性的比例 */
+  inherit: number;
+  /** 存在的回合數，省略為直到倒下 */
+  rounds?: number;
+  /** 不會替施術者擋下攻擊，也不會被打倒 */
+  ethereal?: boolean;
+  sense?: boolean;
+  /** 出手後對方攻擊降低的比例 */
+  dread?: number;
+  /** 出手後替主人回復的最大氣血比例 */
+  mend?: number;
+  /** 常伴的召喚物倒下後，隔幾回合重新凝聚 */
+  reform?: number;
+  attackText: string;
+}
+
+/** 不需要對應靈根的流派 */
+export interface School {
+  id: string;
+  name: string;
+}
+
+/** 輪迴樹節點與飾品共用的跨世加成 */
+export interface BoonEffects {
+  attributes?: Partial<Record<AttributeId, number>>;
+  /** 加成比例，0.1 為 +10% */
+  combat?: Partial<Record<CombatId, number>>;
+  lifespanYears?: number;
+  rootQuality?: number;
+  specialRootFactor?: number;
+  breakthroughBonus?: number;
+  /** 突破失敗時，中度後果增加的機率 */
+  mediumSeverity?: number;
+  startingArts?: number;
+  startingSkills?: number;
+  deadlyFactor?: number;
+  winGainFactor?: number;
+  lootFactor?: number;
+  startingStones?: number;
+  adventureFactor?: number;
+  demonicFactor?: number;
+  /** 所有修為獲得量的倍率 */
+  cultivationFactor?: number;
+}
+
+/** 輪迴樹的節點。與戰鬥中的 Talent（靈根天賦）是兩回事 */
+export interface Perk {
+  id: string;
+  name: string;
+  description: string;
+  /** 依序為點亮與每次升級的花費，長度就是最高級數；特殊節點只有一級 */
+  costs: number[];
+  /** 前置節點，點亮任一個即可 */
+  requires: string[];
+  /** 畫面位置：第幾欄、由下往上第幾層 */
+  at: [number, number];
+  /** 點亮後可由玩家開啟或關閉 */
+  toggle?: boolean;
+  /** 第一級的效果 */
+  effects: BoonEffects;
+  /** 第二級起每級增加的效果，省略時與第一級相同 */
+  stepEffects?: BoonEffects;
+}
+
+export interface PerkBranch {
+  id: string;
+  name: string;
+  column: number;
+}
+
+export type ControlStatus = 'stun' | 'petrify' | 'freeze' | 'paralyze' | 'charm';
+
+export type SkillEffect =
+  | {
+    type: 'damage'; power: number; hits: number; ignoreDefense?: number; element?: 'random' | 'counter';
+    /** 神識傷害：以神識代替攻擊，神識高於對方時無視防禦 */
+    sense?: boolean;
+    /** 外加最大氣血的比例作為威力 */
+    bodyPower?: number;
+    /** 外加自身防禦的倍數作為威力 */
+    defensePower?: number;
+    /** 造成傷害後回復的比例 */
+    leech?: number;
+    /** 自身氣血愈低傷害愈高，這是見底時的加成 */
+    lastStand?: number;
+    /** 每一段都可能觸發御劍追擊 */
+    pursueEach?: boolean;
+  }
+  /** 引爆毒層，每層造成 power 的傷害，之後層數減半 */
+  | { type: 'detonate'; power: number }
+  /** 犧牲一個召喚物，傷害取自牠剩餘或最大的氣血 */
+  | { type: 'burst'; ratio: number; basis: 'hp' | 'maxHp' }
+  | { type: 'summon'; minion: string; count: number; /** 熟練度帶來的倍率 */ potency?: number }
+  /** 召喚物的攻擊提高 */
+  | { type: 'empower'; value: number; rounds: number }
+  /** 消耗最大氣血的比例 */
+  | { type: 'bloodCost'; ratio: number }
+  /** 受到的傷害降低 */
+  | { type: 'guard'; value: number; rounds: number }
+  /** 免疫控制 */
+  | { type: 'immune'; rounds: number }
+  /** 對方全屬性下降 */
+  | { type: 'weaken'; value: number; rounds: number }
+  /** 對方下一次攻擊可能打向自己 */
+  | { type: 'confuse'; chance: number }
+  | { type: 'heal'; ratio: number }
+  | { type: 'dot'; status: 'burn' | 'chill'; power: number; rounds: number }
+  | { type: 'poison'; stacks: number; /** 熟練度帶來的毒性倍率 */ potency?: number }
+  | { type: 'modifier'; target: 'self' | 'enemy'; stat: CombatId; value: number; rounds: number }
+  | { type: 'control'; status: ControlStatus; chance: number; rounds: number; /** 神識高於對方時必中，否則以 chance 判定 */ contest?: boolean }
+  | { type: 'seal'; rounds: number }
+  | { type: 'initiative' }
+  | { type: 'cleanse' }
+  /** 抵擋下一次攻擊 */
+  | { type: 'ward' }
+  /** 必定觸發御劍追擊 */
+  | { type: 'pursue' }
+  /** 接下來幾門技法不耗靈力 */
+  | { type: 'freeCast'; count: number };
+
+export interface Skill {
+  id: string;
+  name: string;
+  /** 靈根或流派的 id；none 為不拘靈根，formless 須有無相心法 */
+  element: string;
+  /** 有屬性，但沒有相合的靈根也能施展 */
+  anyRoot?: boolean;
+  /** 宗門的外門、內門、真傳技法；wander 只由奇遇與秘境取得，secret 是宗門秘傳 */
+  rank: 'outer' | 'inner' | 'true' | 'wander' | 'secret';
+  /** 投胎時可能自帶的入門技法 */
+  starter?: boolean;
+  cooldown: number;
+  /** 因熟練而縮短冷卻時，記下原本的回合數 */
+  originalCooldown?: number;
+  /** 佔最大靈力的比例 */
+  qiCost: number;
+  effects: SkillEffect[];
+}
+
+/** 劍陣：每回合隨主人出手，劍數逐回合增加 */
+export interface Formation {
+  name: string;
+  start: number;
+  max: number;
+  /** 每柄劍的威力 */
+  power: number;
+}
+
+export interface Passive {
+  stats?: Partial<Record<CombatId, number>>;
+  /** 每回合回復的最大氣血比例 */
+  regen?: number;
+  attackPoison?: number;
+  attackSlow?: { value: number; rounds: number };
+  poisonImmune?: boolean;
+  elementDamage?: Record<string, number>;
+  /** 所有傷害的加成 */
+  damage?: number;
+  /** 冷卻長的技法傷害加成 */
+  heavySkill?: number;
+  /** 連續使用不同屬性技法時的傷害加成 */
+  alternate?: number;
+  healing?: number;
+  burn?: number;
+  /** 控制命中加成 */
+  control?: number;
+  /** 連擊技法多打一段的機率 */
+  extraHit?: number;
+  /** 技法冷卻減少的回合數 */
+  haste?: number;
+  /** 攻擊後御劍追擊的機率 */
+  pursuit?: number;
+  /** 可使用任何屬性的技法 */
+  anyElement?: boolean;
+  /** 額外的暴擊機率 */
+  critical?: number;
+  /** 受到的攻擊傷害減少的比例 */
+  guard?: number;
+  /** 技法靈力消耗減少的比例 */
+  thrift?: number;
+  /** 開戰時抵擋對方第一次攻擊 */
+  ward?: boolean;
+  /** 該回合先出手時的傷害加成 */
+  firstStrike?: number;
+  /** 受到攻擊後，令攻擊者無法行動的機率 */
+  retaliate?: { status: ControlStatus; chance: number };
+  poisonDamage?: number;
+  /** 每次攻擊（含技法）額外疊加的毒 */
+  hitPoison?: number;
+  /** 對方每五層毒，防禦降低的比例 */
+  corrode?: number;
+  /** 攻擊加上最大氣血的比例 */
+  bodyAttack?: number;
+  /** 氣血每低一成，攻擊提高的比例 */
+  fury?: number;
+  /** 攻擊造成傷害後回復的比例 */
+  leech?: number;
+  pursuitLeech?: number;
+  /** 神識攻擊命中後，對方神識降低的比例，可累積 */
+  soulDrain?: number;
+  /** 召喚物的上限與繼承比例加成，以召喚物 id 為鍵 */
+  minions?: Record<string, { cap?: number; inherit?: number }>;
+  /** 破境丹藥的藥效加成 */
+  pillPotency?: number;
+  formation?: Formation;
+  /** 每次命中都讓對方灼燒 */
+  ember?: { power: number; rounds: number };
+  /** 每場一次，氣血耗盡時重生的比例 */
+  undying?: number;
+  /** 開戰就在場上的召喚物 */
+  companion?: string;
+}
+
+export type TreasureShape =
+  | 'ring' | 'gourd' | 'mirror' | 'bell' | 'orb' | 'banner' | 'paper' | 'seal' | 'lamp'
+  | 'flame' | 'array' | 'hourglass' | 'scale' | 'tassel' | 'coin' | 'compass' | 'pouch' | 'slip';
+
+export interface GearItem {
+  id: string;
+  name: string;
+  slot: GearSlot;
+  /** 0 起算，對應大境界 */
+  tier: number;
+  passive: Passive;
+  look: { color: string; shape?: TreasureShape };
+  lore: string;
+}
+
+/** 飾品：秘境最深處的獎勵，得到後每一世都帶著，全部同時生效 */
+export interface Relic {
+  id: string;
+  name: string;
+  effects: BoonEffects;
+  look: { color: string; shape: TreasureShape };
+  lore: string;
+}
+
+/** 主線線索，跨世保留。text 留空表示劇情還沒寫 */
+export interface Clue {
+  id: string;
+  name: string;
+  /** 還沒取得時在圖鑑裡看到的提示 */
+  hint: string;
+  text: string;
+}
+
+export type HeirloomRequirement =
+  | { type: 'rank'; rank: number }
+  | { type: 'skill'; skill: string }
+  | { type: 'mastery'; skill: string; level: number }
+  /** 在這個宗門的大比奪過魁 */
+  | { type: 'champion' }
+  /** 入門滿幾年 */
+  | { type: 'years'; years: number };
+
+/** 宗門秘傳：滿足條件的弟子才能求取，得到的同時會得到一條主線線索。只屬於這一世 */
+export interface Heirloom {
+  id: string;
+  name: string;
+  /** formation 佔陣法欄位；skill 與 art 學會後照一般技法、功法使用；flame 與 spirit 一直生效 */
+  kind: 'formation' | 'flame' | 'spirit' | 'skill' | 'art';
+  sect: string;
+  clue: string;
+  look: { color: string; shape: TreasureShape };
+  lore: string;
+  passive?: Passive;
+  skill?: string;
+  art?: string;
+  requires: HeirloomRequirement[];
+  /** pills 為獻出的破境丹藥數 */
+  cost: { months: number; stones?: number; pills?: number };
+  /** 省略試煉時必定成功 */
+  trial:
+    | ({ type: 'fight' } & Foe)
+    | { type: 'attribute'; attribute: AttributeId; base: number; perPoint: number; failure: Effect[] }
+    | null;
+  trialText: string;
+  startText: string;
+  gainText: string;
+  failText?: string;
+}
+
+export interface ArtLayer {
+  description: string;
+  passive: Passive;
+}
+
+export interface Art {
+  id: string;
+  name: string;
+  /** 鎮派功法沒有單一效果，改用 layers */
+  description?: string;
+  passive?: Passive;
+  /** 只在秘境取得 */
+  secret?: boolean;
+  /** 鎮派功法所屬的宗門 */
+  sect?: string;
+  /** 築基、金丹、元嬰各一層，每層列出當時的完整效果 */
+  layers?: ArtLayer[];
+}
+
+export interface Talent {
+  id: string;
+  name: string;
+  root: string;
+  passive: Passive;
+}
+
+/** 戰鬥小人的造型 */
+export interface Look {
+  robe: string;
+  trim: string;
+  skin: string;
+  feature: 'human' | 'masked' | 'fox' | 'bear' | 'python' | 'ape' | 'eagle' | 'spider';
+  scale: number;
+  bulk: number;
+  weapon?: 'sword' | 'blade';
+  /** 兵刃的顏色 */
+  blade?: string;
+  /** 浮在身後的靈寶 */
+  treasure?: { shape: TreasureShape; color: string };
+}
+
+export interface Enemy {
+  id: string;
+  name: string;
+  kind: EnemyKind;
+  element: string;
+  weight: number;
+  minRealm: number;
+  attackName: string;
+  skills: string[];
+  stats: Partial<Record<CombatId, number>>;
+  intro: string;
+  look: Look;
+  /** 宗門弟子：技法與功法依宗門與境界決定 */
+  sect?: string;
+}
+
+export type Effect =
+  | { type: 'cultivation'; months: number }
+  | { type: 'loseCultivation'; ratio: number }
+  | { type: 'stones'; value: number }
+  | { type: 'attribute'; id: AttributeId; value: number }
+  | { type: 'skill'; rank?: Skill['rank'] }
+  | { type: 'art'; id?: string }
+  | { type: 'affliction'; id: string }
+  | { type: 'heal' }
+  | { type: 'lifespan'; years: number }
+  /** 破境丹藥；未指定 id 時給往後用得上的，major 限大境界用的 */
+  | { type: 'pill'; id?: string; major?: boolean }
+  | { type: 'flag'; id: string }
+  | { type: 'clearFlag'; id: string }
+  | { type: 'wait'; months: number }
+  | { type: 'merit'; value: number }
+  /** 隨機一件合乎境界的裝備；better 較容易得到高一階的 */
+  | { type: 'gear'; slot?: GearSlot; better?: boolean }
+  /** 一件從未得到過的飾品，跨世保留 */
+  | { type: 'relic' }
+  /** match 為靈根相合的宗門 */
+  | { type: 'joinSect'; sect: string }
+  /** enemyId 可用 @own 或 @rival 指同門或敵宗弟子 */
+  | { type: 'fight'; enemyId: string; offset: number; strength: number; deadly: boolean; spoils?: string; kind?: EncounterKind };
+
+export interface Outcome {
+  weight?: number;
+  /** 此屬性越高，越容易得到這個結果 */
+  favors?: AttributeId;
+  text: string;
+  effects: Effect[];
+}
+
+export interface Choice {
+  label: string;
+  hint?: string;
+  /** 選擇前須付的靈石，隨境界放大 */
+  stones?: number;
+  outcomes: Outcome[];
+}
+
+/** 奇遇。日常小奇遇只有 outcomes，其餘由玩家在 choices 中選擇 */
+export interface Adventure {
+  id: string;
+  name: string;
+  category: string;
+  weight: number;
+  /** 同一世可重複出現 */
+  repeat?: boolean;
+  locations?: string[];
+  minStage?: number;
+  maxStage?: number;
+  /** 宗門身份：none 無門無派，recruitable 另須有靈根相合的正派可入 */
+  sect?: 'none' | 'recruitable' | 'member' | 'righteous' | 'demonic';
+  /** 只發生在特定宗門的門下 */
+  only?: string[];
+  minRank?: number;
+  minAge?: number;
+  /** 至少經歷過幾世 */
+  minLives?: number;
+  /** 連鎖條件：須全部具備、具備其一、不得具備 */
+  flags?: string[];
+  anyFlags?: string[];
+  without?: string[];
+  demonic?: boolean;
+  speaker?: string;
+  text?: string;
+  choices?: Choice[];
+  outcomes?: Outcome[];
+}
+
+export interface Location {
+  id: string;
+  name: string;
+  kind: 'village' | 'market' | 'wild' | 'secretRealm' | 'sect';
+  /** 秘境的探索方式 */
+  realm?: RealmKind;
+  region: string;
+  minStage: number;
+  /** 在地圖上的百分比位置 */
+  at: [number, number];
+  /** 打坐倍率 */
+  aura: number;
+  enemyChance: number;
+  /** 死鬥機率的倍率 */
+  dangerFactor: number;
+  enemies: string[];
+  /** 遊歷所遇敵人的境界上下限；宗門與秘境沒有固定範圍 */
+  foes?: [number, number];
+  description: string;
+}
+
+/** 古洞逐層戰鬥、高塔三選一、沙海迷宮、燈火有限的航程 */
+export type RealmKind = 'cave' | 'tower' | 'maze' | 'voyage';
+
+export interface Foe {
+  /** 比玩家高或低幾個小階段 */
+  offset: number;
+  strength: number;
+}
+
+/** 高塔每層的一條路：交戰、考驗，或沒有風險的所得 */
+export interface TowerRoom {
+  id: string;
+  name: string;
+  text: string;
+  floors?: [number, number];
+  weight?: number;
+  fight?: Foe;
+  trial?: { attribute: AttributeId; base: number };
+  /** 通過後登上的層數，省略為一層 */
+  climb?: number;
+  /** 恢復的氣力 */
+  vigor?: number;
+  loot: string[];
+}
+
+export type MazeContent = 'sand' | 'oasis' | 'chest' | 'stele' | 'camp' | 'palace';
+
+export interface VoyageEvent {
+  weight: number;
+  text: string;
+  /** 航程與燈火的增減 */
+  leagues?: number;
+  lamp?: number;
+  /** 有 fight 時得勝才拿得到 */
+  loot?: string[];
+  fight?: Foe;
+}
+
+/** 海上的一個方向：只看得到線索，不知道會遇上哪一件事 */
+export interface Heading {
+  id: string;
+  name: string;
+  text: string;
+  weight: number;
+  leagues: number;
+  lamp: number;
+  events: VoyageEvent[];
+}
+
+interface WeightedLoot { id: string; weight: number }
+
+export interface Expeditions {
+  /** 每趟花去的月數，古洞除外 */
+  months: number;
+  /** 收進行囊的東西，離開秘境時才套用效果 */
+  loot: { id: string; name: string; effects: Effect[] }[];
+  tower: {
+    texts: Record<'leave' | 'leap' | 'fall' | 'triumph', string>;
+    floors: number;
+    /** 每隔幾層有一處平臺 */
+    landing: number;
+    vigor: number;
+    fightCost: number; fleeCost: number; trialCost: number;
+    attributePerPoint: number;
+    /** 每高一層，考驗通過的機率減少多少 */
+    trialHarder: number;
+    rooms: TowerRoom[];
+    guardians: TowerRoom[];
+  };
+  maze: {
+    columns: number; rows: number;
+    /** 除了必通的路，另外多開的條數 */
+    extraLinks: number;
+    water: number; oasis: number; falseCost: number; defeatCost: number; fleeCost: number;
+    seeThrough: { base: number; perInsight: number };
+    /** 宮殿的數量，只有一座是真的；距離起點至少幾步 */
+    palaces: number; palaceDistance: number;
+    contents: { kind: MazeContent; real: number; false: number }[];
+    chestLoot: WeightedLoot[];
+    campLoot: WeightedLoot[];
+    camp: Foe; ambush: Foe;
+    boss: Foe & { loot: string[] };
+    texts: Record<'sand' | 'oasis' | 'falseOasis' | 'chest' | 'falseChest' | 'camp' | 'stele' | 'falsePalace' | 'palace' | 'leave' | 'thirst' | 'triumph', string>;
+  };
+  voyage: {
+    texts: Record<'arrive' | 'kindle' | 'leave' | 'triumph', string>;
+    distance: number;
+    lamp: number;
+    /** 燈火低於此數時示警 */
+    low: number;
+    oil: { lamp: number; max: number; price: number };
+    /** 以修為續燈：恢復的燈火、耗去一階修為的比例、每趟次數 */
+    kindle: { lamp: number; ratio: number; max: number };
+    defeatCost: number; fleeCost: number; returnPerLeague: number;
+    boss: Foe & { loot: string[] };
+    headings: Heading[];
+  };
+}
+
+export interface RealmFloor {
+  name: string;
+  offset: number;
+  strength: number;
+  deadly: boolean;
+  rewards: Effect[];
+}
+
+/** 破境丹藥，得到後收著，突破時選一枚服用 */
+/** 修行路線，體質相合時加成放大 */
+export interface Route {
+  id: string;
+  name: string;
+  elements: string[];
+  sects: string[];
+}
+
+/** 體質的天賦神通：每場戰鬥自動施放一次，不佔出手機會 */
+export interface Innate {
+  id: string;
+  name: string;
+  /** opening 為第一次出手時，desperate 為氣血過低時 */
+  when: 'opening' | 'desperate';
+  element: string;
+  effects: SkillEffect[];
+}
+
+/** 體質管防禦、氣血與壽元；進攻與修練屬於靈根 */
+export interface Physique {
+  id: string;
+  name: string;
+  grade: string;
+  /** 適合的路線，省略為不拘 */
+  route?: string;
+  lore: string;
+  passive: Passive;
+  /** 餘下壽元與日後突破所增壽元的倍率 */
+  lifespanFactor?: number;
+  innate: Innate;
+}
+
+export interface Pill {
+  id: string;
+  name: string;
+  color: string;
+  /** minor 為小階段，其餘為要衝擊的大境界 */
+  target: string;
+  bonus: number;
+  /** 宗門兌換所需的貢獻與階級 */
+  merit: number;
+  minRank: number;
+  lore: string;
+}
+
+export interface Good {
+  id: string;
+  name: string;
+  description: string;
+  price: number;
+  pill?: boolean;
+  /** 每世限購一次 */
+  once?: boolean;
+  effects: Effect[];
+}
+
+export type Faction = 'righteous' | 'demonic';
+
+export interface Sect {
+  id: string;
+  name: string;
+  faction: Faction;
+  /** 收徒要求的靈根；null 為不拘 */
+  element: string | null;
+  location: string;
+  art: string;
+  /** 依序為外門、內門、真傳技法 */
+  skills: string[];
+  disciple: string;
+  style: string;
+  joinText: string;
+}
+
+export interface Rank {
+  id: string;
+  name: string;
+  minStage: number;
+  /** 晉升所需的累計貢獻 */
+  merit: number;
+  /** 在山門打坐的額外靈氣 */
+  aura: number;
+}
+
+export interface Mission {
+  id: string;
+  name: string;
+  description: string;
+  months: number;
+  minRank: number;
+  merit: number;
+  cultivation?: number;
+  fight?: { enemy: 'local' | 'rival'; strength: number; deadly: boolean; spoils?: string };
+  text: string;
+}
+
+export { balance, names, texts };
+export const sectRules = sectsJson as unknown as {
+  ranks: Rank[];
+  missions: Mission[];
+  adventureChance: number;
+  /** 練氣弟子領差事時，貢獻的倍率 */
+  juniorMerit: number;
+  donation: { stones: number; merit: number };
+  prices: Record<'art' | 'inner' | 'true', number>;
+  pills: { good: string; merit: number; minRank: number }[];
+  tournament: {
+    periodMonths: number; openMonths: number; offsetMonths: number;
+    strengths: number[];
+    /** 依勝場數給予的貢獻 */
+    merit: number[];
+    championEffects: Effect[];
+  };
+  leaving: { stones: number; duelStrength: number };
+  pursuit: { chance: number; hunters: number; strength: number };
+  enemyChance: Record<Faction, number>;
+  noticedMerit: number;
+  /** 宗門少主所屬宗門的權重 */
+  heirWeights: { matched: number; other: number };
+  sects: Sect[];
+};
+export const { sects, ranks, missions } = sectRules;
+export const gearRules = gearJson as unknown as {
+  slots: { id: GearSlot; name: string }[];
+  tiers: string[];
+  rules: {
+    /** 與目前境界同階、低一階、更低階的權重 */
+    tierWeights: { same: number; below: number; older: number };
+    betterChance: number;
+    /** 只加成其他靈根的裝備，出現權重的倍率 */
+    mismatchFactor: number;
+    /** 沒有新裝備可得時改給的靈石 */
+    spareStones: number;
+    find: { calm: number; win: { normal: number; deadly: number } };
+    mission: Record<string, number>;
+  };
+  items: GearItem[];
+};
+export const gearItems = gearRules.items;
+export const expeditions = expeditionsJson as unknown as Expeditions;
+export const relicRules = relicsJson as unknown as {
+  /** 每一件都得到過之後改給的獎勵 */
+  exhausted: Effect[];
+  relics: Relic[];
+};
+export const { relics } = relicRules;
+export const clues: Clue[] = cluesJson;
+export const heirlooms = heirloomsJson as unknown as Heirloom[];
+export const pillRules: { minorId: string; pills: Pill[] } = pillsJson;
+export const { pills } = pillRules;
+export const realms: Realm[] = realmsJson;
+export const origins: Origin[] = originsJson;
+export const elements: RootElement[] = rootsJson.elements;
+export const schools: School[] = rootsJson.schools;
+export const minions: Minion[] = minionsJson;
+export const rootGrades: RootGrade[] = rootsJson.grades;
+export const consequences = consequencesJson as Consequence[];
+export const endings = endingsJson as Ending[];
+export const achievements = achievementsJson as Achievement[];
+export const skills = skillsJson as Skill[];
+export const arts = artsJson as Art[];
+export const talents = talentsJson as Talent[];
+export const enemies = enemiesJson as Enemy[];
+export const perks = perksJson.nodes as Perk[];
+export const adventures = adventuresJson.adventures as Adventure[];
+export const adventureCategories: { id: string; name: string }[] = adventuresJson.categories;
+export const spoils = adventuresJson.spoils as { id: string; effects: Effect[] }[];
+export const map = mapJson as unknown as {
+  start: string;
+  /** realm 是這一州對應的大境界（realms 的次序），州內敵人都落在其中 */
+  regions: { id: string; name: string; realm: number }[];
+  locations: Location[];
+  /** 第三項為路程月數，省略為一個月 */
+  roads: [string, string, number?][];
+  /** 宗門飛舟：接送修為還到不了山門的弟子 */
+  ferry: { from: string; months: number };
+  secretRealm: { floors: RealmFloor[] };
+};
+export const { locations } = map;
+export const physiques = physiquesJson.physiques as Physique[];
+export const physiqueGrades: { id: string; name: string; weight: number }[] = physiquesJson.grades;
+export const routes: Route[] = physiquesJson.routes;
+export const physiqueRules = physiquesJson.rules;
+/** 神通以技法的形式進入戰鬥 */
+export const innateSkills: Skill[] = physiques.map(({ innate: { id, name, element, effects } }) =>
+  ({ id, name, element, effects, rank: 'wander', cooldown: 0, qiCost: 0 }));
+export const goods = shopJson as Good[];
+export const perkBranches: PerkBranch[] = perksJson.branches;
+
+export function byId<T extends { id: string }>(items: readonly T[], id: string): T {
+  const item = items.find((candidate) => candidate.id === id);
+  if (!item) throw new Error(`找不到資料：${id}`);
+  return item;
+}
+
+/** 靈根或流派的名稱 */
+export const elementName = (id: string): string => byId([...elements, ...schools], id).name;
+
+/** 包含體質神通在內的技法 */
+export const anySkill = (id: string): Skill => byId([...skills, ...innateSkills], id);

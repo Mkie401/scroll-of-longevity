@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>長生卷</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='3' fill='%23a5321f'/%3E%3Cpath d='M9 7v18M9 12h14M9 17h14M16 17l8 8M14 25V17' stroke='%23f0e4c8' stroke-width='2.6' fill='none'/%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <div id="app"></div>
+    <!-- source-only：打包時會移除。直接雙擊原始檔時瀏覽器不會載入模組，因此提示可玩版本的位置 -->
+    <div id="source-notice" hidden style="min-height: 100vh; padding: 48px 24px; box-sizing: border-box; background: #1c2836">
+      <main style="max-width: 560px; margin: 0 auto; padding: 32px 48px; background: #eadcb9; color: #2a251d; font: 18px/1.8 DFKai-SB, BiauKai, KaiTi, serif">
+        <h1 style="margin: 0; font-weight: normal">長生卷</h1>
+        <p>這是開發用的原始檔，不能直接玩。可玩的版本在 dist 資料夾裡。</p>
+        <p><a href="dist/index.html" style="display: inline-block; padding: 8px 28px; background: #a5321f; color: #f8ecd2; text-decoration: none">開始遊戲</a></p>
+        <p style="color: #625741">如果打不開，請先在這個資料夾執行 npm install 與 npm run build。</p>
+      </main>
+    </div>
+    <script>
+      if (location.protocol === 'file:') {
+        document.body.style.margin = '0';
+        document.getElementById('source-notice').hidden = false;
+      }
+    </script>
+    <!-- /source-only -->
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

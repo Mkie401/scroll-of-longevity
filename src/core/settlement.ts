@@ -1,0 +1,115 @@
+import {
+  achievements,
+  balance,
+  byId,
+  clues,
+  elements,
+  gearRules,
+  endings,
+  realms,
+  type Achievement,
+  type Ending,
+} from './data';
+import { wornGear } from './gear';
+import { addChronicle } from './life';
+import { realmIndex } from './stages';
+import type { DeathCause, Life, Meta, PointLine, Settlement } from './types';
+
+/** 可同時符合多個結局，取評價（點數）最高者 */
+export function chooseEnding(life: Life, cause: DeathCause): Ending {
+  const matched = endings.filter(
+    (ending) =>
+      ending.cause === cause && (!ending.flag || life.flags.includes(ending.flag)) && life.ageMonths >= life.lifespanMonths * (ending.minLifeRatio ?? 0),
+  );
+  const best = matched.sort((a, b) => b.points - a.points)[0];
+  if (!best) throw new Error(`沒有對應的結局：${cause}`);
+  return best;
+}
+
+function isAchieved({ condition }: Achievement, life: Life, meta: Meta): boolean {
+  switch (condition.type) {
+    case 'realm':
+      return realmIndex(life.maxStage) >= realms.findIndex((r) => r.id === condition.realm);
+    case 'lives':
+      return meta.lives >= condition.count;
+    case 'sameOrigin':
+      return Object.values(meta.originCounts).some((count) => count >= condition.count);
+    case 'overcomeRealm':
+      return life.overcameRealm;
+    case 'flag':
+      return life.flags.includes(condition.flag);
+    case 'geared':
+      return wornGear(life).length === gearRules.slots.length;
+    case 'slain':
+      return meta.timesSlain >= condition.count;
+  }
+}
+
+/** 靈根以種類分別計算，多靈根的每一種都各自領取。以投胎後曾持有的現有靈根為準。 */
+function rootRewards(life: Life, meta: Meta): PointLine[] {
+  const rewards: Record<string, number> = balance.points.firstRealmByRoot;
+  const lines: PointLine[] = [];
+  for (const realm of realms.slice(0, realmIndex(life.maxStage) + 1)) {
+    const base = rewards[realm.id];
+    if (base === undefined) continue;
+    for (const id of life.roots) {
+      const key = `${id}:${realm.id}`;
+      if (meta.rootRealms.includes(key)) continue;
+      meta.rootRealms.push(key);
+      const element = byId(elements, id);
+      const factor = element.special ? balance.points.specialRootMultiplier : 1;
+      lines.push({
+        label: `${element.name}靈根首次${realm.name}`,
+        points: Math.ceil(base * factor),
+      });
+    }
+  }
+  return lines;
+}
+
+/** 結算這一世並更新跨世資料 */
+export function settle(life: Life, meta: Meta, cause: DeathCause): Settlement {
+  const ending = chooseEnding(life, cause);
+  addChronicle(life, `${ending.name}。`, 'milestone');
+
+  meta.lives += 1;
+  if (cause === 'beast' || cause === 'human' || cause === 'secretRealm' || cause === 'sectWar') meta.timesSlain += 1;
+  meta.originCounts[life.originId] = (meta.originCounts[life.originId] ?? 0) + 1;
+  if (!meta.endingsSeen.includes(ending.id)) meta.endingsSeen.push(ending.id);
+
+  const lines: PointLine[] = [];
+  const realmCount = realmIndex(life.maxStage);
+  if (realmCount > 0) {
+    lines.push({
+      label: `境界：${realms[realmCount]?.name}`,
+      points: realmCount * balance.points.perMajorRealm,
+    });
+  }
+  if (ending.points > 0) lines.push({ label: `結局：${ending.name}`, points: ending.points });
+  lines.push(...life.clues.map((id) => ({ label: `線索：${byId(clues, id).name}`, points: balance.points.clue })));
+  lines.push(...rootRewards(life, meta));
+  for (const achievement of achievements) {
+    if (meta.achievements.includes(achievement.id) || !isAchieved(achievement, life, meta)) continue;
+    meta.achievements.push(achievement.id);
+    lines.push({ label: `成就：${achievement.name}`, points: achievement.points });
+  }
+
+  const sum = lines.reduce((total, line) => total + line.points, 0);
+  if (sum < balance.points.minimum) {
+    lines.push({ label: '保底', points: balance.points.minimum - sum });
+  }
+  const total = Math.max(sum, balance.points.minimum);
+  meta.points += total;
+
+  return {
+    name: life.name,
+    originId: life.originId,
+    roots: life.roots,
+    ageMonths: life.ageMonths,
+    maxStage: life.maxStage,
+    endingId: ending.id,
+    lines,
+    total,
+    chronicle: life.chronicle,
+  };
+}

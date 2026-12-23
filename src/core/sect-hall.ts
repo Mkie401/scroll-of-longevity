@@ -1,0 +1,208 @@
+import { meetAdventure, type Story } from './adventure';
+import { arts, balance, byId, enemies, gearRules, goods, missions, pills as breakPills, ranks, sectRules, skills, texts, type Mission } from './data';
+import { addLog } from './life';
+import { locationOf } from './map';
+import { applyEffects, gainCultivation, learnArt, learnSkill, scaleStones, whyUseless } from './rewards';
+import { gainPill, isPillUseful, takePill } from './pills';
+import type { Rng } from './rng';
+import { addMerit, championFlag, departSect, rankOf, rivalsOf, sectOf } from './sect';
+import { realmIndex } from './stages';
+import { advanceMonth } from './time';
+import type { Encounter, Life, LivingSave } from './types';
+
+/** 宗門裡的事都要親自回山門辦理 */
+function requireHall(life: Life) {
+  const sect = sectOf(life);
+  if (!sect || life.location !== sect.location) throw new Error('須回到自家山門');
+  return sect;
+}
+
+export const isHome = (life: Life): boolean => sectOf(life)?.location === life.location;
+
+export interface MissionResult {
+  died: boolean;
+  story?: Story;
+}
+
+/** 練氣弟子只分得到輕省的活，貢獻也少 */
+export const missionMerit = (life: Life, { merit }: Mission): number =>
+  Math.round(merit * (realmIndex(life.stage) === 0 ? sectRules.juniorMerit : 1));
+
+export function doMission(save: LivingSave, rng: Rng, id: string): MissionResult {
+  const { life } = save;
+  const sect = requireHall(life);
+  const mission: Mission = byId(missions, id);
+  if (life.sect!.rank < mission.minRank) throw new Error(`須為${ranks[mission.minRank]!.name}`);
+  for (let i = 0; i < mission.months; i++) {
+    if (advanceMonth(save, rng, 'travel')) return { died: true };
+  }
+  const gearChance = gearRules.rules.mission[mission.id] ?? 0;
+  if (mission.fight) {
+    const { enemy, strength, deadly, spoils } = mission.fight;
+    const locals = locationOf(life).enemies.map((e) => byId(enemies, e)).filter((e) => e.minRealm <= realmIndex(life.stage));
+    life.encounter = {
+      enemyId: enemy === 'rival' ? rng.pick(rivalsOf(sect)).disciple : rng.weighted(locals, (e) => e.weight).id,
+      stage: life.stage, strength, deadly, gearChance, merit: missionMerit(life, mission), ...(spoils && { spoils }),
+    };
+    addLog(life, mission.text, deadly ? 'bad' : 'normal');
+    return { died: false };
+  }
+  const gained = gainCultivation(life, mission.cultivation ?? 0);
+  const found = rng.chance(gearChance) ? applyEffects(save, rng, [{ type: 'gear' }]).notes : [];
+  const notes = [addMerit(life, missionMerit(life, mission)), gained >= 0.05 && `修為增加 ${gained.toFixed(1)}`, ...found].filter(Boolean);
+  addLog(life, `${mission.text}${texts.sectCalm}${notes.join('，')}。`);
+  // 平靜的差事裡，才有餘裕遇上宗門裡的人與事
+  if (!rng.chance(sectRules.adventureChance)) return { died: false };
+  return { died: false, story: meetAdventure(save, rng, 'sect') };
+}
+
+export function donate(life: Life): void {
+  requireHall(life);
+  const cost = scaleStones(life, sectRules.donation.stones);
+  if (cost > life.stones) throw new Error('靈石不足');
+  life.stones -= cost;
+  addLog(life, `你向宗門上繳 ${cost} 靈石。${addMerit(life, sectRules.donation.merit)}。`);
+}
+
+export interface Offer {
+  id: string;
+  kind: 'art' | 'skill' | 'pill' | 'breakPill';
+  name: string;
+  merit: number;
+  minRank: number;
+  /** 不能兌換的原因 */
+  blocked: string | null;
+}
+
+export function offersFor(life: Life): Offer[] {
+  const sect = sectOf(life);
+  if (!sect) return [];
+  const { prices, pills } = sectRules;
+  const offer = (item: Omit<Offer, 'blocked'>, reason: string | null): Offer => ({
+    ...item,
+    blocked: reason ??
+      (life.sect!.rank < item.minRank ? `須為${ranks[item.minRank]!.name}`
+        : life.sect!.merit < item.merit ? '貢獻不足' : null),
+  });
+  return [
+    offer({ id: sect.art, kind: 'art', name: byId(arts, sect.art).name, merit: prices.art, minRank: 0 },
+      life.knownArts.includes(sect.art) ? '已習得' : null),
+    ...sect.skills.map((id, rank) => offer(
+      { id, kind: 'skill', name: byId(skills, id).name, merit: [0, prices.inner, prices.true][rank]!, minRank: rank },
+      life.knownSkills.includes(id) ? '已習得' : null)),
+    ...pills.map(({ good, merit, minRank }) => offer(
+      { id: good, kind: 'pill', name: byId(goods, good).name, merit, minRank },
+      whyUseless(life, byId(goods, good).effects))),
+    ...breakPills.map((pill) => offer(
+      { id: pill.id, kind: 'breakPill', name: pill.name, merit: pill.merit, minRank: pill.minRank },
+      isPillUseful(life, pill) ? null : '目前用不上')),
+  ];
+}
+
+export function exchange(save: LivingSave, rng: Rng, id: string): void {
+  const { life } = save;
+  requireHall(life);
+  const offer = offersFor(life).find((o) => o.id === id);
+  if (!offer) throw new Error('宗門沒有這樣東西');
+  if (offer.blocked) throw new Error(offer.blocked);
+  life.sect!.merit -= offer.merit;
+  if (offer.kind === 'pill') takePill(life);
+  const notes = offer.kind === 'art' ? [learnArt(life, byId(arts, id))]
+    : offer.kind === 'skill' ? [learnSkill(life, byId(skills, id))]
+    : offer.kind === 'breakPill' ? [gainPill(life, byId(breakPills, id))]
+    : applyEffects(save, rng, byId(goods, id).effects).notes;
+  addLog(life, `你以 ${offer.merit} 貢獻換得${offer.name}。${notes.join('，')}。`, 'good');
+}
+
+export interface TournamentSchedule {
+  edition: number;
+  open: boolean;
+  /** 舉行中為距結束的月數，否則為距下次的月數 */
+  months: number;
+}
+
+export function tournamentSchedule(worldMonths: number): TournamentSchedule {
+  const { periodMonths, openMonths, offsetMonths } = sectRules.tournament;
+  const shifted = worldMonths + periodMonths - offsetMonths;
+  const phase = shifted % periodMonths;
+  const open = phase < openMonths;
+  return { edition: Math.floor(shifted / periodMonths), open, months: (open ? openMonths : periodMonths) - phase };
+}
+
+function nextBout(life: Life, round: number): void {
+  life.tournament = round;
+  life.encounter = {
+    enemyId: sectOf(life)!.disciple, stage: life.stage,
+    strength: sectRules.tournament.strengths[round]!, deadly: false, kind: 'tournament',
+  };
+}
+
+export function enterTournament(save: LivingSave): void {
+  const { life, worldMonths } = save;
+  requireHall(life);
+  const { open, edition } = tournamentSchedule(worldMonths);
+  if (!open) throw new Error('宗門大比尚未開始');
+  if (life.lastTournament === edition) throw new Error('這一屆已經比過了');
+  life.lastTournament = edition;
+  addLog(life, `演武場四周坐滿了人。執事唱名，你走上了石臺。`);
+  nextBout(life, 0);
+}
+
+/** 一場比完：勝則進入下一場，敗、認輸或奪魁則結算名次 */
+export function finishBout(save: LivingSave, rng: Rng, won: boolean): string[] {
+  const { life } = save;
+  const { strengths, merit, championEffects } = sectRules.tournament;
+  const wins = life.tournament! + (won ? 1 : 0);
+  if (won && wins < strengths.length) {
+    nextBout(life, wins);
+    return [`晉級第${['二', '三'][wins - 1]}場`];
+  }
+  life.tournament = null;
+  const champion = wins === strengths.length;
+  const title = champion ? '奪得魁首' : `止步第${['一', '二', '三'][wins]}場`;
+  const notes = [`宗門大比${title}`, addMerit(life, merit[wins]!) ?? ''];
+  if (champion) {
+    const flag = championFlag(life.sect!.id);
+    if (!life.flags.includes(flag)) life.flags.push(flag);
+    notes.push(...applyEffects(save, rng, championEffects).notes);
+    life.chronicle.push({ age: life.ageMonths, text: `${sectOf(life)!.name}大比奪魁。`, kind: 'milestone' });
+  }
+  return notes.filter(Boolean);
+}
+
+export type LeavingWay = 'duel' | 'pay' | 'betray';
+
+export function leaveSect(life: Life, way: LeavingWay): void {
+  const sect = sectOf(life);
+  if (!sect) throw new Error('你不在任何宗門');
+  if (way === 'betray') {
+    departSect(life, true);
+    return;
+  }
+  requireHall(life);
+  if (sect.faction === 'demonic') throw new Error('魔宗只進不出，只能叛門');
+  if (way === 'pay') {
+    const cost = scaleStones(life, sectRules.leaving.stones);
+    if (cost > life.stones) throw new Error('靈石不足');
+    life.stones -= cost;
+    departSect(life, false);
+    return;
+  }
+  life.encounter = {
+    enemyId: sect.disciple, stage: life.stage, strength: sectRules.leaving.duelStrength, deadly: false, kind: 'leaving',
+  } satisfies Encounter;
+  addLog(life, `你說明來意。${rankOf(life)!.name}要走，規矩是先過同門這一關。`);
+}
+
+/** 敵宗或追兵找上門時回傳對手，否則為 null */
+export function rollSectEnemy(life: Life, rng: Rng): Encounter | null {
+  const { pursuit, enemyChance } = sectRules;
+  if (life.pursuit && rng.chance(pursuit.chance)) {
+    const hunters = sectRules.sects.find((s) => s.id === life.pursuit!.sect)!;
+    return { enemyId: hunters.disciple, stage: life.stage, strength: pursuit.strength, deadly: true, kind: 'pursuit' };
+  }
+  const sect = sectOf(life);
+  if (!sect || !rng.chance(enemyChance[sect.faction])) return null;
+  const [weakest, strongest] = balance.travel.enemyStrength.normal;
+  return { enemyId: rng.pick(rivalsOf(sect)).disciple, stage: life.stage, strength: rng.range(weakest!, strongest!), deadly: false };
+}

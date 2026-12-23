@@ -1,0 +1,313 @@
+import { createLife } from './birth';
+import { chooseOption, type Story } from './adventure';
+import { attemptBreakthrough, settlingMonthsLeft, type BreakthroughOutcome } from './breakthrough';
+import { balance, texts } from './data';
+import { wear } from './gear';
+import { seekHeirloom } from './heirloom';
+import { addChronicle, addLog, clampAttribute, isAtCap, isFull } from './life';
+import { activePerks, togglePerk, unlockPerk } from './perks';
+import { choosePhysique, redrawPhysiques } from './physique';
+import { enterRealm, explore, kindleLamp, leaveRealm } from './expedition';
+import { Rng } from './rng';
+import { joinSect, promote } from './sect';
+import { doMission, donate, enterTournament, exchange, leaveSect, type LeavingWay } from './sect-hall';
+import { settle } from './settlement';
+import { realmOf } from './stages';
+import { avoidEncounter, buy, equip, fightEncounter, moveTo, travel, type BattleResult } from './travel';
+import { advanceMonth } from './time';
+import type { DeathCause, GearSlot, Life, LivingSave, Loadout, Save } from './types';
+
+export type Action =
+  | { type: 'reincarnate' }
+  | { type: 'choosePhysique'; id: string }
+  | { type: 'redrawPhysique' }
+  | { type: 'unlockPerk'; id: string }
+  | { type: 'togglePerk'; id: string }
+  | { type: 'rename'; name: string }
+  | { type: 'sit'; months: number }
+  | { type: 'sitUntilFull' }
+  | { type: 'rest' }
+  | { type: 'breakthrough'; pill?: string }
+  | { type: 'travel' }
+  | { type: 'move'; to: string }
+  | { type: 'choose'; index: number }
+  /** 進入秘境；出海前可多帶幾罐燈油 */
+  | { type: 'delve'; oil?: number }
+  | { type: 'explore'; index: number }
+  | { type: 'kindle' }
+  | { type: 'leaveRealm' }
+  | { type: 'buy'; id: string }
+  | { type: 'joinSect'; id: string }
+  | { type: 'mission'; id: string }
+  | { type: 'donate' }
+  | { type: 'exchange'; id: string }
+  | { type: 'promote' }
+  | { type: 'tournament' }
+  /** 求取自家宗門的秘傳 */
+  | { type: 'seekHeirloom' }
+  | { type: 'leaveSect'; way: LeavingWay }
+  | { type: 'fight' }
+  | { type: 'avoid' }
+  | { type: 'equip'; loadout: Loadout }
+  | { type: 'wear'; slot: GearSlot; id: string | null }
+  | { type: 'awaitEnd' }
+  | { type: 'retire' }
+  | { type: 'nextLife' };
+
+export interface ActionResult {
+  save: Save;
+  outcome?: BreakthroughOutcome;
+  battle?: BattleResult;
+  story?: Story;
+}
+
+/** 遇敵、奇遇與秘境中也能做的事 */
+const ANYTIME: Action['type'][] = ['equip', 'wear', 'rename', 'choosePhysique', 'redrawPhysique'];
+
+export const NAME_MAX = 8;
+
+export function newSave(seed: number): Save {
+  return {
+    version: 11,
+    rng: seed | 0,
+    worldMonths: 0,
+    phase: 'birth',
+    meta: {
+      points: 0,
+      lives: 0,
+      achievements: [],
+      rootRealms: [],
+      originCounts: {},
+      endingsSeen: [],
+      severeSeen: [],
+      timesSlain: 0,
+      perks: [],
+      perksOff: [],
+      adventuresSeen: [],
+      sectsJoined: [],
+      relics: [],
+      clues: [],
+    },
+  };
+}
+
+/** 唯一改變遊戲狀態的入口：不修改傳入的存檔，回傳新的存檔。 */
+export function act(current: Save, action: Action): ActionResult {
+  const save = structuredClone(current);
+  const rng = new Rng(save.rng);
+  const result = apply(save, rng, action);
+  result.save.rng = rng.state;
+  return result;
+}
+
+function apply(save: Save, rng: Rng, action: Action): ActionResult {
+  const { version, worldMonths, meta } = save;
+  const base = { version, rng: save.rng, worldMonths, meta };
+
+  // 輪迴樹跨世保留，任何階段都能調整，下次投胎時生效
+  if (action.type === 'unlockPerk' || action.type === 'togglePerk') {
+    (action.type === 'unlockPerk' ? unlockPerk : togglePerk)(meta, action.id);
+    return { save };
+  }
+  if (action.type === 'reincarnate') {
+    if (save.phase !== 'birth') throw new Error('現在不能投胎');
+    return { save: { ...base, phase: 'life', life: createLife(rng, activePerks(meta), meta) } };
+  }
+  if (action.type === 'nextLife') {
+    if (save.phase !== 'settlement') throw new Error('這一世尚未結束');
+    return { save: { ...base, phase: 'birth' } };
+  }
+  if (save.phase !== 'life') throw new Error('目前沒有進行中的一世');
+
+  const { life } = save;
+  if (life.encounter && !['fight', 'avoid', ...ANYTIME].includes(action.type)) {
+    throw new Error('敵人當前，須先決定迎戰或避開');
+  }
+  if (life.adventure && !['choose', ...ANYTIME].includes(action.type)) throw new Error('奇遇當前，須先做出選擇');
+  if (life.delve && !life.encounter && !['explore', 'kindle', 'leaveRealm', ...ANYTIME].includes(action.type)) {
+    throw new Error('身在秘境，須先決定深入或離開');
+  }
+  switch (action.type) {
+    case 'equip':
+      equip(life, action.loadout);
+      return { save };
+    case 'choosePhysique':
+      choosePhysique(life, action.id);
+      return { save };
+    case 'redrawPhysique':
+      redrawPhysiques(life, meta, rng);
+      return { save };
+    case 'wear':
+      wear(life, action.slot, action.id);
+      return { save };
+    case 'travel': {
+      const wasFull = isFull(life);
+      const { died, story } = travel(save, rng);
+      if (died) return end(save, 'lifespan');
+      if (!wasFull) announceFull(life);
+      return { save, story };
+    }
+    case 'choose': {
+      const wasFull = isFull(life);
+      const { died, story } = chooseOption(save, rng, action.index);
+      if (died) return { ...end(save, 'lifespan'), story };
+      if (!wasFull) announceFull(life);
+      return { save, story };
+    }
+    case 'move': {
+      const wasFull = isFull(life);
+      if (moveTo(save, rng, action.to)) return end(save, 'lifespan');
+      if (!wasFull) announceFull(life);
+      return { save };
+    }
+    case 'delve':
+      return enterRealm(save, rng, action.oil) ? end(save, 'lifespan') : { save };
+    case 'explore': {
+      const wasFull = isFull(life);
+      if (explore(save, rng, action.index)) return end(save, 'secretRealm');
+      if (!wasFull) announceFull(life);
+      return { save };
+    }
+    case 'kindle':
+      kindleLamp(save);
+      return { save };
+    case 'leaveRealm': {
+      const wasFull = isFull(life);
+      leaveRealm(save, rng);
+      if (!wasFull) announceFull(life);
+      return { save };
+    }
+    case 'buy': {
+      const wasFull = isFull(life);
+      buy(save, rng, action.id);
+      if (!wasFull) announceFull(life);
+      return { save };
+    }
+    case 'joinSect':
+      joinSect(life, meta, action.id);
+      return { save };
+    case 'mission': {
+      const wasFull = isFull(life);
+      const { died, story } = doMission(save, rng, action.id);
+      if (died) return end(save, 'lifespan');
+      if (!wasFull) announceFull(life);
+      return { save, story };
+    }
+    case 'donate':
+      donate(life);
+      return { save };
+    case 'exchange': {
+      const wasFull = isFull(life);
+      exchange(save, rng, action.id);
+      if (!wasFull) announceFull(life);
+      return { save };
+    }
+    case 'promote':
+      promote(life);
+      return { save };
+    case 'tournament':
+      enterTournament(save);
+      return { save };
+    case 'seekHeirloom': {
+      const wasFull = isFull(life);
+      const { died, story } = seekHeirloom(save, rng);
+      if (died) return end(save, 'lifespan');
+      if (!wasFull) announceFull(life);
+      return { save, story };
+    }
+    case 'leaveSect':
+      leaveSect(life, action.way);
+      return { save };
+    case 'avoid':
+      return avoidEncounter(save, rng) ? end(save, 'secretRealm') : { save };
+    case 'fight': {
+      const wasFull = isFull(life);
+      const battle = fightEncounter(save, rng);
+      if (battle.slainBy) return { ...end(save, battle.slainBy), battle };
+      if (!wasFull) announceFull(life);
+      return { save, battle };
+    }
+    case 'rename': {
+      const name = action.name.trim().slice(0, NAME_MAX);
+      if (name) life.name = name;
+      return { save };
+    }
+    case 'sit':
+      return sit(save, rng, action.months);
+    case 'sitUntilFull':
+      return sit(save, rng, Infinity);
+    case 'rest': {
+      const wasFull = isFull(life);
+      for (let i = 0; i < balance.rest.months; i++) {
+        if (advanceMonth(save, rng, 'rest')) return end(save, 'lifespan');
+      }
+      const cap = clampAttribute(life.birthMood + balance.rest.moodCapAboveBirth);
+      life.attributes.mood = Math.max(
+        life.attributes.mood,
+        Math.min(cap, life.attributes.mood + balance.rest.moodGain),
+      );
+      addLog(life, pickFresh(life, rng, texts.rest));
+      // 築基後靜養也會自動增長修為，可能在此時圓滿
+      if (!wasFull) announceFull(life);
+      return { save };
+    }
+    case 'breakthrough': {
+      const outcome = attemptBreakthrough(save, rng, action.pill);
+      if (outcome.type !== 'death') return { save, outcome };
+      const cause = outcome.consequence ? 'daoDeath' : 'lifespan';
+      return { ...end(save, cause), outcome };
+    }
+    case 'awaitEnd': {
+      if (!isAtCap(life)) throw new Error('修行尚未圓滿');
+      while (!advanceMonth(save, rng, 'rest'));
+      return end(save, 'lifespan');
+    }
+    case 'retire':
+      return end(save, 'retire');
+  }
+}
+
+function sit(save: LivingSave, rng: Rng, months: number): ActionResult {
+  const { life } = save;
+  if (!(months > 0)) throw new Error('打坐時間不合法');
+  // 修為圓滿後再打坐是沉澱，累積的是下一次突破的成功率
+  const settling = isFull(life);
+  const limit = settling ? Math.min(months, settlingMonthsLeft(life)) : months;
+  if (limit === 0) throw new Error('修為已滿，打坐無益');
+  const warnedBefore = life.lifespanWarned;
+  let elapsed = 0;
+  while (elapsed < limit && (settling || !isFull(life))) {
+    elapsed += 1;
+    if (advanceMonth(save, rng, 'sit')) return end(save, 'lifespan');
+    // 長時間打坐遇到壽元警示時停下，讓玩家決定最後的安排
+    if (!warnedBefore && life.lifespanWarned) break;
+  }
+  if (settling) {
+    addLog(life, pickFresh(life, rng, texts.settle));
+    return { save };
+  }
+  addLog(life, pickFresh(life, rng, elapsed >= 12 ? texts.sitLong : texts.sit));
+  announceFull(life);
+  return { save };
+}
+
+/** 避免連續出現同一句敘述 */
+function pickFresh(life: Life, rng: Rng, lines: string[]): string {
+  const last = life.log.at(-1)?.text;
+  return rng.pick(lines.filter((line) => line !== last));
+}
+
+function announceFull(life: Life): void {
+  if (isAtCap(life)) {
+    addLog(life, texts.cap, 'good');
+    addChronicle(life, `${realmOf(life.stage).name}圓滿。`, 'milestone');
+  } else if (isFull(life)) {
+    addLog(life, texts.bottleneck, 'good');
+  }
+}
+
+function end(save: LivingSave, cause: DeathCause): ActionResult {
+  const { life, ...base } = save;
+  const settlement = settle(life, save.meta, cause);
+  return { save: { ...base, phase: 'settlement', settlement } };
+}

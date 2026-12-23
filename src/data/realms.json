@@ -1,0 +1,42 @@
+[
+  {
+    "id": "qi",
+    "name": "練氣",
+    "lifespanYears": 100,
+    "cultivationBase": 100,
+    "sitGain": 0.6,
+    "passiveGain": 0,
+    "skillSlots": 2,
+    "breakthroughRates": [null, 0.85, 0.8]
+  },
+  {
+    "id": "foundation",
+    "name": "築基",
+    "lifespanYears": 200,
+    "cultivationBase": 300,
+    "sitGain": 0.8,
+    "passiveGain": 0.2,
+    "skillSlots": 2,
+    "breakthroughRates": [0.45, 0.65, 0.55]
+  },
+  {
+    "id": "golden",
+    "name": "金丹",
+    "lifespanYears": 500,
+    "cultivationBase": 900,
+    "sitGain": 0.6,
+    "passiveGain": 0.25,
+    "skillSlots": 3,
+    "breakthroughRates": [0.32, 0.55, 0.45]
+  },
+  {
+    "id": "nascent",
+    "name": "元嬰",
+    "lifespanYears": 1000,
+    "cultivationBase": 2700,
+    "sitGain": 0.9,
+    "passiveGain": 0.4,
+    "skillSlots": 3,
+    "breakthroughRates": [0.22, 0.5, 0.4]
+  }
+]

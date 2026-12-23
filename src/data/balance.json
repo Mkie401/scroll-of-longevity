@@ -1,0 +1,106 @@
+{
+  "startAgeYears": 16,
+  "attributeMin": 1,
+  "attributeMax": 10,
+  "attributeRoll": { "min": 3, "max": 7 },
+  "combatBase": { "hp": 100, "qi": 50, "attack": 10, "defense": 5, "speed": 10, "spirit": 10 },
+  "combatRealmGrowth": 2.5,
+  "subStageMultipliers": [1, 1.3, 1.6],
+  "cultivation": {
+    "variance": 0.15,
+    "insightPerPoint": 0.03,
+    "luckPerPoint": 0.05
+  },
+  "rest": { "months": 6, "moodGain": 1, "moodCapAboveBirth": 3 },
+  "lifespanWarningYears": 5,
+  "breakthrough": {
+    "minRate": 0.05,
+    "maxRate": { "minor": 0.95, "major": 0.9 },
+    "moodPerPoint": 0.03,
+    "insightPerPoint": 0.01,
+    "failureMoodLoss": 1,
+    "settling": { "perMonth": 0.005, "maxMonths": 30 },
+    "minor": {
+      "months": [12, 24],
+      "loss": [0.2, 0.4],
+      "severity": { "light": 0.4, "medium": 0.05, "severe": 0 }
+    },
+    "major": {
+      "months": [36, 60],
+      "loss": [0.3, 0.5],
+      "severity": { "light": 0.45, "medium": 0.2, "severe": 0.08 }
+    }
+  },
+  "travel": {
+    "gainByRealm": [1, 1, 2.5, 5],
+    "strengthByRealm": [1.07, 1.18, 1.28, 1.37],
+    "months": 3,
+    "adventureChance": 0.3,
+    "deadlyChance": 0.14,
+    "luckPerPoint": 0.05,
+    "stageOffsets": { "normal": [-1, 0, 0], "deadly": [0, 0, 1] },
+    "enemyStrength": { "normal": [0.82, 1.08], "deadly": [0.95, 1.12] },
+    "gapReward": { "weaker": [1, 1, 0.6, 0.4, 0.2], "strongerPerStage": 0.25, "strongest": 2 },
+    "calmGainMonths": 3,
+    "win": { "normal": { "gainMonths": 7, "lootChance": 0.3, "innerWeight": 1 }, "deadly": { "gainMonths": 18, "lootChance": 1, "innerWeight": 4 } },
+    "outerWeight": 3,
+    "artWeight": 1.5,
+    "defeat": { "cultivationLoss": 0.05, "injuryChance": 0.4 },
+    "escapeDeadly": { "cultivationLoss": 0.15 }
+  },
+  "stones": { "realmScale": [1, 2.5, 6, 15], "win": { "normal": [1, 5], "deadly": [8, 15] } },
+  "adventure": { "favorPerPoint": 0.15, "fallbackMonths": 8, "rescueCultivationLoss": 0.3 },
+  "goldenCore": {
+    "rootWeight": 3,
+    "attributeWeight": 0.3,
+    "settledWeight": 2,
+    "pillWeight": 1,
+    "chance": 3,
+    "grades": [
+      { "id": "lower", "name": "下品金丹", "minScore": -99, "cultivation": 1, "combat": 1 },
+      { "id": "middle", "name": "中品金丹", "minScore": 3, "cultivation": 1.1, "combat": 1.04 },
+      { "id": "upper", "name": "上品金丹", "minScore": 5, "cultivation": 1.2, "combat": 1.08 },
+      { "id": "supreme", "name": "極品金丹", "minScore": 7, "cultivation": 1.35, "combat": 1.15 }
+    ]
+  },
+  "secondArt": { "minStage": 9, "factor": 0.5 },
+  "deviationArtFactor": { "righteous": 0.5, "demonic": 1.2 },
+  "mastery": {
+    "names": ["一重", "二重", "三重", "四重", "五重"],
+    "levels": [
+      { "need": 0, "power": 1, "cost": 1, "cooldown": 1 },
+      { "need": 60, "power": 1.06, "cost": 0.94, "cooldown": 0.9 },
+      { "need": 200, "power": 1.12, "cost": 0.88, "cooldown": 0.8 },
+      { "need": 500, "power": 1.18, "cost": 0.82, "cooldown": 0.7 },
+      { "need": 1000, "power": 1.25, "cost": 0.75, "cooldown": 0.6 }
+    ],
+    "enemyLevels": [1, 3, 4, 5]
+  },
+  "battle": {
+    "pursuitPower": 0.5,
+    "heavyCooldown": 5,
+    "maxWards": 2,
+    "minionCover": 0.5,
+    "maxGuard": 0.75,
+    "maxCorrode": 0.5,
+    "maxSoulDrain": 0.3,
+    "detonateStacks": 6,
+    "bloodReserve": { "attack": 0.12, "support": 0.45 },
+    "maxRounds": 30,
+    "variance": 0.15,
+    "formVariance": 0.12,
+    "criticalChance": 0.1,
+    "criticalMultiplier": 1.6,
+    "advantage": 0.25,
+    "disadvantage": -0.2,
+    "realmSuppression": 0.15,
+    "poisonPerStack": 0.04
+  },
+  "points": {
+    "perMajorRealm": 10,
+    "minimum": 5,
+    "clue": 15,
+    "firstRealmByRoot": { "foundation": 1, "golden": 2, "nascent": 3 },
+    "specialRootMultiplier": 1.5
+  }
+}

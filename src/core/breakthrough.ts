@@ -1,0 +1,281 @@
+import { balance, byId, consequences, elements, map, origins, pills, rootGrades, texts, type Consequence, type Pill } from './data';
+import { activeArts } from './arts';
+import {
+  PILL,
+  addChronicle,
+  addLog,
+  clampAttribute,
+  isFull,
+  remainingMonths,
+  rootGrade,
+  rootName,
+} from './life';
+import { isOpenTo, locationOf } from './map';
+import { pillCount, pillFor, swallow } from './pills';
+import { boonSum } from './boons';
+import { physiqueLifespan } from './physique';
+import type { Rng } from './rng';
+import {
+  LAST_STAGE,
+  baseBreakthroughRate,
+  isMajorStage,
+  realmOf,
+  stageName,
+} from './stages';
+import { advanceMonth } from './time';
+import type { Life, LivingSave, Meta, Tier } from './types';
+
+export interface RateFactor {
+  label: string;
+  value: number;
+}
+
+export interface BreakthroughPreview {
+  targetStage: number;
+  major: boolean;
+  rate: number;
+  factors: RateFactor[];
+  severity: Record<Tier, number>;
+  loss: [number, number];
+  months: [number, number];
+  /** 閉關期間壽元可能耗盡 */
+  lifespanRisk: boolean;
+}
+
+export interface BreakthroughOutcome {
+  type: 'success' | 'failure' | 'death';
+  title: string;
+  text: string;
+  consequence?: Consequence;
+}
+
+const TIERS: Tier[] = ['severe', 'medium', 'light'];
+
+export function canBreakthrough(life: Life): boolean {
+  return life.stage < LAST_STAGE && isFull(life);
+}
+
+/** 沉澱累積的突破成功率 */
+export function settledBonus(life: Life): number {
+  return life.settledMonths * balance.breakthrough.settling.perMonth;
+}
+
+/** 還能再沉澱幾個月；累積到上限，或成功率已達上限時為 0 */
+export function settlingMonthsLeft(life: Life): number {
+  if (!canBreakthrough(life)) return 0;
+  const { settling } = balance.breakthrough;
+  const untilMaxRate = Math.ceil((maxRateFor(life.stage + 1) - rawRate(breakthroughFactors(life))) / settling.perMonth - 1e-6);
+  return Math.max(0, Math.min(settling.maxMonths - life.settledMonths, untilMaxRate));
+}
+
+/** 加成再多也留有失手的可能，大境界的上限較低 */
+const maxRateFor = (targetStage: number): number => balance.breakthrough.maxRate[isMajorStage(targetStage) ? 'major' : 'minor'];
+
+const rawRate = (factors: RateFactor[]): number => factors.reduce((sum, factor) => sum + factor.value, 0);
+
+/** 服下丹藥提高的成功率，丹鼎心法另有加成 */
+export const pillBonus = (life: Life, pill: Pill): number =>
+  pill.bonus * (1 + activeArts(life).reduce((sum, { passive }) => sum + (passive.pillPotency ?? 0), 0));
+
+function breakthroughFactors(life: Life, pill?: string): RateFactor[] {
+  const rules = balance.breakthrough;
+  return [
+    { label: '基礎', value: baseBreakthroughRate(life.stage + 1) },
+    { label: '根骨', value: rootGrade(life.roots).breakthroughBonus },
+    { label: '心境', value: (life.attributes.mood - 5) * rules.moodPerPoint },
+    { label: '悟性', value: (life.attributes.insight - 5) * rules.insightPerPoint },
+    { label: '沉澱', value: settledBonus(life) },
+    { label: '丹藥', value: pill ? pillBonus(life, byId(pills, pill)) : 0 },
+    { label: '輪迴樹', value: boonSum({ perks: life.perks }, 'breakthroughBonus') },
+    { label: '飾品', value: boonSum({ relics: life.relics }, 'breakthroughBonus') },
+    ...life.afflictions.map((affliction) => {
+      const data = byId(consequences, affliction.id);
+      return { label: data.name, value: data.breakthroughBonus ?? 0 };
+    }),
+  ].filter((factor) => factor.value !== 0);
+}
+
+export function previewBreakthrough(life: Life, pill?: string): BreakthroughPreview {
+  const targetStage = life.stage + 1;
+  const major = isMajorStage(targetStage);
+  const rules = balance.breakthrough;
+  const kind = major ? rules.major : rules.minor;
+
+  const factors = breakthroughFactors(life, pill);
+
+  // 某一級沒有可觸發的後果時，機率併入較輕的一級，預覽才會與實際一致
+  const severity: Record<Tier, number> = { ...kind.severity };
+  severity.medium += boonSum(life, 'mediumSeverity');
+  if (eligible(life, 'severe').length === 0) {
+    severity.medium += severity.severe;
+    severity.severe = 0;
+  }
+  if (eligible(life, 'medium').length === 0) {
+    severity.light += severity.medium;
+    severity.medium = 0;
+  }
+  if (eligible(life, 'light').length === 0) severity.light = 0;
+
+  const months: [number, number] = [kind.months[0]!, kind.months[1]!];
+  return {
+    targetStage,
+    major,
+    rate: Math.min(maxRateFor(targetStage), Math.max(rules.minRate, rawRate(factors))),
+    factors,
+    severity,
+    loss: [kind.loss[0]!, kind.loss[1]!],
+    months,
+    lifespanRisk: remainingMonths(life) <= months[1],
+  };
+}
+
+function eligible(life: Life, tier: Tier): Consequence[] {
+  return consequences.filter((consequence) => {
+    if (consequence.tier !== tier) return false;
+    if (life.afflictions.some((affliction) => affliction.id === consequence.id)) return false;
+    if (consequence.id === 'rootDamage') {
+      const grade = rootGrade(life.roots);
+      return !grade.special && rootGrades.some((g) => !g.special && g.count === grade.count + 1);
+    }
+    return true;
+  });
+}
+
+function rollConsequence(life: Life, rng: Rng, severity: Record<Tier, number>): Consequence | undefined {
+  let roll = rng.next();
+  for (const tier of TIERS) {
+    roll -= severity[tier];
+    if (roll >= 0) continue;
+    const deviationFactor = byId(origins, life.originId).deviationFactor ?? 1;
+    return rng.weighted(
+      eligible(life, tier),
+      (c) => c.weight * (c.id === 'deviation' ? deviationFactor : 1),
+    );
+  }
+  return undefined;
+}
+
+export function applyConsequence(life: Life, meta: Meta, rng: Rng, consequence: Consequence): void {
+  if (consequence.tier === 'severe' && !meta.severeSeen.includes(consequence.id)) {
+    meta.severeSeen.push(consequence.id);
+  }
+  switch (consequence.id) {
+    case 'rootDamage': {
+      const missing = elements.filter((e) => !e.special && !life.roots.includes(e.id));
+      const added = rng.pick(missing).id;
+      life.roots = elements
+        .filter((e) => e.id === added || life.roots.includes(e.id))
+        .map((e) => e.id);
+      addChronicle(life, `靈根受損，淪為${rootName(life.roots)}。`, 'bad');
+      return;
+    }
+    case 'lostCultivation':
+      life.afflictions.push({ id: consequence.id, untilStage: life.stage });
+      life.stage = 0;
+      life.cultivation = 0;
+      life.goldenCore = null;
+      // 原本所在之地已容不下練氣修士，被送回故里；自家山門仍會收留
+      if (!isOpenTo(life, locationOf(life))) life.location = map.start;
+      break;
+    case 'lostLifespan':
+      life.lifespanMonths = life.ageMonths + Math.max(1, Math.floor(remainingMonths(life) / 2));
+      life.afflictions.push({ id: consequence.id, monthsLeft: consequence.durationMonths });
+      break;
+    case 'daoDeath':
+      break;
+    default:
+      life.afflictions.push({
+        id: consequence.id,
+        monthsLeft: consequence.durationMonths,
+        restMonthsLeft: consequence.restMonths,
+      });
+  }
+  addChronicle(life, `${consequence.name}。${consequence.effect}。`, 'bad');
+}
+
+const GOLDEN_STAGE = 6;
+
+/** 結丹前的累積：根骨、悟性、心境、沉澱與丹藥 */
+function coreScore(life: Life, pill?: string): number {
+  const rules = balance.goldenCore;
+  const purity = (rootGrade(life.roots).multiplier - 0.8) / 0.8;
+  return purity * rules.rootWeight +
+    (life.attributes.insight + life.attributes.mood - 10) * rules.attributeWeight +
+    (life.settledMonths / balance.breakthrough.settling.maxMonths) * rules.settledWeight +
+    (pill ? rules.pillWeight : 0);
+}
+
+/** 結成金丹並回傳品級名稱 */
+function formCore(life: Life, rng: Rng, foundation: number): string {
+  const { grades, chance } = balance.goldenCore;
+  const score = foundation + rng.range(0, chance);
+  const grade = grades.filter((g) => score >= g.minScore).at(-1)!;
+  life.goldenCore = grade.id;
+  if (!life.flags.includes(PILL)) life.flags.push('pureCore');
+  return grade.name;
+}
+
+export function attemptBreakthrough(save: LivingSave, rng: Rng, pill?: string): BreakthroughOutcome {
+  const { life, meta } = save;
+  if (!canBreakthrough(life)) throw new Error('尚未達到突破條件');
+  if (pill !== undefined && (!pillCount(life, pill) || pillFor(life.stage + 1).id !== pill)) throw new Error('這枚丹藥用不上');
+  const preview = previewBreakthrough(life, pill);
+  const target = stageName(preview.targetStage);
+
+  // 金丹品級看突破前的累積，先算好再清掉
+  const foundation = coreScore(life, pill);
+  // 沉澱與丹藥只助這一次突破，不論成敗
+  life.settledMonths = 0;
+  if (pill) swallow(life, pill);
+
+  const months = rng.int(...preview.months);
+  for (let i = 0; i < months; i++) {
+    if (advanceMonth(save, rng, 'seclusion')) {
+      addChronicle(life, `閉關衝擊${target}，關未破而壽已盡。`, 'bad');
+      return { type: 'death', title: '壽盡', text: texts.diedInSeclusion };
+    }
+  }
+
+  if (rng.chance(preview.rate)) {
+    const previousRealm = realmOf(life.stage);
+    life.stage = preview.targetStage;
+    life.maxStage = Math.max(life.maxStage, life.stage);
+    life.cultivation = 0;
+    life.afflictions = life.afflictions.filter(
+      (a) => a.untilStage === undefined || life.stage < a.untilStage,
+    );
+    if (preview.major) {
+      // 以增加量計算，保留出身加成與壽元大損的影響
+      const gained = realmOf(life.stage).lifespanYears - previousRealm.lifespanYears;
+      life.lifespanMonths += Math.round(gained * 12 * physiqueLifespan(life));
+      life.lifespanWarned = false;
+    }
+    const core = life.stage === GOLDEN_STAGE ? formCore(life, rng, foundation) : '';
+    const text = rng.pick(texts.breakthroughSuccess);
+    addLog(life, `${text}你已是${target}。${core && `結成${core}。`}`, 'good');
+    addChronicle(life, `突破至${target}${core && `，結成${core}`}。`, preview.major ? 'milestone' : 'good');
+    return { type: 'success', title: target, text: core ? `${text}丹田之中，一枚${core}緩緩成形。` : text };
+  }
+
+  life.cultivation *= 1 - rng.range(...preview.loss);
+  life.attributes.mood = clampAttribute(
+    life.attributes.mood - balance.breakthrough.failureMoodLoss,
+  );
+  const text = rng.pick(texts.breakthroughFailure);
+  addLog(life, text, 'bad');
+  addChronicle(life, `衝擊${target}失敗。`, 'bad');
+
+  const consequence = rollConsequence(life, rng, preview.severity);
+  if (consequence) {
+    applyConsequence(life, meta, rng, consequence);
+    addLog(life, `${consequence.name}：${consequence.text}`, 'bad');
+  }
+  const died = consequence?.id === 'daoDeath';
+  return {
+    type: died ? 'death' : 'failure',
+    title: died ? consequence.name : '突破失敗',
+    text: consequence?.text ?? text,
+    consequence,
+  };
+}
+

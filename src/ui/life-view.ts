@@ -1,0 +1,394 @@
+import { canBreakthrough, pillBonus, previewBreakthrough, settledBonus, settlingMonthsLeft } from '../core/breakthrough';
+import { boostedStats } from '../core/battle';
+import { describeBoons } from '../core/boons';
+import { choiceCost } from '../core/adventure';
+import { adventures, balance, byId, consequences, elements, enemies, map, origins, pills, relics } from '../core/data';
+import { describePassive, slotName, wornGear } from '../core/gear';
+import { describePill, pillCount, pillFor } from '../core/pills';
+import type { Action } from '../core/game';
+import {
+  goldenCoreOf, isAtCap, isFull, monthlyGain, remainingMonths, rootGrade, rootName,
+} from '../core/life';
+import { physiqueOf } from '../core/physique';
+import { locationOf } from '../core/map';
+import { requiredCultivation, stageName } from '../core/stages';
+import type { Affliction, Encounter, Life, LivingSave } from '../core/types';
+import { ALLY, activeTalents, estimateWinRate, playerFighter } from '../core/travel';
+import { rankOf, sectAt, sectOf } from '../core/sect';
+import { openSect, sectNote } from './sect-view';
+import type { AppContext } from './app';
+import { openDialog } from './dialog';
+import { h } from './dom';
+import { ageYears, duration, finePercent, percent, worldDate } from './format';
+import { openLoadout } from './loadout-view';
+import { createMap } from './map-view';
+import { activePerkNames, openPerkTree } from './perk-tree-view';
+import { openCodex, openPlace, openShop, realmStatus } from './place-view';
+import { describePhysique, innateText, openPhysique } from './physique-view';
+import { defeatNote, fleeNote, isFatal, openRealmEntry, realmButtons, realmScene, type Exploring } from './realm-view';
+import { themeButton } from './theme';
+
+interface ActionButton {
+  id: string;
+  label: string;
+  note: string;
+  disabled?: boolean;
+  primary?: boolean;
+  onClick: () => void;
+}
+
+const facts = (rows: [string, string][]) =>
+  h('dl', { class: 'facts' }, ...rows.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v))));
+
+/** 主畫面：中央是地圖，下方是對話與行動。骨架只建立一次，更新時替換各區內容。 */
+export class LifeView {
+  readonly element: HTMLElement;
+  private readonly map = createMap((location) => {
+    const save = this.context.currentSave();
+    if (save.phase === 'life') openPlace(location, save, this.context);
+  });
+  private readonly character = h('section', { class: 'character', 'aria-label': '角色' });
+  private readonly calendar = h('section', { class: 'calendar', 'aria-label': '時間與地點' });
+  private readonly colophon = h('section', { class: 'colophon', 'aria-label': '修為' });
+  private readonly scene = h('section', { class: 'realm', 'aria-label': '秘境' });
+  private readonly encounter = h('section', { class: 'encounter', 'aria-live': 'polite', 'aria-label': '遇敵' });
+  private readonly log = h('ol', { class: 'log', 'aria-live': 'polite' });
+  private readonly dialogue = h('section', { class: 'dialogue', 'aria-live': 'polite', 'aria-label': '奇遇' });
+  private readonly speaker = h('div', { class: 'speaker' });
+  private readonly actions = h('div', { class: 'actions' });
+
+  constructor(private readonly context: AppContext) {
+    this.element = h(
+      'main',
+      { class: 'handscroll' },
+      h('div', { class: 'painting' }, this.map.element, this.scene, this.character, this.calendar, this.colophon, this.encounter),
+      h('div', { class: 'desk' }, this.speaker, this.log, this.dialogue, this.actions),
+    );
+  }
+
+  update(save: LivingSave): void {
+    const { life } = save;
+    const focused = document.activeElement?.getAttribute('data-action');
+    const required = requiredCultivation(life.stage);
+    this.map.update(save);
+    const exploring = expeditionOf(life);
+    this.renderScene(life, exploring);
+    this.renderCharacter(save);
+    this.renderCalendar(save);
+
+    this.colophon.replaceChildren(
+      h('h1', {}, stageName(life.stage)),
+      h('p', {}, isAtCap(life) ? '此卷暫止於此' : isFull(life) ? `修為已滿，沉澱 +${finePercent(settledBonus(life))}` : `每月約得 ${monthlyGain(life).toFixed(2)}`),
+      h('div', { class: 'cultivation' }, h('b', {}, String(Math.floor(life.cultivation))), h('span', {}, `/ ${required}`)),
+    );
+
+    const adventure = life.adventure ? byId(adventures, life.adventure) : null;
+    const [speaker, role] = adventure ? [adventure.speaker ?? adventure.name, '奇遇'] : [life.name, standing(life)];
+    this.speaker.replaceChildren(h('div', { class: 'portrait', 'aria-hidden': 'true' }, speaker.slice(0, 1)), h('b', {}, speaker), h('span', {}, role));
+    this.dialogue.hidden = !adventure;
+    this.log.hidden = Boolean(adventure);
+    this.dialogue.replaceChildren(...(adventure ? [h('h2', {}, adventure.name), h('p', {}, adventure.text ?? '')] : []));
+    this.log.replaceChildren(
+      ...life.log.map((entry) => h('li', { class: entry.kind }, h('span', {}, ageYears(entry.age)), h('p', {}, entry.text))),
+    );
+    this.log.scrollTop = this.log.scrollHeight;
+
+    this.encounter.hidden = !life.encounter;
+    this.encounter.replaceChildren(...(life.encounter ? encounterCard(life, life.encounter) : []));
+
+    this.actions.classList.toggle('facing', Boolean(life.encounter || life.adventure || life.delve));
+    const buttons = this.actionButtons(save);
+    this.actions.classList.toggle('crowded', buttons.length > 8);
+    this.actions.replaceChildren(...buttons.map((button) =>
+      h(
+        'button',
+        {
+          type: 'button', 'data-action': button.id, disabled: button.disabled,
+          class: button.primary ? 'action primary' : 'action', onClick: button.onClick,
+        },
+        h('b', {}, button.label),
+        h('span', {}, button.note),
+      )));
+    if (focused) this.actions.querySelector<HTMLButtonElement>(`[data-action="${focused}"]`)?.focus();
+  }
+
+  /** 秘境的畫面蓋過地圖；選擇後焦點移到新的選項，方便鍵盤操作 */
+  private renderScene(life: Life, delve: Exploring | null): void {
+    const focused = this.scene.contains(document.activeElement);
+    this.scene.hidden = !delve;
+    this.colophon.hidden = Boolean(delve);
+    this.map.element.hidden = Boolean(delve);
+    this.scene.dataset.realm = delve?.kind ?? '';
+    this.scene.replaceChildren(...(delve ? realmScene(life, delve, (action) => () => this.context.dispatch(action)) : []));
+    if (focused) this.scene.querySelector<HTMLButtonElement>('.realm-main button:not(:disabled)')?.focus();
+  }
+
+  private renderCharacter(save: LivingSave): void {
+    const { life } = save;
+    const stats = boostedStats(playerFighter(life));
+    const bar = (label: string, value: number, kind: string) =>
+      h('div', { class: `bar ${kind}` }, h('span', {}, label), h('i', {}), h('span', {}, `${value} / ${value}`));
+    const quick = (label: string, onClick: () => void) =>
+      h('button', { type: 'button', class: 'quick', onClick }, label);
+    this.character.replaceChildren(
+      h('div', { class: 'identity' }, h('b', {}, life.name), h('span', {}, rootName(life.roots))),
+      bar('氣血', stats.hp, 'hp'),
+      bar('靈力', stats.qi, 'qi'),
+      h('p', { class: 'stones' }, h('span', {}, '靈石'), h('b', {}, String(life.stones))),
+      h(
+        'div',
+        { class: 'quick-row' },
+        quick('命格', () => this.showAttributes(life)),
+        quick('年譜', () => this.showChronicle(life)),
+        quick('圖鑑', () => openCodex(save)),
+        quick('輪迴樹', () => openPerkTree(this.context)),
+        quick('存檔', this.context.openSaveMenu),
+        themeButton('quick'),
+      ),
+      ...(life.physiqueDraw ? [h('button', { type: 'button', class: 'quick awaken', onClick: () => openPhysique(this.context) }, '體質待覺醒')] : []),
+      h('div', { class: 'afflictions' }, ...life.afflictions.map((affliction) =>
+        h('span', { title: byId(consequences, affliction.id).effect }, describeAffliction(affliction)))),
+    );
+  }
+
+  private renderCalendar({ life, worldMonths }: LivingSave): void {
+    this.calendar.replaceChildren(
+      h('span', {}, worldDate(worldMonths)),
+      h('span', {}, locationOf(life).name),
+      h(
+        'span',
+        { class: life.lifespanWarned ? 'lifespan short' : 'lifespan' },
+        `${ageYears(life.ageMonths)}，壽元尚餘${duration(remainingMonths(life))}`,
+      ),
+    );
+  }
+
+  private actionButtons(save: LivingSave): ActionButton[] {
+    const { life } = save;
+    const run = (action: Action) => () => this.context.dispatch(action);
+    const prepare: ActionButton = {
+      id: 'loadout', label: '整備', note: '裝備與技法', onClick: () => openLoadout(this.context),
+    };
+    if (life.adventure) {
+      return (byId(adventures, life.adventure).choices ?? []).map((choice, index) => {
+        const cost = choiceCost(save, choice);
+        const price = cost ? `${cost} 靈石${cost > life.stones ? '，不足' : ''}` : '';
+        return {
+          id: `choice${index}`, label: choice.label, disabled: cost > life.stones,
+          note: [price, choice.hint].filter(Boolean).join('，'), onClick: run({ type: 'choose', index }),
+        };
+      });
+    }
+    if (life.encounter) {
+      const { deadly, kind } = life.encounter;
+      const bout = kind === 'tournament';
+      const delve = expeditionOf(life);
+      return [
+        { id: 'fight', label: '迎戰', note: deadly ? '敗則此世終結' : delve ? defeatNote(delve) : bout ? '點到為止，敗亦無傷' : '敗則受傷損修為', primary: true, onClick: run({ type: 'fight' }) },
+        prepare,
+        { id: 'avoid', label: deadly ? '逃離' : bout ? '認輸' : '避開', note: delve ? fleeNote(delve) : deadly ? `損失修為 ${percent(balance.travel.escapeDeadly.cultivationLoss)}，心神不寧` : bout ? '以目前名次結算' : '沒有損失', onClick: run({ type: 'avoid' }) },
+      ];
+    }
+    const exploring = expeditionOf(life);
+    if (exploring) return [...realmButtons(life, exploring, run), prepare];
+    if (life.delve?.kind === 'cave') {
+      const next = map.secretRealm.floors[life.delve.floor + 1];
+      return [
+        ...(next ? [{ id: 'delve', label: `深入${next.name}`, note: next.deadly ? '守關者強橫，敗則葬身' : '敗則受傷退出', primary: true, onClick: run({ type: 'explore', index: 0 }) }] : []),
+        prepare,
+        { id: 'leaveRealm', label: '離開秘境', note: '帶著所得離去', onClick: run({ type: 'leaveRealm' }) },
+      ];
+    }
+    const location = locationOf(life);
+    const sect = sectAt(location.id);
+    const explore: ActionButton = sect
+      ? { id: 'sect', label: sect.name, note: sectNote(save, sect), onClick: () => openSect(this.context) }
+      : location.kind === 'secretRealm'
+      ? {
+        id: 'delve', label: '入秘境', note: realmStatus(life, location),
+        disabled: life.realmsVisited.includes(location.id), onClick: () => openRealmEntry(save, this.context),
+      }
+      : { id: 'travel', label: '遊歷', note: '三個月', onClick: run({ type: 'travel' }) };
+    const full = isFull(life);
+    const settling = settlingMonthsLeft(life);
+    const settleNote = (months: number) =>
+      `成功率 +${finePercent(Math.min(months, settling) * balance.breakthrough.settling.perMonth)}`;
+    const sitting: ActionButton[] = full && settling > 0
+      ? [
+        { id: 'sit1', label: '沉澱一月', note: settleNote(1), onClick: run({ type: 'sit', months: 1 }) },
+        { id: 'sit12', label: '沉澱一年', note: settleNote(12), onClick: run({ type: 'sit', months: 12 }) },
+        { id: 'sitFull', label: '沉澱至極', note: `${duration(settling)}，+${finePercent(settling * balance.breakthrough.settling.perMonth)}`, onClick: run({ type: 'sitUntilFull' }) },
+      ]
+      : [
+        { id: 'sit1', label: '打坐', note: '一個月', disabled: full, onClick: run({ type: 'sit', months: 1 }) },
+        { id: 'sit12', label: '久坐', note: '一年', disabled: full, onClick: run({ type: 'sit', months: 12 }) },
+        { id: 'sitFull', label: '坐至瓶頸', note: full ? (isAtCap(life) ? '修為已滿' : '沉澱已極') : roughly(Math.ceil((requiredCultivation(life.stage) - life.cultivation) / monthlyGain(life))), disabled: full, onClick: run({ type: 'sitUntilFull' }) },
+      ];
+    const buttons: ActionButton[] = [
+      ...sitting,
+      { id: 'rest', label: '靜養', note: '半年，療傷', onClick: run({ type: 'rest' }) },
+      explore,
+      ...(location.kind === 'market' ? [{ id: 'shop', label: '坊市', note: '買丹藥殘卷', onClick: () => openShop(this.context) }] : []),
+      prepare,
+    ];
+    if (isAtCap(life)) {
+      buttons.push({ id: 'end', label: '閉門終老', note: '靜候壽元耗盡', primary: true, onClick: run({ type: 'awaitEnd' }) });
+    } else {
+      const ready = canBreakthrough(life);
+      buttons.push({
+        id: 'breakthrough', label: '突破', primary: ready, disabled: !ready,
+        note: ready ? `${pillCount(life, pillFor(life.stage + 1).id) ? '有丹可服' : '成功率'} ${percent(previewBreakthrough(life).rate)}` : '修為未滿',
+        onClick: () => this.confirmBreakthrough(life),
+      });
+    }
+    buttons.push({ id: 'retire', label: '歸隱', note: '結束這一世', onClick: () => this.confirmRetire() });
+    return buttons;
+  }
+
+  private confirmBreakthrough(life: Life): void {
+    const pill = pillFor(life.stage + 1);
+    const held = pillCount(life, pill.id);
+    const body = h('div', { class: 'slip-body' });
+    let taking = false;
+    const render = () => body.replaceChildren(...this.breakthroughDetails(life, taking ? pill.id : undefined), h('div', { class: 'dose' },
+      ...(held === 0
+        ? [h('p', { class: 'note' }, `身上沒有${pill.name}。秘境、奇遇與宗門都有機會得到。`)]
+        : [
+          h('button', { type: 'button', class: 'button', 'aria-pressed': String(taking), onClick: () => {
+            taking = !taking;
+            render();
+            body.querySelector<HTMLButtonElement>('.dose button')?.focus();
+          } }, taking ? `已備妥${pill.name}` : `服用${pill.name}`),
+          h('span', { class: 'note' }, `成功率 +${percent(pillBonus(life, pill))}，現有 ${held} 枚，不論成敗都會用掉`),
+        ])));
+    render();
+    openDialog({
+      title: `衝擊${stageName(life.stage + 1)}`,
+      className: 'breakthrough',
+      body: [body],
+      choices: [
+        { label: '閉關突破', primary: true, onChoose: () => this.context.dispatch({ type: 'breakthrough', ...(taking && { pill: pill.id }) }) },
+        { label: '再等等' },
+      ],
+    });
+  }
+
+  private breakthroughDetails(life: Life, pill?: string): Node[] {
+    const preview = previewBreakthrough(life, pill);
+    const { light, medium, severe } = preview.severity;
+    const [minMonths, maxMonths] = preview.months;
+    return [
+      h('p', { class: 'rate' }, h('span', {}, '成功率'), h('b', {}, percent(preview.rate))),
+      facts([
+        ['構成', preview.factors.map((f, i) => `${f.label} ${i && f.value >= 0 ? '+' : ''}${finePercent(f.value)}`).join('，')],
+        ['閉關', `${duration(minMonths)}至${duration(maxMonths)}`],
+        ['失敗', `損失修為 ${percent(preview.loss[0])} 至 ${percent(preview.loss[1])}，心境減一`],
+        ['後果', `輕度 ${percent(light)}，中度 ${percent(medium)}，重度 ${percent(severe)}`],
+      ]),
+      ...(preview.targetStage === 6 ? [h('p', { class: 'note' }, '金丹有品級之分，品級愈高，往後修練與戰力愈強。根骨、悟性、心境、沉澱與丹藥都會影響。')] : []),
+      h('p', { class: 'note' }, `修為圓滿後繼續打坐可沉澱根基，提高這一次突破的成功率，突破後不論成敗都歸零。成功率最高為 ${percent(balance.breakthrough.maxRate[preview.major ? 'major' : 'minor'])}。`),
+      ...(severe > 0 ? [h('p', { class: 'warning' }, '重度後果不可逆，最壞會身死道消。')] : []),
+      ...(preview.lifespanRisk ? [h('p', { class: 'warning' }, '壽元所剩無幾，可能在閉關途中耗盡。')] : []),
+    ];
+  }
+
+  private confirmRetire(): void {
+    openDialog({
+      title: '歸隱',
+      body: [h('p', {}, '放下修行，這一世就此結束並結算。晚年歸隱與半途而廢，結局並不相同。')],
+      choices: [
+        { label: '繼續修行', primary: true },
+        { label: '就此歸隱', onChoose: () => this.context.dispatch({ type: 'retire' }) },
+      ],
+    });
+  }
+
+  private showAttributes(life: Life): void {
+    const stats = boostedStats(playerFighter(life));
+    const origin = byId(origins, life.originId);
+    openDialog({
+      title: '命格',
+      body: [
+        facts([
+          ['出身', `${origin.name}，${origin.trait}`],
+          ['靈根', `${rootName(life.roots)}，倍率 ${rootGrade(life.roots).multiplier}`],
+          ...(life.physique ? [['體質', describePhysique(life)], ['神通', innateText(physiqueOf(life)!)]] as [string, string][] : []),
+          ['悟性', `${life.attributes.insight}，影響修練速度與突破`],
+          ['心境', `${life.attributes.mood}，影響突破，靜養最多回復到 ${Math.min(balance.attributeMax, life.birthMood + balance.rest.moodCapAboveBirth)}`],
+          ['運氣', `${life.attributes.luck}，影響修為起伏、戰鬥發揮與遊歷際遇`],
+          ['戰鬥', `攻擊 ${stats.attack}，防禦 ${stats.defense}，速度 ${stats.speed}，神識 ${stats.spirit}`],
+          ['身份', standing(life)],
+          ...(goldenCoreOf(life) ? [['金丹', `${goldenCoreOf(life)!.name}，修練倍率 ${goldenCoreOf(life)!.cultivation}，戰鬥屬性倍率 ${goldenCoreOf(life)!.combat}`] as [string, string]] : []),
+          ...activeTalents(life).map((t): [string, string] => ['天賦', `${t.name}，${describePassive(t.passive)}`]),
+          ...wornGear(life).map((item): [string, string] => [slotName(item.slot), `${item.name}，${describePassive(item.passive)}`]),
+          ...pills.filter((pill) => pillCount(life, pill.id)).map((pill): [string, string] => ['丹藥', `${pill.name} ${pillCount(life, pill.id)} 枚，${describePill(pill)}`]),
+          ...life.relics.map((id) => byId(relics, id)).map((relic): [string, string] => ['飾品', `${relic.name}，${describeBoons(relic.effects)}`]),
+          ...(life.perks.length ? [['輪迴樹', activePerkNames(life.perks)] as [string, string]] : []),
+          ...life.afflictions.map((a): [string, string] => {
+            const data = byId(consequences, a.id);
+            return [data.name, data.effect];
+          }),
+        ]),
+      ],
+      choices: [{ label: '關閉', primary: true }],
+    });
+  }
+
+  private showChronicle(life: Life): void {
+    openDialog({
+      title: '年譜',
+      body: [h('ol', { class: 'chronicle' }, ...life.chronicle.map((entry) =>
+        h('li', { class: entry.kind }, h('span', {}, ageYears(entry.age)), h('p', {}, entry.text))))],
+      choices: [{ label: '關閉', primary: true }],
+    });
+  }
+}
+
+/** 十年以上只說整年，按鈕才放得下 */
+const roughly = (months: number): string => `約${duration(months >= 120 ? Math.round(months / 12) * 12 : months)}`;
+
+/** 有自己畫面的秘境；雲夢古洞仍用地圖與遇敵卡 */
+const expeditionOf = ({ delve }: Life): Exploring | null => (delve && delve.kind !== 'cave' ? delve : null);
+
+/** 散修，或宗門與階級 */
+function standing(life: Life): string {
+  if (life.sect) return `${sectOf(life)!.name} ${rankOf(life)!.name}`;
+  return life.pursuit ? '叛門之人' : '散修';
+}
+
+const ENCOUNTER_TITLES = { war: '宗門戰爭', tournament: '宗門大比', leaving: '離宗比試', pursuit: '宗門追兵', heirloom: '秘傳試煉' } as const;
+
+function encounterCard(life: Life, encounter: Encounter): Node[] {
+  const enemy = byId(enemies, encounter.enemyId);
+  const rate = estimateWinRate(life, encounter);
+  const delve = expeditionOf(life);
+  return [
+    ...(life.delve?.kind === 'cave' ? [h('p', { class: 'note' }, `秘境第${['一', '二', '三'][life.delve.floor]}層，${map.secretRealm.floors[life.delve.floor]?.name}`)] : []),
+    ...(encounter.kind ? [h('p', { class: 'note' }, `${ENCOUNTER_TITLES[encounter.kind]}${life.tournament === null ? '' : `，第${['一', '二', '三'][life.tournament]}場`}`)] : []),
+    h('h2', {}, enemy.name),
+    h('p', {}, `${stageName(encounter.stage)}，${byId(elements, enemy.element).name}屬性`),
+    h('p', { class: 'odds' }, h('span', {}, '勝算'), h('b', {}, oddsWord(rate)), h('span', {}, `約 ${percent(rate)}`)),
+    ...(delve && !encounter.deadly && isFatal(delve) ? [h('p', { class: 'warning' }, '燈火所剩無幾，戰敗會使燈火耗盡，這一世會直接結束。')] : []),
+    ...(encounter.deadly
+      ? [h('p', { class: 'warning' }, '這是一場死鬥，戰敗這一世會直接結束。')]
+      : []),
+    ...(encounter.deadly && !life.delve && life.flags.includes(ALLY)
+      ? [h('p', { class: 'note' }, '柳青禾的信符還在懷中，落敗時可保住性命一次。')]
+      : []),
+  ];
+}
+
+function oddsWord(rate: number): string {
+  if (rate >= 0.9) return '勝券在握';
+  if (rate >= 0.65) return '略占上風';
+  if (rate >= 0.4) return '難分高下';
+  if (rate >= 0.15) return '凶多吉少';
+  return '九死一生';
+}
+
+function describeAffliction(affliction: Affliction): string {
+  const { name } = byId(consequences, affliction.id);
+  if (affliction.restMonthsLeft !== undefined) return `${name}，需靜養${duration(affliction.restMonthsLeft)}`;
+  if (affliction.monthsLeft !== undefined) return `${name}，尚餘${duration(affliction.monthsLeft)}`;
+  return name;
+}

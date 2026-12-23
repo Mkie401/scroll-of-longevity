@@ -1,0 +1,83 @@
+import { byId, origins } from '../core/data';
+import { NAME_MAX } from '../core/game';
+import { rootGrade, rootName } from '../core/life';
+import type { Life, Save } from '../core/types';
+import type { AppContext } from './app';
+import { h } from './dom';
+import { chineseNumber, duration } from './format';
+import { perkSummary } from './perk-tree-view';
+import { physiquePicker } from './physique-view';
+import { relicSummary } from './relic-view';
+import { themeButton } from './theme';
+
+export function birthView(save: Save, context: AppContext): HTMLElement {
+  const { dispatch, openSaveMenu } = context;
+  const { meta } = save;
+  const firstLife = meta.lives === 0;
+  return h(
+    'main',
+    { class: 'hanging birth' },
+    h('h1', { class: 'game-title' }, '長生卷'),
+    h('p', { class: 'lead' }, firstLife
+      ? '傳說時代之後，再無一人渡過仙劫。你在混沌中聽見一聲鐘響，該去人間走一遭了。'
+      : `鐘聲又響。這將是你的第${chineseNumber(meta.lives + 1)}世，出身與靈根皆由天定，體質則由你從緣分裡挑一種。`),
+    (!firstLife || meta.points > 0) && perkSummary(meta, context),
+    relicSummary(meta),
+    h(
+      'div',
+      { class: 'row' },
+      h('button', { type: 'button', class: 'button primary large', onClick: () => dispatch({ type: 'reincarnate' }) }, '投胎'),
+      h('button', { type: 'button', class: 'button', onClick: openSaveMenu }, '存檔'),
+      themeButton(),
+    ),
+  );
+}
+
+export function destinyView(life: Life, context: AppContext, onStart: () => void): HTMLElement {
+  const origin = byId(origins, life.originId);
+  const input = h('input', { id: 'name', value: life.name, maxlength: NAME_MAX, autocomplete: 'off', spellcheck: 'false' });
+  // 已經覺醒過的存檔不必再選
+  let physique: string | null = life.physique;
+  const start = h('button', { class: 'button primary large', disabled: life.physiqueDraw !== null }, life.physiqueDraw ? '請先選擇體質' : '踏入仙途');
+  // 重抽會重建畫面，先記下輸入到一半的姓名
+  const keepName = () => context.dispatch({ type: 'rename', name: input.value });
+  const picker = life.physiqueDraw && physiquePicker({ ...context, dispatch: (action) => { keepName(); context.dispatch(action); } }, (id) => {
+    physique = id;
+    start.disabled = id === null;
+    start.textContent = id ? '踏入仙途' : '請先選擇體質';
+  });
+  const fact = (label: string, value: string) => h('div', {}, h('dt', {}, label), h('dd', {}, value));
+  return h(
+    'main',
+    { class: 'hanging destiny' },
+    h('h1', {}, origin.name),
+    h('p', { class: 'lead' }, origin.intro),
+    h(
+      'dl',
+      { class: 'facts' },
+      fact('出身', origin.trait),
+      fact('靈根', `${rootName(life.roots)}，修練倍率 ${rootGrade(life.roots).multiplier}`),
+      fact('悟性', String(life.attributes.insight)),
+      fact('心境', String(life.attributes.mood)),
+      fact('運氣', String(life.attributes.luck)),
+      fact('壽元', duration(life.lifespanMonths)),
+    ),
+    picker,
+    h(
+      'form',
+      {
+        class: 'row',
+        onSubmit: (event) => {
+          event.preventDefault();
+          if (life.physiqueDraw && physique) context.dispatch({ type: 'choosePhysique', id: physique });
+          keepName();
+          onStart();
+        },
+      },
+      h('label', { for: 'name' }, '姓名'),
+      input,
+      start,
+      themeButton(),
+    ),
+  );
+}

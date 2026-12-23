@@ -1,0 +1,31 @@
+{
+  "elements": [
+    { "id": "metal", "name": "金", "special": false, "overcomes": "wood" },
+    { "id": "wood", "name": "木", "special": false, "overcomes": "earth" },
+    { "id": "water", "name": "水", "special": false, "overcomes": "fire" },
+    { "id": "fire", "name": "火", "special": false, "overcomes": "metal" },
+    { "id": "earth", "name": "土", "special": false, "overcomes": "water" },
+    { "id": "thunder", "name": "雷", "special": true },
+    { "id": "ice", "name": "冰", "special": true },
+    { "id": "poison", "name": "毒", "special": true },
+    { "id": "sword", "name": "劍", "special": true }
+  ],
+  "schools": [
+    {"id": "body", "name": "體"},
+    {"id": "alchemy", "name": "丹"},
+    {"id": "mind", "name": "神識"},
+    {"id": "soul", "name": "魂"},
+    {"id": "blood", "name": "血"},
+    {"id": "charm", "name": "魅"},
+    {"id": "corpse", "name": "屍"},
+    {"id": "formless", "name": "無相"}
+  ],
+  "grades": [
+    { "id": "single", "name": "單靈根", "count": 1, "special": false, "weight": 8, "multiplier": 1.6, "breakthroughBonus": 0.05, "qualityFactor": 1.6, "talentFactor": 1 },
+    { "id": "double", "name": "雙靈根", "count": 2, "special": false, "weight": 20, "multiplier": 1.4, "breakthroughBonus": 0.03, "qualityFactor": 1.4, "talentFactor": 0.7 },
+    { "id": "triple", "name": "三靈根", "count": 3, "special": false, "weight": 32, "multiplier": 1.2, "breakthroughBonus": 0, "qualityFactor": 1, "talentFactor": 0.55 },
+    { "id": "quad", "name": "四靈根", "count": 4, "special": false, "weight": 22, "multiplier": 1, "breakthroughBonus": -0.03, "qualityFactor": 0.6, "talentFactor": 0.45 },
+    { "id": "penta", "name": "五靈根", "count": 5, "special": false, "weight": 12, "multiplier": 0.8, "breakthroughBonus": -0.05, "qualityFactor": 0.4, "talentFactor": 0.4 },
+    { "id": "special", "name": "特殊靈根", "count": 1, "special": true, "weight": 6, "multiplier": 1.2, "breakthroughBonus": 0.03, "qualityFactor": 1.5, "talentFactor": 1 }
+  ]
+}

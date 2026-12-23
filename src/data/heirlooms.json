@@ -1,0 +1,63 @@
+[
+  {
+    "id": "swordArray", "name": "周天劍陣", "kind": "formation", "sect": "taibai", "clue": "taibai",
+    "look": {"color": "#8fb4c4", "shape": "array"},
+    "lore": "九柄無主之劍，自開宮以來便懸在後山。它們只聽一個人的話，而那個人每一代都不同。",
+    "passive": {"formation": {"name": "周天劍陣", "start": 3, "max": 9, "power": 0.05}},
+    "requires": [{"type": "rank", "rank": 2}, {"type": "mastery", "skill": "oneSword", "level": 2}],
+    "cost": {"months": 6},
+    "trial": {"type": "fight", "offset": 1, "strength": 1},
+    "trialText": "入陣，勝過守陣的同門",
+    "startText": "九柄劍同時轉過頭來。守陣的師兄說：別看劍，看我。",
+    "gainText": "最後一柄劍停在你眉心前，緩緩調轉了劍尖。"
+  },
+  {
+    "id": "crowEmber", "name": "金烏殘焰", "kind": "flame", "sect": "lieyang", "clue": "lieyang",
+    "look": {"color": "#e0702c", "shape": "flame"},
+    "lore": "谷底最深處的一點異火，形如斂翅的鳥。它不燒木石，只挑人。",
+    "passive": {"elementDamage": {"fire": 0.12}, "burn": 0.2, "ember": {"power": 0.08, "rounds": 2}},
+    "requires": [{"type": "rank", "rank": 2}, {"type": "skill", "skill": "scorchHeaven"}],
+    "cost": {"months": 12},
+    "trial": {"type": "attribute", "attribute": "mood", "base": 0.4, "perPoint": 0.1, "failure": [{"type": "affliction", "id": "meridian"}]},
+    "trialText": "引火入體，心境愈高愈容易收服，失敗會傷及經脈",
+    "startText": "你在谷底坐下，把護身的靈力一層一層撤去。",
+    "gainText": "火鑽進掌心時你沒有躲。它在你丹田裡轉了三圈，收起翅膀，睡了。",
+    "failText": "心念一晃，火便沿著經脈燒了上來。你被人拖出谷底時，掌心還冒著煙。"
+  },
+  {
+    "id": "unyieldingEdge", "name": "不動斬", "kind": "skill", "sect": "gengjin", "clue": "gengjin",
+    "look": {"color": "#d9b44a", "shape": "seal"},
+    "lore": "劍譜上只畫了一個站著的人。歷代魁首各自看出不同的一斬，沒有一個說得清楚。",
+    "skill": "unyieldingEdge",
+    "requires": [{"type": "rank", "rank": 2}, {"type": "champion"}],
+    "cost": {"months": 6},
+    "trial": {"type": "fight", "offset": 1, "strength": 1},
+    "trialText": "接下上一代魁首的一斬，並勝過他",
+    "startText": "上一代魁首已經老了。他站在崖邊，連劍都沒有出鞘，只說：來。",
+    "gainText": "你終於看懂了，那一斬從頭到尾都沒有動過，動的是別人。"
+  },
+  {
+    "id": "witherBloom", "name": "枯榮長青經", "kind": "art", "sect": "changqing", "clue": "changqing",
+    "look": {"color": "#4f8a5b", "shape": "slip"},
+    "lore": "經文刻在老樹的年輪裡，一年只長一個字。",
+    "art": "witherBloom",
+    "requires": [{"type": "rank", "rank": 2}, {"type": "years", "years": 60}],
+    "cost": {"months": 36},
+    "trial": null,
+    "trialText": "在入門時種下的樹旁靜坐，不會失敗",
+    "startText": "你入門時親手種下的那株樹苗，已經高過了殿脊。你在樹下坐了三年。",
+    "gainText": "第三年的春天，葉子落盡的枝頭冒出一點綠。你忽然讀得懂它了。"
+  },
+  {
+    "id": "ninefoldSpirit", "name": "九轉丹靈", "kind": "spirit", "sect": "danding", "clue": "danding",
+    "look": {"color": "#c8763a", "shape": "gourd"},
+    "lore": "祖師爐裡最後一爐丹沒有成丹，成了一個不肯離開的小東西。",
+    "passive": {"companion": "ninefoldSpirit"},
+    "requires": [{"type": "rank", "rank": 2}],
+    "cost": {"months": 12, "stones": 80, "pills": 2},
+    "trial": null,
+    "trialText": "以破境丹藥餵養祖師爐，從最尋常的用起，不會失敗",
+    "startText": "你把丹藥一枚枚投進祖師爐，守了整整一年的火。",
+    "gainText": "爐蓋自己掀開了一條縫。裡面有個聲音說：還有嗎？"
+  }
+]

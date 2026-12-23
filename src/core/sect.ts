@@ -1,0 +1,117 @@
+import { arts, byId, map, ranks, sectRules, sects, skills, type Adventure, type Rank, type Sect } from './data';
+import { addChronicle, addLog } from './life';
+import { artLayer } from './arts';
+import { isOpenTo, locationOf } from './map';
+import type { Life, Meta } from './types';
+
+/** 叛出魔宗後留下的線頭，活到壽終可得「叛門者」結局 */
+export const BETRAYER = 'betrayer';
+/** 在某個宗門的大比奪過魁 */
+export const championFlag = (sect: string): string => `champion:${sect}`;
+const NOTICED = 'sectNoticed';
+const TAINTED = 'demon';
+
+export const sectOf = (life: Life): Sect | null => (life.sect ? byId(sects, life.sect.id) : null);
+
+export const rankOf = (life: Life): Rank | null => (life.sect ? ranks[life.sect.rank]! : null);
+
+export const sectAt = (location: string): Sect | undefined => sects.find((sect) => sect.location === location);
+
+/** 敵對關係：正派與魔道互為敵手 */
+export const rivalsOf = (sect: Sect): Sect[] => sects.filter((other) => other.faction !== sect.faction);
+
+export function whyCannotJoin(life: Life, sect: Sect): string | null {
+  if (life.sect) return life.sect.id === sect.id ? '你已是門下弟子' : '須先離開原本的宗門';
+  if (life.formerSects.includes(sect.id)) return '離開過的宗門不再收留';
+  if (life.stage < ranks[0]!.minStage) return '築基後才能拜入宗門';
+  if (sect.element && !life.roots.includes(sect.element)) return '靈根不合';
+  if (sect.faction === 'righteous' && life.flags.includes(TAINTED)) return '你身帶魔氣，正派不收';
+  return null;
+}
+
+/** 靈根相合、願意收留的正派 */
+export const matchingSects = (life: Life): Sect[] =>
+  sects.filter((sect) => sect.element && sect.faction === 'righteous' && whyCannotJoin(life, sect) === null);
+
+/** 奇遇對宗門身份的要求 */
+export function fitsSect(life: Life, { sect: need, minRank = 0, only }: Adventure): boolean {
+  if (only && !only.includes(life.sect?.id ?? '')) return false;
+  if (!need) return true;
+  if (need === 'none') return !life.sect;
+  // 練氣時就能被看中，因此只看靈根，不看境界
+  if (need === 'recruitable') return !life.sect && matchingSects({ ...life, stage: Math.max(life.stage, ranks[0]!.minStage) }).length > 0;
+  const own = sectOf(life);
+  return own !== null && life.sect!.rank >= minRank && (need === 'member' || own.faction === need);
+}
+
+/** 入門：傳授鎮派功法之外的外門技法，功法須以貢獻兌換 */
+export function enterSect(life: Life, meta: Meta, sect: Sect): string[] {
+  const notes = [`拜入${sect.name}`];
+  const merit = life.flags.includes(NOTICED) ? sectRules.noticedMerit : 0;
+  life.flags = life.flags.filter((flag) => flag !== NOTICED);
+  life.sect = { id: sect.id, rank: 0, merit, totalMerit: merit, joinedAge: life.ageMonths };
+  if (!meta.sectsJoined.includes(sect.id)) meta.sectsJoined.push(sect.id);
+  const first = byId(skills, sect.skills[0]!);
+  if (!life.knownSkills.includes(first.id)) {
+    life.knownSkills.push(first.id);
+    notes.push(`習得技法「${first.name}」`);
+  }
+  if (merit) notes.push(`貢獻 +${merit}`);
+  addChronicle(life, `拜入${sect.name}，成為${ranks[0]!.name}。`, 'milestone');
+  return notes;
+}
+
+export function joinSect(life: Life, meta: Meta, id: string): void {
+  const sect = byId(sects, id);
+  if (life.location !== sect.location) throw new Error('須親自到山門');
+  const reason = whyCannotJoin(life, sect);
+  if (reason) throw new Error(reason);
+  const notes = enterSect(life, meta, sect);
+  addLog(life, `${sect.joinText}${notes.join('，')}。`, 'good');
+}
+
+export function addMerit(life: Life, value: number): string | undefined {
+  if (!life.sect) return undefined;
+  const change = Math.max(-life.sect.merit, value);
+  life.sect.merit += change;
+  if (change > 0) life.sect.totalMerit += change;
+  return change ? `貢獻 ${change > 0 ? '+' : '-'}${Math.abs(change)}` : undefined;
+}
+
+/** 下一階；已是長老時為 null。宗主須大乘，尚未開放 */
+export const nextRank = (life: Life): Rank | null => (life.sect ? ranks[life.sect.rank + 1] ?? null : null);
+
+export function canPromote(life: Life): boolean {
+  const next = nextRank(life);
+  return next !== null && life.stage >= next.minStage && life.sect!.totalMerit >= next.merit;
+}
+
+export function promote(life: Life): void {
+  const next = nextRank(life);
+  if (!next || !canPromote(life)) throw new Error('還不能晉升');
+  life.sect!.rank += 1;
+  addLog(life, `鐘聲三響，你自今日起是${sectOf(life)!.name}的${next.name}。`, 'good');
+  addChronicle(life, `晉升${sectOf(life)!.name}${next.name}。`, 'milestone');
+}
+
+/** 離開宗門：學過的都留著，鎮派功法不再往下傳授 */
+export function departSect(life: Life, betrayed: boolean): void {
+  const sect = sectOf(life);
+  if (!sect) throw new Error('你不在任何宗門');
+  const art = byId(arts, sect.art);
+  if (life.knownArts.includes(art.id)) life.artLimits[art.id] = Math.max(1, artLayer(life, art));
+  life.formerSects.push(sect.id);
+  life.sect = null;
+  life.tournament = null;
+  // 修為不足以在中洲行走的人，離開後只能回到飛舟停靠的地方
+  if (!isOpenTo(life, locationOf(life))) life.location = map.ferry.from;
+  if (!betrayed) {
+    addLog(life, `你在山門前行了最後一禮。從此與${sect.name}兩不相欠。`);
+    addChronicle(life, `離開${sect.name}。`, 'milestone');
+    return;
+  }
+  life.pursuit = { sect: sect.id, huntersLeft: sectRules.pursuit.hunters };
+  if (sect.faction === 'demonic') life.flags.push(BETRAYER);
+  addLog(life, `你趁夜離開。身後的山門燈火大作，追殺令已傳遍各地。`, 'bad');
+  addChronicle(life, `叛出${sect.name}，從此被追殺。`, 'milestone');
+}
