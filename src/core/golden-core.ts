@@ -1,0 +1,46 @@
+import { artLevel } from './mastery';
+import { balance, byId } from './data';
+import { rootGrade } from './life';
+import type { Life } from './types';
+
+/** 衝擊這個階段時結丹 */
+export const GOLDEN_STAGE = 6;
+
+const rules = balance.goldenCore;
+
+export interface CorePart {
+  label: string;
+  value: number;
+  max: number;
+  detail?: string;
+}
+
+/** 已經沉澱幾次，每次算作打磨一回根基 */
+const settledTimes = (life: Life): number => Math.min(rules.settling.most, Math.floor(life.settledMonths / rules.settling.months));
+
+/** 打磨根基還差幾個月才滿分 */
+export const polishingLeft = ({ settledMonths }: Life): number => Math.max(0, rules.settling.most * rules.settling.months - settledMonths);
+
+/** 突破前就能算出的評分；聚靈陣等洞府開放再算 */
+export function coreParts(life: Life, pill = false): CorePart[] {
+  const { settling, artScore, pillScore } = rules;
+  const { art } = life.loadout;
+  const [times, level] = [settledTimes(life), art ? artLevel(life, art) : 0];
+  return [
+    { label: '靈根底蘊', value: rootGrade(life.roots).coreScore, max: 30 },
+    { label: '沉澱', value: times * settling.score, max: settling.most * settling.score, detail: `${times}/${settling.most} 次` },
+    { label: '主修功法', value: level * artScore, max: balance.mastery.levels.length * artScore, detail: art ? `${level} 重` : '沒有主修' },
+    { label: '丹藥', value: pill ? pillScore : 0, max: pillScore },
+  ];
+}
+
+/** 心魔戰得勝時的評分，剩下的氣血愈多愈高 */
+export const demonScore = (health: number): number => Math.max(rules.demon.least, Math.round(rules.demon.best * health));
+
+export const sumOf = (parts: CorePart[]): number => parts.reduce((sum, { value }) => sum + value, 0);
+
+export type CoreGrade = (typeof rules.grades)[number];
+export const coreGradeFor = (score: number): CoreGrade => rules.grades.filter(({ minScore }) => score >= minScore).at(-1)!;
+
+/** 高一階的品級，已是無瑕則不變 */
+export const nextCoreGrade = ({ id }: CoreGrade): CoreGrade => rules.grades[Math.min(rules.grades.indexOf(byId(rules.grades, id)) + 1, rules.grades.length - 1)]!;

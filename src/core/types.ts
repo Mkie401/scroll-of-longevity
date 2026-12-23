@@ -161,6 +161,10 @@ export interface Life {
   knownSkills: string[];
   /** 各門技法累積的熟練度，沒施放過的不列 */
   mastery: Record<string, number>;
+  /** 每門功法主修過多少個月 */
+  artMonths: Record<string, number>;
+  /** 從心魔手中竊得的靈根天賦，記的是靈根 */
+  stolenTalents: string[];
   loadout: Loadout;
   gear: Gear;
   /** 體質，尚未覺醒為 null */
@@ -276,7 +280,7 @@ export interface Meta {
 }
 
 interface SaveBase {
-  version: 14;
+  version: 15;
   /** 亂數狀態一併存檔，重新整理也無法改變結果 */
   rng: number;
   worldMonths: number;

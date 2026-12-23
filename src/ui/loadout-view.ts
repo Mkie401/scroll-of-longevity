@@ -6,10 +6,10 @@ import {
   arts, balance, byId, elements, gearItems, gearRules, heirlooms, pills, realms, relics, skills, texts, type Art, type GearItem, type Heirloom, type Pill, type Relic, type Skill,
 } from '../core/data';
 import { STAT_NAMES, describePassive, slotName } from '../core/gear';
-import { masteryLevel, masteryName, masteryPoints, nextNeed, ownSkill, refineSkill } from '../core/mastery';
+import { artLevel, masteryLevel, masteryName, masteryPoints, nextNeed, ownSkill, refineSkill } from '../core/mastery';
 import { describePill, pillCount } from '../core/pills';
 import { stageName } from '../core/stages';
-import { playerFighter } from '../core/travel';
+import { playerFighter } from '../core/fighter';
 import type { CombatId, GearSlot, Life, Loadout } from '../core/types';
 import type { AppContext } from './app';
 import { playerLook } from './battle/look';
@@ -142,6 +142,14 @@ function slotsOf(life: Life, tab: Tab): Slot[] {
 let tab: Tab = 'gear';
 
 /** 整備：左邊是人物與已裝備的欄位，右邊是物品欄，下方是選中物品的說明 */
+/** 功法修到第幾重，以及離下一重還有多久 */
+function artProgress(life: Life, id: string): string {
+  const level = artLevel(life, id);
+  const next = balance.artYears[level];
+  const years = Math.floor((life.artMonths[id] ?? 0) / 12);
+  return `修至${masteryName(level)}，${next === undefined ? '已臻圓滿' : `主修 ${years} / ${next} 年`}。重數愈高，結丹評分愈高`;
+}
+
 export function openLoadout({ currentSave, dispatch }: AppContext): void {
   let grade: number | null = null;
   let type: string | null = null;
@@ -320,7 +328,7 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
     const second = life.loadout.second === art.id;
     return {
       title: `${art.name}${active ? '（主修）' : second ? '（輔修）' : ''}`,
-      lines: [describeArt(life, art), ...(canStudySecond(life) ? [`輔修時效果為 ${percent(secondFactor(life))}`] : [])],
+      lines: [describeArt(life, art), artProgress(life, art.id), ...(canStudySecond(life) ? [`輔修時效果為 ${percent(secondFactor(life))}`] : [])],
       controls: !canStudy(life, art) ? [button('殘軀難修', () => {}, { disabled: true })] : [
         canStudySecond(life) && !active && button(second ? '停止輔修' : '輔修', () => change(life, { second: second ? null : art.id })),
         button(active ? '停修' : '主修', () => change(life, { art: active ? null : art.id }), { primary: !active }),

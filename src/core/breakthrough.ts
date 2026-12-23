@@ -1,4 +1,4 @@
-import { balance, byId, consequences, elements, map, origins, pills, rootGrades, texts, type Consequence, type Pill } from './data';
+import { balance, byId, consequences, elements, map, origins, pills, rootGrades, talents, texts, type Consequence, type Pill } from './data';
 import { activeArts } from './arts';
 import { crippledOf } from './crippled';
 import {
@@ -12,6 +12,9 @@ import {
   rootGrade,
   rootName,
 } from './life';
+import type { BattleResult } from './fighter';
+import { GOLDEN_STAGE, coreGradeFor, coreParts, demonScore, nextCoreGrade, polishingLeft, sumOf, type CorePart } from './golden-core';
+import { fightDemon } from './inner-demon';
 import { clueFromBreakthrough, gainClue } from './clues';
 import { isOpenTo, locationOf } from './map';
 import { pillCount, pillFor, swallow } from './pills';
@@ -52,6 +55,20 @@ export interface BreakthroughOutcome {
   consequence?: Consequence;
   /** 突破時想通的主線線索 */
   clue?: string;
+  /** 大境界前的心魔戰 */
+  battle?: BattleResult;
+  core?: CoreReport;
+  /** 從心魔手中竊得的天賦 */
+  stolen?: string;
+}
+
+/** 結丹的評分明細 */
+export interface CoreReport {
+  grade: string;
+  score: number;
+  parts: CorePart[];
+  /** 勝過心魔而跳升一階 */
+  uplifted: boolean;
 }
 
 const TIERS: Tier[] = ['severe', 'medium', 'light'];
@@ -74,7 +91,9 @@ export function settlingMonthsLeft(life: Life): number {
   if (!canBreakthrough(life)) return 0;
   const { settling } = balance.breakthrough;
   const untilMaxRate = Math.ceil((maxRateFor(life.stage + 1) - rawRate(breakthroughFactors(life))) / settling.perMonth - 1e-6);
-  return Math.max(0, Math.min(settlingLimit(life) - life.settledMonths, untilMaxRate));
+  // 結丹前沉澱還關係到品級，成功率到頂了也值得繼續
+  const worthwhile = life.stage + 1 === GOLDEN_STAGE ? Math.max(untilMaxRate, polishingLeft(life)) : untilMaxRate;
+  return Math.max(0, Math.min(settlingLimit(life) - life.settledMonths, worthwhile));
 }
 
 /** 加成再多也留有失手的可能，大境界的上限較低 */
@@ -222,28 +241,28 @@ export function applyConsequence(life: Life, meta: Meta, rng: Rng, consequence: 
   addChronicle(life, `${consequence.name}。${consequence.effect}。`, 'bad');
 }
 
-const GOLDEN_STAGE = 6;
 const NASCENT_STAGE = 9;
 /** 以殘軀結嬰，活到壽終可得「殘軀問道」結局 */
 export const UNBROKEN = 'unbroken';
 
-/** 結丹前的累積：根骨、悟性、心境、沉澱與丹藥 */
-function coreScore(life: Life, pill?: string): number {
-  const rules = balance.goldenCore;
-  return rootGrade(life.roots).coreFactor * rules.rootWeight +
-    (life.attributes.insight + life.attributes.mood - 10) * rules.attributeWeight +
-    Math.min(1, life.settledMonths / balance.breakthrough.settling.maxMonths) * rules.settledWeight +
-    (pill ? rules.pillWeight : 0);
-}
-
-/** 結成金丹並回傳品級名稱 */
-function formCore(life: Life, rng: Rng, foundation: number): string {
-  const { grades, chance } = balance.goldenCore;
-  const score = foundation + rng.range(0, chance);
-  const grade = grades.filter((g) => score >= g.minScore).at(-1)!;
+/** 結成金丹，回傳評分明細 */
+function formCore(life: Life, parts: CorePart[], uplift: boolean): CoreReport {
+  const score = sumOf(parts);
+  const own = coreGradeFor(score);
+  const grade = uplift ? nextCoreGrade(own) : own;
   life.goldenCore = grade.id;
   if (!life.flags.includes(PILL)) life.flags.push('pureCore');
-  return grade.name;
+  if (grade.id === 'flawless') life.flags.push('flawlessCore');
+  return { grade: grade.name, score, parts, uplifted: grade !== own };
+}
+
+/** 從心魔手中竊得一項還沒有的靈根天賦 */
+function stealTalent(life: Life, rng: Rng): string | null {
+  const pool = talents.filter(({ root }) => !life.roots.includes(root) && !life.stolenTalents.includes(root));
+  if (pool.length === 0) return null;
+  const { root, name } = rng.pick(pool);
+  life.stolenTalents.push(root);
+  return name;
 }
 
 /** 燃燒壽元要付出的月數 */
@@ -264,7 +283,7 @@ export function attemptBreakthrough(save: LivingSave, rng: Rng, pill?: string, b
   const target = stageName(preview.targetStage);
 
   // 金丹品級看突破前的累積，先算好再清掉
-  const foundation = coreScore(life, pill);
+  const parts = coreParts(life, pill !== undefined);
   // 沉澱與丹藥只助這一次突破，不論成敗
   life.settledMonths = 0;
   if (pill) swallow(life, pill);
@@ -275,6 +294,14 @@ export function attemptBreakthrough(save: LivingSave, rng: Rng, pill?: string, b
       addChronicle(life, `閉關衝擊${target}，關未破而壽已盡。`, 'bad');
       return { type: 'death', title: '壽盡', text: texts.diedInSeclusion };
     }
+  }
+
+  // 大境界的關隘前先過心魔這一關
+  const demon = preview.major ? fightDemon(life, rng) : undefined;
+  if (demon && !demon.won) {
+    const text = '心魔戰中落敗，關隘隨之閉合。';
+    addChronicle(life, `衝擊${target}時敗給心魔。`, 'bad');
+    return { ...fail(save, rng, preview, '敗於心魔', text, demon.crushed), battle: demon.battle };
   }
 
   if (rng.chance(preview.rate)) {
@@ -292,24 +319,36 @@ export function attemptBreakthrough(save: LivingSave, rng: Rng, pill?: string, b
       life.lifespanWarned = false;
     }
     if (life.stage === NASCENT_STAGE && crippledOf(life)) life.flags.push(UNBROKEN);
-    const core = life.stage === GOLDEN_STAGE ? formCore(life, rng, foundation) : '';
+    // 心魔為師：結丹時一半機會讓品級跳升，其餘竊得天賦
+    const gifted = demon && boonSum(life, 'demonGift') > 0;
+    const forming = life.stage === GOLDEN_STAGE;
+    const uplift = Boolean(gifted && forming && rng.chance(0.5));
+    const report = forming ? formCore(life, [...parts, { label: '心魔戰', value: demonScore(demon!.health), max: balance.goldenCore.demon.best }], uplift) : undefined;
+    const stolen = gifted && !uplift ? stealTalent(life, rng) : null;
+    const core = report?.grade ?? '';
     const text = rng.pick(texts.breakthroughSuccess);
-    addLog(life, `${text}你已是${target}。${core && `結成${core}。`}`, 'good');
+    addLog(life, `${text}你已是${target}。${core && `結成${core}，評分 ${report!.score}。`}${stolen ? `從心魔手中竊得天賦${stolen}。` : ''}`, 'good');
     addChronicle(life, `突破至${target}${core && `，結成${core}`}。`, preview.major ? 'milestone' : 'good');
     const clue = clueFromBreakthrough(life, meta, rng);
     if (clue) addLog(life, `${gainClue(save, clue)}。`, 'good');
-    return { type: 'success', title: target, text: core ? `${text}丹田之中，一枚${core}緩緩成形。` : text, ...(clue && { clue }) };
+    return { type: 'success', title: target, text: core ? `${text}丹田之中，一枚${core}緩緩成形。` : text, ...(clue && { clue }), ...(demon && { battle: demon.battle }), ...(report && { core: report }), ...(stolen && { stolen }) };
   }
+
+  addChronicle(life, `衝擊${target}失敗。`, 'bad');
+  return { ...fail(save, rng, preview, '突破失敗', rng.pick(texts.breakthroughFailure)), ...(demon && { battle: demon.battle }) };
+}
+
+/** 突破失敗的損失與後果；敗給心魔而且是大敗，必定走火入魔 */
+function fail({ life, meta }: LivingSave, rng: Rng, preview: BreakthroughPreview, title: string, text: string, crushed = false): BreakthroughOutcome {
 
   life.cultivation *= 1 - rng.range(...preview.loss);
   life.attributes.mood = clampAttribute(
     life.attributes.mood - balance.breakthrough.failureMoodLoss,
   );
-  const text = rng.pick(texts.breakthroughFailure);
   addLog(life, text, 'bad');
-  addChronicle(life, `衝擊${target}失敗。`, 'bad');
 
-  const consequence = rollConsequence(life, rng, preview.severity);
+  const madness = crushed && !boonSum(life, 'onlySevere') && eligible(life, 'medium').find(({ id }) => id === 'deviation');
+  const consequence = madness || rollConsequence(life, rng, preview.severity);
   if (consequence) {
     applyConsequence(life, meta, rng, consequence);
     addLog(life, `${consequence.name}：${consequence.text}`, 'bad');
@@ -317,7 +356,7 @@ export function attemptBreakthrough(save: LivingSave, rng: Rng, pill?: string, b
   const died = consequence?.id === 'daoDeath';
   return {
     type: died ? 'death' : 'failure',
-    title: died ? consequence.name : '突破失敗',
+    title: died ? consequence.name : title,
     text: consequence?.text ?? text,
     consequence,
   };

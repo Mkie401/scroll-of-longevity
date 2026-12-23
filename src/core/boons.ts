@@ -74,7 +74,7 @@ export function describeBoons(effects: BoonEffects): string {
   );
   const parts = amounts.flatMap(([name, value]) => (value ? [`${name} +${value}`] : []));
   if (effects.deadlyFactor && effects.deadlyFactor < 1) parts.push(`死鬥機率 -${share(1 - effects.deadlyFactor)}`);
-  const lowered: [string, number | undefined][] = [['走火入魔機率', effects.deviationFactor], ['輕、中度後果機率', effects.mildFactor], ['坊市價格', effects.priceFactor]];
+  const lowered: [string, number | undefined][] = [['走火入魔機率', effects.deviationFactor], ['心魔強度', effects.demonFactor], ['輕、中度後果機率', effects.mildFactor], ['坊市價格', effects.priceFactor]];
   for (const [name, factor] of lowered) if (factor) parts.push(`${name} -${share(1 - factor)}`);
   if (effects.batchSit) parts.push('練氣期可坐至瓶頸');
   if (effects.secondRealm) parts.push('金丹起可輔修，效果五折');

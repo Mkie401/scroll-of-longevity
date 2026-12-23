@@ -4,13 +4,13 @@ import { byId, elements, enemies, gearItems, heirlooms, physiques, schools, skil
 import { describePassive, slotName } from '../core/gear';
 import { masteryName, refineSkill } from '../core/mastery';
 import { stageName } from '../core/stages';
-import type { BattleResult } from '../core/travel';
+import type { BattleResult } from '../core/fighter';
 import { h } from './dom';
 import { chineseNumber } from './format';
 import { innateText, physiqueGrade } from './physique-view';
 import { describeSkill } from './skill-text';
 import { statusIcon } from './status-icon';
-import { playerLook } from './battle/look';
+import { demonLook, playerLook } from './battle/look';
 import { finale, perform } from './battle/choreography';
 import { TONES, styleOf } from './battle/palette';
 import { Stage } from './battle/stage';
@@ -91,7 +91,8 @@ function chipGroup(label: string, chips: HTMLElement[]): HTMLElement {
 /** 像格鬥遊戲般播放戰報。勝負在播放前已決定並存檔，跳過或關閉都不影響結果。 */
 export function showBattle(result: BattleResult, onClose: () => void): void {
   const { report, deadly, notes } = result;
-  const enemy = byId(enemies, result.enemyId);
+  const enemy = result.enemyId ? byId(enemies, result.enemyId) : { name: '心魔', look: demonLook(result.gear) };
+  const title = !result.enemyId ? '心魔' : deadly ? '死鬥' : '交鋒';
   const stage = new Stage({ player: playerLook(result.gear), enemy: enemy.look }, deadly);
   const lines = report.rounds.flatMap((round) =>
     round.lines.map((line, index) => ({ line, round: index === 0 ? round.number : null })));
@@ -130,7 +131,7 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
   const secrets = result.heirlooms.map((id) => byId(heirlooms, id)).map((item) => chip(item.name, describePassive(item.passive!)));
   const dialog = h(
     'dialog',
-    { class: 'slip battle', 'aria-label': deadly ? '死鬥' : '交鋒' },
+    { class: 'slip battle', 'aria-label': title },
     h('div', { class: deadly ? 'stage deadly' : 'stage' },
       stage.canvas,
       h('div', { class: 'hud' }, gauges.player.element, gauges.enemy.element)),
@@ -230,7 +231,7 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
   }
 
   async function play(): Promise<void> {
-    stage.banner(deadly ? '死鬥' : '交鋒', deadly ? 'deadly' : 'spar', 1050);
+    stage.banner(title, deadly ? 'deadly' : 'spar', 1050);
     await stage.wait(950);
     // 跳過時舞台會清掉等待中的動作，這個迴圈就停在原處，不會再往下執行
     while (next < lines.length) {

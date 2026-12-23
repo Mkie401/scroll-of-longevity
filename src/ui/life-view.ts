@@ -6,6 +6,9 @@ import { adventures, balance, byId, consequences, elements, enemies, map, origin
 import { describePassive, slotName, wornGear } from '../core/gear';
 import { describePill, pillCount, pillFor } from '../core/pills';
 import { canSitThrough, type Action } from '../core/game';
+import { GOLDEN_STAGE, coreGradeFor, coreParts, sumOf } from '../core/golden-core';
+import { demonWinRate } from '../core/inner-demon';
+import { coreTable } from './outcome';
 import { canEnterRealm } from '../core/expedition';
 import {
   goldenCoreOf, isAtCap, isFull, remainingMonths, requirementOf, rootName, sittingGain,
@@ -14,7 +17,8 @@ import { MEDICINE } from '../core/rewards';
 import { locationOf } from '../core/map';
 import { stageName } from '../core/stages';
 import type { Affliction, Encounter, Life, LivingSave } from '../core/types';
-import { ALLY, activeTalents, estimateWinRate, playerFighter } from '../core/travel';
+import { activeTalents, playerFighter } from '../core/fighter';
+import { ALLY, estimateWinRate } from '../core/travel';
 import { rankOf, sectAt, sectOf } from '../core/sect';
 import { openSect, sectNote } from './sect-view';
 import type { AppContext } from './app';
@@ -291,6 +295,17 @@ export class LifeView {
     });
   }
 
+  /** 結丹評分的預估，心魔戰要打完才知道 */
+  private corePreview(life: Life, pill?: string): Node[] {
+    const parts = coreParts(life, pill !== undefined);
+    const { least, best } = balance.goldenCore.demon;
+    const [low, high] = [least, best].map((demon) => coreGradeFor(sumOf(parts) + demon).name.slice(0, 2));
+    return [
+      h('p', { class: 'effect' }, `結丹評分 ${sumOf(parts)}，心魔戰再加 ${least} 至 ${best}，可結成${low === high ? low : `${low}至${high}`}金丹`),
+      coreTable(parts),
+      h('p', { class: 'note' }, `品級在元嬰後影響全屬性與修為，每沉澱 ${balance.goldenCore.settling.months} 個月算一次。`),
+    ];
+  }
   private breakthroughDetails(life: Life, pill?: string, burning = false): Node[] {
     const preview = previewBreakthrough(life, pill, burning);
     const { light, medium, severe } = preview.severity;
@@ -299,12 +314,13 @@ export class LifeView {
       h('p', { class: 'rate' }, h('span', {}, '成功率'), h('b', {}, percent(preview.rate))),
       facts([
         ['構成', preview.factors.map((f, i) => `${f.label} ${i && f.value >= 0 ? '+' : ''}${finePercent(f.value)}`).join('，')],
+        ...(preview.major ? [['心魔戰', `勝算約 ${percent(demonWinRate(life))}，落敗即突破失敗`] as [string, string]] : []),
         ['閉關', `${duration(minMonths)}至${duration(maxMonths)}`],
         ['失敗', `損失修為 ${percent(preview.loss[0])} 至 ${percent(preview.loss[1])}，心境減一`],
         ['後果', `輕度 ${percent(light)}，中度 ${percent(medium)}，重度 ${percent(severe)}`],
       ]),
-      ...(preview.targetStage === 6 ? [h('p', { class: 'note' }, '金丹有品級之分，品級愈高，往後修練與戰力愈強。根骨、悟性、心境、沉澱與丹藥都會影響。')] : []),
-      h('p', { class: 'note' }, `修為圓滿後繼續打坐可沉澱根基，提高這一次突破的成功率，突破後不論成敗都歸零。成功率最高為 ${percent(balance.breakthrough.maxRate[preview.major ? 'major' : 'minor'])}。`),
+      ...(preview.targetStage === GOLDEN_STAGE ? this.corePreview(life, pill) : []),
+      h('p', { class: 'note' }, `圓滿後繼續打坐可沉澱根基，提高這一次的成功率，最高 ${percent(balance.breakthrough.maxRate[preview.major ? 'major' : 'minor'])}。`),
       ...(severe > 0 ? [h('p', { class: 'warning' }, '重度後果不可逆，最壞會身死道消。')] : []),
       ...(preview.lifespanRisk ? [h('p', { class: 'warning' }, '壽元所剩無幾，可能在閉關途中耗盡。')] : []),
     ];
@@ -336,7 +352,7 @@ export class LifeView {
           ['運氣', `${life.attributes.luck}，影響修為起伏、戰鬥發揮與遊歷際遇`],
           ['戰鬥', `攻擊 ${stats.attack}，防禦 ${stats.defense}，速度 ${stats.speed}，神識 ${stats.spirit}`],
           ['身份', standing(life)],
-          ...(goldenCoreOf(life) ? [['金丹', `${goldenCoreOf(life)!.name}，修練倍率 ${goldenCoreOf(life)!.cultivation}，戰鬥屬性倍率 ${goldenCoreOf(life)!.combat}`] as [string, string]] : []),
+          ...(goldenCoreOf(life) ? [['金丹', `${goldenCoreOf(life)!.name}，元嬰後修為 ${goldenCoreOf(life)!.cultivation} 倍，全屬性 ${goldenCoreOf(life)!.combat} 倍`] as [string, string]] : []),
           ...activeTalents(life).map((t): [string, string] => ['天賦', `${t.name}，${describePassive(t.passive)}`]),
           ...wornGear(life).map((item): [string, string] => [slotName(item.slot), `${item.name}，${describePassive(item.passive)}`]),
           ...pills.filter((pill) => pillCount(life, pill.id)).map((pill): [string, string] => ['丹藥', `${pill.name} ${pillCount(life, pill.id)} 枚，${describePill(pill)}`]),

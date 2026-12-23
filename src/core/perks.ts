@@ -51,7 +51,7 @@ const TRANSLATE: Record<string, (value: number) => BoonEffects> = {
   danger_event_weight_pct: (v) => ({ dangerFactor: 1 + v, deadlyFactor: 1 + v }),
   loot_quality_multiplier: (v) => ({ bountyFactor: v }),
   pill_toxicity_decay_pct: () => ({}),
-  inner_demon_power_pct: () => ({}),
+  inner_demon_power_pct: (v) => ({ demonFactor: 1 + v }),
   special_origin_chance_pct: () => ({}),
   special_origin_buy_discount_pct: () => ({}),
   init_righteous_reputation: () => ({}),
@@ -67,6 +67,7 @@ const SWITCHES: Record<string, BoonEffects> = {
   'breakthrough_fail_min_tier:severe': { onlySevere: 1 },
   'enable_action:burn_lifespan_20_pct': { burnLifespan: 1 },
   'elemental_disadvantage_mode:reflect_30_mana_10': { passive: { reversed: { reflect: 0.3, qi: 0.1 } } },
+  'inner_demon_win_reward:steal_talent_or_core_grade_up': { demonGift: 1 },
   'disable_sect_join:true': { hermit: 1 },
   'disable_sect_enemies:true': { noSectEnemies: 1 },
 };

@@ -13,3 +13,6 @@ export function playerLook(gear: string[]): Look {
   }
   return look;
 }
+
+/** 心魔與玩家同一副打扮，只是顏色都沉了下去 */
+export const demonLook = (gear: string[]): Look => ({ ...playerLook(gear), robe: '#3a2f45', trim: '#a5321f', skin: '#8d8296' });
