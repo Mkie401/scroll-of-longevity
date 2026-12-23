@@ -1,4 +1,4 @@
-import type { MazeContent } from './data';
+import type { BoonEffects, MazeContent } from './data';
 
 export type AttributeId = 'insight' | 'mood' | 'luck';
 export type CombatId = 'hp' | 'qi' | 'attack' | 'defense' | 'speed' | 'spirit';
@@ -200,12 +200,25 @@ export interface Life {
   goldenCore: string | null;
   /** 這一世曾擊敗高一個大境界的敵人 */
   overcameRealm: boolean;
-  /** 這一世生效的輪迴樹節點，投胎時定下，之後開關只影響下一世 */
-  perks: string[];
-  /** 帶在身上的飾品，全部同時生效 */
+  /** 這一世生效的輪迴樹等級與情境，投胎時鎖定，之後的調整只影響下一世 */
+  upgrades: Record<string, number>;
+  scenarios: string[];
+  /** 改版前投胎的一世沿用當時的加成 */
+  carried?: BoonEffects[];
+  /** 上一世最熟練的技法，再學會時不從一重開始 */
+  remembered: string | null;
+  /** 暗中習得的敵對陣營技法 */
+  crossSkill: string | null;
+  /** 帶在身上的飾品 */
   relics: string[];
   chronicle: Entry[];
   log: Entry[];
+}
+
+/** 前塵遺物：一件裝備或一門非宗門技法 */
+export interface Keepsake {
+  kind: 'gear' | 'skill';
+  id: string;
 }
 
 export interface PointLine {
@@ -223,6 +236,8 @@ export interface Settlement {
   lines: PointLine[];
   total: number;
   chronicle: Entry[];
+  /** 可以刻上印記帶往下一世的東西 */
+  keepsakes: Keepsake[];
 }
 
 export interface Meta {
@@ -236,16 +251,22 @@ export interface Meta {
   severeSeen: string[];
   /** 累計死於死鬥的次數 */
   timesSlain: number;
-  /** 輪迴樹上已點亮的節點，升級過的節點會重複出現，次數就是等級 */
-  perks: string[];
+  /** 輪迴樹節點的等級，沒點亮的不列 */
+  upgrades: Record<string, number>;
+  /** 已解鎖的情境，與下一世要開啟的 */
+  scenarios: string[];
+  scenariosOn: string[];
   /** 加入過的宗門 */
   sectsJoined: string[];
   /** 奇遇圖鑑 */
   adventuresSeen: string[];
-  /** 已點亮但被玩家關閉的節點 */
-  perksOff: string[];
-  /** 得到過的飾品，每一世都帶著 */
+  /** 得到過的飾品，與下一世要帶的 */
   relics: string[];
+  equipped: string[];
+  /** 刻上印記、等著取回的東西 */
+  marked: Keepsake | null;
+  /** 上一世最熟練的技法 */
+  lastSkill: string | null;
   /** 得到過的主線線索，拆開的線索以碎片計 */
   clues: string[];
   /** 讀過的人物手稿 */
@@ -255,7 +276,7 @@ export interface Meta {
 }
 
 interface SaveBase {
-  version: 12;
+  version: 14;
   /** 亂數狀態一併存檔，重新整理也無法改變結果 */
   rng: number;
   worldMonths: number;

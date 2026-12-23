@@ -278,7 +278,7 @@ export function openRealmEntry(save: LivingSave, { dispatch }: AppContext): void
     body: [
       h('ul', { class: 'gains' }, ...RULES[realm].map((rule) => h('li', {}, rule))),
       ...(realm === 'voyage' ? [h('p', { class: 'warning' }, '燈火耗盡就會死，這一世直接結束。盡頭的守燈者也是死鬥。'), h('p', {}, '出海前添購燈油：'), store] : []),
-      h('p', { class: 'note' }, `一世只能去一次，中途離開也算。探索耗時${duration(expeditions.months)}。走到最後可得一件從未得過的飾品，此後每一世都帶著。`),
+      h('p', { class: 'note' }, `一世只能去一次，中途離開也算。探索耗時${duration(expeditions.months)}。走到最後可得一件從未得過的飾品，跨世保留，每一世可選幾件帶上。`),
     ],
     choices: [
       { label: '踏入秘境', primary: true, onChoose: () => dispatch(realm === 'voyage' ? { type: 'delve', oil: jars } : { type: 'delve' }) },

@@ -1,144 +1,350 @@
 import { describe, expect, it } from 'vitest';
-import { previewBreakthrough } from '../src/core/breakthrough';
-import { byId, perks } from '../src/core/data';
+import { boonFactor, boonSum } from '../src/core/boons';
+import { canEnterRealm } from '../src/core/expedition';
+import { previewBreakthrough, settlingMonthsLeft } from '../src/core/breakthrough';
+import { activeArts, canStudySecond, skillSlots } from '../src/core/arts';
+import { simulateBattle } from '../src/core/battle';
+import { adventures, arts, balance, byId, legacyPerks, perks, scenarios, sects, skills } from '../src/core/data';
 import { act, newSave } from '../src/core/game';
-import { combatStats, rootGrade } from '../src/core/life';
-import { activePerks, effectsAt, nextCost } from '../src/core/perks';
-import { boonFactor } from '../src/core/boons';
+import { combatStats, monthlyGain, requirementOf, rootGrade, sittingGain } from '../src/core/life';
+import { masteryLevel } from '../src/core/mastery';
+import { effectsAt, isReachable, nextCost, scenarioEffects } from '../src/core/perks';
+import { redrawCost } from '../src/core/physique';
+import { applyEffects, enrich, priceOf } from '../src/core/rewards';
+import { Rng } from '../src/core/rng';
 import { parseSave } from '../src/core/save';
-import type { Save } from '../src/core/types';
-import { living, run } from './helpers';
+import { enterSect, expose, whyCannotJoin } from '../src/core/sect';
+import { playerFighter } from '../src/core/travel';
+import type { Life, LivingSave, Save } from '../src/core/types';
+import { born, living, run, search } from './helpers';
 
 const unlock = (id: string) => ({ type: 'unlockPerk', id }) as const;
-const toggle = (id: string) => ({ type: 'togglePerk', id }) as const;
+const toggle = (id: string) => ({ type: 'toggleScenario', id }) as const;
 
-/** 已點亮指定節點、正在等待投胎的存檔 */
-function prepared(seed: number, unlocked: string[], off: string[] = []): Save {
+/** 已點亮指定節點、開啟指定情境，正在等待投胎的存檔 */
+function prepared(seed: number, upgrades: Record<string, number> = {}, active: string[] = []): Save {
   const save = newSave(seed);
-  Object.assign(save.meta, { perks: unlocked, perksOff: off });
+  Object.assign(save.meta, { upgrades, scenarios: [...active], scenariosOn: [...active] });
   return save;
 }
-const birth = (save: Save) => living(run(save, { type: 'reincarnate' })).life;
+const reborn = (save: Save): LivingSave => living(run(save, { type: 'reincarnate' }));
+const birth = (save: Save): Life => reborn(save).life;
+/** 出身普通的一世，直接帶著節點或情境 */
+const blessed = (upgrades: Record<string, number>, active: string[] = [], change: Partial<Life> = {}) => born(1, { upgrades, scenarios: active, ...change });
 
 describe('輪迴樹', () => {
-  it('每個節點都能從起點走到，位置不重疊', () => {
+  it('開放的節點都能從起點走到並點滿，尚未開放的不能買也不擋路', () => {
     const save = newSave(1);
-    save.meta.points = perks.reduce((sum, perk) => sum + perk.costs[0]!, 0);
-    const all = run(save, ...perks.map((perk) => unlock(perk.id)));
-    expect(all.meta).toMatchObject({ points: 0, perks: perks.map((perk) => perk.id) });
-    expect(new Set(perks.map((perk) => perk.at.join())).size).toBe(perks.length);
+    save.meta.points = perks.reduce((sum, perk) => sum + (perk.unavailable ? 0 : perk.costs.reduce((a, b) => a + b, 0)), 0);
+    const open = perks.filter((perk) => !perk.unavailable);
+    const all = run(save, ...open.flatMap((perk) => perk.costs.map(() => unlock(perk.id))));
+    expect(all.meta.points).toBe(0);
+    expect(all.meta.upgrades).toEqual(Object.fromEntries(open.map((perk) => [perk.id, perk.maxLevel])));
+    save.meta.points = 9999;
+    expect(() => act(save, unlock('upg_broad_destiny'))).toThrow('尚未開放');
+    expect(isReachable(save.meta, byId(perks, 'upg_unfinished_karma'))).toBe(false);
+    save.meta.upgrades = { upg_lasting_blessing: 1 };
+    expect(isReachable(save.meta, byId(perks, 'upg_unfinished_karma'))).toBe(true);
   });
 
-  it('點亮要扣點數，點數不足、前置未點亮或重複點亮都拒絕', () => {
+  it('每個節點與情境的效果都讀得懂，級數與花費對得上', () => {
+    for (const perk of perks) {
+      expect(perk.costs).toHaveLength(perk.maxLevel);
+      for (let level = 1; level <= perk.maxLevel; level++) expect(() => effectsAt(perk, level), perk.name).not.toThrow();
+      if (!perk.unavailable) expect(effectsAt(perk, perk.maxLevel).some((effect) => Object.keys(effect).length > 0), perk.name).toBe(true);
+    }
+    for (const scenario of scenarios) {
+      if (!scenario.unavailable) expect(scenarioEffects(scenario).some((effect) => Object.keys(effect).length > 0), scenario.name).toBe(true);
+      for (const id of scenario.mutuallyExclusiveWith) expect(byId(scenarios, id).mutuallyExclusiveWith).toContain(scenario.id);
+    }
+  });
+
+  it('點亮要扣點數，點數不足、前置未點亮或已滿級都拒絕', () => {
     const save = newSave(1);
-    expect(() => act(save, unlock('spark'))).toThrow('輪迴點數不足');
-    save.meta.points = 30;
-    expect(() => act(save, unlock('luck1'))).toThrow('須先點亮前一個節點');
-    const next = run(save, unlock('spark'), unlock('luck1'));
-    expect(next.meta.points).toBe(30 - byId(perks, 'spark').costs[0]! - byId(perks, 'luck1').costs[0]!);
-    const special = prepared(1, ['spark', 'luck1', 'seclusion']);
-    special.meta.points = 999;
-    expect(() => act(special, unlock('seclusion'))).toThrow('這個節點已經滿級');
+    expect(() => act(save, unlock('upg_spark_of_spirit'))).toThrow('輪迴點數不足');
+    save.meta.points = 100;
+    expect(() => act(save, unlock('upg_refine_roots'))).toThrow('須先點亮前一個節點');
+    const next = run(save, unlock('upg_spark_of_spirit'), unlock('upg_refine_roots'));
+    expect(next.meta.points).toBe(65);
+    expect(nextCost(next.meta, byId(perks, 'upg_refine_roots'))).toBe(40);
+    const full = run(next, unlock('upg_refine_roots'));
+    expect(() => act(full, unlock('upg_refine_roots'))).toThrow('已經滿級');
   });
 
-  it('數值節點可重複升級，花費遞增，升滿為止；特殊節點只有一級', () => {
-    for (const { costs, toggle: special } of perks) {
-      costs.slice(1).forEach((cost, i) => expect(cost).toBeGreaterThan(costs[i]!));
-      if (special) expect(costs).toHaveLength(1);
-    }
-    const { costs } = byId(perks, 'mood1');
-    let save = prepared(1, ['spark']);
-    save.meta.points = costs.reduce((sum, cost) => sum + cost, 0);
-    for (const cost of costs) {
-      expect(nextCost(save.meta, byId(perks, 'mood1'))).toBe(cost);
-      const before = save.meta.points;
-      save = run(save, unlock('mood1'));
-      expect(before - save.meta.points).toBe(cost);
-    }
-    expect(nextCost(save.meta, byId(perks, 'mood1'))).toBeNull();
-    expect(() => act(save, unlock('mood1'))).toThrow('這個節點已經滿級');
+  it('等級的數值是總值，不會逐級相加', () => {
+    const { life } = blessed({ upg_spark_of_spirit: 3, upg_iron_bones: 2, upg_full_pouch: 3 }, [], { roots: ['fire'], originId: 'orphan' });
+    const plain = { ...life, upgrades: {} };
+    expect(monthlyGain(life) / monthlyGain(plain)).toBeCloseTo(1.3);
+    expect(combatStats(life).hp / combatStats(plain).hp).toBeCloseTo(1.16);
+    expect(priceOf(life, 100)).toBe(85);
+    expect(birth(prepared(3, { upg_full_pouch: 2 })).stones).toBeGreaterThanOrEqual(400);
   });
 
-  it('等級的效果累加，倍率以加成部分累加', () => {
-    const ids = (id: string, level: number) => Array<string>(level).fill(id);
-    const plain = birth(newSave(3));
-    const strong = birth(prepared(3, ['spark', ...ids('body1', 5), ...ids('mood1', 3), ...ids('longevity', 2)]));
-    expect(strong.attributes.mood).toBe(Math.min(10, plain.attributes.mood + 3));
-    expect(strong.lifespanMonths).toBe(plain.lifespanMonths + 25 * 12);
-    expect(effectsAt(byId(perks, 'body1'), 5).combat!.hp).toBeCloseTo(0.22);
-    expect(boonFactor({ perks: ids('comprehend', 3) }, 'lootFactor')).toBeCloseTo(1.5);
-    expect(boonFactor({ perks: ['seclusion', 'daring'] }, 'deadlyFactor')).toBe(1);
+  it('屬性不超過上限，壽元在投胎與突破時都放大', () => {
+    const [plain, strong] = [birth(newSave(3)), birth(prepared(3, { upg_calm_water: 3, upg_longevity: 3 }))];
+    expect(strong.attributes.mood).toBe(Math.min(10, plain.attributes.mood + 6));
+    expect(strong.lifespanMonths).toBeGreaterThan(plain.lifespanMonths * 1.25);
+    const reached = (upgrades: Record<string, number>) => search((seed) => {
+      const save = blessed(upgrades, [], { stage: 2, maxStage: 2, roots: ['fire'], originId: 'orphan', lifespanMonths: 9000 });
+      const { save: after, outcome } = act({ ...save, rng: seed, life: { ...save.life, cultivation: requirementOf(save.life) } }, { type: 'breakthrough' });
+      return outcome?.type === 'success' ? living(after).life.lifespanMonths - 9000 : undefined;
+    });
+    expect(reached({ upg_longevity: 1 }) / reached({})).toBeCloseTo(1.1);
   });
 
-  it('舊存檔已點亮的節點視為第一級，超過上限的等級會被拒絕', () => {
-    const save = prepared(1, ['spark', 'mood1', 'allIn'], ['allIn']);
-    save.meta.points = 40;
-    const loaded = parseSave(JSON.stringify(save));
-    expect(loaded).toEqual(save);
-    expect(run(loaded, unlock('mood1')).meta).toMatchObject({ points: 15, perks: ['spark', 'mood1', 'allIn', 'mood1'] });
-    expect(() => parseSave(JSON.stringify(prepared(1, ['allIn', 'allIn'])))).toThrow('存檔欄位有誤：perks');
+  it('換骨只加在大境界，沉澱上限提高，失敗的輕、中度後果減少', () => {
+    const at = (stage: number, upgrades: Record<string, number>) => blessed(upgrades, [], { stage, roots: ['fire', 'wood', 'metal'], originId: 'orphan', attributes: { insight: 5, mood: 5, luck: 5 } }).life;
+    expect(previewBreakthrough(at(2, { upg_change_bones: 2 })).rate - previewBreakthrough(at(2, {})).rate).toBeCloseTo(0.1);
+    expect(previewBreakthrough(at(1, { upg_change_bones: 2 })).rate).toBeCloseTo(previewBreakthrough(at(1, {})).rate);
+    expect(previewBreakthrough(at(2, { upg_still_well: 2 })).severity.light).toBeCloseTo(previewBreakthrough(at(2, {})).severity.light * 0.7);
+    const full = (life: Life) => settlingMonthsLeft({ ...life, cultivation: requirementOf(life) });
+    expect(full(at(5, { upg_instant_insight: 2 })) - full(at(5, {}))).toBe(20);
   });
 
-  it('點亮一次後，每一世都生效且不再扣點', () => {
-    let save = prepared(3, ['spark', 'luck1']);
+  it('練氣期坐至瓶頸要點滿一點靈明，築基後人人都會', () => {
+    expect(() => act(born(1), { type: 'sitUntilFull' })).toThrow('一點靈明');
+    expect(() => act(blessed({ upg_spark_of_spirit: 3 }), { type: 'sitUntilFull' })).not.toThrow();
+    expect(() => act(born(1, { stage: 3 }), { type: 'sitUntilFull' })).not.toThrow();
+  });
+
+  it('體質預設三選一，重塑仙軀多兩次免費重抽、滿級五選一', () => {
+    const first = reborn(prepared(5)).life;
+    expect(first.physiqueDraw!.options).toHaveLength(3);
+    let save = reborn(prepared(5, { upg_reshape_body: 2 }));
+    expect(new Set(save.life.physiqueDraw!.options).size).toBe(5);
     for (let i = 0; i < 3; i++) {
-      save = run(save, { type: 'reincarnate' });
-      expect(living(save).life.perks).toEqual(['spark', 'luck1']);
-      const before = save.meta.points;
-      save = run(save, { type: 'retire' });
-      expect(save.phase === 'settlement' && save.meta.points - before).toBe(save.phase === 'settlement' && save.settlement.total);
-      save = run(save, { type: 'nextLife' });
+      expect(redrawCost(save.life)).toBe(0);
+      save = living(run(save, { type: 'redrawPhysique' }));
     }
+    expect(redrawCost(save.life)).toBe(5);
   });
 
-  it('屬性、壽元與戰鬥加成會套用', () => {
-    const plain = birth(newSave(3));
-    const strong = birth(prepared(3, ['spark', 'luck1', 'luck2', 'body1']));
-    expect(strong.attributes.luck).toBe(Math.min(10, plain.attributes.luck + 2));
-    expect(strong.lifespanMonths).toBe(plain.lifespanMonths + 60);
-    expect(combatStats(strong).hp).toBe(Math.round(combatStats(plain).hp * 1.1));
+  it('洗練根骨與脫胎改變抽到的機率', () => {
+    const grades = (upgrades: Record<string, number>) => Array.from({ length: 1500 }, (_, seed) => rootGrade(birth(prepared(seed, upgrades)).roots).id);
+    const share = (ids: string[], wanted: string[]) => ids.filter((id) => wanted.includes(id)).length / ids.length;
+    const [plain, refined] = [grades({}), grades({ upg_refine_roots: 2 })];
+    expect(share(refined, ['single', 'double'])).toBeGreaterThan(share(plain, ['single', 'double']) + 0.03);
+    expect(share(refined, ['quad', 'penta'])).toBeLessThan(share(plain, ['quad', 'penta']) - 0.03);
+  }, 20_000);
+
+  it('道心不移：金丹起輔修五折，元嬰八折', () => {
+    const [first, second] = arts.filter((art) => !art.sect && !art.secret && !art.basic && art.passive?.stats).map(({ id }) => id);
+    const at = (stage: number, upgrades: Record<string, number>) => blessed(upgrades, [], { stage, knownArts: [first!, second!], loadout: { art: first!, second: second!, formation: null, skills: [] } }).life;
+    expect(canStudySecond(at(6, {}))).toBe(false);
+    expect(canStudySecond(at(5, { upg_unwavering_dao: 1 }))).toBe(false);
+    const [[id, whole]] = Object.entries(byId(arts, second!).passive!.stats!) as [[keyof ReturnType<typeof combatStats>, number]];
+    const strength = (life: Life) => activeArts(life).find((art) => art.second)!.passive.stats![id]! / whole;
+    expect(strength(at(6, { upg_unwavering_dao: 2 }))).toBeCloseTo(0.5);
+    expect(strength(at(9, { upg_unwavering_dao: 1 }))).toBeCloseTo(0.5);
+    expect(strength(at(9, { upg_unwavering_dao: 2 }))).toBeCloseTo(0.8);
   });
 
-  it('可開關的節點關閉後不生效，其他節點不能關閉', () => {
-    const save = prepared(3, ['spark', 'allIn']);
-    const off = run(save, toggle('allIn'));
-    expect(activePerks(off.meta)).toEqual(['spark']);
-    expect(activePerks(run(off, toggle('allIn')).meta)).toEqual(['spark', 'allIn']);
-    expect(() => act(save, toggle('spark'))).toThrow('這個節點不能關閉');
-    expect(() => act(save, toggle('daring'))).toThrow('尚未點亮這個節點');
-    const [on, plain] = [birth(save), birth(off)].map((life) => previewBreakthrough({ ...life, stage: 2 }));
-    expect(on!.rate - plain!.rate).toBeCloseTo(0.08);
-    expect(on!.severity.medium - plain!.severity.medium).toBeCloseTo(0.1);
+  it('宿世武學：上一世最熟練的技法從二重開始', () => {
+    const end = run(born(1, { mastery: { fireball: 90 } as Record<string, number>, knownSkills: skills.slice(0, 3).map(({ id }) => id) }), { type: 'retire' });
+    expect(end.meta.lastSkill).toBe('fireball');
+    const wander = skills.find(({ rank, element }) => rank === 'wander' && element === 'none')!;
+    const save = prepared(2, { upg_past_life_martial: 1 });
+    save.meta.lastSkill = wander.id;
+    const life = birth(save);
+    expect(life.knownSkills).toContain(wander.id);
+    expect(masteryLevel(life, wander.id)).toBe(2);
+    save.meta.upgrades = {};
+    expect(birth(save).knownSkills).not.toContain(wander.id);
   });
 
-  it('當世途中調整只影響下一世', () => {
-    const alive = run(prepared(3, ['spark', 'daring']), { type: 'reincarnate' }, toggle('daring'));
-    expect(living(alive).life.perks).toContain('daring');
-    expect(birth(run(alive, { type: 'retire' }, { type: 'nextLife' })).perks).toEqual(['spark']);
+  it('前塵遺物：結算時刻印，下一世築基後遊歷取回一次', () => {
+    const save = blessed({ upg_past_life_relic: 1 }, [], { gear: { owned: ['greenSteel'], worn: { sword: 'greenSteel', robe: null, treasure: null } } });
+    const end = run(save, { type: 'retire' });
+    if (end.phase !== 'settlement') throw new Error('沒有結算');
+    expect(end.settlement.keepsakes).toContainEqual({ kind: 'gear', id: 'greenSteel' });
+    expect(end.settlement.keepsakes.some(({ kind, id }) => kind === 'skill' && !['outer', 'wander'].includes(byId(skills, id).rank))).toBe(false);
+    expect(() => act(end, { type: 'mark', keepsake: { kind: 'gear', id: 'nothing' } })).toThrow();
+    const next = reborn(run(end, { type: 'mark', keepsake: { kind: 'gear', id: 'greenSteel' } }, { type: 'nextLife' }));
+    expect(living(run(next, { type: 'travel' })).meta.marked).not.toBeNull();
+    Object.assign(next.life, { stage: 3, maxStage: 3, location: 'village', gear: { owned: [], worn: { sword: null, robe: null, treasure: null } } });
+    const { save: after, story } = act(next, { type: 'travel' });
+    expect(story?.name).toBe('前塵遺物');
+    expect(living(after).life.gear.owned).toEqual(['greenSteel']);
+    expect(after.meta.marked).toBeNull();
+    expect(run(born(1), { type: 'retire' })).toMatchObject({ settlement: { keepsakes: [] } });
   });
 
-  it('根骨節點會改變靈根分布', () => {
-    const share = (unlocked: string[], match: (id: string) => boolean) => {
-      let hits = 0;
-      for (let seed = 0; seed < 1500; seed++) {
-        if (match(rootGrade(birth(prepared(seed, unlocked)).roots).id)) hits += 1;
+  it('塵緣未盡：滿級時每世可以再進一座去過的秘境', () => {
+    const visited = (upgrades: Record<string, number>, realmsVisited: string[]) => blessed(upgrades, [], { realmsVisited }).life;
+    expect(canEnterRealm(visited({ upg_unfinished_karma: 1 }, ['a', 'b']), 'a')).toBe(false);
+    const karma = { upg_unfinished_karma: 2 };
+    expect(canEnterRealm(visited(karma, ['a', 'b']), 'a')).toBe(true);
+    expect(canEnterRealm(visited(karma, ['a', 'b', 'a']), 'b')).toBe(false);
+    expect(canEnterRealm(visited(karma, ['a', 'b', 'a']), 'c')).toBe(true);
+  });
+});
+
+describe('情境', () => {
+  it('解鎖後才能開啟，互斥的自動關閉，尚未開放的不能解鎖', () => {
+    const save = newSave(1);
+    save.meta.points = 100;
+    expect(() => act(save, toggle('scn_five_elements'))).toThrow('尚未解鎖');
+    expect(() => act(save, { type: 'unlockScenario', id: 'scn_mortal_body' })).toThrow('尚未開放');
+    const both = run(save, { type: 'unlockScenario', id: 'scn_five_elements' }, { type: 'unlockScenario', id: 'scn_heavenly_talent' });
+    expect(both.meta).toMatchObject({ points: 55, scenariosOn: [] });
+    expect(run(both, toggle('scn_five_elements'), toggle('scn_heavenly_talent')).meta.scenariosOn).toEqual(['scn_heavenly_talent']);
+  });
+
+  it('投胎時鎖定，途中調整只影響下一世', () => {
+    const alive = run(prepared(3, { upg_spark_of_spirit: 1 }, ['scn_five_elements']), { type: 'reincarnate' }, toggle('scn_five_elements'));
+    alive.meta.points = 99;
+    const later = run(alive, unlock('upg_spark_of_spirit'));
+    expect(living(later).life).toMatchObject({ upgrades: { upg_spark_of_spirit: 1 }, scenarios: ['scn_five_elements'] });
+    expect(birth(run(later, { type: 'retire' }, { type: 'nextLife' }))).toMatchObject({ upgrades: { upg_spark_of_spirit: 2 }, scenarios: [] });
+  });
+
+  it('鎖定靈根，天眷異稟的大境界需求提高一成', () => {
+    for (let seed = 0; seed < 40; seed++) {
+      expect(rootGrade(birth(prepared(seed, {}, ['scn_heavenly_talent'])).roots).id).toBe('special');
+      expect(birth(prepared(seed, {}, ['scn_five_elements'])).roots).toHaveLength(5);
+    }
+    const { life } = blessed({}, ['scn_heavenly_talent'], { stage: 2 });
+    expect(requirementOf(life) / requirementOf({ ...life, scenarios: [] })).toBeCloseTo(1.1, 1);
+  });
+
+  it('殘軀問道：帶著殘軀與基礎功法出生，馬上能打', () => {
+    const seen = new Set<string>();
+    for (let seed = 0; seed < 60; seed++) {
+      const life = birth(prepared(seed, {}, ['scn_broken_vessel']));
+      seen.add(life.afflictions[0]!.id);
+      expect(byId(arts, life.loadout.art!).basic).toBe(true);
+      expect(life.adventure).toBeNull();
+      expect(playerFighter(life).skills.length).toBeGreaterThan(0);
+    }
+    expect(seen).toEqual(new Set(['paralysis', 'severed']));
+  });
+
+  it('以戰養道只減打坐，戰勝所得加倍', () => {
+    const { life } = blessed({}, ['scn_battle_cultivation']);
+    expect(sittingGain(life)).toBeCloseTo(monthlyGain(life) * 0.4);
+    expect(boonFactor(life, 'winGainFactor')).toBe(2);
+  });
+
+  it('破釜沉舟：失敗必有重度後果，大境界成功率提高', () => {
+    const { life } = blessed({}, ['scn_burn_the_boats'], { stage: 2, roots: ['fire', 'wood', 'metal'], originId: 'orphan', attributes: { insight: 5, mood: 5, luck: 5 } });
+    const plain = previewBreakthrough({ ...life, scenarios: [] });
+    expect(previewBreakthrough(life).rate - plain.rate).toBeCloseTo(0.15);
+    for (const stage of [1, 2]) expect(previewBreakthrough({ ...life, stage }).severity).toEqual({ light: 0, medium: 0, severe: 1 });
+  });
+
+  it('孤注一擲：技法兩格，技法傷害提高、普通攻擊不變', () => {
+    const { life } = blessed({}, ['scn_all_in_two_slots'], { stage: 9 });
+    expect(skillSlots(life)).toBe(2);
+    expect(playerFighter(life).passives).toContainEqual({ skillDamage: 0.4 });
+    expect(playerFighter(life).passives).toContainEqual({ haste: 1 });
+    const mean = (passives: object[], bare: boolean) => {
+      const hero = { ...playerFighter({ ...life, scenarios: [] }), elements: [], skills: bare ? [] : [{ ...byId(skills, 'fireball'), cooldown: 0, qiCost: 0, element: 'none' }], passives };
+      let sum = 0;
+      for (let seed = 0; seed < 300; seed++) {
+        const { rounds } = simulateBattle(hero, { ...hero, skills: [], stats: { ...hero.stats, speed: 1, hp: 1e7 } }, new Rng(seed));
+        sum += rounds[0]!.lines.find(({ side }) => side === 'player')!.hit!.amount;
       }
-      return hits / 1500;
+      return sum / 300;
     };
-    const good = (id: string) => ['single', 'double', 'special'].includes(id);
-    expect(share(['root1', 'root2', 'root3'], good)).toBeGreaterThan(share([], good) + 0.2);
-    expect(share(['specialRoot'], (id) => id === 'special')).toBeGreaterThan(share([], (id) => id === 'special') * 1.7);
-    expect(share(['root1', 'root2', 'root3', 'manyRoots'], (id) => id === 'quad' || id === 'penta')).toBeGreaterThan(0.6);
+    expect(mean([{ skillDamage: 0.4 }], false) / mean([], false)).toBeCloseTo(1.4, 1);
+    expect(mean([{ skillDamage: 0.4 }], true) / mean([], true)).toBeCloseTo(1, 1);
   });
 
-  it('開局功法與技法符合靈根並已裝上', () => {
-    for (let seed = 0; seed < 100; seed++) {
-      const life = birth(prepared(seed, ['startingArt', 'startingSkill']));
-      if (['youngMaster', 'exile'].includes(life.originId)) continue; // 出身另外帶著功法
-      expect(life.loadout.art).toBe(life.knownArts[0]);
-      expect(life.knownArts).toHaveLength(1);
-      expect(new Set(life.knownSkills).size).toBe(2);
-      expect(life.loadout.skills).toEqual(life.knownSkills);
-    }
+  it('五行逆轉：受制不減傷，被剋制的技法打中時反彈並回復靈力', () => {
+    const base = playerFighter(blessed({}, [], { stage: 6, roots: ['metal'] }).life);
+    const blaze = { ...byId(skills, 'fireball'), element: 'fire', cooldown: 0, qiCost: 0 };
+    const hero = { ...base, passives: [{ reversed: { reflect: 0.3, qi: 0.1 } }], skills: [] };
+    const report = simulateBattle(hero, { ...base, elements: ['fire'], passives: [], skills: [blaze] }, new Rng(4));
+    const line = report.rounds.flatMap(({ lines }) => lines).find(({ text }) => text.includes('五行逆轉'))!;
+    expect(line.hit!.target).toBe('player');
+    expect(line.text).toMatch(/反受\d+點傷害/);
   });
+
+  it('燃壽搏命：突破與死鬥都能燃去兩成餘壽', () => {
+    const save = blessed({}, ['scn_burn_lifespan'], { stage: 2, ageMonths: 200, lifespanMonths: 5200, roots: ['fire', 'wood', 'metal', 'water'], attributes: { insight: 5, mood: 5, luck: 5 } });
+    expect(previewBreakthrough(save.life, undefined, true).rate - previewBreakthrough(save.life).rate).toBeCloseTo(0.3);
+    save.life.cultivation = requirementOf(save.life);
+    expect(living(act({ ...save, rng: 8 }, { type: 'breakthrough', burn: true }).save).life.lifespanMonths % 1000).not.toBeNaN();
+    const foe = { enemyId: 'fox', stage: 0, strength: 0.1, deadly: true };
+    const fought = living(act({ ...save, life: { ...save.life, encounter: foe } }, { type: 'fight', burn: true }).save);
+    expect(fought.life.lifespanMonths).toBe(4200);
+    expect(() => act({ ...save, life: { ...save.life, encounter: { ...foe, deadly: false } } }, { type: 'fight', burn: true })).toThrow('死鬥');
+    expect(() => act({ ...save, life: { ...save.life, scenarios: [], encounter: foe } }, { type: 'fight', burn: true })).toThrow('燃壽');
+  });
+
+  it('正魔雙修：入門時偷學一門敵對技法，裝著它可能被識破', () => {
+    const save = blessed({}, ['scn_dual_alignment'], { stage: 4, roots: ['sword'] });
+    const { life } = save;
+    enterSect(life, save.meta, byId(sects, 'taibai'), new Rng(3));
+    const source = sects.find((sect) => sect.skills.includes(life.crossSkill!))!;
+    expect(source.faction).toBe('demonic');
+    const exposed = (equipped: string[]) => Array.from({ length: 1000 }, (_, seed) => expose({ ...structuredClone(life), loadout: { ...life.loadout, skills: equipped } }, new Rng(seed))).filter(({ length }) => length).length;
+    expect(exposed([])).toBe(0);
+    expect(Math.abs(exposed([life.crossSkill!]) - 150)).toBeLessThan(45);
+  });
+
+  it('避世清修：不入宗門，也不會生在宗門裡', () => {
+    for (let seed = 0; seed < 60; seed++) expect(birth(prepared(seed, {}, ['scn_hermit_cultivator'])).sect).toBeNull();
+    const { life } = blessed({}, ['scn_hermit_cultivator'], { stage: 6 });
+    for (const sect of sects) expect(whyCannotJoin(life, sect)).toContain('避世');
+  });
+
+  it('險中求道：奇遇所得加倍，死鬥更多', () => {
+    const save = blessed({}, ['scn_seek_dao_in_peril']);
+    expect(boonFactor(save.life, 'deadlyFactor')).toBe(1.6);
+    expect(enrich(save.life, [{ type: 'stones', value: 10 }, { type: 'stones', value: -10 }, { type: 'gear' }])).toEqual([{ type: 'stones', value: 20 }, { type: 'stones', value: -10 }, { type: 'gear', better: true }]);
+  });
+
+  it('結算點數依開啟的情境加成', () => {
+    const end = (active: string[]) => run(blessed({}, active, { stage: 6, maxStage: 6 }), { type: 'retire' });
+    const [plain, bold] = [end([]), end(['scn_broken_vessel', 'scn_five_elements'])];
+    if (plain.phase !== 'settlement' || bold.phase !== 'settlement') throw new Error('沒有結算');
+    expect(bold.settlement.total).toBe(plain.settlement.total + Math.round(plain.settlement.total * 0.35));
+  });
+});
+
+describe('舊輪迴樹轉換', () => {
+  const old = (save: Save, owned: string[], lifePerks: string[] = []) => {
+    const raw = JSON.parse(JSON.stringify(save));
+    raw.version = 13;
+    for (const key of ['upgrades', 'scenarios', 'scenariosOn', 'equipped', 'marked', 'lastSkill']) delete raw.meta[key];
+    Object.assign(raw.meta, { perks: owned, perksOff: [], points: 7 });
+    if (raw.life) {
+      for (const key of ['upgrades', 'scenarios', 'remembered', 'crossSkill']) delete raw.life[key];
+      raw.life.perks = lifePerks;
+    }
+    return JSON.stringify(raw);
+  };
+
+  it('花掉的點數全額退還，升過的每一級都算', () => {
+    const everything = legacyPerks.flatMap(({ id, costs }) => costs.map(() => id));
+    const spent = legacyPerks.reduce((sum, { costs }) => sum + costs.reduce((a, b) => a + b, 0), 0);
+    expect(parseSave(old(newSave(1), everything)).meta).toMatchObject({ points: 7 + spent, upgrades: {}, scenarios: [] });
+    expect(parseSave(old(newSave(1), ['spark', 'body1', 'body1'])).meta.points).toBe(7 + 5 + 12 + 20);
+  });
+
+  it('進行中的一世保有原本的加成與飾品，下一世才換新樹', () => {
+    const save = born(1, { stage: 2, relics: ['auraRing', 'rivulet', 'starSand'] });
+    save.meta.relics = ['auraRing', 'rivulet', 'starSand'];
+    const loaded = living(parseSave(old(save, ['spark', 'body1', 'body1', 'allIn'], ['spark', 'body1', 'body1', 'allIn'])));
+    expect(combatStats(loaded.life).hp / combatStats(save.life).hp).toBeCloseTo(1.1 * 1.03, 1);
+    expect(boonSum(loaded.life, 'mediumSeverity')).toBeCloseTo(0.1);
+    expect(loaded.life.relics).toHaveLength(3);
+    expect(loaded.meta.equipped).toEqual(['auraRing', 'rivulet']);
+    expect(() => act(loaded, { type: 'sitUntilFull' })).not.toThrow();
+    expect(parseSave(JSON.stringify(loaded))).toEqual(loaded);
+    expect(birth(run(loaded, { type: 'retire' }, { type: 'nextLife' })).carried).toBeUndefined();
+  });
+
+  it('超過上限的等級與不存在的情境會被拒絕', () => {
+    expect(() => parseSave(JSON.stringify(prepared(1, { upg_change_bones: 3 })))).toThrow('upgrades');
+    expect(() => parseSave(JSON.stringify(prepared(1, {}, ['nothing'])))).toThrow();
+  });
+});
+
+it('奇遇取回的東西已經有了，就化為修為', () => {
+  const save = born(1, { gear: { owned: ['greenSteel'], worn: { sword: null, robe: null, treasure: null } } });
+  save.meta.marked = { kind: 'gear', id: 'greenSteel' };
+  expect(applyEffects(save, new Rng(1), byId(adventures, 'keepsake').outcomes![0]!.effects).notes[0]).toContain('修為');
+  expect(balance.adventure.fallbackMonths).toBeGreaterThan(0);
 });

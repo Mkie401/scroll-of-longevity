@@ -1,4 +1,5 @@
 import type { BattleReport } from './battle';
+import { boonFactor, boonSum } from './boons';
 import { balance, byId, skills, type Skill, type SkillEffect } from './data';
 import type { Life } from './types';
 
@@ -12,7 +13,9 @@ export const masteryName = (level: number): string => names[level - 1]!;
 /** 累積到這個熟練度時是第幾重，1 起算 */
 export const levelAt = (points: number): number => levels.filter(({ need }) => points >= need).length;
 
-export const masteryPoints = (life: Life, id: string): number => life.mastery[id] ?? 0;
+/** 前世練得最熟的技法，再學會時保有的底子 */
+const inherited = (life: Life, id: string): number => (life.remembered === id ? levels[boonSum(life, 'inheritSkill')]!.need : 0);
+export const masteryPoints = (life: Life, id: string): number => Math.max(life.mastery[id] ?? 0, inherited(life, id));
 export const masteryLevel = (life: Life, id: string): number => levelAt(masteryPoints(life, id));
 
 /** 升到下一重所需的累積熟練度，已達五重則為 null */
@@ -71,7 +74,7 @@ export function practise(life: Life, report: BattleReport): string[] {
   }
   return [...gains].flatMap(([id, gain]) => {
     const before = masteryLevel(life, id);
-    life.mastery[id] = Math.min(levels.at(-1)!.need, masteryPoints(life, id) + gain);
+    life.mastery[id] = Math.min(levels.at(-1)!.need, masteryPoints(life, id) + gain * boonFactor(life, 'masteryFactor'));
     const after = masteryLevel(life, id);
     return after > before ? [`${byId(skills, id).name}練至${masteryName(after)}`] : [];
   });

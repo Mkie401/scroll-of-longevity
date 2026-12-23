@@ -1,26 +1,29 @@
 import { simulateBattle, type BattleReport, type Fighter } from './battle';
 import { begin, meetAdventure, type Story } from './adventure';
 import { beatAt } from './characters';
-import { activeArts, canStudySecond, canUseSkill, describeArt } from './arts';
-import { arts, balance, byId, enemies, gearRules, goods, heirlooms, innateSkills, sects, skills, talents, texts, type Art, type Passive, type Skill, type Talent } from './data';
+import { activeArts, canStudy, canStudySecond, canUseSkill, describeArt, skillSlots } from './arts';
+import { adventures, arts, balance, byId, enemies, gearRules, goods, heirlooms, innateSkills, sects, skills, talents, texts, type Art, type Passive, type Skill, type Talent } from './data';
 import { describePassive, wornGear, wornItem } from './gear';
-import { addChronicle, addLog, combatStats, rootGrade, stageStats } from './life';
+import { crippledOf } from './crippled';
+import { addChronicle, addLog, combatStats, remainingMonths, rootGrade, stageStats } from './life';
 import { activeHeirlooms, passTrial } from './heirloom';
 import { retreatInRealm, winInRealm } from './expedition';
 import { meetEnemy } from './foes';
 import { locationOf, travelMonths } from './map';
 import { enemyMastery, ownSkill, practise, refineSkill, masteryLevel } from './mastery';
 import { scalePassive } from './passive';
-import { physiqueOf, physiquePassive } from './physique';
+import { physiqueOf, physiquePassive, physiquePassives } from './physique';
 import { takePill } from './pills';
-import { boonFactor } from './boons';
+import { boonFactor, boonPassives } from './boons';
 import {
   applyEffects, gainCultivation, inflict, learnArt, learnSkill, learnableArts, learnableSkills, priceOf, spoilEffects, whyUseless,
 } from './rewards';
 import { Rng } from './rng';
-import { addMerit, departSect } from './sect';
+import { burnLifespan } from './breakthrough';
+import { KEEPSAKE, keepsakeStage } from './keepsake';
+import { addMerit, departSect, expose } from './sect';
 import { finishBout, rollSectEnemy } from './sect-hall';
-import { realmIndex, realmOf, stageName } from './stages';
+import { realmIndex, stageName } from './stages';
 import { advanceMonth } from './time';
 import type { DeathCause, Encounter, Life, LivingSave, Loadout } from './types';
 
@@ -58,10 +61,6 @@ export function activeTalents(life: Life): Talent[] {
     .map((talent) => ({ ...talent, passive: scalePassive(talent.passive, talentFactor) }));
 }
 
-export function skillSlots(life: Life): number {
-  return realmOf(life.stage).skillSlots;
-}
-
 /** 欄位內且目前功法駕馭得了的技法 */
 const usableSkills = (life: Life): string[] =>
   life.loadout.skills.slice(0, skillSlots(life)).filter((id) => canUseSkill(life, byId(skills, id)));
@@ -69,19 +68,22 @@ const usableSkills = (life: Life): string[] =>
 export function playerFighter(life: Life): Fighter {
   const passives = activeTalents(life).map((talent) => talent.passive);
   const born = physiqueOf(life);
-  const bodily = physiquePassive(life);
-  if (bodily) passives.push(bodily);
+  passives.push(...physiquePassives(life));
+  passives.push(...boonPassives(life));
+  const crippled = crippledOf(life);
+  if (crippled) passives.push(crippled.boon.passive);
   passives.push(...activeArts(life).map(({ passive }) => passive), ...wornGear(life).map(({ passive }) => passive), ...activeHeirlooms(life).flatMap(({ passive }) => passive ?? []));
   return {
     name: life.name,
     stats: combatStats(life),
     elements: life.roots,
+    purity: rootGrade(life.roots).purity,
     skills: usableSkills(life).map((id) => ownSkill(life, id)),
     passives,
     realm: realmIndex(life.stage),
     luck: life.attributes.luck,
-    attackName: wornItem(life, 'sword')?.name ?? '拳掌',
-    ...(born && { innate: { skill: byId(innateSkills, born.innate.id), when: born.innate.when } }),
+    attackName: crippled?.bodiless ? '神念' : wornItem(life, 'sword')?.name ?? '拳掌',
+    ...(born?.innate && { innate: { skill: byId(innateSkills, born.innate.id), when: born.innate.when, below: born.innate.below } }),
   };
 }
 
@@ -133,7 +135,7 @@ export interface TravelResult {
 
 /** 在目前地點遊歷一趟：可能觸發奇遇、遇敵，或平靜度過 */
 export function travel(save: LivingSave, rng: Rng): TravelResult {
-  const { life } = save;
+  const { life, meta } = save;
   const rules = balance.travel;
   const { find } = gearRules.rules;
   const location = locationOf(life);
@@ -144,6 +146,8 @@ export function travel(save: LivingSave, rng: Rng): TravelResult {
   }
   const beat = beatAt(save);
   if (beat) return { died: false, story: begin(save, rng, beat) };
+  if (meta.marked && life.stage >= keepsakeStage(meta.marked)) return { died: false, story: begin(save, rng, byId(adventures, KEEPSAKE)) };
+  expose(life, rng);
   const foe = rollSectEnemy(life, rng);
   if (foe) {
     life.encounter = { ...foe, gearChance: find.win[foe.deadly ? 'deadly' : 'normal'] };
@@ -259,19 +263,28 @@ function learnSomething(life: Life, rng: Rng, innerWeight: number): string | und
   return loot.kind === 'skill' ? learnSkill(life, loot.item) : learnArt(life, loot.item);
 }
 
-export function fightEncounter(save: LivingSave, rng: Rng): BattleResult {
+/** 燃壽時全屬性暴漲 */
+const burst = (): Passive => ({ stats: Object.fromEntries(Object.keys(balance.combatBase).map((id) => [id, balance.burnLifespan.stats])) });
+
+export function fightEncounter(save: LivingSave, rng: Rng, burning = false): BattleResult {
   const { life } = save;
   const encounter = requireEncounter(life);
   const enemy = byId(enemies, encounter.enemyId);
   const { deadly } = encounter;
-  const report = simulateBattle(playerFighter(life), enemyFighter(encounter), rng);
+  const player = playerFighter(life);
+  if (burning) {
+    if (!deadly) throw new Error('只有死鬥才能燃壽');
+    burnLifespan(life);
+    player.passives.push(burst());
+  }
+  const report = simulateBattle(player, enemyFighter(encounter), rng);
   const result: BattleResult = {
     report, deadly, enemyId: enemy.id, enemyStage: encounter.stage,
     playerName: life.name, playerStage: life.stage, notes: [],
     arts: activeArts(life).map(({ art, second }) => ({
       name: second ? `${art.name}（輔修）` : art.name, description: describeArt(life, art),
     })),
-    talents: activeTalents(life).map(({ name, passive }) => ({ name, description: describePassive(passive) })),
+    talents: [...activeTalents(life), ...(crippledOf(life) ? [crippledOf(life)!.boon] : [])].map(({ name, passive }) => ({ name, description: describePassive(passive) })),
     skills: usableSkills(life).map((id) => ({ id, mastery: masteryLevel(life, id) })),
     gear: wornGear(life).map((item) => item.id),
     heirlooms: activeHeirlooms(life).map(({ id }) => id),
@@ -280,7 +293,14 @@ export function fightEncounter(save: LivingSave, rng: Rng): BattleResult {
   const { notes } = result;
   const foe = `${stageName(encounter.stage)}的${enemy.name}`;
   life.encounter = null;
+  if (burning) notes.push('燃去兩成餘壽');
   notes.push(...practise(life, report));
+  if (report.fated) {
+    const { name, lifespanCost = 0 } = physiqueOf(life)!.trait!;
+    const paid = Math.floor(remainingMonths(life) * lifespanCost);
+    life.lifespanMonths -= paid;
+    notes.push(`${name}耗去壽元 ${Math.round(paid / 12)} 年`);
+  }
 
   if (report.winner === 'player') {
     const reward = balance.travel.win[deadly ? 'deadly' : 'normal'];
@@ -381,6 +401,7 @@ export function equip(life: Life, loadout: Loadout): void {
     if (!canStudySecond(life)) throw new Error('元嬰後才能輔修');
     if (!life.knownArts.includes(loadout.second) || loadout.second === loadout.art) throw new Error('不能輔修這門功法');
   }
+  if ([loadout.art, loadout.second].some((id) => id !== null && !canStudy(life, byId(arts, id)))) throw new Error('殘軀修不了這門功法');
   if (loadout.skills.some((id) => !canUseSkill(life, byId(skills, id), loadout))) throw new Error('靈根不合，無法施展這門技法');
   if (loadout.formation !== null && (!life.heirlooms.includes(loadout.formation) || byId(heirlooms, loadout.formation).kind !== 'formation')) throw new Error('不能佈下這個陣法');
   life.loadout = { art: loadout.art, second: loadout.second, formation: loadout.formation, skills: [...loadout.skills] };

@@ -62,6 +62,12 @@ function describeEffect(effect: SkillEffect): string {
       return '抵擋對方下一次攻擊';
     case 'pursue':
       return '必定觸發御劍追擊';
+    case 'shield':
+      return `獲得最大氣血 ${percent(effect.ratio)} 的護盾，被擊破時反擊一次 ${percent(effect.reflect)} 劍氣傷害`;
+    case 'sanctity':
+      return `前${effect.rounds}回合免疫一切負面狀態`;
+    case 'rewind':
+      return `氣血與靈力回到${effect.rounds}回合前`;
     case 'freeCast':
       return `接下來${effect.count}門技法不耗靈力`;
   }

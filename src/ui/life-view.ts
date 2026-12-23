@@ -1,18 +1,18 @@
-import { canBreakthrough, pillBonus, previewBreakthrough, settledBonus, settlingMonthsLeft } from '../core/breakthrough';
+import { burnCost, canBreakthrough, pillBonus, previewBreakthrough, settledBonus, settlingMonthsLeft } from '../core/breakthrough';
 import { boostedStats } from '../core/battle';
-import { describeBoons } from '../core/boons';
+import { boonSum, describeBoons } from '../core/boons';
 import { choiceCost, describeAdventure } from '../core/adventure';
 import { adventures, balance, byId, consequences, elements, enemies, map, origins, pills, relics } from '../core/data';
 import { describePassive, slotName, wornGear } from '../core/gear';
 import { describePill, pillCount, pillFor } from '../core/pills';
-import type { Action } from '../core/game';
+import { canSitThrough, type Action } from '../core/game';
+import { canEnterRealm } from '../core/expedition';
 import {
-  goldenCoreOf, isAtCap, isFull, monthlyGain, remainingMonths, rootGrade, rootName,
+  goldenCoreOf, isAtCap, isFull, remainingMonths, requirementOf, rootName, sittingGain,
 } from '../core/life';
 import { MEDICINE } from '../core/rewards';
-import { physiqueOf } from '../core/physique';
 import { locationOf } from '../core/map';
-import { requiredCultivation, stageName } from '../core/stages';
+import { stageName } from '../core/stages';
 import type { Affliction, Encounter, Life, LivingSave } from '../core/types';
 import { ALLY, activeTalents, estimateWinRate, playerFighter } from '../core/travel';
 import { rankOf, sectAt, sectOf } from '../core/sect';
@@ -23,10 +23,11 @@ import { h } from './dom';
 import { ageYears, duration, finePercent, percent, worldDate } from './format';
 import { openLoadout } from './loadout-view';
 import { createMap } from './map-view';
-import { activePerkNames, openPerkTree } from './perk-tree-view';
+import { treeFacts, openPerkTree } from './perk-tree-view';
 import { openCodex } from './codex-view';
 import { openPlace, openShop, realmStatus } from './place-view';
-import { describePhysique, innateText, openPhysique } from './physique-view';
+import { openPhysique, physiqueFacts } from './physique-view';
+import { rootSpeed, rootTraits } from './root-text';
 import { defeatNote, fleeNote, isFatal, openRealmEntry, realmButtons, realmScene, type Exploring } from './realm-view';
 import { themeButton } from './theme';
 
@@ -71,7 +72,7 @@ export class LifeView {
   update(save: LivingSave): void {
     const { life } = save;
     const focused = document.activeElement?.getAttribute('data-action');
-    const required = requiredCultivation(life.stage);
+    const required = requirementOf(life);
     this.map.update(save);
     const exploring = expeditionOf(life);
     this.renderScene(life, exploring);
@@ -80,12 +81,12 @@ export class LifeView {
 
     this.colophon.replaceChildren(
       h('h1', {}, stageName(life.stage)),
-      h('p', {}, isAtCap(life) ? '此卷暫止於此' : isFull(life) ? `修為已滿，沉澱 +${finePercent(settledBonus(life))}` : `每月約得 ${monthlyGain(life).toFixed(2)}`),
+      h('p', {}, isAtCap(life) ? '此卷暫止於此' : isFull(life) ? `修為已滿，沉澱 +${finePercent(settledBonus(life))}` : `每月約得 ${sittingGain(life).toFixed(2)}`),
       h('div', { class: 'cultivation' }, h('b', {}, String(Math.floor(life.cultivation))), h('span', {}, `/ ${required}`)),
     );
 
     const adventure = life.adventure ? byId(adventures, life.adventure) : null;
-    const [speaker, role] = adventure ? [adventure.speaker ?? adventure.name, adventure.during === 'story' ? '故人' : '奇遇'] : [life.name, standing(life)];
+    const [speaker, role] = adventure ? [adventure.speaker ?? adventure.name, adventure.during === 'story' ? '故人' : adventure.during === 'crisis' ? '破局' : '奇遇'] : [life.name, standing(life)];
     this.speaker.replaceChildren(h('div', { class: 'portrait', 'aria-hidden': 'true' }, speaker.slice(0, 1)), h('b', {}, speaker), h('span', {}, role));
     this.dialogue.hidden = !adventure;
     this.log.hidden = Boolean(adventure);
@@ -187,6 +188,7 @@ export class LifeView {
       const delve = expeditionOf(life);
       return [
         { id: 'fight', label: '迎戰', note: deadly ? '敗則此世終結' : delve ? defeatNote(delve) : bout ? '點到為止，敗亦無傷' : '敗則受傷損修為', primary: true, onClick: run({ type: 'fight' }) },
+        ...(deadly && boonSum(life, 'burnLifespan') ? [{ id: 'burn', label: '燃壽迎戰', note: `耗壽元${duration(burnCost(life))}，全屬性 +${percent(balance.burnLifespan.stats)}`, onClick: run({ type: 'fight', burn: true }) }] : []),
         prepare,
         { id: 'avoid', label: deadly ? '逃離' : bout ? '認輸' : '避開', note: delve ? fleeNote(delve) : deadly ? `損失修為 ${percent(balance.travel.escapeDeadly.cultivationLoss)}，心神不寧` : bout ? '以目前名次結算' : '沒有損失', onClick: run({ type: 'avoid' }) },
       ];
@@ -208,7 +210,7 @@ export class LifeView {
       : location.kind === 'secretRealm'
       ? {
         id: 'delve', label: '入秘境', note: realmStatus(life, location),
-        disabled: life.realmsVisited.includes(location.id), onClick: () => openRealmEntry(save, this.context),
+        disabled: !canEnterRealm(life, location.id), onClick: () => openRealmEntry(save, this.context),
       }
       : { id: 'travel', label: '遊歷', note: '三個月', onClick: run({ type: 'travel' }) };
     const full = isFull(life);
@@ -224,7 +226,7 @@ export class LifeView {
       : [
         { id: 'sit1', label: '打坐', note: '一個月', disabled: full, onClick: run({ type: 'sit', months: 1 }) },
         { id: 'sit12', label: '久坐', note: '一年', disabled: full, onClick: run({ type: 'sit', months: 12 }) },
-        { id: 'sitFull', label: '坐至瓶頸', note: full ? (isAtCap(life) ? '修為已滿' : '沉澱已極') : roughly(Math.ceil((requiredCultivation(life.stage) - life.cultivation) / monthlyGain(life))), disabled: full, onClick: run({ type: 'sitUntilFull' }) },
+        { id: 'sitFull', label: '坐至瓶頸', note: full ? (isAtCap(life) ? '修為已滿' : '沉澱已極') : canSitThrough(life) ? roughly(Math.ceil((requirementOf(life) - life.cultivation) / sittingGain(life))) : '一點靈明點滿解鎖', disabled: full || !canSitThrough(life), onClick: run({ type: 'sitUntilFull' }) },
       ];
     const buttons: ActionButton[] = [
       ...sitting,
@@ -252,31 +254,40 @@ export class LifeView {
     const held = pillCount(life, pill.id);
     const body = h('div', { class: 'slip-body' });
     let taking = false;
-    const render = () => body.replaceChildren(...this.breakthroughDetails(life, taking ? pill.id : undefined), h('div', { class: 'dose' },
+    let burning = false;
+    const again = (selector: string) => {
+      render();
+      body.querySelector<HTMLButtonElement>(selector)?.focus();
+    };
+    const render = () => body.replaceChildren(...this.breakthroughDetails(life, taking ? pill.id : undefined, burning), h('div', { class: 'dose' },
       ...(held === 0
         ? [h('p', { class: 'note' }, `身上沒有${pill.name}。秘境、奇遇與宗門都有機會得到。`)]
         : [
           h('button', { type: 'button', class: 'button', 'aria-pressed': String(taking), onClick: () => {
             taking = !taking;
-            render();
-            body.querySelector<HTMLButtonElement>('.dose button')?.focus();
+            again('.dose button');
           } }, taking ? `已備妥${pill.name}` : `服用${pill.name}`),
           h('span', { class: 'note' }, `成功率 +${percent(pillBonus(life, pill))}，現有 ${held} 枚，不論成敗都會用掉`),
-        ])));
+        ])), ...(boonSum(life, 'burnLifespan') ? [h('div', { class: 'dose burn' },
+      h('button', { type: 'button', class: 'button', 'aria-pressed': String(burning), onClick: () => {
+        burning = !burning;
+        again('.burn button');
+      } }, burning ? '已決意燃壽' : '燃壽搏命'),
+      h('span', { class: 'note' }, `耗去壽元${duration(burnCost(life))}，成功率 +${percent(balance.burnLifespan.breakthroughBonus)}`))] : []));
     render();
     openDialog({
       title: `衝擊${stageName(life.stage + 1)}`,
       className: 'breakthrough',
       body: [body],
       choices: [
-        { label: '閉關突破', primary: true, onChoose: () => this.context.dispatch({ type: 'breakthrough', ...(taking && { pill: pill.id }) }) },
+        { label: '閉關突破', primary: true, onChoose: () => this.context.dispatch({ type: 'breakthrough', ...(taking && { pill: pill.id }), ...(burning && { burn: true }) }) },
         { label: '再等等' },
       ],
     });
   }
 
-  private breakthroughDetails(life: Life, pill?: string): Node[] {
-    const preview = previewBreakthrough(life, pill);
+  private breakthroughDetails(life: Life, pill?: string, burning = false): Node[] {
+    const preview = previewBreakthrough(life, pill, burning);
     const { light, medium, severe } = preview.severity;
     const [minMonths, maxMonths] = preview.months;
     return [
@@ -313,8 +324,8 @@ export class LifeView {
       body: [
         facts([
           ['出身', `${origin.name}，${origin.trait}`],
-          ['靈根', `${rootName(life.roots)}，倍率 ${rootGrade(life.roots).multiplier}`],
-          ...(life.physique ? [['體質', describePhysique(life)], ['神通', innateText(physiqueOf(life)!)]] as [string, string][] : []),
+          ['靈根', [rootName(life.roots), rootSpeed(life), rootTraits(life)].filter(Boolean).join('，')],
+          ...(life.physique ? physiqueFacts(life) : []),
           ['悟性', `${life.attributes.insight}，影響修練速度與突破`],
           ['心境', `${life.attributes.mood}，影響突破，靜養最多回復到 ${Math.min(balance.attributeMax, life.birthMood + balance.rest.moodCapAboveBirth)}`],
           ['運氣', `${life.attributes.luck}，影響修為起伏、戰鬥發揮與遊歷際遇`],
@@ -326,10 +337,10 @@ export class LifeView {
           ...pills.filter((pill) => pillCount(life, pill.id)).map((pill): [string, string] => ['丹藥', `${pill.name} ${pillCount(life, pill.id)} 枚，${describePill(pill)}`]),
           ...(life.flags.includes(MEDICINE) ? [['丹藥', '醫者的療傷丹，下次在戰鬥或奇遇中受傷時自動服下，免去傷勢'] as [string, string]] : []),
           ...life.relics.map((id) => byId(relics, id)).map((relic): [string, string] => ['飾品', `${relic.name}，${describeBoons(relic.effects)}`]),
-          ...(life.perks.length ? [['輪迴樹', activePerkNames(life.perks)] as [string, string]] : []),
+          ...treeFacts(life),
           ...life.afflictions.map((a): [string, string] => {
             const data = byId(consequences, a.id);
-            return [data.name, data.effect];
+            return [data.name, `${data.effect}${data.crippled ? `。${data.crippled.boon.name}：${describePassive(data.crippled.boon.passive)}` : ''}`];
           }),
         ]),
       ],

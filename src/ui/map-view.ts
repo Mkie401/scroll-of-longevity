@@ -1,3 +1,4 @@
+import { canEnterRealm } from '../core/expedition';
 import { isAwaited } from '../core/characters';
 import { byId, locations, map, realms, type Location } from '../core/data';
 import { sectOf } from '../core/sect';
@@ -127,7 +128,7 @@ function roadLayer(region: string): { element: SVGSVGElement; roads: Highway[] }
 }
 
 const isUnexplored = (life: Life, location: Location) =>
-  location.kind === 'secretRealm' && !life.realmsVisited.includes(location.id);
+  location.kind === 'secretRealm' && canEnterRealm(life, location.id);
 
 export interface MapView {
   element: HTMLElement;

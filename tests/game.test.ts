@@ -13,6 +13,9 @@ const chances = { ...balance.sitting };
 beforeAll(() => Object.assign(balance.sitting, { eventChance: [0, 0, 0, 0], settleChance: 0 }));
 afterAll(() => Object.assign(balance.sitting, chances));
 
+/** 練氣期也能坐至瓶頸 */
+const throughout: Record<string, number> = { upg_spark_of_spirit: 3 };
+
 describe('投胎', () => {
   it('靈根組合與屬性都合法', () => {
     for (let seed = 0; seed < 500; seed++) {
@@ -57,7 +60,7 @@ describe('打坐', () => {
   });
 
   it('坐至瓶頸時修為剛好等於需求', () => {
-    const save = living(run(born(5, { ...neutral, roots: ['fire'] }), { type: 'sitUntilFull' }));
+    const save = living(run(born(5, { ...neutral, roots: ['fire'], upgrades: throughout }), { type: 'sitUntilFull' }));
     expect(save.life).toMatchObject({ cultivation: 100, settledMonths: 0 });
   });
 
@@ -70,7 +73,7 @@ describe('打坐', () => {
   });
 
   it('壽元警示時會中斷久坐，壽盡則進入結算', () => {
-    const start = born(2, { ...neutral, roots: ['metal', 'wood', 'water', 'fire', 'earth'], lifespanMonths: 16 * 12 + 65 });
+    const start = born(2, { ...neutral, roots: ['metal', 'wood', 'water', 'fire', 'earth'], lifespanMonths: 16 * 12 + 65, upgrades: throughout });
     const warned = living(run(start, { type: 'sitUntilFull' }));
     expect(warned.life.lifespanWarned).toBe(true);
     expect(remainingMonths(warned.life)).toBe(60);
@@ -182,7 +185,7 @@ describe('突破', () => {
   it('修為盡廢跌回練氣前期，回到原境界後加成消失', () => {
     const fallen = living(failWith('lostCultivation', 2).save);
     expect(fallen.life).toMatchObject({ stage: 0, cultivation: 0, maxStage: 2 });
-    let save = fallen;
+    let save = { ...fallen, life: { ...fallen.life, upgrades: throughout } };
     while (save.life.stage < 2) {
       expect(save.life.afflictions.some((a) => a.id === 'lostCultivation')).toBe(true);
       const next = run(save, { type: save.life.cultivation >= requiredCultivation(save.life.stage) ? 'breakthrough' : 'sitUntilFull' });

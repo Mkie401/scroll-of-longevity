@@ -31,11 +31,15 @@
 - 劇情人物（`characters.json`、`characters.ts`）：每個人有數段 `beats`，條件與選項沿用奇遇的格式並併入 `adventures`（`during: "story"`），抵達或遊歷到 `locations` 且境界、`flags` 符合就必定發生，過了 `maxStage` 就錯過。`asides` 依先前選擇補句子，結果可用 `flags`／`without` 分支；`pages` 是人物留下的文字，讀過記在 `meta.pages`。`echoes` 列出會帶到下一世的重大選擇，只能改台詞，不能影響劇情。新增人物只加資料。手稿原文由使用者撰寫，不要改字
 - 陣法是 `loadout.formation` 的獨立欄位，不佔技法格，出手在主人之後
 - 地圖分州（`regions`），每州對應一個大境界（`realm`），州內的 `foes` 與門檻都落在其中；例外是宗門與寒關城，築基就能去。道路第三項是月數。遊歷的地點用 `foes` 寫敵人境界的上下限，敵人以玩家修為加減後不超出它（`map.ts` 的 `foeStage`），地圖標籤與難易也由此而來；打太弱的對手所得遞減（`balance.travel.gapReward`）。新增地點要有自己的敵人、奇遇，圖示在 `map-view.ts`、州的底圖在 `map-terrain.ts`（深淺顏料都是 `style.css` 的 `--m-*` 變數），且 `foes` 下限的境界至少要有一種敵人出得來
-- 體質（`physiques.json`、`physique.ts`）：只管防禦、氣血、壽元；進攻與修練歸靈根（`roots.json` 倍率、`talents.json` 天賦，愈駁雜愈淡，看 `talentFactor`）。投胎抽三選一，待選清單在 `life.physiqueDraw`，選定後寫進 `life.physique`。路線相合時被動乘 `matchFactor`，壽元與神通不變。神通以 `innateSkills` 進入戰鬥，每場一次、不佔出手，查技法用 `anySkill`
+- 靈根（`roots.json`）：單靈根的 `purity` 只加在自己本屬性的出手，敵人沒有；特殊靈根主修相合的功法才有 `matchedMultiplier`（`life.ts` 的 `rootMultiplier`、`arts.ts` 的 `isAttuned`），代價寫在各元素的 `drawback`。特殊靈根不參與相剋
+- 殘軀（`consequences.json`、`crippled.ts`）：癱瘓與筋脈俱損，一世只會有其中一種，向死而生等增益也寫在後果裡。一落下就強制觸發 `during: "crisis"` 的破局奇遇，選項的 `relearn` 給基礎功法與技法並轉化熟練度（`balance.relearn`）。能不能修習一律用 `canStudy` 判斷。`basic` 功法從練氣就有第一層，只由破局奇遇取得
+- 體質（`physiques.json`、`physique.ts`）：共 12 種，使用者寫定數值，不要自行增減。只管防禦、氣血、壽元與神通；進攻與修練歸靈根（倍率、`talents.json` 天賦，愈駁雜愈淡，看 `talentFactor`），出身只管資源、勢力與劇情。先天劍骨、天生道體、真龍寶體、通明靈體已移入體質，不要再做成出身。抽三選一的待選清單在 `life.physiqueDraw`，選定後寫進 `life.physique`。路線相合時只有基礎戰鬥效果乘 `matchFactor`，壽元、心境、突破、神通與代價不變。依賴未開放系統的效果寫在 `pending`，介面顯示為未開；系統做好後再搬成真正的效果。`legacy` 是舊體質的對照，轉換舊存檔用，不要刪
 - 秘境（`expeditions.json`、`expedition.ts`）：地點的 `realm` 決定玩法，每個一世只能去一次（`life.realmsVisited`）。`cave` 雲夢古洞逐層戰鬥（樓層在 `map.secretRealm`）、`tower.ts` 高塔三選一、`maze.ts` 沙海迷宮、`voyage.ts` 燈火航程；進度在 `life.delve`。途中所得先進行囊 `haul`，離開時才由 `haul.ts` 套用。畫面在 `realm-view.ts`。改數值後用 `npm run simulate` 看圓滿率
-- 飾品（`relics.json`、`relics.ts`）：秘境最深處的獎勵，每件只會得到一次，記在 `meta.relics` 並複製到 `life.relics`，全部同時生效。單件效果要保守，因為會一直累積
-- 跨世加成（`boons.ts`）：輪迴樹節點與飾品共用 `BoonEffects`，規則一律用 `boonSum`、`boonFactor` 讀取，不要分開算
-- `src/core/perks.ts`：輪迴樹（`perks.json`）。節點在投胎時寫進 `life.perks`，之後的調整只影響下一世。數值節點可升級：`costs` 每級一項，同一個 id 在 `perks` 清單中出現幾次就是幾級；可開關與改變玩法的節點只有一級。介面上「天賦」專指戰鬥中的靈根天賦，不要用來稱呼輪迴樹節點
+- 飾品（`relics.json`、`relics.ts`）：秘境最深處的獎勵，每件只會得到一次，收藏在 `meta.relics`；每世選帶幾件（`meta.equipped`，格數 `relicSlots`），投胎時鎖定到 `life.relics`
+- 跨世加成（`boons.ts`）：輪迴樹的節點與情境、飾品共用 `BoonEffects`，規則一律用 `boonSum`、`boonFactor` 讀取，不要分開算
+- 輪迴樹（`perks.json`、`perks.ts`）：內容是使用者寫定的，不要自行增減或改價格。`upgrades` 是強化節點，`valuesByLevel` 每一項是該級的總值，不逐級相加；`scenarios` 是情境，解鎖後每世選擇開關，結算點數加成在 `pointBonusPct`。資料的效果 `type` 由 `perks.ts` 翻譯成 `BoonEffects`。`note` 是補充說明，`pending` 是部分效果未開放，`unavailable` 是整個不能買、也不擋後面的節點；系統做好後拿掉並補上翻譯。投胎時鎖定到 `life.upgrades`、`life.scenarios`，之後的調整只影響下一世。介面上「天賦」專指戰鬥中的靈根天賦，不要用來稱呼輪迴樹節點
+- 改版前的輪迴樹（`perks-v13.json`）：只用來替舊存檔退還點數，以及讓當時進行中的一世保有加成（`life.carried`），不要刪
+- 前塵遺物（`keepsake.ts`）：結算時刻印一件裝備或非宗門技法，記在 `meta.marked`，下一世以 `during: "keepsake"` 的奇遇取回
 - 奇遇（`adventures.json`）：連鎖以 `flags` 串接，宗門專屬的用 `only` 限定，每個有選項的奇遇至少要有一個不花靈石的選項。主線真相未定，主線類只埋懸念
 - 打坐事件：也放在 `adventures.json`，以 `during`（`sit` 打坐、`settle` 沉澱）與遊歷的奇遇分開，條件可用 `kinds`、`regions`、`minSitMonths`；機率在 `balance.sitting`，由 `game.ts` 的 `sit` 逐月判定。有選項的會打斷打坐，沒有選項的在坐完後合成一則。敵人寫 `@local` 會取當地的敵人
 - `src/ui/`：畫面，只讀取狀態並送出 action

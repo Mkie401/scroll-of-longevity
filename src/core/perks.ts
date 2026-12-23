@@ -1,50 +1,144 @@
-import { byId, perks, type Perk, type BoonEffects } from './data';
-import type { Meta } from './types';
+import { byId, perks, scenarios, type BoonEffects, type Perk, type PerkEffect, type Scenario } from './data';
+import type { Life, Meta } from './types';
 
-/** 節點的等級：同一個 id 在清單中出現幾次就是幾級，沒點亮為 0 */
-export const perkLevel = (ids: string[], id: string): number => ids.filter((other) => other === id).length;
+type Levels = Record<string, number>;
+
+/** 節點的等級，沒點亮為 0 */
+export const perkLevel = (levels: Levels, id: string): number => levels[id] ?? 0;
+
+const FEATURES: Record<string, BoonEffects> = { qi_refining_batch_meditate: { batchSit: 1 }, pawnbroker_cross_life_ledger: {} };
+/** 預設的體質三選一 */
+const BASE_CHOICES = 3;
+
+/** 設定檔的效果換成規則讀的加成。依賴未開放系統的換成空的，對應的系統做好後在這裡接上 */
+const TRANSLATE: Record<string, (value: number) => BoonEffects> = {
+  cultivation_gain_pct: (v) => ({ cultivationFactor: 1 + v }),
+  high_tier_root_weight_pct: (v) => ({ highRoot: v }),
+  high_tier_constitution_weight_pct: (v) => ({ highPhysique: v }),
+  constitution_reroll_bonus: (v) => ({ freeRedraws: v }),
+  constitution_pick_count: (v) => ({ extraChoices: v - BASE_CHOICES }),
+  major_breakthrough_rate_flat: (v) => ({ majorBonus: v }),
+  init_comprehension_flat: (v) => ({ attributes: { insight: v } }),
+  init_mindset_flat: (v) => ({ attributes: { mood: v } }),
+  init_luck_flat: (v) => ({ attributes: { luck: v } }),
+  skill_proficiency_gain_pct: (v) => ({ masteryFactor: 1 + v }),
+  qi_deviation_chance_pct: (v) => ({ deviationFactor: 1 + v }),
+  meditate_breakthrough_cap_flat: (v) => ({ settleCap: v }),
+  breakthrough_fail_severity_reduction: (v) => ({ mildFactor: 1 - v }),
+  secondary_manual_unlock_realm: (v) => ({ secondRealm: v }),
+  secondary_manual_nascent_ratio: (v) => ({ secondRatio: v }),
+  base_hp_pct: (v) => ({ combat: { hp: v } }),
+  base_def_pct: (v) => ({ combat: { defense: v } }),
+  base_atk_pct: (v) => ({ combat: { attack: v } }),
+  base_spd_pct: (v) => ({ combat: { speed: v } }),
+  lifespan_cap_pct: (v) => ({ lifespanFactor: 1 + v }),
+  inherit_top_skill_proficiency_level: (v) => ({ inheritSkill: v }),
+  reincarnation_relic_slots: (v) => ({ keepsakes: v }),
+  init_spirit_stones_flat: (v) => ({ startingStones: v }),
+  market_discount_pct: (v) => ({ priceFactor: 1 - v }),
+  secret_realm_accessory_slots_bonus: (v) => ({ relicSlots: v }),
+  secret_realm_extra_entries_per_life: (v) => ({ extraRealms: v }),
+  breakthrough_exp_req_pct: (v) => ({ majorRequirement: v }),
+  meditate_exp_pct: (v) => ({ sitFactor: 1 + v }),
+  combat_win_exp_pct: (v) => ({ winGainFactor: 1 + v }),
+  max_skill_slots_override: (v) => ({ skillSlots: v }),
+  skill_cd_flat: (v) => ({ passive: { haste: -v } }),
+  skill_damage_pct: (v) => ({ passive: { skillDamage: v } }),
+  cross_alignment_skill_slots: (v) => ({ crossSkills: v }),
+  exposure_hunt_risk_pct: (v) => ({ exposure: v }),
+  demonic_event_weight_pct: (v) => ({ demonicFactor: 1 + v }),
+  rogue_event_weight_pct: (v) => ({ rogueFactor: 1 + v }),
+  danger_event_weight_pct: (v) => ({ dangerFactor: 1 + v, deadlyFactor: 1 + v }),
+  loot_quality_multiplier: (v) => ({ bountyFactor: v }),
+  pill_toxicity_decay_pct: () => ({}),
+  inner_demon_power_pct: () => ({}),
+  special_origin_chance_pct: () => ({}),
+  special_origin_buy_discount_pct: () => ({}),
+  init_righteous_reputation: () => ({}),
+};
+
+/** 值不是數字的效果，以「類型:值」對照 */
+const SWITCHES: Record<string, BoonEffects> = {
+  'force_root_pool:special_only': { rootPool: 'special' },
+  'force_root_pool:five_elements': { rootPool: 'penta' },
+  'starting_severe_injury:random_paralyzed_or_meridian': { startCrippled: 1 },
+  // 向死而生寫在殘軀本身，不必另外給
+  'grant_starting_talent:talent_born_from_death': {},
+  'breakthrough_fail_min_tier:severe': { onlySevere: 1 },
+  'enable_action:burn_lifespan_20_pct': { burnLifespan: 1 },
+  'elemental_disadvantage_mode:reflect_30_mana_10': { passive: { reversed: { reflect: 0.3, qi: 0.1 } } },
+  'disable_sect_join:true': { hermit: 1 },
+  'disable_sect_enemies:true': { noSectEnemies: 1 },
+};
+
+function translate(type: string, value: unknown): BoonEffects {
+  const effects = typeof value === 'number' ? TRANSLATE[type]?.(value) : SWITCHES[`${type}:${value}`];
+  if (!effects) throw new Error(`沒有對應的效果：${type}`);
+  return effects;
+}
+
+function upgradeEffect({ type, valuesByLevel, feature, minLevel = 1 }: PerkEffect, level: number): BoonEffects {
+  if (feature) return level >= minLevel ? FEATURES[feature]! : {};
+  return translate(type, valuesByLevel![level - 1]);
+}
 
 /** 某個節點在指定等級的完整效果 */
-export function effectsAt(perk: Perk, level: number): BoonEffects {
-  const step = perk.stepEffects ?? perk.effects;
-  const grow = (first: object, next: object): object => Object.fromEntries(Object.entries(first).map(([key, value]) => {
-    const more = (next as Record<string, unknown>)[key];
-    if (typeof value !== 'number') return [key, grow(value as object, (more ?? {}) as object)];
-    // 倍率以 1 為基準累加，1.3 之後每級 1.1 即為 1.3、1.4、1.5
-    const base = key.endsWith('Factor') ? 1 : 0;
-    return [key, value + ((more as number) - base) * (level - 1)];
-  }));
-  return grow(perk.effects, step) as BoonEffects;
-}
+export const effectsAt = (perk: Perk, level: number): BoonEffects[] => (level > 0 ? perk.effects.map((effect) => upgradeEffect(effect, level)) : []);
 
-/** 前置節點點亮任一個即可 */
-export function isReachable(meta: Meta, perk: Perk): boolean {
-  return perk.requires.length === 0 || perk.requires.some((id) => meta.perks.includes(id));
-}
+/** 還不能開啟的情境沒有效果可讀 */
+export const scenarioEffects = ({ unavailable, modifiers }: Scenario): BoonEffects[] => (unavailable ? [] : modifiers.map(({ type, value }) => translate(type, value)));
 
-/** 下次投胎會生效的節點：已點亮且沒有關閉 */
-export function activePerks(meta: Meta): string[] {
-  return meta.perks.filter((id) => !meta.perksOff.includes(id));
+/** 這一世鎖定的節點與情境帶來的效果 */
+export const treeEffects = ({ upgrades = {}, scenarios: active = [] }: Partial<Pick<Life, 'upgrades' | 'scenarios'>>): BoonEffects[] => [
+  ...Object.entries(upgrades).flatMap(([id, level]) => effectsAt(byId(perks, id), level)),
+  ...active.flatMap((id) => scenarioEffects(byId(scenarios, id))),
+];
+
+/** 前置節點已點亮；尚未開放的前置節點直接越過，看它自己的前置 */
+export function isReachable(meta: Meta, { prerequisites, prereqMode }: Perk): boolean {
+  if (prerequisites.length === 0) return true;
+  const passed = (id: string) => {
+    const perk = byId(perks, id);
+    return perkLevel(meta.upgrades, id) > 0 || (perk.unavailable !== undefined && isReachable(meta, perk));
+  };
+  return prereqMode === 'any' ? prerequisites.some(passed) : prerequisites.every(passed);
 }
 
 /** 點亮或升到下一級的花費，已滿級為 null */
-export const nextCost = (meta: Meta, perk: Perk): number | null => perk.costs[perkLevel(meta.perks, perk.id)] ?? null;
+export const nextCost = (meta: Meta, perk: Perk): number | null => perk.costs[perkLevel(meta.upgrades, perk.id)] ?? null;
+
+function pay(meta: Meta, cost: number): void {
+  if (cost > meta.points) throw new Error('輪迴點數不足');
+  meta.points -= cost;
+}
 
 /** 點亮節點，或把已點亮的節點升一級 */
 export function unlockPerk(meta: Meta, id: string): void {
   const perk = byId(perks, id);
+  if (perk.unavailable) throw new Error('這個節點尚未開放');
   const cost = nextCost(meta, perk);
   if (cost === null) throw new Error('這個節點已經滿級');
   if (!isReachable(meta, perk)) throw new Error('須先點亮前一個節點');
-  if (cost > meta.points) throw new Error('輪迴點數不足');
-  meta.points -= cost;
-  meta.perks.push(id);
+  pay(meta, cost);
+  meta.upgrades[id] = perkLevel(meta.upgrades, id) + 1;
 }
 
-export function togglePerk(meta: Meta, id: string): void {
-  if (!byId(perks, id).toggle) throw new Error('這個節點不能關閉');
-  if (!meta.perks.includes(id)) throw new Error('尚未點亮這個節點');
-  meta.perksOff = meta.perksOff.includes(id)
-    ? meta.perksOff.filter((other) => other !== id)
-    : [...meta.perksOff, id];
+export function unlockScenario(meta: Meta, id: string): void {
+  const scenario = byId(scenarios, id);
+  if (scenario.unavailable) throw new Error('這個情境尚未開放');
+  if (meta.scenarios.includes(id)) throw new Error('這個情境已經解鎖');
+  pay(meta, scenario.unlockCost);
+  meta.scenarios.push(id);
 }
+
+/** 決定下一世要不要開啟；與它互斥的會自動關閉 */
+export function toggleScenario(meta: Meta, id: string): void {
+  const { mutuallyExclusiveWith } = byId(scenarios, id);
+  if (!meta.scenarios.includes(id)) throw new Error('尚未解鎖這個情境');
+  meta.scenariosOn = meta.scenariosOn.includes(id)
+    ? meta.scenariosOn.filter((other) => other !== id)
+    : [...meta.scenariosOn.filter((other) => !mutuallyExclusiveWith.includes(other)), id];
+}
+
+/** 結算點數的加成 */
+export const pointBonus = (active: string[]): number => active.reduce((sum, id) => sum + byId(scenarios, id).pointBonusPct, 0);

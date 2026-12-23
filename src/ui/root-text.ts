@@ -1,0 +1,29 @@
+import { isAttuned } from '../core/arts';
+import { balance, byId, sects } from '../core/data';
+import { STAT_NAMES } from '../core/gear';
+import { rootDrawback, rootGrade, rootMultiplier } from '../core/life';
+import type { CombatId, Life } from '../core/types';
+import { percent } from './format';
+
+const signed = (value: number): string => `${value > 0 ? '+' : '-'}${percent(Math.abs(value))}`;
+
+/** 修練倍率；特殊靈根另寫主修相合功法時的倍率 */
+export function rootSpeed(life: Life): string {
+  const { matchedMultiplier } = rootGrade(life.roots);
+  if (!matchedMultiplier) return `修練倍率 ${rootMultiplier(life)}`;
+  return isAttuned(life) ? `修練倍率 ${matchedMultiplier}，功法相合` : `修練倍率 ${rootMultiplier(life)}，主修相合的功法時為 ${matchedMultiplier}`;
+}
+
+/** 單靈根的純度優勢，或特殊靈根的長處與代價；其他靈根沒有 */
+export function rootTraits(life: Life): string {
+  const { purity, majorBonus, special } = rootGrade(life.roots);
+  const parts: string[] = [];
+  if (purity) parts.push(`相剋時傷害 ${signed(purity.advantage)}（尋常 ${signed(balance.battle.advantage)}），受制時 ${signed(purity.disadvantage)}（尋常 ${signed(balance.battle.disadvantage)}）`);
+  if (majorBonus) parts.push(`突破大境界成功率 ${signed(majorBonus)}`);
+  if (special) parts.push('不受五行相剋影響');
+  const { majorBonus: tribulation, combat = {}, meritFactor, exceptSect } = rootDrawback(life) ?? {};
+  if (tribulation) parts.push(`雷劫易動，突破大境界成功率 ${signed(tribulation)}`);
+  for (const [id, factor] of Object.entries(combat)) parts.push(`${STAT_NAMES[id as CombatId]} ${signed(factor - 1)}`);
+  if (meritFactor) parts.push(`正派有所忌憚，貢獻所得 ${signed(meritFactor - 1)}${exceptSect ? `，${byId(sects, exceptSect).name}除外` : ''}`);
+  return parts.join('，');
+}

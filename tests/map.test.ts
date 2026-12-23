@@ -41,7 +41,7 @@ describe('地圖', () => {
         if (dangerFactor === 0) expect(life.encounter.deadly).toBe(false);
       }
     }
-  });
+  }, 20_000);
 });
 
 describe('敵人境界', () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { previewBreakthrough, settlingMonthsLeft } from '../src/core/breakthrough';
-import { adventures, balance, goods, map, perks, pills, realms, sectRules, spoils, type Effect } from '../src/core/data';
+import { adventures, goods, map, perks, pills, realms, sectRules, spoils, type Effect } from '../src/core/data';
 import { act } from '../src/core/game';
 import { PILL } from '../src/core/life';
 import { pillFor, rollPill } from '../src/core/pills';
@@ -43,10 +43,10 @@ describe('破境丹藥', () => {
   });
 
   it('所有加成疊滿仍不會必定成功', () => {
-    const everything = perks.flatMap((perk) => perk.costs.map(() => perk.id));
+    const everything = Object.fromEntries(perks.map((perk) => [perk.id, perk.maxLevel]));
     for (let stage = 0; stage < LAST_STAGE; stage++) {
       const { life } = ready(stage, {
-        roots: ['fire'], attributes: { insight: 10, mood: 10, luck: 10 }, perks: everything, settledMonths: balance.breakthrough.settling.maxMonths,
+        roots: ['fire'], attributes: { insight: 10, mood: 10, luck: 10 }, upgrades: everything, settledMonths: 999,
       });
       const { rate, major } = previewBreakthrough(life, pillFor(stage + 1).id);
       expect(rate).toBeLessThanOrEqual(major ? 0.9 : 0.95);

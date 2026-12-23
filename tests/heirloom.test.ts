@@ -11,7 +11,7 @@ import { parseSave } from '../src/core/save';
 import { championFlag } from '../src/core/sect';
 import { playerFighter } from '../src/core/travel';
 import type { Life, LivingSave } from '../src/core/types';
-import { born, living, search } from './helpers';
+import { born, living, outdated, search } from './helpers';
 import { hasStatusIcon } from '../src/ui/status-icon';
 
 const heirloom = (id: string) => byId(heirlooms, id);
@@ -243,15 +243,14 @@ describe('陣法欄位與存檔', () => {
     const save = ready('gengjin', { flags: [], chronicle: [
       { age: 640, text: '拜入庚金宗，成為外門弟子。', kind: 'milestone' }, { age: 900, text: '庚金宗大比奪魁。', kind: 'milestone' },
     ] });
-    const old = JSON.parse(JSON.stringify(save));
-    old.version = 10;
+    const old = outdated(save, 10);
     delete old.meta.clues;
     for (const key of ['heirlooms', 'clues']) delete old.life[key];
     delete old.life.loadout.formation;
     delete old.life.sect.joinedAge;
     const upgraded = living(parseSave(JSON.stringify(old)));
     expect(upgraded).toMatchObject({
-      version: 12, meta: { clues: [] },
+      version: 14, meta: { clues: [] },
       life: { heirlooms: [], clues: [], loadout: { formation: null }, sect: { joinedAge: 640 }, flags: [championFlag('gengjin')] },
     });
     expect(() => parseSave(JSON.stringify({ ...save, life: { ...save.life, loadout: { ...save.life.loadout, formation: 'swordArray' } } }))).toThrow('loadout');

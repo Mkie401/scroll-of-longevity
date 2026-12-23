@@ -11,6 +11,12 @@
     "effect": "跌回練氣前期，但領悟「破而後立」，重修到原境界前速度加五成", "text": "靈氣如潮水退盡，多年苦修化為烏有。空蕩蕩的丹田裡，卻有一點什麼正在重新生長。" },
   { "id": "lostLifespan", "name": "壽元大損", "tier": "severe", "weight": 4, "durationMonths": 120, "cultivationMultiplier": 2,
     "effect": "剩餘壽元減半，十年內修練速度加倍", "text": "你一夜白頭。生機燃燒得太快，連靈氣都被這股火光吸引而來。" },
+  { "id": "paralysis", "name": "癱瘓", "tier": "severe", "weight": 3,
+    "effect": "肉身無法出手，攻擊大降，但神識加倍，轉以神識攻擊與召喚物應敵", "text": "你想撐起身子，手指卻沒有動。四肢像是別人的，只有念頭還在，而且前所未有地清晰。",
+    "crippled": { "bodiless": true, "relief": "paralysisRelief", "boon": { "name": "向死而生", "passive": { "stats": { "attack": -0.6, "spirit": 1 }, "mindful": 0.4, "defiance": { "below": 0.4, "spirit": 0.2 } } } } },
+  { "id": "severed", "name": "筋脈俱損", "tier": "severe", "weight": 3,
+    "effect": "靈氣無法運行，只能修習體修與魂修的功法和技法", "text": "靈氣衝過斷裂的經脈，從每一處裂口洩了出去。你試著再提一口氣，體內只剩風聲。",
+    "crippled": { "schools": ["body", "soul"], "relief": "severedRelief", "boon": { "name": "向死而生", "passive": { "defiance": { "below": 0.4, "damage": 0.2 } } } } },
   { "id": "daoDeath", "name": "身死道消", "tier": "severe", "weight": 1,
     "effect": "這一世就此結束", "text": "關竅崩碎，靈氣逆沖天靈。石室裡的燈火晃了一下，熄了。" }
 ]

@@ -1,6 +1,7 @@
-import { balance, byId, consequences, elements, locations, origins, ranks, rootGrades, sects, type RootGrade } from './data';
-import { boonCombat, boonFactor } from './boons';
-import { LAST_STAGE, realmIndex, realmOf, requiredCultivation, subMultiplier } from './stages';
+import { isAttuned } from './arts';
+import { balance, byId, consequences, elements, locations, origins, physiques, ranks, rootGrades, sects, type RootGrade } from './data';
+import { boonCombat, boonFactor, boonSum } from './boons';
+import { LAST_STAGE, isMajorStage, realmIndex, realmOf, requiredCultivation, subMultiplier } from './stages';
 import type { CombatId, EntryKind, Life } from './types';
 
 const LOG_LIMIT = 60;
@@ -19,6 +20,15 @@ export function rootGrade(roots: string[]): RootGrade {
   return grade;
 }
 
+/** 特殊靈根的代價；特殊靈根只會單獨出現 */
+export const rootDrawback = ({ roots }: Life) => byId(elements, roots[0]!).drawback;
+
+/** 靈根的修練倍率；特殊靈根要主修相合的功法才快 */
+export function rootMultiplier(life: Life): number {
+  const { multiplier, matchedMultiplier } = rootGrade(life.roots);
+  return matchedMultiplier && isAttuned(life) ? matchedMultiplier : multiplier;
+}
+
 export function rootName(roots: string[]): string {
   const chars = roots.map((id) => byId(elements, id).name).join('');
   return `${chars}．${rootGrade(roots).name}`;
@@ -28,7 +38,9 @@ export const goldenCoreOf = (life: Life) =>
   life.goldenCore ? byId(balance.goldenCore.grades, life.goldenCore) : null;
 
 export function combatStats(life: Life): Record<CombatId, number> {
-  return stageStats(life.stage, boonCombat(life, byId(origins, life.originId).combat), goldenCoreOf(life)?.combat);
+  const factors = boonCombat(life, byId(origins, life.originId).combat);
+  for (const [id, factor] of Object.entries(rootDrawback(life)?.combat ?? {})) factors[id as CombatId] = (factors[id as CombatId] ?? 1) * factor;
+  return stageStats(life.stage, factors, goldenCoreOf(life)?.combat);
 }
 
 /** 某階段的基礎戰鬥屬性，乘上各項倍率 */
@@ -54,7 +66,7 @@ export function stageStats(
 export function cultivationMultiplier(life: Life): number {
   const base =
     (goldenCoreOf(life)?.cultivation ?? 1) *
-    rootGrade(life.roots).multiplier *
+    rootMultiplier(life) *
     (1 + (life.attributes.insight - 5) * balance.cultivation.insightPerPoint) *
     boonFactor(life, 'cultivationFactor');
   return life.afflictions.reduce(
@@ -75,16 +87,28 @@ export function auraOf(life: Life): number {
 /** 打坐一個月的平均修為 */
 export function monthlyGain(life: Life): number {
   const realm = realmOf(life.stage);
-  const sit = realm.sitGain * (byId(origins, life.originId).sitMultiplier ?? 1);
+  const early = realmIndex(life.stage) <= 1 ? bodyOf(life)?.earlySitFactor ?? 1 : 1;
+  const sit = realm.sitGain * (byId(origins, life.originId).sitMultiplier ?? 1) * early;
   return (sit * auraOf(life) + realm.passiveGain) * cultivationMultiplier(life);
 }
+
+/** 打坐一個月的平均修為；情境只影響打坐，不影響以打坐月數計算的其他收穫 */
+export const sittingGain = (life: Life): number => monthlyGain(life) * boonFactor(life, 'sitFactor');
 
 export function remainingMonths(life: Life): number {
   return Math.max(0, life.lifespanMonths - life.ageMonths);
 }
 
+const bodyOf = (life: Life) => (life.physique ? byId(physiques, life.physique) : null);
+
+/** 這一階圓滿所需的修為；有些體質衝擊大境界前要積累更多 */
+export function requirementOf(life: Life): number {
+  const upcoming = life.stage < LAST_STAGE && isMajorStage(life.stage + 1);
+  return Math.round(requiredCultivation(life.stage) * (1 + (upcoming ? (bodyOf(life)?.majorRequirement ?? 0) + boonSum(life, 'majorRequirement') : 0)));
+}
+
 export function isFull(life: Life): boolean {
-  return life.cultivation >= requiredCultivation(life.stage);
+  return life.cultivation >= requirementOf(life);
 }
 
 export function isAtCap(life: Life): boolean {

@@ -1,3 +1,6 @@
+import { canStudy } from './arts';
+import { boonSum } from './boons';
+import { bodyAllowsSkill } from './crippled';
 import { meetAdventure, type Story } from './adventure';
 import { arts, balance, byId, enemies, gearRules, goods, missions, pills as breakPills, ranks, sectRules, skills, texts, type Mission } from './data';
 import { addLog } from './life';
@@ -5,7 +8,7 @@ import { locationOf } from './map';
 import { applyEffects, gainCultivation, learnArt, learnSkill, scaleStones, whyUseless } from './rewards';
 import { gainPill, isPillUseful, takePill } from './pills';
 import type { Rng } from './rng';
-import { addMerit, championFlag, departSect, rankOf, rivalsOf, sectOf } from './sect';
+import { addMerit, championFlag, departSect, expose, rankOf, rivalsOf, sectOf } from './sect';
 import { realmIndex } from './stages';
 import { advanceMonth } from './time';
 import type { Encounter, Life, LivingSave } from './types';
@@ -64,6 +67,8 @@ export function donate(life: Life): void {
   addLog(life, `你向宗門上繳 ${cost} 靈石。${addMerit(life, sectRules.donation.merit)}。`);
 }
 
+const CRIPPLED = '殘軀無法修習';
+
 export interface Offer {
   id: string;
   kind: 'art' | 'skill' | 'pill' | 'breakPill';
@@ -86,10 +91,10 @@ export function offersFor(life: Life): Offer[] {
   });
   return [
     offer({ id: sect.art, kind: 'art', name: byId(arts, sect.art).name, merit: prices.art, minRank: 0 },
-      life.knownArts.includes(sect.art) ? '已習得' : null),
+      life.knownArts.includes(sect.art) ? '已習得' : canStudy(life, byId(arts, sect.art)) ? null : CRIPPLED),
     ...sect.skills.map((id, rank) => offer(
       { id, kind: 'skill', name: byId(skills, id).name, merit: [0, prices.inner, prices.true][rank]!, minRank: rank },
-      life.knownSkills.includes(id) ? '已習得' : null)),
+      life.knownSkills.includes(id) ? '已習得' : bodyAllowsSkill(life, byId(skills, id)) ? null : CRIPPLED)),
     ...pills.map(({ good, merit, minRank }) => offer(
       { id: good, kind: 'pill', name: byId(goods, good).name, merit, minRank },
       whyUseless(life, byId(goods, good).effects))),
@@ -167,7 +172,7 @@ export function finishBout(save: LivingSave, rng: Rng, won: boolean): string[] {
     notes.push(...applyEffects(save, rng, championEffects).notes);
     life.chronicle.push({ age: life.ageMonths, text: `${sectOf(life)!.name}大比奪魁。`, kind: 'milestone' });
   }
-  return notes.filter(Boolean);
+  return [...notes, ...expose(life, rng)].filter(Boolean);
 }
 
 export type LeavingWay = 'duel' | 'pay' | 'betray';
@@ -197,6 +202,7 @@ export function leaveSect(life: Life, way: LeavingWay): void {
 /** 敵宗或追兵找上門時回傳對手，否則為 null */
 export function rollSectEnemy(life: Life, rng: Rng): Encounter | null {
   const { pursuit, enemyChance } = sectRules;
+  if (boonSum(life, 'noSectEnemies')) return null;
   if (life.pursuit && rng.chance(pursuit.chance)) {
     const hunters = sectRules.sects.find((s) => s.id === life.pursuit!.sect)!;
     return { enemyId: hunters.disciple, stage: life.stage, strength: pursuit.strength, deadly: true, kind: 'pursuit' };

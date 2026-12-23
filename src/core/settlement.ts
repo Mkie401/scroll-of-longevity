@@ -12,7 +12,9 @@ import {
   type Ending,
 } from './data';
 import { wornGear } from './gear';
+import { keepsakesOf } from './keepsake';
 import { addChronicle } from './life';
+import { pointBonus } from './perks';
 import { realmIndex } from './stages';
 import type { DeathCause, Life, Meta, PointLine, Settlement } from './types';
 
@@ -76,6 +78,8 @@ export function settle(life: Life, meta: Meta, cause: DeathCause): Settlement {
   meta.lives += 1;
   meta.echoes = characters.flatMap(({ echoes }) => echoes).filter((id) => life.flags.includes(id));
   if (cause === 'beast' || cause === 'human' || cause === 'secretRealm' || cause === 'sectWar') meta.timesSlain += 1;
+  const [skill] = Object.entries(life.mastery).sort(([, a], [, b]) => b - a);
+  if (skill) [meta.lastSkill] = skill;
   meta.originCounts[life.originId] = (meta.originCounts[life.originId] ?? 0) + 1;
   if (!meta.endingsSeen.includes(ending.id)) meta.endingsSeen.push(ending.id);
 
@@ -96,6 +100,9 @@ export function settle(life: Life, meta: Meta, cause: DeathCause): Settlement {
     lines.push({ label: `成就：${achievement.name}`, points: achievement.points });
   }
 
+  const bonus = pointBonus(life.scenarios);
+  const earned = lines.reduce((total, line) => total + line.points, 0);
+  if (Math.round(earned * bonus) > 0) lines.push({ label: `情境加成 ${Math.round(bonus * 100)}%`, points: Math.round(earned * bonus) });
   const sum = lines.reduce((total, line) => total + line.points, 0);
   if (sum < balance.points.minimum) {
     lines.push({ label: '保底', points: balance.points.minimum - sum });
@@ -113,5 +120,6 @@ export function settle(life: Life, meta: Meta, cause: DeathCause): Settlement {
     lines,
     total,
     chronicle: life.chronicle,
+    keepsakes: keepsakesOf(life),
   };
 }

@@ -1,7 +1,7 @@
 import { byId, expeditions } from './data';
 import { addChronicle, addLog } from './life';
 import { locationOf } from './map';
-import { applyEffects } from './rewards';
+import { applyEffects, enrich } from './rewards';
 import type { Rng } from './rng';
 import type { LivingSave } from './types';
 
@@ -23,7 +23,7 @@ export function leaveWith(save: LivingSave, rng: Rng, { text, half = false, triu
   if (!delve || delve.kind === 'cave') throw new Error('不在秘境之中');
   const kept = half ? rng.sample(delve.haul, Math.ceil(delve.haul.length / 2)) : delve.haul;
   life.delve = null;
-  const notes = kept.flatMap((id) => applyEffects(save, rng, byId(expeditions.loot, id).effects).notes);
+  const notes = kept.flatMap((id) => applyEffects(save, rng, enrich(life, byId(expeditions.loot, id).effects)).notes);
   if (triumph) notes.push(...applyEffects(save, rng, [{ type: 'relic' }]).notes);
   const lost = delve.haul.length - kept.length;
   if (lost) notes.push(`${lost} 樣東西遺落在途中`);
