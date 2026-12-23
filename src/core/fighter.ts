@@ -1,0 +1,92 @@
+import { activeArts, canUseSkill, describeArt, skillSlots } from './arts';
+import type { BattleReport, Fighter } from './battle';
+import { boonPassives } from './boons';
+import { crippledOf } from './crippled';
+import { byId, innateSkills, skills, talents, type Passive, type Talent } from './data';
+import { describePassive, wornGear, wornItem } from './gear';
+import { activeHeirlooms } from './heirloom';
+import { combatStats, remainingMonths, rootGrade } from './life';
+import { masteryLevel, ownSkill } from './mastery';
+import { scalePassive } from './passive';
+import { physiqueOf, physiquePassive, physiquePassives } from './physique';
+import { realmIndex } from './stages';
+import type { DeathCause, Life } from './types';
+
+export interface BattleResult {
+  report: BattleReport;
+  /** 心魔戰的對手是自己，為 null */
+  enemyId: string | null;
+  enemyStage: number;
+  playerName: string;
+  playerStage: number;
+  deadly: boolean;
+  /** 開戰當下的配置；戰後習得的功法不算在內 */
+  arts: { name: string; description: string }[];
+  talents: { name: string; description: string }[];
+  skills: { id: string; mastery: number }[];
+  gear: string[];
+  /** 陣法、異火與常伴的丹靈 */
+  heirlooms: string[];
+  /** 體質與當時的加成 */
+  physique: { id: string; passive: Passive } | null;
+  /** 戰後的收穫與損失 */
+  notes: string[];
+  /** 落敗身亡時的死因 */
+  slainBy?: DeathCause;
+  /** 死鬥落敗但被救過的道友救下 */
+  rescued?: boolean;
+}
+
+export function activeTalents(life: Life): Talent[] {
+  // 靈根愈駁雜，每一種天賦愈淡
+  const { talentFactor } = rootGrade(life.roots);
+  return talents.filter(({ root }) => life.roots.includes(root) || life.stolenTalents.includes(root))
+    .map((talent) => ({ ...talent, passive: scalePassive(talent.passive, talentFactor) }));
+}
+
+/** 欄位內且目前功法駕馭得了的技法 */
+const usableSkills = (life: Life): string[] =>
+  life.loadout.skills.slice(0, skillSlots(life)).filter((id) => canUseSkill(life, byId(skills, id)));
+
+export function playerFighter(life: Life): Fighter {
+  const passives = activeTalents(life).map((talent) => talent.passive);
+  const born = physiqueOf(life);
+  passives.push(...physiquePassives(life));
+  passives.push(...boonPassives(life));
+  const crippled = crippledOf(life);
+  if (crippled) passives.push(crippled.boon.passive);
+  passives.push(...activeArts(life).map(({ passive }) => passive), ...wornGear(life).map(({ passive }) => passive), ...activeHeirlooms(life).flatMap(({ passive }) => passive ?? []));
+  return {
+    name: life.name,
+    stats: combatStats(life),
+    elements: life.roots,
+    purity: rootGrade(life.roots).purity,
+    skills: usableSkills(life).map((id) => ownSkill(life, id)),
+    passives,
+    realm: realmIndex(life.stage),
+    luck: life.attributes.luck,
+    attackName: crippled?.bodiless ? '神念' : wornItem(life, 'sword')?.name ?? '拳掌',
+    ...(born?.innate && { innate: { skill: byId(innateSkills, born.innate.id), when: born.innate.when, below: born.innate.below } }),
+  };
+}
+
+/** 戰鬥畫面上列出的功法、天賦、技法與隨身之物 */
+export const profileOf = (life: Life): Pick<BattleResult, 'arts' | 'talents' | 'skills' | 'gear' | 'heirlooms' | 'physique'> => ({
+  arts: activeArts(life).map(({ art, second }) => ({
+    name: second ? `${art.name}（輔修）` : art.name, description: describeArt(life, art),
+  })),
+  talents: [...activeTalents(life), ...(crippledOf(life) ? [crippledOf(life)!.boon] : [])].map(({ name, passive }) => ({ name, description: describePassive(passive) })),
+  skills: usableSkills(life).map((id) => ({ id, mastery: masteryLevel(life, id) })),
+  gear: wornGear(life).map((item) => item.id),
+  heirlooms: activeHeirlooms(life).map(({ id }) => id),
+  physique: life.physique ? { id: life.physique, passive: physiquePassive(life)! } : null,
+});
+
+/** 靠付出代價的方式重生過一次，戰後折去壽元 */
+export function payFate(life: Life, report: BattleReport): string[] {
+  if (!report.fated) return [];
+  const { name, lifespanCost = 0 } = physiqueOf(life)!.trait!;
+  const paid = Math.floor(remainingMonths(life) * lifespanCost);
+  life.lifespanMonths -= paid;
+  return [`${name}耗去壽元 ${Math.round(paid / 12)} 年`];
+}

@@ -5,7 +5,8 @@ import { describePassive, rollGear } from '../src/core/gear';
 import { act } from '../src/core/game';
 import { applyEffects } from '../src/core/rewards';
 import { Rng } from '../src/core/rng';
-import { enemyFighter, playerFighter } from '../src/core/travel';
+import { playerFighter } from '../src/core/fighter';
+import { enemyFighter } from '../src/core/travel';
 import type { Encounter } from '../src/core/types';
 import { born, living, run, search } from './helpers';
 

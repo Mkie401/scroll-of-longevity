@@ -4,7 +4,8 @@ import { balance, byId, realms, skills } from '../src/core/data';
 import { act } from '../src/core/game';
 import { MASTERY_MAX, enemyMastery, levelAt, masteryLevel, masteryName, nextNeed, ownSkill, practise, refineSkill } from '../src/core/mastery';
 import { Rng } from '../src/core/rng';
-import { enemyFighter, playerFighter } from '../src/core/travel';
+import { playerFighter } from '../src/core/fighter';
+import { enemyFighter } from '../src/core/travel';
 import type { Encounter, Life } from '../src/core/types';
 import { born, living, run } from './helpers';
 

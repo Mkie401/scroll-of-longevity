@@ -32,14 +32,14 @@ export function search<T>(attempt: (seed: number) => T | undefined, tries = 5000
   throw new Error('找不到符合條件的種子');
 }
 
-/** 改寫成指定舊版本的內容：第 14 版以前沒有新輪迴樹與飾品選帶 */
+/** 改寫成第 13 版以前的內容：沒有新輪迴樹、飾品選帶與功法熟練度 */
 export function outdated(save: Save, version: number): any {
   const old = JSON.parse(JSON.stringify(save));
   old.version = version;
   for (const key of ['upgrades', 'scenarios', 'scenariosOn', 'equipped', 'marked', 'lastSkill']) delete old.meta[key];
   Object.assign(old.meta, { perks: [], perksOff: [] });
   if (old.life) {
-    for (const key of ['upgrades', 'scenarios', 'carried', 'remembered', 'crossSkill']) delete old.life[key];
+    for (const key of ['upgrades', 'scenarios', 'carried', 'remembered', 'crossSkill', 'artMonths', 'stolenTalents']) delete old.life[key];
     old.life.perks = [];
   }
   return old;

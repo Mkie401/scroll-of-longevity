@@ -37,10 +37,13 @@ export function rootName(roots: string[]): string {
 export const goldenCoreOf = (life: Life) =>
   life.goldenCore ? byId(balance.goldenCore.grades, life.goldenCore) : null;
 
+/** 金丹的潛力到元嬰才顯現 */
+const potentialOf = (life: Life) => (life.stage >= balance.secondArt.minStage ? goldenCoreOf(life) : null);
+
 export function combatStats(life: Life): Record<CombatId, number> {
   const factors = boonCombat(life, byId(origins, life.originId).combat);
   for (const [id, factor] of Object.entries(rootDrawback(life)?.combat ?? {})) factors[id as CombatId] = (factors[id as CombatId] ?? 1) * factor;
-  return stageStats(life.stage, factors, goldenCoreOf(life)?.combat);
+  return stageStats(life.stage, factors, potentialOf(life)?.combat);
 }
 
 /** 某階段的基礎戰鬥屬性，乘上各項倍率 */
@@ -65,7 +68,7 @@ export function stageStats(
 /** 靈根、悟性與身上後果合計的修練倍率 */
 export function cultivationMultiplier(life: Life): number {
   const base =
-    (goldenCoreOf(life)?.cultivation ?? 1) *
+    (potentialOf(life)?.cultivation ?? 1) *
     rootMultiplier(life) *
     (1 + (life.attributes.insight - 5) * balance.cultivation.insightPerPoint) *
     boonFactor(life, 'cultivationFactor');

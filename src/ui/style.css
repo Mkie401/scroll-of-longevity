@@ -672,6 +672,10 @@ button:disabled { cursor: not-allowed; }
 .points tfoot td { font-size: 1.2rem; color: var(--cinnabar); }
 
 /* 輪迴樹：由下往上生長 */
+.core-score { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 18px; margin: 0 0 10px; }
+.core-score > div { display: grid; grid-template-columns: 84px 70px 1fr; }
+.core-score dt, .core-score span { color: var(--ink-soft); }
+.core-score dd { margin: 0; }
 .perk-summary { display: flex; flex-direction: column; gap: 10px; }
 .relics { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px 16px; margin: 0; padding: 0; list-style: none; text-align: left; }
 .relics.relics li { display: flex; align-items: center; justify-content: flex-start; gap: 10px; padding: 0; border: 0; }
@@ -758,6 +762,9 @@ button:disabled { cursor: not-allowed; }
 .slip h2 { font-size: 1.6rem; font-weight: normal; line-height: 1.4; }
 .slip-body { display: flex; flex-direction: column; gap: 12px; margin: 12px 0 24px; }
 .slip-choices { display: flex; flex-wrap: wrap; gap: 10px; }
+/* 內容長時按鈕留在底部，不必捲到最後 */
+.slip.breakthrough { width: min(620px, 100% - 48px); }
+.breakthrough .slip-choices { position: sticky; bottom: 0; margin: 0 -36px -28px; padding: 12px 36px 20px; background: var(--paper); }
 .slip .warning, .slip .effect { color: var(--cinnabar); }
 .slip .note { color: var(--ink-soft); font-size: 0.92rem; }
 .rate { display: flex; align-items: baseline; gap: 12px; }
