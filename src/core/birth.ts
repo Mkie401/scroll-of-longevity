@@ -4,6 +4,7 @@ import { addChronicle, addLog, clampAttribute, rootName } from './life';
 import { drawPhysiques } from './physique';
 import type { Rng } from './rng';
 import { enterSect } from './sect';
+import { untrained } from './training';
 import { canUseSkill, skillSlots } from './arts';
 import { boonAttribute, boonFactor, boonRootPool, boonSum, type Boons } from './boons';
 import { isWorldly } from './keepsake';
@@ -49,9 +50,9 @@ export function wanderingStart(
 
 /** 宗門與金丹的起始狀態 */
 export function sectlessStart(): Pick<
-  Life, 'sect' | 'formerSects' | 'artLimits' | 'pursuit' | 'tournament' | 'lastTournament' | 'goldenCore' | 'heirlooms' | 'clues'
+  Life, 'sect' | 'formerSects' | 'artLimits' | 'pursuit' | 'tournament' | 'lastTournament' | 'goldenCore' | 'heirlooms' | 'clues' | 'training'
 > {
-  return { sect: null, formerSects: [], artLimits: {}, pursuit: null, tournament: null, lastTournament: -1, goldenCore: null, heirlooms: [], clues: [] };
+  return { sect: null, formerSects: [], artLimits: {}, pursuit: null, tournament: null, lastTournament: -1, goldenCore: null, heirlooms: [], clues: [], training: untrained() };
 }
 
 /** 宗門少主自幼住在宗門裡，多半與靈根相合，也可能生在不挑靈根的宗門 */

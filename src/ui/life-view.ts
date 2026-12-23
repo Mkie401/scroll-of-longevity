@@ -2,7 +2,7 @@ import { burnCost, canBreakthrough, pillBonus, previewBreakthrough, settledBonus
 import { boostedStats } from '../core/battle';
 import { boonSum, describeBoons } from '../core/boons';
 import { choiceCost, describeAdventure } from '../core/adventure';
-import { adventures, balance, byId, consequences, elements, enemies, map, origins, pills, relics } from '../core/data';
+import { adventures, balance, byId, consequences, elements, enemies, map, origins, pills, ranks, relics } from '../core/data';
 import { describePassive, slotName, wornGear } from '../core/gear';
 import { describePill, pillCount, pillFor } from '../core/pills';
 import { canSitThrough, type Action } from '../core/game';
@@ -14,14 +14,17 @@ import { MEDICINE } from '../core/rewards';
 import { locationOf } from '../core/map';
 import { stageName } from '../core/stages';
 import type { Affliction, Encounter, Life, LivingSave } from '../core/types';
-import { ALLY, activeTalents, estimateWinRate, playerFighter } from '../core/travel';
+import { ALLY, activeTalents, escapeLoss, estimateWinRate, playerFighter } from '../core/travel';
 import { rankOf, sectAt, sectOf } from '../core/sect';
-import { openSect, sectNote } from './sect-view';
+import { openGround, openSect, sectNote } from './sect-view';
+import { facilityOf } from '../core/facility';
+import { describeTraining, isHome, swordInsights } from '../core/training';
 import type { AppContext } from './app';
 import { openDialog } from './dialog';
 import { h } from './dom';
 import { ageYears, duration, finePercent, percent, worldDate } from './format';
 import { openLoadout } from './loadout-view';
+import { createGround } from './ground-view';
 import { createMap } from './map-view';
 import { treeFacts, openPerkTree } from './perk-tree-view';
 import { openCodex } from './codex-view';
@@ -50,6 +53,11 @@ export class LifeView {
     const save = this.context.currentSave();
     if (save.phase === 'life') openPlace(location, save, this.context);
   });
+  private readonly ground = createGround((place) => openGround(this.context, place));
+  private readonly passage = h('button', { type: 'button', class: 'quick passage', onClick: () => this.pass() });
+  /** 身在自家山門時，看的是宗門內部還是各州地圖；換了地方或宗門就重設 */
+  private inside = false;
+  private home = '';
   private readonly character = h('section', { class: 'character', 'aria-label': '角色' });
   private readonly calendar = h('section', { class: 'calendar', 'aria-label': '時間與地點' });
   private readonly colophon = h('section', { class: 'colophon', 'aria-label': '修為' });
@@ -64,7 +72,7 @@ export class LifeView {
     this.element = h(
       'main',
       { class: 'handscroll' },
-      h('div', { class: 'painting' }, this.map.element, this.scene, this.character, this.calendar, this.colophon, this.encounter),
+      h('div', { class: 'painting' }, this.map.element, this.ground.element, this.passage, this.scene, this.character, this.calendar, this.colophon, this.encounter),
       h('div', { class: 'desk' }, this.speaker, this.log, this.dialogue, this.actions),
     );
   }
@@ -73,8 +81,12 @@ export class LifeView {
     const { life } = save;
     const focused = document.activeElement?.getAttribute('data-action');
     const required = requirementOf(life);
-    this.map.update(save);
     const exploring = expeditionOf(life);
+    const home = isHome(life) ? life.sect!.id : '';
+    if (home !== this.home) this.inside = Boolean(home);
+    this.home = home;
+    this.map.update(save);
+    if (home) this.ground.update(save);
     this.renderScene(life, exploring);
     this.renderCharacter(save);
     this.renderCalendar(save);
@@ -115,12 +127,24 @@ export class LifeView {
     if (focused) this.actions.querySelector<HTMLButtonElement>(`[data-action="${focused}"]`)?.focus();
   }
 
+  private showMap(delving: boolean): void {
+    this.map.element.hidden = delving || this.inside;
+    this.ground.element.hidden = delving || !this.inside;
+    this.passage.hidden = delving || !this.home;
+    this.passage.textContent = this.inside ? '下山看地圖' : '回宗門內';
+  }
+
+  private pass(): void {
+    this.inside = !this.inside;
+    this.showMap(false);
+  }
+
   /** 秘境的畫面蓋過地圖；選擇後焦點移到新的選項，方便鍵盤操作 */
   private renderScene(life: Life, delve: Exploring | null): void {
     const focused = this.scene.contains(document.activeElement);
     this.scene.hidden = !delve;
     this.colophon.hidden = Boolean(delve);
-    this.map.element.hidden = Boolean(delve);
+    this.showMap(Boolean(delve));
     this.scene.dataset.realm = delve?.kind ?? '';
     this.scene.replaceChildren(...(delve ? realmScene(life, delve, (action) => () => this.context.dispatch(action)) : []));
     if (focused) this.scene.querySelector<HTMLButtonElement>('.realm-main button:not(:disabled)')?.focus();
@@ -185,12 +209,13 @@ export class LifeView {
     if (life.encounter) {
       const { deadly, kind } = life.encounter;
       const bout = kind === 'tournament';
+      const flee = escapeLoss(life) === balance.travel.escapeDeadly.cultivationLoss ? '，心神不寧' : '';
       const delve = expeditionOf(life);
       return [
         { id: 'fight', label: '迎戰', note: deadly ? '敗則此世終結' : delve ? defeatNote(delve) : bout ? '點到為止，敗亦無傷' : '敗則受傷損修為', primary: true, onClick: run({ type: 'fight' }) },
         ...(deadly && boonSum(life, 'burnLifespan') ? [{ id: 'burn', label: '燃壽迎戰', note: `耗壽元${duration(burnCost(life))}，全屬性 +${percent(balance.burnLifespan.stats)}`, onClick: run({ type: 'fight', burn: true }) }] : []),
         prepare,
-        { id: 'avoid', label: deadly ? '逃離' : bout ? '認輸' : '避開', note: delve ? fleeNote(delve) : deadly ? `損失修為 ${percent(balance.travel.escapeDeadly.cultivationLoss)}，心神不寧` : bout ? '以目前名次結算' : '沒有損失', onClick: run({ type: 'avoid' }) },
+        { id: 'avoid', label: kind === 'prison' ? '收手' : deadly ? '逃離' : bout ? '認輸' : '避開', note: delve ? fleeNote(delve) : kind === 'prison' ? '沒有損失' : deadly ? `損失修為 ${percent(escapeLoss(life))}${flee}` : bout ? '以目前名次結算' : '沒有損失', onClick: run({ type: 'avoid' }) },
       ];
     }
     const exploring = expeditionOf(life);
@@ -205,8 +230,9 @@ export class LifeView {
     }
     const location = locationOf(life);
     const sect = sectAt(location.id);
+    const facility = isHome(life) ? facilityOf(life) : null;
     const explore: ActionButton = sect
-      ? { id: 'sect', label: sect.name, note: sectNote(save, sect), onClick: () => openSect(this.context) }
+      ? { id: 'sect', label: isHome(life) ? '宗門大殿' : sect.name, note: sectNote(save, sect), onClick: () => openSect(this.context) }
       : location.kind === 'secretRealm'
       ? {
         id: 'delve', label: '入秘境', note: realmStatus(life, location),
@@ -232,6 +258,7 @@ export class LifeView {
       ...sitting,
       { id: 'rest', label: '靜養', note: '半年，療傷', onClick: run({ type: 'rest' }) },
       explore,
+      ...(facility ? [{ id: 'facility', label: facility.name, note: life.sect!.rank < facility.minRank ? `${ranks[facility.minRank]!.name}可用` : '本宗獨有', onClick: () => openGround(this.context, 'facility') }] : []),
       ...(location.kind === 'market' ? [{ id: 'shop', label: '坊市', note: '買丹藥殘卷', onClick: () => openShop(this.context) }] : []),
       prepare,
     ];
@@ -333,7 +360,12 @@ export class LifeView {
           ['身份', standing(life)],
           ...(goldenCoreOf(life) ? [['金丹', `${goldenCoreOf(life)!.name}，修練倍率 ${goldenCoreOf(life)!.cultivation}，戰鬥屬性倍率 ${goldenCoreOf(life)!.combat}`] as [string, string]] : []),
           ...activeTalents(life).map((t): [string, string] => ['天賦', `${t.name}，${describePassive(t.passive)}`]),
-          ...wornGear(life).map((item): [string, string] => [slotName(item.slot), `${item.name}，${describePassive(item.passive)}`]),
+          ...wornGear(life).map((item): [string, string] => {
+            const edge = life.training.tempered.find(({ id }) => id === item.id);
+            return [slotName(item.slot), `${item.name}${edge ? `（開鋒，尚餘${duration(edge.monthsLeft)}）` : ''}，${describePassive(item.passive)}`];
+          }),
+          ...life.training.insights.map((id) => byId(swordInsights, id)).map((t): [string, string] => ['頓悟', `${t.name}，${describePassive(t.passive)}`]),
+          ...(describeTraining(life).length ? [['修練', describeTraining(life).join('，')] as [string, string]] : []),
           ...pills.filter((pill) => pillCount(life, pill.id)).map((pill): [string, string] => ['丹藥', `${pill.name} ${pillCount(life, pill.id)} 枚，${describePill(pill)}`]),
           ...(life.flags.includes(MEDICINE) ? [['丹藥', '醫者的療傷丹，下次在戰鬥或奇遇中受傷時自動服下，免去傷勢'] as [string, string]] : []),
           ...life.relics.map((id) => byId(relics, id)).map((relic): [string, string] => ['飾品', `${relic.name}，${describeBoons(relic.effects)}`]),
@@ -370,7 +402,7 @@ function standing(life: Life): string {
   return life.pursuit ? '叛門之人' : '散修';
 }
 
-const ENCOUNTER_TITLES = { war: '宗門戰爭', tournament: '宗門大比', leaving: '離宗比試', pursuit: '宗門追兵', heirloom: '秘傳試煉' } as const;
+const ENCOUNTER_TITLES = { war: '宗門戰爭', tournament: '宗門大比', leaving: '離宗比試', pursuit: '宗門追兵', heirloom: '秘傳試煉', prison: '萬法牢獄' } as const;
 
 function encounterCard(life: Life, encounter: Encounter): Node[] {
   const enemy = byId(enemies, encounter.enemyId);

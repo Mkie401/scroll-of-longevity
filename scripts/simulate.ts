@@ -17,6 +17,7 @@ import { canStudy, canUseSkill, skillSlots } from '../src/core/arts';
 import { crippledOf } from '../src/core/crippled';
 import { conditionsOf, heirloomOf, trialEncounter } from '../src/core/heirloom';
 import { canPromote, sectOf, whyCannotJoin } from '../src/core/sect';
+import { facilityOf, whyCannotUse } from '../src/core/facility';
 import { offersFor, tournamentSchedule } from '../src/core/sect-hall';
 import { estimateWinRate, whyCannotBuy } from '../src/core/travel';
 import type { Delve, Life, LivingSave, Save } from '../src/core/types';
@@ -85,6 +86,12 @@ function roaming(save: LivingSave): Action | undefined {
         const guardian = trialEncounter(life, heirloom);
         if (!guardian || estimateWinRate(life, guardian, 10) >= 0.6) return { type: 'seekHeirloom' };
       }
+      // 與差事輪流使用專屬設施；開鋒等效果快退了才補
+      const option = facilityOf(life)?.options.find((o) => whyCannotUse(life, o) === null && o.effect.type !== 'antidote' &&
+        // 奪來的技法夠用就不再冒險
+        !(o.effect.type === 'prison' && life.knownSkills.filter((id) => !life.roots.includes(byId(skills, id).element as never)).length >= 3) &&
+        !(o.effect.type === 'temper' && life.training.tempered.some(({ id }) => byId(gearItems, id).slot === (o.effect as { slot: string }).slot)));
+      if (option && !isFull(life) && Math.floor(save.worldMonths / 6) % 2 === 0) return { type: 'useFacility', option: option.id };
       if (!isFull(life) && !life.afflictions.some((a) => a.id === 'meridian')) {
         const mission = missions.filter((m) => m.minRank <= life.sect!.rank && !m.fight?.deadly).at(-1)!;
         return { type: 'mission', id: mission.id };
@@ -149,7 +156,8 @@ function choose(save: LivingSave, wander: boolean): Action {
     return { type: 'choose', index: options[save.worldMonths % options.length]! };
   }
   if (life.encounter) {
-    const threshold = life.encounter.deadly ? 0.75 : 0.5;
+    // 提審俘虜隨時可以重來，勝算不高就換一個
+    const threshold = life.encounter.kind === 'prison' ? 0.92 : life.encounter.deadly ? 0.75 : 0.5;
     return { type: estimateWinRate(life, life.encounter, 10) >= threshold ? 'fight' : 'avoid' };
   }
   if (locationOf(life).kind === 'sect' && isFull(life) && wander && life.stage % 3 !== 2) return advance(life);

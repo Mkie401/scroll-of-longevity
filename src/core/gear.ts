@@ -1,4 +1,6 @@
 import { byId, elementName, gearItems, gearRules, minions, type GearItem, type Passive } from './data';
+import { scalePassive } from './passive';
+import { temperFactor } from './training';
 import type { Rng } from './rng';
 import { realmIndex } from './stages';
 import type { CombatId, Gear, GearSlot, Life } from './types';
@@ -15,9 +17,14 @@ export function wornItem(life: Life, slot: GearSlot): GearItem | null {
   return id ? byId(gearItems, id) : null;
 }
 
-/** 依劍、衣服、靈寶的順序 */
+/** 依劍、衣服、靈寶的順序；開過鋒的裝備效果較強 */
 export const wornGear = (life: Life): GearItem[] =>
-  gearRules.slots.flatMap(({ id }) => wornItem(life, id) ?? []);
+  gearRules.slots.flatMap(({ id }) => {
+    const item = wornItem(life, id);
+    if (!item) return [];
+    const factor = temperFactor(life, item.id);
+    return factor === 1 ? item : { ...item, passive: scalePassive(item.passive, factor) };
+  });
 
 export const tierName = (item: GearItem): string => gearRules.tiers[item.tier]!;
 export const slotName = (slot: GearSlot): string => byId(gearRules.slots, slot).name;

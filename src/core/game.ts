@@ -13,6 +13,7 @@ import { choosePhysique, redrawPhysiques } from './physique';
 import { toggleRelic } from './relics';
 import { enterRealm, explore, kindleLamp, leaveRealm } from './expedition';
 import { Rng } from './rng';
+import { applyFacility } from './facility';
 import { joinSect, promote } from './sect';
 import { doMission, donate, enterTournament, exchange, leaveSect, type LeavingWay } from './sect-hall';
 import { settle } from './settlement';
@@ -55,6 +56,8 @@ export type Action =
   | { type: 'tournament' }
   /** 求取自家宗門的秘傳 */
   | { type: 'seekHeirloom' }
+  /** 使用宗門的專屬設施，或依宗風獻祭 */
+  | { type: 'useFacility'; option: string }
   | { type: 'leaveSect'; way: LeavingWay }
   | { type: 'fight'; burn?: boolean }
   | { type: 'avoid' }
@@ -78,7 +81,7 @@ export const NAME_MAX = 8;
 
 export function newSave(seed: number): Save {
   return {
-    version: 14,
+    version: 16,
     rng: seed | 0,
     worldMonths: 0,
     phase: 'birth',
@@ -201,9 +204,9 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
     }
     case 'buy': {
       const wasFull = isFull(life);
-      buy(save, rng, action.id);
+      const story = buy(save, rng, action.id);
       if (!wasFull) announceFull(life);
-      return { save };
+      return { save, story };
     }
     case 'joinSect':
       joinSect(life, meta, action.id, rng);
@@ -236,6 +239,12 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
       if (died) return end(save, 'lifespan');
       if (!wasFull) announceFull(life);
       return { save, story };
+    }
+    case 'useFacility': {
+      const wasFull = isFull(life);
+      if (applyFacility(save, rng, action.option)) return end(save, 'lifespan');
+      if (!wasFull) announceFull(life);
+      return { save };
     }
     case 'leaveSect':
       leaveSect(life, action.way);
