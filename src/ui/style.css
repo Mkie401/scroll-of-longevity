@@ -1087,8 +1087,8 @@ button:disabled { cursor: not-allowed; }
 .round::before { content: ''; position: absolute; inset: 5px; border: 1.5px solid var(--battle-rule); border-radius: 50%; }
 .round b { font-size: 1.25rem; font-weight: normal; white-space: nowrap; }
 .round span { font-size: 0.82rem; }
-.skill-cards { display: flex; flex-wrap: wrap; grid-row: span 2; gap: 6px 8px; }
-.skill-card { --element: var(--battle-line); display: grid; justify-items: center; min-width: 74px; cursor: help; line-height: 1.35; }
+.skill-cards { display: flex; flex-wrap: wrap; gap: 6px 4px; }
+.skill-card { --element: var(--battle-line); display: grid; justify-items: center; min-width: 68px; cursor: help; line-height: 1.35; }
 .skill-card i { display: grid; place-items: center; width: 42px; height: 42px; margin: 3px 3px 4px; border: 2px solid var(--battle-ink); outline: 1px solid var(--battle-rule); background: var(--element); color: #fbf6e8; font-size: 1.35rem; font-style: normal; }
 .skill-card b { font-size: 0.88rem; font-weight: normal; white-space: nowrap; }
 .skill-card small { font-size: 0.74rem; opacity: 0.75; white-space: nowrap; }
@@ -1111,7 +1111,7 @@ button:disabled { cursor: not-allowed; }
 .report .player { box-shadow: inset 3px 0 var(--report-player); }
 .report .enemy { box-shadow: inset 3px 0 var(--report-enemy); }
 .battle .slip-choices { align-items: center; margin-top: 16px; }
-@media (max-height: 760px) {
+@media (max-height: 860px) {
   .slip.battle { width: min(1120px, 100% - 32px, 103vh); padding: 18px 22px 12px; }
   .hud { inset: 8px 10px auto; }
   .gauge-name b { font-size: 1rem; }
@@ -1124,9 +1124,14 @@ button:disabled { cursor: not-allowed; }
   .report-lines { height: calc(var(--report-line) * (4 - var(--fewer, 0))); }
   .battle .slip-choices { margin-top: 10px; }
   .battle-bar { margin-bottom: 8px; padding: 6px 10px 5px; font-size: 0.9rem; }
-  .skill-card { min-width: 66px; }
-  .skill-card i { width: 34px; height: 34px; font-size: 1.1rem; }
-  .skill-card b { font-size: 0.82rem; }
+  .battle-bar { grid-template-columns: minmax(0, 1fr) 84px minmax(0, 1fr); column-gap: 8px; }
+  .round { width: 84px; height: 84px; margin-top: -40px; }
+  .round b { font-size: 1.05rem; }
+  .skill-cards { gap: 4px 2px; }
+  .skill-card { min-width: 58px; }
+  .skill-card i { width: 32px; height: 32px; margin-bottom: 2px; font-size: 1.05rem; }
+  .skill-card b { font-size: 0.76rem; }
+  .skill-card small { display: none; }
   .chips { font-size: 0.78rem; }
   .speeds button { min-width: 36px; padding: 0 6px; }
 }
