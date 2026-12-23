@@ -42,7 +42,6 @@
   --battle-qi: #2f6f8f;
   --battle-plate: #f6ecd2;
   --battle-panel: #24443d;
-  --battle-foe: #6e2a1f;
   --battle-rule: #b8955a;
   --on-panel: #efe4c8;
   --hud-ink: #2a251d;
@@ -109,7 +108,6 @@
   --battle-qi: #4d7d92;
   --battle-plate: #1b1e20;
   --battle-panel: #1c2624;
-  --battle-foe: #3a2320;
   --battle-rule: #6f6242;
   --on-panel: #b9b4a4;
   --hud-ink: #d8d3c4;
@@ -1035,14 +1033,7 @@ button:disabled { cursor: not-allowed; }
 .hud { position: absolute; z-index: 1; inset: 10px 14px auto; display: grid; grid-template-columns: 38% 38%; justify-content: space-between; align-items: start; color: var(--hud-ink); }
 .stage.deadly { --hud-bad: #8a1f14; }
 :root[data-theme='dark'] .stage.deadly { --hud-bad: #e39a86; }
-/* 外端一枚圓徽寫姓，姓名在上、氣血與靈力在下 */
-.gauge { display: grid; grid-template-columns: 50px minmax(0, 1fr); column-gap: 8px; }
-.gauge.enemy { grid-template-columns: minmax(0, 1fr) 50px; }
-.crest { display: grid; grid-row: 1 / 3; place-items: center; width: 50px; height: 50px; border: 2px solid var(--battle-ink); outline: 1.5px solid var(--battle-rule); outline-offset: -6px; border-radius: 50%; background: var(--battle-panel); color: var(--on-panel); font-size: 1.35rem; }
-.gauge.enemy .crest { grid-column: 2; background: var(--battle-foe); }
-.gauge.enemy > :not(.crest) { grid-column: 1; }
-.gauge.enemy .gauge-name { grid-row: 1; }
-.gauge.enemy .meters { grid-row: 2; }
+/* 姓名在上，氣血與靈力在下 */
 .gauge-name { display: flex; align-items: baseline; gap: 10px; line-height: 1.35; }
 .gauge-name b { font-size: 1.15rem; font-weight: normal; }
 .gauge-name span { font-size: 0.85rem; }
@@ -1066,7 +1057,7 @@ button:disabled { cursor: not-allowed; }
 .gauge.enemy .track i { transform-origin: right; }
 .gauge.enemy .meter.qi { margin-left: auto; }
 /* 靈力條下方：雙方當下的增益與減益，圓形為增益、方形為減益 */
-.statuses { display: flex; flex-wrap: wrap; gap: 6px 9px; grid-column: 1 / -1; min-height: 30px; margin: 7px 0 0; }
+.statuses { display: flex; flex-wrap: wrap; gap: 6px 9px; min-height: 30px; margin: 7px 0 0; }
 .statuses li { --tint: var(--hud-good); position: relative; width: 28px; height: 28px; border: 1.5px solid var(--tint); border-radius: 50%; background: var(--battle-plate); color: var(--tint); cursor: help; animation: battle-badge calc(240ms / var(--speed, 1)) ease-out; }
 .statuses .debuff { --tint: var(--hud-bad); border-radius: 0; }
 @keyframes battle-badge { from { transform: scale(1.5); opacity: 0; } }
@@ -1077,7 +1068,7 @@ button:disabled { cursor: not-allowed; }
 .gauge.enemy .status-tip { right: -2px; left: auto; }
 .statuses li:is(:hover, :focus-visible) { z-index: 2; outline: 1.5px solid var(--hud-ink); outline-offset: 1px; }
 .statuses li:is(:hover, :focus-visible) .status-tip { display: flex; }
-.gauge.enemy .statuses { grid-column: 1 / -1; justify-content: flex-end; }
+.gauge.enemy .statuses { justify-content: flex-end; }
 
 /* 舞台下緣的深色長案：左邊技法、中央回合圓盤、右邊倍速與被動 */
 .battle-bar { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 104px minmax(0, 1fr); align-items: start; gap: 6px 14px; margin: -2px 0 12px; padding: 10px 14px 8px; border: 2px solid var(--battle-ink); background: var(--battle-panel); color: var(--on-panel); }
@@ -1115,7 +1106,6 @@ button:disabled { cursor: not-allowed; }
   .slip.battle { width: min(1120px, 100% - 32px, 103vh); padding: 18px 22px 12px; }
   .hud { inset: 8px 10px auto; }
   .gauge-name b { font-size: 1rem; }
-  .crest { width: 44px; height: 44px; }
   .meter.hp { height: 17px; }
   .meter b { font-size: 0.74rem; line-height: 17px; }
   .meter.qi { height: 7px; }

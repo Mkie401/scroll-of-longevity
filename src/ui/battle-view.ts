@@ -159,7 +159,6 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
     const statuses = h('ul', { class: 'statuses', 'aria-label': '狀態' });
     return {
       element: h('section', { class: `gauge ${side}` },
-        h('div', { class: 'crest', 'aria-hidden': 'true' }, [...name][0] ?? ''),
         h('div', { class: 'gauge-name' }, h('b', {}, name), h('span', {}, stageLabel)), meters, statuses),
       setHp: (current: number) => {
         const ratio = current / report.maxHp[side];

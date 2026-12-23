@@ -194,6 +194,8 @@ export class Vfx {
         x: Math.cos(angle + rng.range(-0.22, 0.22)) * reach * part, y: Math.sin(angle + rng.range(-0.22, 0.22)) * reach * part,
       }));
     });
+    // 連擊時同一種痕跡只留最新的一道，半透明的色塊疊在一起會糊成漸層
+    this.decals = this.decals.filter((old) => old.kind !== kind || Math.abs(old.x - at.x) > size * 1.5);
     this.decals.push({ kind, x: at.x + rng.range(-10, 10), y: STAGE.ground + rng.range(2, 16), size, age: 0, tone: TONES[style], lines });
     if (this.decals.length > MAX_DECALS) this.decals.shift();
   }
@@ -254,12 +256,12 @@ export class Vfx {
       patch(tone.light, 1.2, 0.6);
       trace(tone.main, 3, 0.9);
     } else if (kind === 'ripple') {
-      patch(tone.main, 1.1, 0.35);
+      patch(tone.main, 1.4, 0.7);
       for (const ring of [0.45, 0.8, 1.15]) {
         const spread = size * ring * (0.7 + Math.min(1, age / 1500) * 0.5);
-        ctx.globalAlpha = fade * 0.6 * ember;
+        ctx.globalAlpha = fade * Math.min(1, ember * 3);
         ctx.lineWidth = 3;
-        ctx.strokeStyle = tone.light;
+        ctx.strokeStyle = tone.deep;
         ctx.beginPath();
         ctx.arc(0, 0, spread, 0, TAU);
         ctx.stroke();
