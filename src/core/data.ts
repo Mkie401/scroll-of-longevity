@@ -2,6 +2,7 @@ import achievementsJson from '../data/achievements.json';
 import adventuresJson from '../data/adventures.json';
 import artsJson from '../data/arts.json';
 import balance from '../data/balance.json';
+import charactersJson from '../data/characters.json';
 import cluesJson from '../data/clues.json';
 import consequencesJson from '../data/consequences.json';
 import enemiesJson from '../data/enemies.json';
@@ -369,12 +370,49 @@ export interface Relic {
 }
 
 /** 主線線索，跨世保留。text 留空表示劇情還沒寫 */
-export interface Clue {
+/** 一條可以單獨取得並記下的線索：完整的一條，或其中一片 */
+export interface ClueEntry {
   id: string;
   name: string;
   /** 還沒取得時在圖鑑裡看到的提示 */
   hint: string;
   text: string;
+}
+
+export interface Clue extends ClueEntry {
+  /** 突破到這個階段時有機會想通；faction 限該陣營的弟子 */
+  breakthrough?: { stage: number; faction?: Sect['faction'] };
+  /** 拆成幾片分開取得，湊齊才看得到 text */
+  fragments?: ClueEntry[];
+}
+
+/** 人物留下的文字，讀過就跨世保留在圖鑑 */
+export interface Page {
+  id: string;
+  title: string;
+  /** 紙張與筆跡的樣子 */
+  preface: string;
+  text: string;
+}
+
+/** 劇情人物的一段劇情。條件與選項沿用奇遇，但到了地方就必定發生，錯過境界就不再有 */
+export interface Beat extends Adventure {
+  locations: string[];
+  /** 相識之後，圖鑑提示何時該去哪裡 */
+  reminder: string;
+}
+
+export interface Character {
+  id: string;
+  name: string;
+  /** 從沒遇過時的提示 */
+  hint: string;
+  /** 那些文字合稱什麼 */
+  work: string;
+  /** 會讓下一世台詞稍有不同的重大選擇（flags） */
+  echoes: string[];
+  pages: Page[];
+  beats: Beat[];
 }
 
 export type HeirloomRequirement =
@@ -484,6 +522,9 @@ export type Effect =
   | { type: 'pill'; id?: string; major?: boolean }
   /** 加深沉澱，等於多坐幾個月 */
   | { type: 'settle'; months: number }
+  /** 讀到人物留下的一頁文字 */
+  | { type: 'page'; id: string }
+  | { type: 'clue'; id: string }
   | { type: 'flag'; id: string }
   | { type: 'clearFlag'; id: string }
   | { type: 'wait'; months: number }
@@ -501,6 +542,9 @@ export interface Outcome {
   weight?: number;
   /** 此屬性越高，越容易得到這個結果 */
   favors?: AttributeId;
+  /** 依先前的選擇才會出現 */
+  flags?: string[];
+  without?: string[];
   text: string;
   effects: Effect[];
 }
@@ -513,7 +557,15 @@ export interface Choice {
   outcomes: Outcome[];
 }
 
-export type Occasion = 'travel' | 'sit' | 'settle';
+/** 視先前的選擇補上的一段敘述；echoes 是上一世的選擇 */
+export interface Aside {
+  flags?: string[];
+  without?: string[];
+  echoes?: string[];
+  text: string;
+}
+
+export type Occasion = 'travel' | 'sit' | 'settle' | 'story';
 
 /** 奇遇。日常小奇遇只有 outcomes，其餘由玩家在 choices 中選擇 */
 export interface Adventure {
@@ -521,7 +573,7 @@ export interface Adventure {
   name: string;
   category: string;
   weight: number;
-  /** 在什麼時候遇到：遊歷（預設）、打坐，或修為滿後的沉澱 */
+  /** 在什麼時候遇到：遊歷（預設）、打坐、修為滿後的沉澱，或人物劇情 */
   during?: Occasion;
   /** 同一世可重複出現 */
   repeat?: boolean;
@@ -546,8 +598,11 @@ export interface Adventure {
   anyFlags?: string[];
   without?: string[];
   demonic?: boolean;
+  /** 帶來的線索，得到過就不再出現 */
+  clue?: string;
   speaker?: string;
   text?: string;
+  asides?: Aside[];
   choices?: Choice[];
   outcomes?: Outcome[];
 }
@@ -826,7 +881,9 @@ export const relicRules = relicsJson as unknown as {
   relics: Relic[];
 };
 export const { relics } = relicRules;
-export const clues: Clue[] = cluesJson;
+export const clues = cluesJson as Clue[];
+/** 能分別取得的線索，拆開的以碎片計 */
+export const clueEntries: ClueEntry[] = clues.flatMap((clue) => clue.fragments ?? [clue]);
 export const heirlooms = heirloomsJson as unknown as Heirloom[];
 export const pillRules: { minorId: string; pills: Pill[] } = pillsJson;
 export const { pills } = pillRules;
@@ -844,7 +901,12 @@ export const arts = artsJson as Art[];
 export const talents = talentsJson as Talent[];
 export const enemies = enemiesJson as Enemy[];
 export const perks = perksJson.nodes as Perk[];
-export const adventures = adventuresJson.adventures as Adventure[];
+export const characters: Character[] = (charactersJson as unknown as Character[]).map((person) => ({
+  ...person, beats: person.beats.map((beat) => ({ ...beat, category: 'story', during: 'story', weight: 1 })),
+}));
+export const pages: Page[] = characters.flatMap((person) => person.pages);
+/** 人物劇情也是奇遇，共用選項、存檔與圖鑑的規則 */
+export const adventures = [...adventuresJson.adventures as Adventure[], ...characters.flatMap(({ beats }) => beats)];
 export const adventureCategories: { id: string; name: string }[] = adventuresJson.categories;
 export const spoils = adventuresJson.spoils as { id: string; effects: Effect[] }[];
 export const map = mapJson as unknown as {

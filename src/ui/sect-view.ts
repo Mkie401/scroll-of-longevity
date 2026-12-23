@@ -1,4 +1,4 @@
-import { arts, byId, clues, elements, goods, heirlooms, missions, pills, ranks, sectRules, skills, type Heirloom, type Sect } from '../core/data';
+import { arts, byId, clueEntries, elements, goods, heirlooms, missions, pills, ranks, sectRules, skills, type Heirloom, type Sect } from '../core/data';
 import type { Action } from '../core/game';
 import { describeArt } from '../core/arts';
 import { describePassive } from '../core/gear';
@@ -110,7 +110,7 @@ export function openSect(context: AppContext): void {
     const guardian = ready ? trialEncounter(life, item) : null;
     // 動身前就看得到勝算，不必先花上半年
     const rate = guardian ? estimateWinRate(life, guardian) : trialRate(life, item);
-    const clue = meta.clues.includes(item.clue) ? '線索已得，再次取得不會重複' : `另得主線線索「${byId(clues, item.clue).name}」`;
+    const clue = meta.clues.includes(item.clue) ? '線索已得，再次取得不會重複' : `另得主線線索「${byId(clueEntries, item.clue).name}」`;
     return [
       h('h3', {}, '秘傳'),
       h('div', { class: 'heirloom' },

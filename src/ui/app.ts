@@ -43,7 +43,7 @@ export function startApp(root: HTMLElement): void {
     revealing = action.type === 'reincarnate' || (revealing && ['rename', 'choosePhysique', 'redrawPhysique'].includes(action.type));
     persist();
     if (result.battle) showBattle(result.battle, render);
-    else if (result.outcome) showOutcome(result.outcome, render);
+    else if (result.outcome) showOutcome(result.outcome, save.meta, render);
     else if (result.story) showStory(result.story, render);
     else render();
   }

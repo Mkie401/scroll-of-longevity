@@ -1,3 +1,4 @@
+import { isAwaited } from '../core/characters';
 import { byId, locations, map, realms, type Location } from '../core/data';
 import { sectOf } from '../core/sect';
 import { foesMet, isOpenTo, threatOf } from '../core/map';
@@ -214,17 +215,18 @@ export function createMap(onSelect: (location: Location) => void): MapView {
       const open = isOpenTo(life, location);
       const awake = location.kind === 'secretRealm' && !life.realmsVisited.includes(location.id);
       const mine = location.id === home;
+      const awaited = open && isAwaited(save, location.id);
       const status = here ? '所在地' : open ? '' : `${stageName(location.minStage)}可往`;
       // 標了敵人境界的地點，前往的門檻留給點開後的說明
-      const tag = !open ? (location.foes ? '' : status) : awake ? '秘境可探' : location.kind === 'secretRealm' ? '已去過' : mine ? '師門' : '';
+      const tag = !open ? (location.foes ? '' : status) : awaited ? '故人在此' : awake ? '秘境可探' : location.kind === 'secretRealm' ? '已去過' : mine ? '師門' : '';
       // 有固定範圍的標當地的境界，秘境隨來者而變，標現在會遇到的
       const range = location.foes ?? foesMet(life, location);
       const threat = threatOf(life, location);
       const foes = range && stageRange(...range);
       const node = h('button', {
         type: 'button', 'data-location': location.id,
-        class: `place${here ? ' here' : ''}${open ? '' : ' sealed'}${awake ? ' awake' : ''}`,
-        'aria-label': [location.name, status, awake && '這一世還沒去過', mine && '師門', foes && `敵人${foes}`, threat && THREATS[threat].text].filter(Boolean).join('，'),
+        class: `place${here ? ' here' : ''}${open ? '' : ' sealed'}${awake || awaited ? ' awake' : ''}`,
+        'aria-label': [location.name, status, awake && '這一世還沒去過', mine && '師門', awaited && '故人在此', foes && `敵人${foes}`, threat && THREATS[threat].text].filter(Boolean).join('，'),
         onClick: () => onSelect(location),
       },
       svg('svg', { viewBox: '0 0 48 36', class: 'place-icon', 'aria-hidden': 'true' }, svg('path', { d: ICONS[location.id] ?? ICONS.ridge })),

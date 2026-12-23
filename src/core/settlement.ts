@@ -2,7 +2,8 @@ import {
   achievements,
   balance,
   byId,
-  clues,
+  characters,
+  clueEntries,
   elements,
   gearRules,
   endings,
@@ -73,6 +74,7 @@ export function settle(life: Life, meta: Meta, cause: DeathCause): Settlement {
   addChronicle(life, `${ending.name}。`, 'milestone');
 
   meta.lives += 1;
+  meta.echoes = characters.flatMap(({ echoes }) => echoes).filter((id) => life.flags.includes(id));
   if (cause === 'beast' || cause === 'human' || cause === 'secretRealm' || cause === 'sectWar') meta.timesSlain += 1;
   meta.originCounts[life.originId] = (meta.originCounts[life.originId] ?? 0) + 1;
   if (!meta.endingsSeen.includes(ending.id)) meta.endingsSeen.push(ending.id);
@@ -86,7 +88,7 @@ export function settle(life: Life, meta: Meta, cause: DeathCause): Settlement {
     });
   }
   if (ending.points > 0) lines.push({ label: `結局：${ending.name}`, points: ending.points });
-  lines.push(...life.clues.map((id) => ({ label: `線索：${byId(clues, id).name}`, points: balance.points.clue })));
+  lines.push(...life.clues.map((id) => ({ label: `線索：${byId(clueEntries, id).name}`, points: balance.points.clue })));
   lines.push(...rootRewards(life, meta));
   for (const achievement of achievements) {
     if (meta.achievements.includes(achievement.id) || !isAchieved(achievement, life, meta)) continue;

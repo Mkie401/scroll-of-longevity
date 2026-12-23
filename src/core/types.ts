@@ -246,12 +246,16 @@ export interface Meta {
   perksOff: string[];
   /** 得到過的飾品，每一世都帶著 */
   relics: string[];
-  /** 得到過的主線線索 */
+  /** 得到過的主線線索，拆開的線索以碎片計 */
   clues: string[];
+  /** 讀過的人物手稿 */
+  pages: string[];
+  /** 上一世對劇情人物的重大選擇，只影響台詞 */
+  echoes: string[];
 }
 
 interface SaveBase {
-  version: 11;
+  version: 12;
   /** 亂數狀態一併存檔，重新整理也無法改變結果 */
   rng: number;
   worldMonths: number;

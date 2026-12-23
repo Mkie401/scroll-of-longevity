@@ -1,6 +1,6 @@
 import { sectlessStart, startingKit, wanderingStart } from './birth';
 import {
-  adventures, arts, balance, byId, clues, consequences, elements, endings, enemies, expeditions, gearItems, gearRules, heirlooms, locations, map, origins, perks, physiques, pills, ranks, relics, sectRules, sects, skills, spoils,
+  adventures, arts, balance, byId, clueEntries, consequences, elements, endings, enemies, expeditions, gearItems, gearRules, heirlooms, locations, map, origins, pages, perks, physiques, pills, ranks, relics, sectRules, sects, skills, spoils,
 } from './data';
 import { bareHands } from './gear';
 import { newSave } from './game';
@@ -204,9 +204,15 @@ function upgradeFromV10(save: Json): void {
   save.version = 11;
 }
 
+/** 第 12 版加入人物手稿與上一世的選擇。五宗的線索成為「正派秘辛」的碎片，id 沿用，已取得的直接對應 */
+function upgradeFromV11(save: Json): void {
+  Object.assign(requireObject(save.meta, 'meta'), { pages: [], echoes: [] });
+  save.version = 12;
+}
+
 function checkClues(value: Json): void {
   requireArrays(value, ['clues']);
-  (value.clues as string[]).forEach((id) => byId(clues, id));
+  (value.clues as string[]).forEach((id) => byId(clueEntries, id));
 }
 
 function checkHeirlooms(life: Json): void {
@@ -339,7 +345,8 @@ export function parseSave(text: string): Save {
   if (save.version === 8) upgradeFromV8(save);
   if (save.version === 9) upgradeFromV9(save);
   if (save.version === 10) upgradeFromV10(save);
-  if (save.version !== 11) throw new Error('不支援這個存檔版本');
+  if (save.version === 11) upgradeFromV11(save);
+  if (save.version !== 12) throw new Error('不支援這個存檔版本');
   requireNumbers(save, ['rng', 'worldMonths']);
 
   const meta = requireObject(save.meta, 'meta');
@@ -349,6 +356,8 @@ export function parseSave(text: string): Save {
   checkPerks(meta, ['perks', 'perksOff']);
   checkRelics(meta);
   checkClues(meta);
+  requireArrays(meta, ['pages', 'echoes']);
+  (meta.pages as string[]).forEach((id) => byId(pages, id));
   requireArrays(meta, ['adventuresSeen', 'sectsJoined']);
   (meta.sectsJoined as string[]).forEach((id) => byId(sects, id));
   (meta.adventuresSeen as string[]).forEach((id) => byId(adventures, id));

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { simulateBattle, type BattleLine, type BattleReport, type Fighter } from '../src/core/battle';
-import { arts, balance, byId, clues, heirlooms, minions, sects, skills, type Passive } from '../src/core/data';
+import { arts, balance, byId, clueEntries, clues, heirlooms, minions, sects, skills, type Passive } from '../src/core/data';
 import { describePassive } from '../src/core/gear';
 import { act } from '../src/core/game';
 import { activeHeirlooms, conditionsOf, heirloomOf, trialRate } from '../src/core/heirloom';
@@ -86,10 +86,10 @@ describe('狀態框', () => {
 describe('秘傳的資料', () => {
   it('五個正派各一份，帶來各自的線索，內容齊全', () => {
     expect(heirlooms.map(({ sect }) => sect).sort()).toEqual(['changqing', 'danding', 'gengjin', 'lieyang', 'taibai']);
-    expect(new Set(heirlooms.map(({ clue }) => clue)).size).toBe(clues.length);
+    expect(heirlooms.map(({ clue }) => clue)).toEqual(byId(clues, 'righteous').fragments!.map(({ id }) => id));
     for (const { sect, clue, passive, skill, art, requires } of heirlooms) {
       expect(byId(sects, sect).faction).toBe('righteous');
-      byId(clues, clue);
+      byId(clueEntries, clue);
       expect(requires.length).toBeGreaterThan(0);
       expect([passive, skill, art].filter(Boolean)).toHaveLength(1);
       if (passive) expect(describePassive(passive)).not.toBe('');
@@ -169,7 +169,7 @@ describe('求取秘傳', () => {
     const first = living(act(ready('changqing'), { type: 'seekHeirloom' }).save);
     const { save } = act(first, { type: 'retire' });
     if (save.phase !== 'settlement') throw new Error('沒有結算');
-    expect(save.settlement.lines).toContainEqual({ label: '線索：長青門所藏', points: balance.points.clue });
+    expect(save.settlement.lines).toContainEqual({ label: '線索：正派秘辛．其四', points: balance.points.clue });
     const again = ready('changqing', {}, 5);
     again.meta.clues = ['changqing'];
     const second = living(act(again, { type: 'seekHeirloom' }).save);
@@ -251,7 +251,7 @@ describe('陣法欄位與存檔', () => {
     delete old.life.sect.joinedAge;
     const upgraded = living(parseSave(JSON.stringify(old)));
     expect(upgraded).toMatchObject({
-      version: 11, meta: { clues: [] },
+      version: 12, meta: { clues: [] },
       life: { heirlooms: [], clues: [], loadout: { formation: null }, sect: { joinedAge: 640 }, flags: [championFlag('gengjin')] },
     });
     expect(() => parseSave(JSON.stringify({ ...save, life: { ...save.life, loadout: { ...save.life.loadout, formation: 'swordArray' } } }))).toThrow('loadout');

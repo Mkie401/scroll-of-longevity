@@ -16,7 +16,7 @@
 
 ## 結構
 
-- `src/data/*.json`：所有內容與數值（境界、出身、靈根、後果、技法、功法、靈根天賦、體質、輪迴樹、地圖、奇遇、秘境、坊市、破境丹藥、宗門、宗門秘傳、主線線索、召喚物、敵人、裝備、飾品、結局、成就、文案）
+- `src/data/*.json`：所有內容與數值（境界、出身、靈根、後果、技法、功法、靈根天賦、體質、輪迴樹、地圖、奇遇、秘境、坊市、破境丹藥、宗門、宗門秘傳、主線線索、劇情人物、召喚物、敵人、裝備、飾品、結局、成就、文案）
 - `src/core/`：遊戲規則，不碰 DOM。`game.ts` 的 `act(save, action)` 是改變狀態的唯一入口；`battle.ts` 是不碰存檔的戰鬥模擬，`travel.ts` 處理移動、遊歷、遇敵與坊市；`expedition.ts` 是秘境的入口；`adventure.ts` 處理奇遇的觸發與選擇；`rewards.ts` 的 `applyEffects` 統一套用奇遇、商品與戰利品的效果
 - 宗門（`sects.json`）：`sect.ts` 是身份、入門、晉升與離開，`sect-hall.ts` 是差事、兌換、大比與敵宗。鎮派功法用 `layers`，每層寫當時的完整效果；`arts.ts` 決定目前生效的功法與能用的技法。十八宗都已開放。新增宗門只加資料：宗門、地點、功法、三門技法、弟子，圖示在 `map-view.ts`
 - 流派（`roots.json` 的 `schools`：體、丹、神識、魂、血、魅、屍、無相）：借用技法的 `element` 欄位但不是靈根，不參與相剋；流派技法學會就能用，只由宗門傳授。`anyRoot` 的技法不看靈根
@@ -27,7 +27,8 @@
 - 破境丹藥（`pills.json`、`pills.ts`）：收在 `life.pills`，突破時選一枚服用，每次限一枚。來源只有奇遇、秘境與宗門，坊市不賣。成功率上限在 `balance.breakthrough.maxRate`
 - 內門與真傳技法只由宗門傳授，`rank: "wander"` 的技法只由奇遇與秘境取得
 - 宗門秘傳（`heirlooms.json`、`heirloom.ts`）：每宗一件，取得條件寫在 `requires` 與 `trial`，物品本身依 `kind` 沿用陣法、技法（`rank: "secret"`）、功法或被動。只留這一世（`life.heirlooms`）。目前只有五宗有，其餘等使用者決定，不要自行補
-- 主線線索（`clues.json`）：跟著秘傳取得，記在 `meta.clues` 永久保留，每條只給一次輪迴點。`text` 刻意留白，等主線定案才填；`hint` 是未取得時的提示
+- 主線線索（`clues.json`、`clues.ts`）：共五條，記在 `meta.clues` 永久保留，每條只給一次輪迴點，一律用 `gainClue` 取得。`fragments` 是拆開分別取得的碎片（五宗秘傳各一片，`meta.clues` 記的是碎片 id），湊齊才顯示全文。文本是使用者寫定的，不要改字；第六到八條等開放化神以上再做
+- 劇情人物（`characters.json`、`characters.ts`）：每個人有數段 `beats`，條件與選項沿用奇遇的格式並併入 `adventures`（`during: "story"`），抵達或遊歷到 `locations` 且境界、`flags` 符合就必定發生，過了 `maxStage` 就錯過。`asides` 依先前選擇補句子，結果可用 `flags`／`without` 分支；`pages` 是人物留下的文字，讀過記在 `meta.pages`。`echoes` 列出會帶到下一世的重大選擇，只能改台詞，不能影響劇情。新增人物只加資料。手稿原文由使用者撰寫，不要改字
 - 陣法是 `loadout.formation` 的獨立欄位，不佔技法格，出手在主人之後
 - 地圖分州（`regions`），每州對應一個大境界（`realm`），州內的 `foes` 與門檻都落在其中；例外是宗門與寒關城，築基就能去。道路第三項是月數。遊歷的地點用 `foes` 寫敵人境界的上下限，敵人以玩家修為加減後不超出它（`map.ts` 的 `foeStage`），地圖標籤與難易也由此而來；打太弱的對手所得遞減（`balance.travel.gapReward`）。新增地點要有自己的敵人、奇遇，圖示與州的底圖在 `map-view.ts`，且 `foes` 下限的境界至少要有一種敵人出得來
 - 體質（`physiques.json`、`physique.ts`）：只管防禦、氣血、壽元；進攻與修練歸靈根（`roots.json` 倍率、`talents.json` 天賦，愈駁雜愈淡，看 `talentFactor`）。投胎抽三選一，待選清單在 `life.physiqueDraw`，選定後寫進 `life.physique`。路線相合時被動乘 `matchFactor`，壽元與神通不變。神通以 `innateSkills` 進入戰鬥，每場一次、不佔出手，查技法用 `anySkill`

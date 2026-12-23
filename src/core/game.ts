@@ -1,5 +1,6 @@
 import { createLife } from './birth';
-import { chooseOption, meetAdventure, type Story } from './adventure';
+import { begin, chooseOption, meetAdventure, type Story } from './adventure';
+import { beatAt } from './characters';
 import { boonFactor } from './boons';
 import { attemptBreakthrough, settlingMonthsLeft, type BreakthroughOutcome } from './breakthrough';
 import { balance, texts } from './data';
@@ -69,7 +70,7 @@ export const NAME_MAX = 8;
 
 export function newSave(seed: number): Save {
   return {
-    version: 11,
+    version: 12,
     rng: seed | 0,
     worldMonths: 0,
     phase: 'birth',
@@ -88,6 +89,8 @@ export function newSave(seed: number): Save {
       sectsJoined: [],
       relics: [],
       clues: [],
+      pages: [],
+      echoes: [],
     },
   };
 }
@@ -159,7 +162,8 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
       const wasFull = isFull(life);
       if (moveTo(save, rng, action.to)) return end(save, 'lifespan');
       if (!wasFull) announceFull(life);
-      return { save };
+      const beat = beatAt(save);
+      return { save, story: beat && begin(save, rng, beat) };
     }
     case 'delve':
       return enterRealm(save, rng, action.oil) ? end(save, 'lifespan') : { save };
