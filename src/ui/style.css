@@ -424,6 +424,35 @@ button:disabled { cursor: not-allowed; }
   .map-title b { font-size: 1.25rem; }
 }
 
+/* 宗門內部：自家山門的專屬地圖與各處的對話框 */
+.ground, .ground-art, .ground-spots { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ground[hidden], .passage[hidden] { display: none; }
+.ground-path { fill: none; stroke: #f1e6c9; stroke-width: 9; stroke-linecap: round; opacity: 0.8; }
+.ground-spot {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 2px 4px;
+  transform: translate(-50%, -60%);
+  border: 0;
+  background: none;
+  line-height: 1.3;
+}
+.ground-spot svg { width: 54px; height: 40px; overflow: visible; fill: var(--paper); stroke: var(--ink); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.ground-spot b { padding: 1px 10px; background: var(--malachite); color: var(--on-accent); font-weight: normal; white-space: nowrap; }
+.ground-spot span { margin-top: 2px; padding: 0 6px; background: var(--paper-veil); font-size: 0.78rem; white-space: nowrap; }
+.ground-spot:hover b { outline: 2px solid var(--ink); }
+.ground-spot.special b { background: var(--selected); }
+.ground-spot.urgent b { outline: 2px solid var(--primary); }
+.ground-spot.urgent span { background: var(--primary); color: var(--on-accent); }
+.passage { position: absolute; right: 28px; top: 252px; }
+:root[data-theme='dark'] .ground-art { --ink: #2a251d; --cinnabar: #a5321f; filter: brightness(0.3) saturate(0.4); }
+.sect .button:disabled { border-style: dashed; opacity: 0.55; }
+.sect .result { padding: 6px 14px; border-left: 4px solid var(--malachite-line); background: var(--paper-light); }
+.sect .result.bad { border-color: var(--cinnabar); }
+@media (max-width: 1100px) { .ground-spot { transform: translate(-50%, -60%) scale(0.84); } }
+
 /* 秘境：左側是資源與行囊，右側是眼前的選擇。
    四座秘境各有深淺兩套顏料，遠景、玉簡與面板都取用這些變數，不另外壓暗 */
 .realm { position: absolute; inset: 0; overflow: hidden; background: linear-gradient(var(--sky-0), var(--sky-1) 55%, var(--sky-2)); color: var(--ink); }

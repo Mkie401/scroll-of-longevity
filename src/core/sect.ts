@@ -3,6 +3,7 @@ import { addChronicle, addLog, rootDrawback } from './life';
 import { artLayer, canUseSkill } from './arts';
 import { boonSum } from './boons';
 import { isOpenTo, locationOf } from './map';
+import { customOf } from './training';
 import type { Rng } from './rng';
 import type { Life, Meta } from './types';
 
@@ -112,9 +113,13 @@ export function addMerit(life: Life, value: number): string | undefined {
 /** 下一階；已是長老時為 null。宗主須大乘，尚未開放 */
 export const nextRank = (life: Life): Rank | null => (life.sect ? ranks[life.sect.rank + 1] ?? null : null);
 
+/** 有些宗門晉升另看大比名次，回傳須勝過的場數 */
+export const boutsNeeded = (life: Life): number => (life.sect && customOf(life)?.promotionBouts?.[life.sect.rank + 1]) || 0;
+export const boutsWon = (life: Life): number => (life.sect && life.training.bouts[life.sect.id]) || 0;
+
 export function canPromote(life: Life): boolean {
   const next = nextRank(life);
-  return next !== null && life.stage >= next.minStage && life.sect!.totalMerit >= next.merit;
+  return next !== null && life.stage >= next.minStage && life.sect!.totalMerit >= next.merit && boutsWon(life) >= boutsNeeded(life);
 }
 
 export function promote(life: Life): void {

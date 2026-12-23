@@ -20,6 +20,8 @@ import { addMerit, departSect, expose } from './sect';
 import { finishBout, rollSectEnemy } from './sect-hall';
 import { realmIndex, stageName } from './stages';
 import { advanceMonth } from './time';
+import { customOf } from './training';
+import { seizeSkill } from './facility';
 import type { Encounter, Life, LivingSave, Loadout } from './types';
 
 /** 救下柳青禾後得到的信符 */
@@ -93,7 +95,9 @@ export function travel(save: LivingSave, rng: Rng): TravelResult {
     return { died: false };
   }
   // 運氣越高，機緣越多，也越兇險
-  if (rng.chance(rules.adventureChance * luckFactor(life) * boonFactor(life, 'adventureFactor'))) {
+  const custom = customOf(life);
+  const waters = custom?.waters?.includes(life.location) ? custom.waterFactor ?? 1 : 1;
+  if (rng.chance(rules.adventureChance * waters * luckFactor(life) * boonFactor(life, 'adventureFactor'))) {
     return { died: false, story: meetAdventure(save, rng) };
   }
   if (!rng.chance(location.enemyChance)) {
@@ -126,7 +130,8 @@ export function moveTo(save: LivingSave, rng: Rng, to: string): boolean {
   return false;
 }
 
-export function buy(save: LivingSave, rng: Rng, id: string): void {
+/** 買下一件商品；滄瀾宗弟子偶爾會因此另遇機緣 */
+export function buy(save: LivingSave, rng: Rng, id: string): Story | undefined {
   const { life } = save;
   const good = byId(goods, id);
   if (locationOf(life).kind !== 'market') throw new Error('這裡沒有坊市');
@@ -137,6 +142,7 @@ export function buy(save: LivingSave, rng: Rng, id: string): void {
   if (good.once) life.flags.push(boughtFlag(id));
   const { notes } = applyEffects(save, rng, good.effects);
   addLog(life, `你買下${good.name}。${notes.length ? `${notes.join('，')}。` : ''}`, 'good');
+  return rng.chance(customOf(life)?.tradeChance ?? 0) ? meetAdventure(save, rng) : undefined;
 }
 
 const boughtFlag = (id: string) => `bought:${id}`;
@@ -163,6 +169,9 @@ function requireEncounter(life: Life): Encounter {
   return life.encounter;
 }
 
+/** 從死鬥中逃離損失的修為比例 */
+export const escapeLoss = (life: Life): number => customOf(life)?.escapeLoss ?? balance.travel.escapeDeadly.cultivationLoss;
+
 /** 避開眼前的敵人；回傳是否因此喪命（海上燈火耗盡） */
 export function avoidEncounter(save: LivingSave, rng: Rng): boolean {
   const { life } = save;
@@ -177,12 +186,17 @@ export function avoidEncounter(save: LivingSave, rng: Rng): boolean {
     addLog(life, `你向對手抱拳認輸。${finishBout(save, rng, false).join('，')}。`);
     return false;
   }
+  if (kind === 'prison') {
+    addLog(life, texts.prisonLeave);
+    return false;
+  }
   if (!deadly) {
     addLog(life, texts.travelAvoid);
     return false;
   }
-  life.cultivation *= 1 - balance.travel.escapeDeadly.cultivationLoss;
+  life.cultivation *= 1 - escapeLoss(life);
   addLog(life, texts.travelEscape, 'bad');
+  if (customOf(life)?.escapeLoss !== undefined) return false;
   const injury = inflict(save, rng, 'unsettled');
   if (injury) addLog(life, `${injury}。`, 'bad');
   return false;
@@ -229,13 +243,17 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false): Bat
   notes.push(...payFate(life, report));
 
   if (report.winner === 'player') {
-    const reward = balance.travel.win[deadly ? 'deadly' : 'normal'];
+    const prison = encounter.kind === 'prison';
+    // 牢裡的俘虜只給得出一門技法，其餘所得與尋常切磋相同
+    const tier = deadly && !prison ? 'deadly' : 'normal';
+    const reward = balance.travel.win[tier];
     const worth = gapReward(life, encounter.stage);
     const gained = gainCultivation(life, reward.gainMonths * worth * boonFactor(life, 'winGainFactor'));
     if (gained >= 0.05) notes.push(`修為增加 ${gained.toFixed(1)}`);
-    const [fewest, most] = balance.stones.win[deadly ? 'deadly' : 'normal'];
+    const [fewest, most] = balance.stones.win[tier];
     notes.push(...applyEffects(save, rng, [{ type: 'stones', value: rng.int(fewest!, most!) * worth }]).notes);
-    if (rng.chance(reward.lootChance * worth * luckFactor(life) * boonFactor(life, 'lootFactor'))) {
+    if (prison) notes.push(...seizeSkill(life, rng, encounter));
+    else if (rng.chance(reward.lootChance * worth * luckFactor(life) * boonFactor(life, 'lootFactor'))) {
       const learned = learnSomething(life, rng, reward.innerWeight);
       if (learned) {
         notes.push(learned);

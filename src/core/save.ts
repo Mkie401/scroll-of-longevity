@@ -7,6 +7,7 @@ import { newSave } from './game';
 import { rootGrade } from './life';
 import { pillFor } from './pills';
 import { drawPhysiques } from './physique';
+import { swordInsights, untrained } from './training';
 import { Rng } from './rng';
 import { LAST_STAGE } from './stages';
 import { championFlag } from './sect';
@@ -274,6 +275,41 @@ function countLevels(ids: string[]): [LegacyPerk, number][] {
   });
 }
 
+/** 第 16 版加入宗門設施的修練成果；在大比奪過魁的補上名次 */
+function upgradeFromV15(save: Json): void {
+  if (save.phase === 'life') {
+    const life = requireObject(save.life, 'life');
+    requireArrays(life, ['flags']);
+    const won = sects.filter(({ id }) => (life.flags as string[]).includes(championFlag(id)));
+    life.training = { ...untrained(), bouts: Object.fromEntries(won.map(({ id }) => [id, sectRules.tournament.strengths.length])) };
+  }
+  save.version = 16;
+}
+
+/** 宗門試玩檔的第 16 版沒有經過第 15 版，匯入時補上缺的欄位 */
+function patchTrial(save: Json): void {
+  if (save.phase !== 'life' || 'artMonths' in requireObject(save.life, 'life')) return;
+  upgradeFromV14(save);
+  save.version = 16;
+}
+
+function checkTraining(life: Json): void {
+  const training = requireObject(life.training, 'training');
+  requireArrays(training, ['tempered', 'insights']);
+  requireNumbers(training, ['pursuit', 'antidotes']);
+  requireNumbers(requireObject(training.body, 'training'), ['hp', 'defense']);
+  for (const key of ['uses', 'bouts']) {
+    const counts = requireObject(training[key], 'training');
+    requireNumbers(counts, Object.keys(counts));
+  }
+  for (const entry of training.tempered as unknown[]) {
+    const item = requireObject(entry, 'training');
+    byId(gearItems, String(item.id));
+    requireNumbers(item, ['monthsLeft']);
+  }
+  (training.insights as string[]).forEach((id) => byId(swordInsights, id));
+}
+
 function checkClues(value: Json): void {
   requireArrays(value, ['clues']);
   (value.clues as string[]).forEach((id) => byId(clueEntries, id));
@@ -423,7 +459,9 @@ export function parseSave(text: string): Save {
   if (save.version === 12) upgradeFromV12(save);
   if (save.version === 13) upgradeFromV13(save);
   if (save.version === 14) upgradeFromV14(save);
-  if (save.version !== 15) throw new Error('不支援這個存檔版本');
+  if (save.version === 15) upgradeFromV15(save);
+  if (save.version === 16) patchTrial(save);
+  if (save.version !== 16) throw new Error('不支援這個存檔版本');
   requireNumbers(save, ['rng', 'worldMonths']);
 
   const meta = requireObject(save.meta, 'meta');
@@ -458,6 +496,7 @@ export function parseSave(text: string): Save {
     checkWandering(life);
     checkSect(life);
     checkGear(life);
+    checkTraining(life);
     checkPhysique(life);
     checkRelics(life);
     checkClues(life);

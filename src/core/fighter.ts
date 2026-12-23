@@ -10,6 +10,7 @@ import { masteryLevel, ownSkill } from './mastery';
 import { scalePassive } from './passive';
 import { physiqueOf, physiquePassive, physiquePassives } from './physique';
 import { realmIndex } from './stages';
+import { trainingPassives } from './training';
 import type { DeathCause, Life } from './types';
 
 export interface BattleResult {
@@ -55,7 +56,7 @@ export function playerFighter(life: Life): Fighter {
   passives.push(...boonPassives(life));
   const crippled = crippledOf(life);
   if (crippled) passives.push(crippled.boon.passive);
-  passives.push(...activeArts(life).map(({ passive }) => passive), ...wornGear(life).map(({ passive }) => passive), ...activeHeirlooms(life).flatMap(({ passive }) => passive ?? []));
+  passives.push(...activeArts(life).map(({ passive }) => passive), ...wornGear(life).map(({ passive }) => passive), ...activeHeirlooms(life).flatMap(({ passive }) => passive ?? []), ...trainingPassives(life));
   return {
     name: life.name,
     stats: combatStats(life),

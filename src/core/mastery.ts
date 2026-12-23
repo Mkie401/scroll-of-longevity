@@ -75,10 +75,13 @@ export function practise(life: Life, report: BattleReport): string[] {
     if (!life.knownSkills.includes(skillId)) continue;
     gains.set(skillId, (gains.get(skillId) ?? 0) + 1 + byId(skills, skillId).cooldown);
   }
-  return [...gains].flatMap(([id, gain]) => {
-    const before = masteryLevel(life, id);
-    life.mastery[id] = Math.min(levels.at(-1)!.need, masteryPoints(life, id) + gain * boonFactor(life, 'masteryFactor'));
-    const after = masteryLevel(life, id);
-    return after > before ? [`${byId(skills, id).name}練至${masteryName(after)}`] : [];
-  });
+  return [...gains].flatMap(([id, gain]) => gainMastery(life, id, gain));
+}
+
+/** 增加一門技法的熟練度，回傳晉升的說明 */
+export function gainMastery(life: Life, id: string, gain: number): string[] {
+  const before = masteryLevel(life, id);
+  life.mastery[id] = Math.min(levels.at(-1)!.need, masteryPoints(life, id) + gain * boonFactor(life, 'masteryFactor'));
+  const after = masteryLevel(life, id);
+  return after > before ? [`${byId(skills, id).name}練至${masteryName(after)}`] : [];
 }
