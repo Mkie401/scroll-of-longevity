@@ -1,5 +1,4 @@
 import { Rng } from '../core/rng';
-import { svg } from './dom';
 
 const WIDTH = 1600;
 const HEIGHT = 520;
@@ -9,13 +8,12 @@ interface Ridge {
   height: number;
   peaks: number;
   seed: number;
-  tone: number;
 }
 
 const RIDGES: Ridge[] = [
-  { base: 330, height: 215, peaks: 5, seed: 11, tone: 0 },
-  { base: 390, height: 190, peaks: 6, seed: 29, tone: 1 },
-  { base: 450, height: 150, peaks: 7, seed: 47, tone: 2 },
+  { base: 330, height: 215, peaks: 5, seed: 11 },
+  { base: 390, height: 190, peaks: 6, seed: 29 },
+  { base: 450, height: 150, peaks: 7, seed: 47 },
 ];
 
 interface Point { x: number; y: number }
@@ -57,44 +55,22 @@ function texture(points: Point[], seed: number, base: number): string {
   return path;
 }
 
-function mountains(): SVGGElement {
-  const group = svg('g');
-  for (const ridge of RIDGES) {
-    const points = ridgeLine(ridge);
-    const line = toPath(points);
-    group.append(
-      svg('path', {
-        d: `${line}L${WIDTH + 20} ${HEIGHT}L-20 ${HEIGHT}Z`,
-        fill: `url(#pigment${ridge.tone})`,
-      }),
-      svg('path', { d: texture(points, ridge.seed, ridge.base), class: 'ls-texture' }),
-      svg('path', { d: line, class: 'ls-ridge' }),
-    );
-  }
-  return group;
-}
-
-export function gradient(id: string, stops: [number, string][]): SVGLinearGradientElement {
-  return svg(
-    'linearGradient',
-    { id, x1: 0, y1: 0, x2: 0, y2: 1 },
-    ...stops.map(([offset, color]) => svg('stop', { offset, 'stop-color': color })),
-  );
-}
-
-const pigments = () => [
-  gradient('pigment0', [[0, '#4f7f93'], [0.45, '#8fae9f'], [1, '#d8c79c']]),
-  gradient('pigment1', [[0, '#2c6486'], [0.4, '#4c8a72'], [1, '#c9b683']]),
-  gradient('pigment2', [[0, '#1f5474'], [0.35, '#38775b'], [1, '#a9955c']]),
-];
-
-/** 戰鬥舞台的遠景：已設色的山水與落日 */
-export function createBackdrop(): SVGSVGElement {
-  return svg(
-    'svg',
-    { viewBox: `0 0 ${WIDTH} ${HEIGHT}`, preserveAspectRatio: 'xMidYMax slice', class: 'backdrop', 'aria-hidden': 'true' },
-    svg('defs', {}, ...pigments()),
-    svg('circle', { cx: 800, cy: 150, r: 62, class: 'ls-sun' }),
-    mountains(),
-  );
+/** 戰鬥舞台的遠山：以 1600x520 的長卷作畫，一重山配一組由山頂到山腳的顏色 */
+export function paintRidge(ctx: CanvasRenderingContext2D, index: number, colors: [string, string, string], ink: string): void {
+  const ridge = RIDGES[index];
+  if (!ridge) return;
+  const points = ridgeLine(ridge);
+  const line = toPath(points);
+  const wash = ctx.createLinearGradient(0, ridge.base - ridge.height, 0, HEIGHT);
+  colors.forEach((color, i) => wash.addColorStop([0, 0.42, 1][i]!, color));
+  ctx.fillStyle = wash;
+  ctx.fill(new Path2D(`${line}L${WIDTH + 20} ${HEIGHT}L-20 ${HEIGHT}Z`));
+  ctx.strokeStyle = ink;
+  ctx.globalAlpha = 0.16 + index * 0.05;
+  ctx.lineWidth = 1;
+  ctx.stroke(new Path2D(texture(points, ridge.seed, ridge.base)));
+  ctx.globalAlpha = 0.3 + index * 0.2;
+  ctx.lineWidth = 1.8;
+  ctx.stroke(new Path2D(line));
+  ctx.globalAlpha = 1;
 }

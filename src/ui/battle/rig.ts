@@ -65,6 +65,8 @@ export interface Figure {
   flash: number;
   opacity: number;
   weapon?: 'sword' | 'blade';
+  /** 預設畫出腳下的影子；戰鬥舞台自己畫 */
+  shadow?: boolean;
 }
 
 function tint(hex: string, amount: number): string {
@@ -75,8 +77,8 @@ function tint(hex: string, amount: number): string {
   return `rgb(${channel(16, 226)} ${channel(8, 48)} ${channel(0, 30)})`;
 }
 
-/** 以骨架畫出水墨風小人，並回傳出招點與身體中心供特效使用。 */
-export function drawFigure(ctx: CanvasRenderingContext2D, figure: Figure, ground: number, time: number): { hand: Point; chest: Point } {
+/** 以骨架畫出水墨風小人，並回傳出招點、兵刃尖端與身體中心供特效使用。 */
+export function drawFigure(ctx: CanvasRenderingContext2D, figure: Figure, ground: number, time: number): { hand: Point; chest: Point; tip: Point } {
   const { pose, look, facing } = figure;
   const s = look.scale * FIGURE_SCALE;
   const rad = (deg: number) => (deg * Math.PI) / 180;
@@ -109,11 +111,13 @@ export function drawFigure(ctx: CanvasRenderingContext2D, figure: Figure, ground
   };
 
   ctx.save();
-  ctx.globalAlpha = figure.opacity * 0.28;
-  ctx.fillStyle = INK;
-  ctx.beginPath();
-  ctx.ellipse(figure.x + ((head.x + legB.tip.x) / 2) * 0.5, ground + 4, (46 + Math.abs(head.x) * 0.5) * s, 8, 0, 0, Math.PI * 2);
-  ctx.fill();
+  if (figure.shadow !== false) {
+    ctx.globalAlpha = figure.opacity * 0.28;
+    ctx.fillStyle = INK;
+    ctx.beginPath();
+    ctx.ellipse(figure.x + ((head.x + legB.tip.x) / 2) * 0.5, ground + 4, (46 + Math.abs(head.x) * 0.5) * s, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.globalAlpha = figure.opacity;
   ctx.translate(offset.x, offset.y);
   ctx.lineCap = 'round';
@@ -220,9 +224,10 @@ export function drawFigure(ctx: CanvasRenderingContext2D, figure: Figure, ground
 
   drawHead(ctx, { head, facing, s, look, color, tilt: rad((pose.lean * 0.4 + pose.head + pose.rot) * facing), sway });
 
+  let tip = armF.tip;
   if (figure.weapon) {
     const angle = pose.armF[0] + pose.armF[1] - pose.rot;
-    const tip = along(armF.tip, angle + 18, figure.weapon === 'sword' ? 74 : 56);
+    tip = along(armF.tip, angle + 18, figure.weapon === 'sword' ? 74 : 56);
     ctx.beginPath();
     ctx.moveTo(armF.tip.x, armF.tip.y);
     ctx.lineTo(tip.x, tip.y);
@@ -237,7 +242,7 @@ export function drawFigure(ctx: CanvasRenderingContext2D, figure: Figure, ground
   ctx.restore();
 
   const world = (p: Point): Point => ({ x: p.x + offset.x, y: p.y + offset.y });
-  return { hand: world(armF.tip), chest: world(along(hip, up, BONES.torso * 0.6)) };
+  return { hand: world(armF.tip), chest: world(along(hip, up, BONES.torso * 0.6)), tip: world(tip) };
 }
 
 /** 靈寶的簡筆造型，以自身為中心，約 24 單位見方 */

@@ -1,24 +1,26 @@
 import type { BattleLine, Side } from '../core/battle';
 import type { BattleStatus } from '../core/battle-status';
-import { byId, enemies, gearItems, heirlooms, physiques, skills } from '../core/data';
+import { byId, elements, enemies, gearItems, heirlooms, physiques, schools, skills } from '../core/data';
 import { describePassive, slotName } from '../core/gear';
 import { masteryName, refineSkill } from '../core/mastery';
-import { stageName } from '../core/stages';
+import { realmIndex, stageName } from '../core/stages';
 import type { BattleResult } from '../core/travel';
-import { h } from './dom';
+import { h, svg } from './dom';
 import { chineseNumber } from './format';
 import { innateText, physiqueGrade } from './physique-view';
-import { describeSkill, skillLabel } from './skill-text';
+import { describeSkill } from './skill-text';
 import { statusIcon } from './status-icon';
-import { createBackdrop } from './landscape';
 import { playerLook } from './battle/look';
 import { finale, perform } from './battle/choreography';
+import { TONES, styleOf } from './battle/palette';
 import { Stage } from './battle/stage';
 import { themeButton } from './theme';
 
 const SPEEDS = [1, 2, 3];
 /** 戰報一行的高度，與 style.css 的 --report-line 相同 */
 const REPORT_LINE = 28;
+/** 氣血低於這個比例時血條示警 */
+const LOW_HP = 0.25;
 /** 倍速是操作偏好，與遊戲存檔分開保存 */
 const SPEED_KEY = 'scroll-of-longevity.battle-speed';
 
@@ -39,8 +41,29 @@ function storeSpeed(speed: number): void {
   }
 }
 
+/** 被動、裝備與秘傳：次要的小標籤，說明在滑鼠停留時顯示 */
 function chip(name: string, description: string): HTMLElement {
   return h('span', { class: 'chip', title: description }, name);
+}
+
+/** 技法是一枚玉簡，左側小印寫屬性，施放時依屬性發光 */
+function skillCard(name: string, element: string, note: string, description: string): HTMLElement {
+  const kind = [...elements, ...schools].find(({ id }) => id === element)?.name ?? '通';
+  const card = h('span', { class: 'skill-card', title: description },
+    h('i', {}, kind), h('b', {}, name), note && h('small', {}, note));
+  card.style.setProperty('--element', TONES[styleOf(element)].main);
+  return card;
+}
+
+/** 舞台四角的回紋 */
+const corner = (place: string): SVGElement =>
+  svg('svg', { class: `corner ${place}`, viewBox: '0 0 34 34', 'aria-hidden': 'true' },
+    svg('path', { d: 'M1 33V1H33M6 26V6H26V18H14V13H20' }));
+
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+/** 短暫的提示動作，節奏跟著戰鬥倍速 */
+function pulse(element: Element, frames: Keyframe[], duration: number, speed: number): void {
+  if (!calm.matches) element.animate(frames, { duration: duration / speed, easing: 'ease-out' });
 }
 
 /** 增益用底色、減益用外框區分，不只靠顏色；說明在滑鼠停留時顯示 */
@@ -74,7 +97,11 @@ function chipGroup(label: string, chips: HTMLElement[]): HTMLElement {
 export function showBattle(result: BattleResult, onClose: () => void): void {
   const { report, deadly, notes } = result;
   const enemy = byId(enemies, result.enemyId);
-  const stage = new Stage({ player: playerLook(result.gear), enemy: enemy.look });
+  const stage = new Stage({ player: playerLook(result.gear), enemy: enemy.look }, {
+    deadly,
+    realms: { player: realmIndex(result.playerStage), enemy: realmIndex(result.enemyStage) },
+    auras: { player: 'heal', enemy: styleOf(enemy.element) },
+  });
   const lines = report.rounds.flatMap((round) =>
     round.lines.map((line, index) => ({ line, round: index === 0 ? round.number : null })));
 
@@ -83,14 +110,15 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
     enemy: createGauge('enemy', enemy.name, stageName(result.enemyStage)),
   };
   const roundNumber = h('b', {}, '一');
+  const medal = h('div', { class: 'round' }, h('span', {}, '回合'), roundNumber);
   const reportBox = h('div', { class: 'report-lines', tabindex: 0, role: 'log', 'aria-label': '戰報' });
   const verdict = h('p', { class: 'verdict' });
   const main = h('button', { type: 'button', class: 'button primary' }, '直接看結果');
   const speedButtons = SPEEDS.map((value) =>
-    h('button', { type: 'button', class: 'button', onClick: () => chooseSpeed(value) }, `${value}x`));
+    h('button', { type: 'button', onClick: () => chooseSpeed(value) }, `${value}x`));
   const skillChips = new Map(result.skills.map(({ id, mastery }) => {
     const skill = refineSkill(byId(skills, id), mastery);
-    return [id, chip(`${skillLabel(skill)}${masteryName(mastery)}`, describeSkill(skill))];
+    return [id, skillCard(skill.name, skill.element, masteryName(mastery), describeSkill(skill))];
   }));
   const born = result.physique && byId(physiques, result.physique.id);
   const passives = [
@@ -101,8 +129,9 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
   const learned = [...skillChips.values()];
   const divine = born && (born.innate ?? born.trait);
   if (born && divine) {
-    const innate = chip(`神通．${divine.name}`, innateText(born));
-    passives.push(innate);
+    // 有些神通是常駐的特性，不會有施放的一刻
+    const innate = skillCard(divine.name, 'none', '神通', innateText(born));
+    learned.push(innate);
     if (born.innate) skillChips.set(born.innate.id, innate);
   }
   const gear = result.gear.map((id) => byId(gearItems, id))
@@ -112,11 +141,12 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
     'dialog',
     { class: 'slip battle', 'aria-label': deadly ? '死鬥' : '交鋒' },
     h('div', { class: deadly ? 'stage deadly' : 'stage' },
-      createBackdrop(), stage.canvas,
-      h('div', { class: 'hud' }, gauges.player.element, h('div', { class: 'round' }, h('span', {}, '回合'), roundNumber), gauges.enemy.element)),
+      stage.canvas, ...['top left', 'top right', 'bottom left', 'bottom right'].map(corner),
+      h('div', { class: 'hud' }, gauges.player.element, medal, gauges.enemy.element)),
     h('div', { class: 'battle-bar' },
-      h('div', { class: 'chips' }, chipGroup('被動', passives), chipGroup('裝備', gear), secrets.length > 0 && chipGroup('秘傳', secrets), chipGroup('技能', learned)),
-      h('div', { class: 'speeds', role: 'group', 'aria-label': '戰鬥倍速' }, ...speedButtons)),
+      h('div', { class: 'skill-cards', role: 'group', 'aria-label': '技能' }, ...(learned.length ? learned : [h('span', { class: 'none' }, '尚無技能')])),
+      h('div', { class: 'speeds', role: 'group', 'aria-label': '戰鬥倍速' }, ...speedButtons),
+      h('div', { class: 'chips' }, chipGroup('被動', passives), chipGroup('裝備', gear), secrets.length > 0 && chipGroup('秘傳', secrets))),
     h('div', { class: 'report' }, reportBox),
     h('div', { class: 'slip-choices' }, main, verdict, themeButton()),
   );
@@ -126,31 +156,48 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
   let hp: Record<Side, number> = { ...report.maxHp };
 
   function createGauge(side: Side, name: string, stageLabel: string) {
-    const track = (kind: 'hp' | 'qi') => h('i', { class: kind });
-    const [hpTrack, qiTrack] = [track('hp'), track('qi')];
+    const meter = (kind: 'hp' | 'qi') => h('div', { class: `meter ${kind}` }, h('div', { class: 'track' }, h('i', { class: 'lost' }), h('i', { class: 'fill' })));
+    const [hpMeter, qiMeter] = [meter('hp'), meter('qi')];
+    const meters = h('div', { class: 'meters' }, hpMeter, qiMeter);
+    let shown = report.maxHp[side];
     const value = h('span', {}, String(report.maxHp[side]));
     const badges = new Map<string, ReturnType<typeof statusBadge>>();
     const statuses = h('ul', { class: 'statuses', 'aria-label': '狀態' });
     return {
       element: h('section', { class: `gauge ${side}` },
-        h('div', { class: 'gauge-name' }, h('b', {}, name), h('span', {}, stageLabel), value), hpTrack, qiTrack, statuses),
+        h('div', { class: 'gauge-name' }, h('b', {}, name), h('span', {}, stageLabel), value), meters, statuses),
       setHp: (current: number) => {
+        const ratio = current / report.maxHp[side];
         value.textContent = String(Math.round(current));
-        hpTrack.style.setProperty('--ratio', String(current / report.maxHp[side]));
+        hpMeter.style.setProperty('--ratio', String(ratio));
+        meters.classList.toggle('low', ratio > 0 && ratio < LOW_HP);
+        if (current < shown) {
+          pulse(meters, [
+            { transform: 'translate(0)', filter: 'brightness(2.4)' }, { transform: 'translate(-5px, 2px)' }, { transform: 'translate(4px, -2px)' },
+            { transform: 'translate(-2px, 1px)' }, { transform: 'translate(0)', filter: 'brightness(1)' },
+          ], 260, stage.speed);
+        }
+        shown = current;
       },
       setStatuses: (list: BattleStatus[]) => {
         // 還在的狀態沿用原本的圖示，滑鼠停在上面時說明才不會閃掉
         for (const id of badges.keys()) if (!list.some((status) => status.id === id)) badges.delete(id);
-        const shown = list.map((status) => {
+        const elements = list.map((status) => {
           const badge = badges.get(status.id) ?? statusBadge();
           badges.set(status.id, badge);
           badge.update(status);
           return badge.element;
         });
-        if (shown.length === statuses.children.length && shown.every((element, i) => element === statuses.children[i])) return;
-        statuses.replaceChildren(...shown);
+        // 只增減有變動的徽章：重新插入會讓其他徽章的說明閃掉，也會重播彈出動畫
+        for (const element of [...statuses.children]) if (!elements.includes(element as HTMLLIElement)) element.remove();
+        elements.forEach((element, i) => {
+          if (statuses.children[i] !== element) statuses.insertBefore(element, statuses.children[i] ?? null);
+        });
       },
-      setQi: (current: number) => qiTrack.style.setProperty('--ratio', String(current / report.maxQi[side])),
+      setQi: (current: number) => {
+        qiMeter.style.setProperty('--ratio', String(current / report.maxQi[side]));
+        stage.setQi(side, current / report.maxQi[side]);
+      },
     };
   }
 
@@ -167,6 +214,9 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
 
   function writeLine({ line, round }: (typeof lines)[number]): void {
     if (round !== null) {
+      if (!finished && round > 1) {
+        pulse(medal, [{ transform: 'rotateY(0)', filter: 'brightness(1)' }, { transform: 'rotateY(180deg)', filter: 'brightness(1.9)' }, { transform: 'rotateY(360deg)', filter: 'brightness(1)' }], 460, stage.speed);
+      }
       roundNumber.textContent = chineseNumber(round);
       reportBox.append(h('h4', {}, `第${chineseNumber(round)}回合`));
     }
@@ -188,8 +238,8 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
   }
 
   async function play(): Promise<void> {
-    stage.banner(deadly ? '死鬥' : '交鋒', 900, 104, deadly ? '#a5321f' : undefined);
-    await stage.wait(850);
+    stage.banner(deadly ? '死鬥' : '交鋒', deadly ? 'deadly' : 'spar', 1050);
+    await stage.wait(950);
     // 跳過時舞台會清掉等待中的動作，這個迴圈就停在原處，不會再往下執行
     while (next < lines.length) {
       const item = lines[next]!;
@@ -227,12 +277,13 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
     verdict.textContent = `${reason}${ending}${notes.length ? `${notes.join('，')}。` : ''}`;
     main.textContent = result.slainBy ? '回首此生' : '繼續修行';
     main.onclick = () => dialog.close();
-    stage.banner(won ? '勝' : '敗', Infinity, 150, won ? '#a5321f' : '#241f18');
+    stage.banner(won ? '勝' : '敗', won ? 'won' : 'lost', Infinity);
     await finale(stage, report.winner, !report.timeout);
   }
 
   function applySpeed(value: number): void {
     stage.speed = value;
+    dialog.style.setProperty('--speed', String(value));
     speedButtons.forEach((button, i) => button.setAttribute('aria-pressed', String(SPEEDS[i] === value)));
   }
   function chooseSpeed(value: number): void {
