@@ -14,7 +14,7 @@ import { applyEffects, enrich, priceOf } from '../src/core/rewards';
 import { Rng } from '../src/core/rng';
 import { parseSave } from '../src/core/save';
 import { enterSect, expose, whyCannotJoin } from '../src/core/sect';
-import { playerFighter } from '../src/core/travel';
+import { playerFighter } from '../src/core/fighter';
 import type { Life, LivingSave, Save } from '../src/core/types';
 import { born, living, run, search } from './helpers';
 
@@ -310,7 +310,7 @@ describe('舊輪迴樹轉換', () => {
     for (const key of ['upgrades', 'scenarios', 'scenariosOn', 'equipped', 'marked', 'lastSkill']) delete raw.meta[key];
     Object.assign(raw.meta, { perks: owned, perksOff: [], points: 7 });
     if (raw.life) {
-      for (const key of ['upgrades', 'scenarios', 'remembered', 'crossSkill']) delete raw.life[key];
+      for (const key of ['upgrades', 'scenarios', 'remembered', 'crossSkill', 'artMonths', 'stolenTalents']) delete raw.life[key];
       raw.life.perks = lifePerks;
     }
     return JSON.stringify(raw);

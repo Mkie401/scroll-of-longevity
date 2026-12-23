@@ -1,23 +1,18 @@
-import { simulateBattle, type BattleReport, type Fighter } from './battle';
+import { simulateBattle, type Fighter } from './battle';
 import { begin, meetAdventure, type Story } from './adventure';
 import { beatAt } from './characters';
-import { activeArts, canStudy, canStudySecond, canUseSkill, describeArt, skillSlots } from './arts';
-import { adventures, arts, balance, byId, enemies, gearRules, goods, heirlooms, innateSkills, sects, skills, talents, texts, type Art, type Passive, type Skill, type Talent } from './data';
-import { describePassive, wornGear, wornItem } from './gear';
-import { crippledOf } from './crippled';
-import { addChronicle, addLog, combatStats, remainingMonths, rootGrade, stageStats } from './life';
-import { activeHeirlooms, passTrial } from './heirloom';
+import { canStudy, canStudySecond, canUseSkill, skillSlots } from './arts';
+import { adventures, arts, balance, byId, enemies, gearRules, goods, heirlooms, sects, skills, talents, texts, type Art, type Passive, type Skill } from './data';
+import { payFate, playerFighter, profileOf, type BattleResult } from './fighter';
+import { addChronicle, addLog, stageStats } from './life';
+import { passTrial } from './heirloom';
 import { retreatInRealm, winInRealm } from './expedition';
 import { meetEnemy } from './foes';
 import { locationOf, travelMonths } from './map';
-import { enemyMastery, ownSkill, practise, refineSkill, masteryLevel } from './mastery';
-import { scalePassive } from './passive';
-import { physiqueOf, physiquePassive, physiquePassives } from './physique';
+import { enemyMastery, practise, refineSkill } from './mastery';
 import { takePill } from './pills';
-import { boonFactor, boonPassives } from './boons';
-import {
-  applyEffects, gainCultivation, inflict, learnArt, learnSkill, learnableArts, learnableSkills, priceOf, spoilEffects, whyUseless,
-} from './rewards';
+import { boonFactor } from './boons';
+import { applyEffects, gainCultivation, inflict, learnArt, learnSkill, learnableArts, learnableSkills, priceOf, spoilEffects, whyUseless } from './rewards';
 import { Rng } from './rng';
 import { burnLifespan } from './breakthrough';
 import { KEEPSAKE, keepsakeStage } from './keepsake';
@@ -25,69 +20,12 @@ import { addMerit, departSect, expose } from './sect';
 import { finishBout, rollSectEnemy } from './sect-hall';
 import { realmIndex, stageName } from './stages';
 import { advanceMonth } from './time';
-import { customOf, trainingPassives } from './training';
+import { customOf } from './training';
 import { seizeSkill } from './facility';
-import type { DeathCause, Encounter, Life, LivingSave, Loadout } from './types';
-
-export interface BattleResult {
-  report: BattleReport;
-  enemyId: string;
-  enemyStage: number;
-  playerName: string;
-  playerStage: number;
-  deadly: boolean;
-  /** 開戰當下的配置；戰後習得的功法不算在內 */
-  arts: { name: string; description: string }[];
-  talents: { name: string; description: string }[];
-  skills: { id: string; mastery: number }[];
-  gear: string[];
-  /** 陣法、異火與常伴的丹靈 */
-  heirlooms: string[];
-  /** 體質與當時的加成 */
-  physique: { id: string; passive: Passive } | null;
-  /** 戰後的收穫與損失 */
-  notes: string[];
-  /** 落敗身亡時的死因 */
-  slainBy?: DeathCause;
-  /** 死鬥落敗但被救過的道友救下 */
-  rescued?: boolean;
-}
+import type { Encounter, Life, LivingSave, Loadout } from './types';
 
 /** 救下柳青禾後得到的信符 */
 export const ALLY = 'ally';
-
-export function activeTalents(life: Life): Talent[] {
-  // 靈根愈駁雜，每一種天賦愈淡
-  const { talentFactor } = rootGrade(life.roots);
-  return talents.filter((talent) => life.roots.includes(talent.root))
-    .map((talent) => ({ ...talent, passive: scalePassive(talent.passive, talentFactor) }));
-}
-
-/** 欄位內且目前功法駕馭得了的技法 */
-const usableSkills = (life: Life): string[] =>
-  life.loadout.skills.slice(0, skillSlots(life)).filter((id) => canUseSkill(life, byId(skills, id)));
-
-export function playerFighter(life: Life): Fighter {
-  const passives = activeTalents(life).map((talent) => talent.passive);
-  const born = physiqueOf(life);
-  passives.push(...physiquePassives(life));
-  passives.push(...boonPassives(life));
-  const crippled = crippledOf(life);
-  if (crippled) passives.push(crippled.boon.passive);
-  passives.push(...activeArts(life).map(({ passive }) => passive), ...wornGear(life).map(({ passive }) => passive), ...activeHeirlooms(life).flatMap(({ passive }) => passive ?? []), ...trainingPassives(life));
-  return {
-    name: life.name,
-    stats: combatStats(life),
-    elements: life.roots,
-    purity: rootGrade(life.roots).purity,
-    skills: usableSkills(life).map((id) => ownSkill(life, id)),
-    passives,
-    realm: realmIndex(life.stage),
-    luck: life.attributes.luck,
-    attackName: crippled?.bodiless ? '神念' : wornItem(life, 'sword')?.name ?? '拳掌',
-    ...(born?.innate && { innate: { skill: byId(innateSkills, born.innate.id), when: born.innate.when, below: born.innate.below } }),
-  };
-}
 
 export function enemyFighter({ enemyId, stage, strength }: Encounter): Fighter {
   const enemy = byId(enemies, enemyId);
@@ -295,26 +233,14 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false): Bat
   const result: BattleResult = {
     report, deadly, enemyId: enemy.id, enemyStage: encounter.stage,
     playerName: life.name, playerStage: life.stage, notes: [],
-    arts: activeArts(life).map(({ art, second }) => ({
-      name: second ? `${art.name}（輔修）` : art.name, description: describeArt(life, art),
-    })),
-    talents: [...activeTalents(life), ...(crippledOf(life) ? [crippledOf(life)!.boon] : [])].map(({ name, passive }) => ({ name, description: describePassive(passive) })),
-    skills: usableSkills(life).map((id) => ({ id, mastery: masteryLevel(life, id) })),
-    gear: wornGear(life).map((item) => item.id),
-    heirlooms: activeHeirlooms(life).map(({ id }) => id),
-    physique: life.physique ? { id: life.physique, passive: physiquePassive(life)! } : null,
+    ...profileOf(life),
   };
   const { notes } = result;
   const foe = `${stageName(encounter.stage)}的${enemy.name}`;
   life.encounter = null;
   if (burning) notes.push('燃去兩成餘壽');
   notes.push(...practise(life, report));
-  if (report.fated) {
-    const { name, lifespanCost = 0 } = physiqueOf(life)!.trait!;
-    const paid = Math.floor(remainingMonths(life) * lifespanCost);
-    life.lifespanMonths -= paid;
-    notes.push(`${name}耗去壽元 ${Math.round(paid / 12)} 年`);
-  }
+  notes.push(...payFate(life, report));
 
   if (report.winner === 'player') {
     const prison = encounter.kind === 'prison';

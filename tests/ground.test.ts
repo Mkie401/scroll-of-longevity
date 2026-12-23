@@ -7,7 +7,9 @@ import { boostedStats } from '../src/core/battle';
 import { parseSave } from '../src/core/save';
 import { canPromote } from '../src/core/sect';
 import { offersFor } from '../src/core/sect-hall';
-import { playerFighter } from '../src/core/travel';
+import { playerFighter } from '../src/core/fighter';
+import { demonFighter, demonWinRate } from '../src/core/inner-demon';
+
 import type { Life, LivingSave } from '../src/core/types';
 import { born, living, search } from './helpers';
 
@@ -186,6 +188,14 @@ describe('宗風', () => {
     expect(offersFor(life).find(({ id }) => id === pills[0]!.id)!.merit).toBe(pills[0]!.merit);
   });
 
+  it('烈陽谷弟子在心魔戰首回合更強，心魔學不去，平常戰鬥也沒有', () => {
+    const { life } = at('lieyang', { scenarios: ['scn_inner_demon_master'] });
+    const other = { ...life, sect: { ...life.sect!, id: 'gengjin' } };
+    expect(demonWinRate(life)).toBeGreaterThan(demonWinRate(other));
+    expect(demonFighter(life)).toEqual(demonFighter(other));
+    expect(playerFighter(life)).toEqual(playerFighter(other));
+  });
+
   it('無相魔宗可獻祭氣血或壽元換貢獻，外門也行', () => {
     const save = at('wuxiang', {}, 0);
     const bled = use(save, 'bloodSacrifice').life;
@@ -196,15 +206,30 @@ describe('宗風', () => {
   });
 });
 
-describe('第 14 版存檔', () => {
+describe('第 15 版存檔', () => {
   it('補上空白的修練成果，奪過魁的保留名次，其他進度不變', () => {
     const save = at('taibai', { flags: ['champion:taibai'], heirlooms: ['zhoutian'].filter((id) => heirlooms.some((h) => h.id === id)) });
     const old = JSON.parse(JSON.stringify(save));
-    old.version = 14;
+    old.version = 15;
     delete old.life.training;
     const upgraded = living(parseSave(JSON.stringify(old)));
     save.life.training.bouts = { taibai: 3 };
     expect(upgraded).toEqual(save);
     expect(() => parseSave(JSON.stringify({ ...save, life: { ...save.life, training: { ...save.life.training, insights: ['nothing'] } } }))).toThrow();
+  });
+
+  it('第 14 版一路升上來，宗門試玩檔也補得上金丹與心魔戰的欄位', () => {
+    const save = at('lieyang');
+    for (const version of [14, 16]) {
+      const old = JSON.parse(JSON.stringify(save));
+      old.version = version;
+      delete old.life.artMonths;
+      delete old.life.stolenTalents;
+      if (version === 14) delete old.life.training;
+      const { life } = living(parseSave(JSON.stringify(old)));
+      expect(life.stolenTalents).toEqual([]);
+      expect(life.artMonths).toBeDefined();
+      expect(life.training).toEqual(save.life.training);
+    }
   });
 });

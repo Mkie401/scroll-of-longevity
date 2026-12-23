@@ -28,11 +28,13 @@ function rollRoots(rng: Rng, origin: Origin, boons: Boons): string[] {
 
 export function startingKit(
   skillId: string,
-): Pick<Life, 'knownArts' | 'knownSkills' | 'mastery' | 'loadout' | 'encounter' | 'overcameRealm'> {
+): Pick<Life, 'knownArts' | 'knownSkills' | 'mastery' | 'artMonths' | 'stolenTalents' | 'loadout' | 'encounter' | 'overcameRealm'> {
   return {
     knownArts: [],
     knownSkills: [skillId],
     mastery: {},
+    artMonths: {},
+    stolenTalents: [],
     loadout: { art: null, second: null, formation: null, skills: [skillId] },
     encounter: null,
     overcameRealm: false,

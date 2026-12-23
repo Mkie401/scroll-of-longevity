@@ -93,7 +93,8 @@ export interface RootGrade {
   /** 靈氣純粹，五行相剋與受制時改用這組數值 */
   purity?: { advantage: number; disadvantage: number };
   /** 對金丹品級的助益，0 到 1 */
-  coreFactor: number;
+  /** 結丹評分中的靈根底蘊 */
+  coreScore: number;
   /** 每級「根骨」強化對權重的倍率 */
   qualityFactor: number;
   /** 靈根天賦的強弱 */
@@ -228,6 +229,10 @@ export interface BoonEffects {
   /** 只影響打坐 */
   sitFactor?: number;
   masteryFactor?: number;
+  /** 心魔的強弱 */
+  demonFactor?: number;
+  /** 勝過心魔後竊得一項天賦，或讓金丹跳升一階 */
+  demonGift?: number;
   /** 單、雙靈根的權重增加、四、五靈根減少的比例 */
   highRoot?: number;
   /** 靈體以外的體質權重增加的比例 */
@@ -442,6 +447,8 @@ export interface Passive {
   ward?: boolean;
   /** 該回合先出手時的傷害加成 */
   firstStrike?: number;
+  /** 開戰第一回合的傷害加成 */
+  onset?: number;
   /** 受到攻擊後，令攻擊者無法行動的機率 */
   retaliate?: { status: ControlStatus; chance: number };
   poisonDamage?: number;
@@ -1029,6 +1036,8 @@ export interface SectCustom {
   text: string;
   /** 還沒有效果的原因 */
   pending?: string;
+  /** 心魔戰首回合的傷害加成 */
+  demonOnset?: number;
   boutMerit?: number;
   boutGrowth?: { hp: number; defense: number; max: number };
   /** 在宗門靜養時，經脈恢復的倍速 */

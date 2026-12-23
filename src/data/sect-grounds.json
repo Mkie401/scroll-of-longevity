@@ -21,7 +21,7 @@
     {"sect": "gengjin", "text": "宗門大比的貢獻加五成。每勝一場，這一世的氣血與防禦各 +0.5%，最多累積二十場。", "boutMerit": 1.5, "boutGrowth": {"hp": 0.005, "defense": 0.005, "max": 20}},
     {"sect": "changqing", "text": "在宗門內靜養，經脈受損的恢復時間減半。", "meridianRest": 2},
     {"sect": "canglan", "text": "在水域遊歷時，奇遇機率提高五成；在坊市買東西時，有一成機率另遇機緣。", "waters": ["pool", "reedFerry", "marsh", "halfMoon", "sea", "harbor", "whiteSand", "merfolkBay", "shipGrave", "seaEye", "mirage"], "waterFactor": 1.5, "tradeChance": 0.1},
-    {"sect": "lieyang", "text": "突破前的心魔戰中，首回合攻擊大幅提高。", "pending": "心魔戰尚未開放，這條宗風目前沒有效果。"},
+    {"sect": "lieyang", "text": "突破大境界前的心魔戰中，首回合的傷害提高五成。", "demonOnset": 0.5},
     {"sect": "zhenyue", "text": "從死鬥或伏擊中撤退，只損失 5% 修為，也不會心神不寧。", "escapeLoss": 0.05},
     {"sect": "taibai", "text": "重劍輕利。晉升內門與真傳，另須在宗門大比中各勝過一場與兩場；藏經閣的劍訣只收六成貢獻。", "promotionBouts": [0, 1, 2], "libraryDiscount": 0.6},
     {"sect": "wuxiang", "text": "允許血祭貢獻：獻祭氣血上限或壽元，直接換取宗門貢獻。", "sacrifices": [{"id": "bloodSacrifice", "label": "血祭氣血", "months": 0, "stones": 0, "text": "血從掌心流進石槽，槽底的紋路一寸寸亮了起來。", "limit": {"count": 10, "per": "life"}, "effect": {"type": "sacrifice", "hp": 0.03, "merit": 100}}, {"id": "lifeSacrifice", "label": "血祭壽元", "months": 0, "stones": 0, "text": "戴面具的人取走一縷白髮。你的頭髮，方才還是黑的。", "effect": {"type": "sacrifice", "years": 3, "merit": 150}}]}

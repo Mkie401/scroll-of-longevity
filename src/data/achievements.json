@@ -9,5 +9,6 @@
   {"id": "golden", "name": "金丹大道", "description": "首次達到金丹", "points": 15, "condition": {"type": "realm", "realm": "golden"}},
   {"id": "nascent", "name": "元嬰出竅", "description": "首次達到元嬰", "points": 20, "condition": {"type": "realm", "realm": "nascent"}},
   {"id": "pureCore", "name": "不假外物", "description": "不服丹藥結成金丹", "points": 20, "condition": {"type": "flag", "flag": "pureCore"}},
+  {"id": "flawlessCore", "name": "丹成無瑕", "description": "結成無瑕金丹", "points": 30, "condition": {"type": "flag", "flag": "flawlessCore"}},
   {"id": "geared", "name": "三寶隨身", "description": "一世結束時，劍、衣服、靈寶都已齊備", "points": 5, "condition": {"type": "geared"}}
 ]

@@ -341,13 +341,14 @@ describe('金丹與元嬰', () => {
     expect(combatStats(at('city', { stage: 9, originId: 'orphan' }).life).hp).toBe(1563);
   });
 
-  it('結丹時定下品級，影響修練與戰力', () => {
+  it('結成金丹，品級到元嬰才影響修練與戰力', () => {
     const { life } = succeed(5);
     expect(life.goldenCore).not.toBeNull();
     expect(life.flags).toContain('pureCore');
-    const as = (goldenCore: string) => ({ ...life, goldenCore });
-    expect(monthlyGain(as('supreme')) / monthlyGain(as('lower'))).toBeCloseTo(1.35);
-    expect(combatStats(as('supreme')).hp).toBeGreaterThan(combatStats(as('lower')).hp);
+    const as = (goldenCore: string, stage: number) => ({ ...life, goldenCore, stage });
+    expect(monthlyGain(as('supreme', 6))).toBeCloseTo(monthlyGain(as('lower', 6)));
+    expect(monthlyGain(as('supreme', 9)) / monthlyGain(as('middle', 9))).toBeCloseTo(1.2);
+    expect(combatStats(as('flawless', 9)).hp / combatStats(as('middle', 9)).hp).toBeCloseTo(1.35, 2);
     expect(succeed(5, { flags: ['pill'] }).life.flags).not.toContain('pureCore');
     expect(succeed(3).life.goldenCore).toBeNull();
   });

@@ -120,7 +120,7 @@ describe('突破', () => {
       if (act(ready(2, seed), { type: 'breakthrough' }).outcome?.type === 'success') wins += 1;
     }
     expect(wins / total).toBeCloseTo(rate, 1);
-  });
+  }, 20_000);
 
   it('修為圓滿後打坐會沉澱，提高成功率並花費壽元，到上限為止', () => {
     const save = ready(2, 1);

@@ -18,6 +18,9 @@ const inherited = (life: Life, id: string): number => (life.remembered === id ? 
 export const masteryPoints = (life: Life, id: string): number => Math.max(life.mastery[id] ?? 0, inherited(life, id));
 export const masteryLevel = (life: Life, id: string): number => levelAt(masteryPoints(life, id));
 
+/** 主修這門功法修到第幾重，依主修的年月累積 */
+export const artLevel = (life: Life, id: string): number => balance.artYears.filter((years) => (life.artMonths[id] ?? 0) >= years * 12).length;
+
 /** 升到下一重所需的累積熟練度，已達五重則為 null */
 export const nextNeed = (level: number): number | null => levels[level]?.need ?? null;
 

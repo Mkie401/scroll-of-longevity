@@ -75,6 +75,11 @@ function checkCombat(life: Json): void {
   knownSkills.forEach((id) => byId(skills, id));
   const mastery = requireObject(life.mastery, 'mastery');
   requireNumbers(mastery, Object.keys(mastery));
+  const artMonths = requireObject(life.artMonths, 'artMonths');
+  requireNumbers(artMonths, Object.keys(artMonths));
+  Object.keys(artMonths).forEach((id) => byId(arts, id));
+  requireArrays(life, ['stolenTalents']);
+  (life.stolenTalents as string[]).forEach((id) => byId(elements, id));
   if (!Object.keys(mastery).every((id) => knownSkills.includes(id))) throw new Error('存檔欄位有誤：mastery');
   const loadout = requireObject(life.loadout, 'loadout');
   requireArrays(loadout, ['skills']);
@@ -225,6 +230,19 @@ function upgradeFromV12(save: Json): void {
   save.version = 13;
 }
 
+/** 第 15 版起功法也有熟練度；進行中的一世，鎮派功法從入門那年算起 */
+function upgradeFromV14(save: Json): void {
+  if (save.phase === 'life') {
+    const life = requireObject(save.life, 'life');
+    const { art } = requireObject(life.loadout, 'loadout');
+    const joined = life.sect ? Number(requireObject(life.sect, 'sect').joinedAge) : NaN;
+    const months = Number(life.ageMonths) - joined;
+    const studied = art && byId(arts, String(art)).sect && months > 0;
+    Object.assign(life, { artMonths: studied ? { [String(art)]: months } : {}, stolenTalents: [] });
+  }
+  save.version = 15;
+}
+
 /** 第 14 版換了輪迴樹：花掉的點數全額退還，進行中的一世沿用投胎時的加成與飾品 */
 function upgradeFromV13(save: Json): void {
   const meta = requireObject(save.meta, 'meta');
@@ -265,6 +283,13 @@ function upgradeFromV15(save: Json): void {
     const won = sects.filter(({ id }) => (life.flags as string[]).includes(championFlag(id)));
     life.training = { ...untrained(), bouts: Object.fromEntries(won.map(({ id }) => [id, sectRules.tournament.strengths.length])) };
   }
+  save.version = 16;
+}
+
+/** 宗門試玩檔的第 16 版沒有經過第 15 版，匯入時補上缺的欄位 */
+function patchTrial(save: Json): void {
+  if (save.phase !== 'life' || 'artMonths' in requireObject(save.life, 'life')) return;
+  upgradeFromV14(save);
   save.version = 16;
 }
 
@@ -433,9 +458,9 @@ export function parseSave(text: string): Save {
   if (save.version === 11) upgradeFromV11(save);
   if (save.version === 12) upgradeFromV12(save);
   if (save.version === 13) upgradeFromV13(save);
-  // 第 15 版留給金丹品級與心魔戰，合併前沒有要轉換的內容
-  if (save.version === 14) save.version = 15;
+  if (save.version === 14) upgradeFromV14(save);
   if (save.version === 15) upgradeFromV15(save);
+  if (save.version === 16) patchTrial(save);
   if (save.version !== 16) throw new Error('不支援這個存檔版本');
   requireNumbers(save, ['rng', 'worldMonths']);
 

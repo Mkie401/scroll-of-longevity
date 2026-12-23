@@ -9,7 +9,7 @@ import { learnableArts, learnableSkills } from '../src/core/rewards';
 import { Rng } from '../src/core/rng';
 import { parseSave } from '../src/core/save';
 import { championFlag } from '../src/core/sect';
-import { playerFighter } from '../src/core/travel';
+import { playerFighter } from '../src/core/fighter';
 import type { Life, LivingSave } from '../src/core/types';
 import { born, living, outdated, search } from './helpers';
 import { hasStatusIcon } from '../src/ui/status-icon';
