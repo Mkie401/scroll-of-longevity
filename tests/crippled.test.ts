@@ -25,8 +25,8 @@ describe('單靈根與特殊靈根', () => {
     const sect = byId(sects, 'taibai');
     const studying = (root: string, art: string, stage = 3) => rootMultiplier(single(root, { stage, knownArts: [art], loadout: holding(art) }));
     expect(rootMultiplier(single('sword'))).toBe(1.1);
-    expect(studying('sword', sect.art)).toBe(1.5);
-    expect(studying('sword', 'canjianArt')).toBe(1.5);
+    expect(studying('sword', sect.art)).toBe(1.6);
+    expect(studying('sword', 'canjianArt')).toBe(1.6);
     expect(studying('sword', 'jiuxiaoArt')).toBe(1.1);
     // 練氣期還修不動鎮派功法
     expect(studying('sword', sect.art, 2)).toBe(1.1);

@@ -26,6 +26,6 @@
     { "id": "triple", "name": "三靈根", "count": 3, "special": false, "weight": 32, "multiplier": 1.2, "coreFactor": 0.5, "breakthroughBonus": 0, "qualityFactor": 1, "talentFactor": 0.55 },
     { "id": "quad", "name": "四靈根", "count": 4, "special": false, "weight": 22, "multiplier": 1, "coreFactor": 0.25, "breakthroughBonus": -0.03, "qualityFactor": 0.6, "talentFactor": 0.45 },
     { "id": "penta", "name": "五靈根", "count": 5, "special": false, "weight": 12, "multiplier": 0.8, "coreFactor": 0, "breakthroughBonus": -0.05, "qualityFactor": 0.4, "talentFactor": 0.4 },
-    { "id": "special", "name": "特殊靈根", "count": 1, "special": true, "weight": 6, "multiplier": 1.1, "matchedMultiplier": 1.5, "coreFactor": 0.5, "breakthroughBonus": 0.03, "qualityFactor": 1.5, "talentFactor": 1 }
+    { "id": "special", "name": "特殊靈根", "count": 1, "special": true, "weight": 6, "multiplier": 1.1, "matchedMultiplier": 1.6, "coreFactor": 0.5, "breakthroughBonus": 0.03, "qualityFactor": 1.5, "talentFactor": 1 }
   ]
 }
