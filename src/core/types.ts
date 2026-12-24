@@ -1,4 +1,4 @@
-import type { BoonEffects, MazeContent, SkillConditionId } from './data';
+import type { BoonEffects, DomainId, LawId, MazeContent, SkillConditionId } from './data';
 
 export type AttributeId = 'insight' | 'mood' | 'luck';
 export type CombatId = 'hp' | 'qi' | 'attack' | 'defense' | 'speed' | 'spirit';
@@ -26,7 +26,7 @@ export interface Affliction {
 
 /** 遊歷遇上、尚未決定迎戰或避開的敵人 */
 /** 宗門帶來的戰鬥：戰爭、大比、離宗比試與追殺 */
-export type EncounterKind = 'war' | 'tournament' | 'leaving' | 'pursuit' | 'heirloom' | 'prison' | 'quota' | 'blood' | 'usurper' | 'writ' | 'writClaim' | 'feud';
+export type EncounterKind = 'war' | 'tournament' | 'leaving' | 'pursuit' | 'heirloom' | 'prison' | 'quota' | 'blood' | 'usurper' | 'writ' | 'writClaim' | 'feud' | 'boss';
 
 /** 師門三人組：師父、同期的同門、掌權長老 */
 export type CircleRole = 'mentor' | 'rival' | 'elder';
@@ -55,6 +55,9 @@ export interface Encounter {
   /** 得勝後增加的惡名，與結下仇家的機率 */
   infamy?: number;
   feudChance?: number;
+  /** 對手展開的領域，與這個地方的殘界法則 */
+  domain?: DomainId;
+  laws?: LawId[];
 }
 
 /** 魔令：升階前要完成的一件事 */
@@ -249,7 +252,15 @@ export interface TrialDelve {
   haul: string[];
 }
 
-export type Delve = CaveDelve | TowerDelve | MazeDelve | VoyageDelve | TrialDelve;
+/** 倒懸古宮：每推進一層都要燃去壽元 */
+export interface PalaceDelve {
+  kind: 'palace';
+  /** 已經通過幾層 */
+  floor: number;
+  haul: string[];
+}
+
+export type Delve = CaveDelve | TowerDelve | MazeDelve | VoyageDelve | PalaceDelve | TrialDelve;
 
 export interface Loadout {
   art: string | null;
@@ -257,6 +268,8 @@ export interface Loadout {
   second: string | null;
   /** 佈下的陣法 */
   formation: string | null;
+  /** 煉虛後展開的領域；null 為依主修功法自動決定 */
+  domain: DomainId | null;
   /** 依施放優先順序排列 */
   skills: string[];
   /** 各門技法的施放條件，沒有記下的為就緒即放 */
@@ -352,6 +365,10 @@ export interface Life {
   delve: Delve | null;
   /** 這一世進去過的秘境（地點 id），每個只能去一次 */
   realmsVisited: string[];
+  /** 這一世擊敗過的道標強敵 */
+  defeatedBosses: string[];
+  /** 從強敵身上得來、還沒用掉的道韻（強敵 id），下一次衝擊大境界時用掉 */
+  rhymes: string[];
   sect: Membership | null;
   /** 離開過的宗門，這一世不再收留 */
   formerSects: string[];
@@ -458,7 +475,7 @@ export interface Meta {
 }
 
 interface SaveBase {
-  version: 23;
+  version: 24;
   /** 亂數狀態一併存檔，重新整理也無法改變結果 */
   rng: number;
   worldMonths: number;

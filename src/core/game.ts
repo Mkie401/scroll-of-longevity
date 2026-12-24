@@ -7,6 +7,7 @@ import { circleOf, mentorOf } from './circle';
 import { stirCircle, visit } from './circle-story';
 import { boonFactor, boonSum } from './boons';
 import { attemptBreakthrough, settlingMonthsLeft, type BreakthroughOutcome } from './breakthrough';
+import { challengeBoss } from './bosses';
 import { balance, byId, missions, texts } from './data';
 import { wear } from './gear';
 import { seekHeirloom } from './heirloom';
@@ -104,6 +105,8 @@ export type Action =
   | { type: 'avoid' }
   /** 以威壓逼退低一個大境界以上的敵人 */
   | { type: 'intimidate' }
+  /** 向此地的道標強敵登門挑戰 */
+  | { type: 'challengeBoss'; id: string }
   | { type: 'equip'; loadout: Loadout }
   /** 五重的技法二選一參悟化境 */
   | { type: 'chooseMasteryBranch'; skillId: string; branchId: string }
@@ -127,7 +130,7 @@ export const NAME_MAX = 8;
 
 export function newSave(seed: number): Save {
   return {
-    version: 23,
+    version: 24,
     rng: seed | 0,
     worldMonths: 0,
     phase: 'birth',
@@ -240,6 +243,9 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
       const beat = beatAt(save);
       return { save, story: beat ? begin(save, rng, beat) : stirCircle(save, rng, 1) };
     }
+    case 'challengeBoss':
+      challengeBoss(save, action.id);
+      return { save };
     case 'delve': {
       const { died, story } = enterRealm(save, rng, action.oil);
       return died ? end(save, 'lifespan') : { save, story };

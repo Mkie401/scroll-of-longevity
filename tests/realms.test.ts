@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { byId, enemies, expeditions, locations, relics } from '../src/core/data';
+import { previewBreakthrough } from '../src/core/breakthrough';
+import { bosses, byId, enemies, expeditions, gearItems, locations, relics } from '../src/core/data';
+import { domainOf } from '../src/core/domains';
 import { act } from '../src/core/game';
 import { reachable } from '../src/core/maze';
 import { parseSave } from '../src/core/save';
-import { realmIndex } from '../src/core/stages';
+import { realmIndex, requiredCultivation } from '../src/core/stages';
 import { towerRoom } from '../src/core/tower';
 import type { Life, LivingSave, MazeDelve, TowerDelve, VoyageDelve } from '../src/core/types';
 import { heading, lampRisk, returnCost } from '../src/core/voyage';
@@ -31,7 +33,7 @@ describe('秘境', () => {
   });
 
   it('探索途中的存檔讀得回來，也不能去做別的事', () => {
-    for (const [place, stage] of [['tower', 3], ['mazeSands', 6], ['lamplessSea', 9]] as const) {
+    for (const [place, stage] of [['tower', 3], ['mazeSands', 6], ['lamplessSea', 9], ['invertedPalace', 14]] as const) {
       const save = enter(place, stage);
       expect(parseSave(JSON.stringify(save))).toEqual(save);
       expect(save.life.realmsVisited).toEqual([place]);
@@ -200,5 +202,118 @@ describe('無燈海', () => {
     expect(lose(structuredClone(boss)).phase).toBe('settlement');
     expect(win(boss).meta.relics).toHaveLength(1);
     expect(heading('storm').leagues).toBe(3);
+  });
+});
+
+describe('倒懸古宮', () => {
+  const palace = (change: Partial<Life> = {}) => enter('invertedPalace', 15, 1, change);
+
+  it('每上一層燃去十五年壽元，三層的法則依序登場', () => {
+    let save = palace();
+    const field = [];
+    for (let floor = 0; floor < 3; floor++) {
+      const before = save.life.lifespanMonths;
+      save = living(explore(save, 0));
+      expect(before - save.life.lifespanMonths).toBe(180);
+      field.push([save.life.encounter!.laws, save.life.encounter!.domain]);
+      expect(parseSave(JSON.stringify(save))).toEqual(save);
+      save = win(save);
+    }
+    expect(field).toEqual([[['karmaMirror'], undefined], [['thunderCountdown'], undefined], [['qiDrought'], 'soulDomain']]);
+    expect(save.life.delve).toBeNull();
+    expect(save.meta.clues).toContain('fallenBones');
+    expect(save.life.clues).toContain('fallenBones');
+    expect(save.meta.relics).toHaveLength(1);
+    expect(() => act(save, { type: 'delve' })).toThrow('這一世已經進去過');
+  });
+
+  it('壽元不足十五年不能強行深入，仍可帶著行囊離開', () => {
+    let save = win(living(explore(palace(), 0)));
+    expect((save.life.delve as { haul: string[] }).haul.length).toBeGreaterThan(0);
+    save.life.lifespanMonths = save.life.ageMonths + 180;
+    expect(() => explore(save, 0)).toThrow('壽元不足15年');
+    const { cultivation } = save.life;
+    save = living(run(save, { type: 'leaveRealm' }));
+    expect(save.life.delve).toBeNull();
+    expect(save.life.cultivation).toBeGreaterThanOrEqual(cultivation);
+  });
+
+  it('落敗受傷墜出，不會身死，也拿不到線索', () => {
+    const save = living(lose(living(explore(palace(), 0))));
+    expect(save.life.delve).toBeNull();
+    expect(save.life.afflictions.some(({ id }) => id === 'meridian')).toBe(true);
+    expect(save.meta.clues).not.toContain('fallenBones');
+  });
+
+  it('飾品集齊後改給古寶與修為', () => {
+    const save = palace();
+    save.meta.relics = relics.map(({ id }) => id);
+    (save.life.delve as { floor: number }).floor = 2;
+    const owned = save.life.gear.owned.length;
+    const after = win(living(explore(save, 0)));
+    const gained = after.life.gear.owned.slice(owned).map((id) => byId(gearItems, id).tier);
+    expect(gained).toContain(5);
+    expect(after.life.cultivation).toBeGreaterThan(save.life.cultivation);
+  });
+});
+
+describe('道標強敵', () => {
+  const facing = (id: string, change: Partial<Life> = {}) => {
+    const { location } = byId(bosses, id);
+    return born(1, { location, stage: 14, maxStage: 14, lifespanMonths: 20000, cultivation: requiredCultivation(14), ...change });
+  };
+
+  it('四名強敵都是死鬥，不能威壓，動手前可以暫退', () => {
+    for (const { id, laws, domain, stage } of bosses) {
+      const save = living(run(facing(id, { stage: 17, maxStage: 17 }), { type: 'challengeBoss', id }));
+      expect(save.life.encounter).toMatchObject({ kind: 'boss', deadly: true, laws, stage });
+      expect(save.life.encounter!.domain).toBe(domain);
+      expect(() => act(save, { type: 'intimidate' })).toThrow();
+      expect(parseSave(JSON.stringify(save))).toEqual(save);
+      const { cultivation, ageMonths } = save.life;
+      const away = living(run(save, { type: 'avoid' }));
+      expect(away.life).toMatchObject({ encounter: null, cultivation, ageMonths, defeatedBosses: [] });
+      expect(living(run(away, { type: 'challengeBoss', id })).life.encounter).not.toBeNull();
+    }
+  });
+
+  it('擊敗後得到道韻與獎勵，這一世不能再挑戰', () => {
+    const tiers: Record<string, number> = { brokenPuppet: 4, wingedRemains: 5, boundaryKeeper: 5 };
+    for (const { id } of bosses) {
+      const save = win(living(run(facing(id), { type: 'challengeBoss', id })));
+      expect(save.life).toMatchObject({ defeatedBosses: [id], rhymes: [id] });
+      if (tiers[id]) expect(save.life.gear.owned.map((item) => byId(gearItems, item).tier)).toContain(tiers[id]);
+      else expect(save.life.pills.some((pill) => pill === 'soulPill' || pill === 'voidPill')).toBe(true);
+      expect(() => act(save, { type: 'challengeBoss', id })).toThrow('已經勝過');
+    }
+  });
+
+  it('不在當地或境界不足不能挑戰', () => {
+    expect(() => act(facing('qiEater', { location: 'village' }), { type: 'challengeBoss', id: 'qiEater' })).toThrow('親自前往');
+    expect(() => act(facing('wingedRemains', { stage: 13 }), { type: 'challengeBoss', id: 'wingedRemains' })).toThrow('才能挑戰');
+  });
+
+  it('道韻列入大境界突破的預覽，衝擊後歸零；小階段不受影響', () => {
+    const bearer = facing('qiEater', { defeatedBosses: ['qiEater', 'wingedRemains'], rhymes: ['qiEater', 'wingedRemains'] });
+    const factor = previewBreakthrough(bearer.life).factors.find(({ label }) => label === '道韻');
+    expect(factor!.value).toBeCloseTo(0.11);
+    expect(living(run(bearer, { type: 'breakthrough' })).life.rhymes).toEqual([]);
+    const minor = facing('qiEater', { stage: 12, maxStage: 12, cultivation: requiredCultivation(12), defeatedBosses: ['qiEater'], rhymes: ['qiEater'] });
+    expect(previewBreakthrough(minor.life).factors.some(({ label }) => label === '道韻')).toBe(false);
+    expect(living(run(minor, { type: 'breakthrough' })).life.rhymes).toEqual(['qiEater']);
+  });
+});
+
+describe('個人領域', () => {
+  it('煉虛才能展開，預設跟著主修，也能自選', () => {
+    const { life } = born(1, { stage: 14, maxStage: 14 });
+    expect(domainOf(life)).toBeNull();
+    life.stage = 15;
+    expect(domainOf(life)!.id).toBe('formlessDomain');
+    const save = born(1, { stage: 15, maxStage: 15 });
+    const chosen = living(run(save, { type: 'equip', loadout: { ...save.life.loadout, domain: 'soulDomain' } }));
+    expect(domainOf(chosen.life)!.id).toBe('soulDomain');
+    const young = born(1, { stage: 14, maxStage: 14 });
+    expect(() => act(young, { type: 'equip', loadout: { ...young.life.loadout, domain: 'soulDomain' } })).toThrow();
   });
 });

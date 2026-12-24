@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { elementMultiplier, simulateBattle, type Fighter } from '../src/core/battle';
+import { clashDomains, elementMultiplier, simulateBattle, type Fighter } from '../src/core/battle';
 import { arts, byId, elements, enemies, minions, skills } from '../src/core/data';
 import { act } from '../src/core/game';
 import { stageStats } from '../src/core/life';
@@ -201,8 +201,8 @@ describe('遊歷', () => {
   it('整備只接受已習得且不超過欄位的配置', () => {
     const save = born(1, { knownSkills: ['fireball', 'earthSpike', 'swordQi'], knownArts: ['galeStep'], roots: ['fire', 'earth', 'metal'] });
     const equip = (list: string[], art: string | null = null) =>
-      living(act(save, { type: 'equip', loadout: { art, second: null, formation: null, skills: list, conditions: {} } }).save).life.loadout;
-    expect(equip(['earthSpike', 'fireball'], 'galeStep')).toEqual({ art: 'galeStep', second: null, formation: null, skills: ['earthSpike', 'fireball'], conditions: {} });
+      living(act(save, { type: 'equip', loadout: { art, second: null, formation: null, domain: null, skills: list, conditions: {} } }).save).life.loadout;
+    expect(equip(['earthSpike', 'fireball'], 'galeStep')).toEqual({ art: 'galeStep', second: null, formation: null, domain: null, skills: ['earthSpike', 'fireball'], conditions: {} });
     expect(() => equip(['fireball', 'earthSpike', 'swordQi'])).toThrow();
     expect(() => equip(['fireball', 'fireball'])).toThrow();
     expect(() => equip(['petrify'])).toThrow();
@@ -270,5 +270,133 @@ describe('流派機制', () => {
     for (const passive of [{ firstStrike: 0.3 }, { leech: 0.2 }, { bodyAttack: 0.05 }]) {
       expect(winRate(fighter({ passives: [passive] }), fighter()), JSON.stringify(passive)).toBeGreaterThan(0.55);
     }
+  });
+});
+
+describe('領域與殘界法則', () => {
+  const stats = { ...stageStats(15), hp: 100_000 };
+  const master = (change: Partial<Fighter> = {}) => fighter({ stats, realm: 5, ...change });
+  const allLines = (a: Fighter, b: Fighter, seed = 1) => linesOf(a, b, seed).flat();
+  const blows = (a: Fighter, b: Fighter) => allLines(a, b).filter(({ side, action, hit }) => side === 'player' && action.type === 'attack' && hit).map(({ hit }) => hit!.amount);
+  const average = (list: number[]) => list.reduce((sum, n) => sum + n, 0) / list.length;
+
+  it('單方持有就直接展開，寫在第一條戰報', () => {
+    const report = simulateBattle(master({ domain: 'swordDomain' }), master(), new Rng(1));
+    expect(report.field).toEqual({ domains: ['swordDomain'], laws: [] });
+    expect(report.rounds[0]!.lines[0]).toMatchObject({ action: { type: 'domain', ids: ['swordDomain'], crushed: false } });
+    expect(report.rounds[0]!.lines[0]!.text).toContain('斷岳劍域');
+    expect(simulateBattle(master(), master(), new Rng(1)).field).toEqual({ domains: [], laws: [] });
+  });
+
+  it('神識高出 15% 壓碎對手，差距以內雙域並立', () => {
+    const clash = (own: number, foe: number) => clashDomains({ domain: 'swordDomain', spirit: own }, { domain: 'soulDomain', spirit: foe });
+    expect(clash(115, 100)).toEqual({ active: ['swordDomain'], crushedBy: 'player' });
+    expect(clash(100, 115)).toEqual({ active: ['soulDomain'], crushedBy: 'enemy' });
+    expect(clash(114, 100)).toEqual({ active: ['swordDomain', 'soulDomain'], crushedBy: null });
+    expect(clashDomains({ domain: 'soulDomain', spirit: 1 }, { domain: 'soulDomain', spirit: 9 })).toEqual({ active: ['soulDomain'], crushedBy: null });
+    const crushed = simulateBattle(master({ domain: 'swordDomain', stats: { ...stats, spirit: stats.spirit * 2 } }), master({ domain: 'soulDomain' }), new Rng(1));
+    expect(crushed.rounds[0]!.lines[0]!.text).toContain('以神識壓碎對方法域');
+  });
+
+  it('法則不受領域與神識壓制', () => {
+    const { field } = simulateBattle(master({ domain: 'swordDomain', stats: { ...stats, spirit: stats.spirit * 9 } }), master({ domain: 'soulDomain', laws: ['qiDrought', 'karmaMirror'] }), new Rng(1));
+    expect(field).toEqual({ domains: ['swordDomain'], laws: ['qiDrought', 'karmaMirror'] });
+  });
+
+  it('斷岳劍域：防禦歸零，閃避無效', () => {
+    const wall = master({ stats: { ...stats, defense: stats.defense * 4 } });
+    expect(average(blows(master({ domain: 'swordDomain' }), wall))).toBeGreaterThan(average(blows(master(), wall)) * 1.5);
+    const ghost = master({ passives: [{ dodge: 1 }] });
+    expect(blows(master(), ghost).every((amount) => amount === 0)).toBe(true);
+    expect(blows(master({ domain: 'swordDomain' }), ghost).every((amount) => amount > 0)).toBe(true);
+  });
+
+  it('寂滅靈域：技法耗靈加倍，也不自然回靈', () => {
+    const { qiCost } = byId(skills, 'fireball');
+    const caster = (change: Partial<Fighter> = {}) => master({ skills: [skill('fireball')], ...change });
+    const spent = (a: Fighter) => {
+      const report = simulateBattle(a, master(), new Rng(1));
+      const cast = report.rounds[0]!.lines.find(({ side, action }) => side === 'player' && action.type === 'skill')!;
+      return report.maxQi.player - cast.qi.player;
+    };
+    expect(spent(caster({ domain: 'silenceDomain' }))).toBeCloseTo(spent(caster()) * 2, -1);
+    expect(spent(caster())).toBeGreaterThanOrEqual(qiCost * 0.5);
+    const breathing = allLines(caster({ domain: 'silenceDomain', passives: [{ qiRegen: 5 }] }), master());
+    breathing.reduce((before, { qi }) => {
+      expect(qi.player).toBeLessThanOrEqual(before);
+      return qi.player;
+    }, Infinity);
+  });
+
+  it('枯榮界域：治療減半，每回合末的毒多結算 35%', () => {
+    const healed = (a: Fighter) => {
+      const regen = allLines(a, master({ stats: { ...stats, attack: stats.attack * 40 } })).filter(({ action }) => action.type === 'recover').map(({ text }) => Number(/回復(\d+)點/.exec(text)?.[1] ?? 0));
+      return Math.max(...regen);
+    };
+    expect(healed(master({ passives: [{ regen: 0.02 }], domain: 'witherDomain' }))).toBe(healed(master({ passives: [{ regen: 0.02 }] })) / 2);
+    const poisoned = (change: Partial<Fighter>) => allLines(master({ passives: [{ openingPoison: 5 }], ...change }), master()).find(({ action }) => action.type === 'ailment')!.hit!.amount;
+    expect(poisoned({ domain: 'witherDomain' }) / poisoned({})).toBeCloseTo(1.35, 1);
+  });
+
+  it('鎮魂識域：冷卻多一回合', () => {
+    const casts = (change: Partial<Fighter>) => linesOf(master({ skills: [{ ...skill('fireball'), qiCost: 0, cooldown: 1 }], ...change }), master()).map((round) => round.some(({ side, action }) => side === 'player' && action.type === 'skill'));
+    const gap = (list: boolean[]) => list.indexOf(true, list.indexOf(true) + 1) - list.indexOf(true);
+    expect(gap(casts({ domain: 'soulDomain' }))).toBe(gap(casts({})) + 1);
+  });
+
+  it('無相倒域：每兩回合反轉一次相剋，並互換增益', () => {
+    const flame = { ...skill('fireball'), qiCost: 0, cooldown: 0 };
+    const fired = (domain?: 'formlessDomain') => {
+      const sums = [0, 0];
+      for (let seed = 0; seed < 60; seed++) {
+        linesOf(master({ skills: [flame], ...(domain && { domain }) }), master({ elements: ['metal'] }), seed).slice(0, 4).forEach((round, i) => {
+          sums[i < 2 ? 0 : 1]! += round.find(({ side, action }) => side === 'player' && action.type === 'skill')?.hit?.amount ?? 0;
+        });
+      }
+      return sums[1]! / sums[0]!;
+    };
+    expect(fired()).toBeGreaterThan(0.9);
+    expect(fired('formlessDomain')).toBeLessThan(0.75);
+    const boost = { ...skill('fireball'), id: 'fireball', qiCost: 0, cooldown: 5, effects: [{ type: 'modifier', target: 'self', stat: 'attack', value: 0.5, rounds: 4 }] } as unknown as typeof flame;
+    const shifted = allLines(master({ skills: [boost], domain: 'formlessDomain' }), master()).filter(({ action }) => action.type === 'shift');
+    expect(shifted[0]!.text).toContain('換到了');
+  });
+
+  it('雷罰倒數：每三回合劈向境界較高的一方，同境劈向氣血比例較高的', () => {
+    const struck = (a: Fighter, b: Fighter) => linesOf(a, b).flatMap((round, i) => round.filter(({ action }) => action.type === 'thunder').map(({ hit }) => [i + 1, hit!.target, hit!.amount] as const));
+    const higher = struck(master(), master({ realm: 4, laws: ['thunderCountdown'] }));
+    expect(higher.slice(0, 3).map(([round]) => round)).toEqual([3, 6, 9]);
+    expect(higher.every(([, target, amount]) => target === 'player' && amount > 0)).toBe(true);
+    const frail = master({ stats: { ...stats, attack: 1 }, laws: ['thunderCountdown'] });
+    expect(struck(master(), frail)[0]![1]).toBe('player');
+    // 無視防禦：防禦再高，劫雷一樣重
+    const armoured = struck(master({ stats: { ...stats, defense: stats.defense * 50 } }), master({ realm: 4, laws: ['thunderCountdown'] }));
+    expect(armoured[0]![2]).toBe(higher[0]![2]);
+  });
+
+  it('靈氣斷流：第五回合起每回合末損失 8% 氣血，最低留一點', () => {
+    const drained = linesOf(master({ laws: ['qiDrought'] }), master()).flatMap((round, i) => round.filter(({ action }) => action.type === 'ailment' && action.status === 'drought').map(({ hit }) => [i + 1, hit!.amount] as const));
+    expect(drained[0]).toEqual([5, 8000]);
+    const final = allLines(master({ stats: { ...stats, attack: 1 }, laws: ['qiDrought'] }), master({ stats: { ...stats, attack: 1 } }));
+    const dry = final.filter(({ action }) => action.type === 'ailment' && action.status === 'drought');
+    expect(dry.every(({ hp, hit }) => hp[hit!.target] >= 1)).toBe(true);
+    expect(dry.some(({ hp, hit }) => hp[hit!.target] === 1)).toBe(true);
+    const caster = simulateBattle(master({ laws: ['qiDrought'], passives: [{ qiRegen: 5 }], skills: [skill('fireball')] }), master(), new Rng(1));
+    const late = caster.rounds.slice(4).flatMap(({ lines }) => lines.map(({ qi }) => qi.player));
+    late.reduce((before, now) => (expect(now).toBeLessThanOrEqual(before), now), Infinity);
+  });
+
+  it('因果鏡面：單次傷害最多打掉四分之一，超出的照回出手的人，最低留一點', () => {
+    const giant = master({ stats: { ...stats, hp: 1000, attack: 1_000_000 } });
+    const [first] = allLines(giant, master({ stats: { ...stats, hp: 1000, speed: 1 }, laws: ['karmaMirror'] })).filter(({ side, hit }) => side === 'player' && hit);
+    expect(first!.hit!.amount).toBe(250);
+    expect(first!.hp.player).toBe(1);
+    expect(first!.text).toContain('因果如鏡');
+  });
+
+  it('衰朽界域：回復反轉為一半的損耗', () => {
+    const lost = allLines(master({ passives: [{ regen: 0.02 }], laws: ['decayingLife'] }), master()).filter(({ action }) => action.type === 'ailment' && action.status === 'decay');
+    expect(lost.length).toBeGreaterThan(0);
+    expect(lost.every(({ hit }) => hit!.target === 'player' && hit!.amount === 1000)).toBe(true);
   });
 });

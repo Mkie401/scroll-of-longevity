@@ -68,7 +68,7 @@
     {"id": "starRift", "name": "裂空星墟", "ruin": true, "kind": "wild", "region": "outerVoid", "minStage": 12, "at": [35, 33], "aura": 1.5, "enemyChance": 0.55, "dangerFactor": 1.2, "enemies": ["riftRoc", "starDevourer", "gatePuppet", "blindDrake"], "foes": [13, 15], "description": "碎掉的山浮在半空，彼此之間隔著一線黑。星光從那條線裡透出來，不暖。"},
     {"id": "fallenTerrace", "name": "墜星台", "ruin": true, "kind": "wild", "region": "outerVoid", "minStage": 14, "at": [84, 66], "aura": 1.6, "enemyChance": 0.55, "dangerFactor": 1.4, "enemies": ["riftRoc", "hollowSage", "ashPhoenix", "swordHusk"], "foes": [14, 16], "description": "一方石台，中央凹下去一個人形。傳說有人從很高的地方落在這裡，此後台上再沒有長過草。"},
     {"id": "silentHall", "name": "無聲殘殿", "ruin": true, "kind": "wild", "region": "outerVoid", "minStage": 13, "at": [67, 82], "aura": 1.55, "enemyChance": 0.5, "dangerFactor": 1.2, "enemies": ["hollowSage", "gatePuppet", "swordHusk"], "foes": [13, 15], "description": "殿裡說話沒有回聲，落針也沒有。柱上的刻痕都朝著同一個方向，朝上。"},
-    {"id": "invertedPalace", "name": "倒懸古宮", "kind": "secretRealm", "realm": "palace", "sealed": "宮門未開，留待日後", "region": "outerVoid", "minStage": 14, "at": [72, 22], "aura": 1, "enemyChance": 0, "dangerFactor": 1, "enemies": ["hollowSage", "gatePuppet", "riftRoc", "swordHusk", "blindDrake", "ashPhoenix"], "description": "宮殿倒掛在天上，瓦當朝下，階梯朝上。站在底下看得見殿門，門是關著的。"}
+    {"id": "invertedPalace", "name": "倒懸古宮", "kind": "secretRealm", "realm": "palace", "region": "outerVoid", "minStage": 14, "at": [72, 22], "aura": 1, "enemyChance": 0, "dangerFactor": 1, "enemies": ["stairRemains", "scorchedRemains", "throneRemains"], "description": "宮殿倒掛在天上，瓦當朝下，階梯朝上。站在底下看得見殿門，門縫裡漏出來的不是光，是年月。"}
   ],
   "roads": [
     ["ridge", "city", 3], ["reedFerry", "city", 3],

@@ -1,0 +1,68 @@
+{
+  "unlockStage": 15,
+  "crush": 0.15,
+  "fallback": "formlessDomain",
+  "domains": [
+    {
+      "id": "swordDomain", "name": "斷岳劍域", "seal": "劍", "tags": ["sword", "metal"],
+      "description": "雙方防禦力歸零，護盾只剩一半，所有攻擊必中，無從閃避",
+      "brief": "無防、盾半、必中",
+      "opening": "四野忽然只剩劍意，山石一層一層地矮了下去。",
+      "rules": {"noDefense": true, "shieldFactor": 0.5, "sureHit": true}
+    },
+    {
+      "id": "silenceDomain", "name": "寂滅靈域", "seal": "寂", "tags": ["ice", "thunder", "body", "water"],
+      "description": "雙方主動技法的靈力消耗加倍，也不再自然回靈",
+      "brief": "耗靈加倍、不自回靈",
+      "opening": "風停了，靈氣也停了。每一次提氣，都像從乾井裡打水。",
+      "rules": {"qiCostFactor": 2, "noNaturalQi": true}
+    },
+    {
+      "id": "witherDomain", "name": "枯榮界域", "seal": "枯", "tags": ["wood", "fire", "poison", "blood", "corpse", "alchemy"],
+      "description": "治療、吸血與調息只剩一半，每回合末的灼燒、寒氣與毒多結算 35% 傷害",
+      "brief": "療傷減半、灼毒加重",
+      "opening": "腳下的草木同時抽芽，又同時枯去。",
+      "rules": {"healFactor": 0.5, "ailmentBonus": 0.35}
+    },
+    {
+      "id": "soulDomain", "name": "鎮魂識域", "seal": "魂", "tags": ["mind", "soul", "charm"],
+      "description": "雙方主動技法的冷卻多 1 回合，神識傷害提高 30%，控制命中率提高 20%",
+      "brief": "冷卻加一、神識大盛",
+      "opening": "念頭落地有聲。誰也藏不住自己下一刻要做什麼。",
+      "rules": {"cooldown": 1, "senseDamage": 0.3, "controlChance": 0.2}
+    },
+    {
+      "id": "formlessDomain", "name": "無相倒域", "seal": "倒", "tags": ["formless", "earth"],
+      "description": "每過 2 回合，五行相剋便反轉一次；每回合開始時，雙方各有一項增益換到對方身上",
+      "brief": "五行倒轉、增益互換",
+      "opening": "影子站了起來，人倒了下去。上下左右都換了名字。",
+      "rules": {"invertEvery": 2, "swapBuffs": true}
+    }
+  ],
+  "laws": [
+    {
+      "id": "thunderCountdown", "name": "雷罰倒數", "seal": "雷",
+      "description": "每逢第 3、6、9 回合結束，大境界較高的一方遭殘缺劫雷轟擊，同境則劈向氣血比例較高的一方。劫雷無視防禦",
+      "brief": "每三回合一道劫雷",
+      "rules": {"every": 3, "power": 0.9}
+    },
+    {
+      "id": "qiDrought", "name": "靈氣斷流", "seal": "涸",
+      "description": "第 5 回合起，雙方不能回復靈力，每回合結束另損失 8% 最大氣血，最低留 1 點",
+      "brief": "五回合後靈氣枯竭",
+      "rules": {"from": 5, "drain": 0.08}
+    },
+    {
+      "id": "karmaMirror", "name": "因果鏡面", "seal": "鏡",
+      "description": "單次直接攻擊的傷害超過對方最大氣血 25% 時，超出的部分全數反震回出手的人，最低留 1 點",
+      "brief": "重擊反噬其身",
+      "rules": {"threshold": 0.25}
+    },
+    {
+      "id": "decayingLife", "name": "衰朽界域", "seal": "朽",
+      "description": "治療、吸血與調息都會反轉，改為損失原本回復量一半的氣血，最低留 1 點",
+      "brief": "療傷反成損耗",
+      "rules": {"ratio": 0.5}
+    }
+  ]
+}

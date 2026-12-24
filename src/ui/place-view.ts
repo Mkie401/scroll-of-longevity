@@ -1,5 +1,6 @@
 import { abodeRules, byId, enemies, goods, locations, map, type Location } from '../core/data';
 import { ferryHome, foesMet, isOpenTo, locationOf, threatOf, travelMonths } from '../core/map';
+import { bossAt, describeRhyme, whyCannotChallenge } from '../core/bosses';
 import { canEnterRealm } from '../core/expedition';
 import { isRootless } from '../core/life';
 import { describeToxicity } from '../core/toxicity';
@@ -49,10 +50,14 @@ export function openPlace(location: Location, save: LivingSave, { dispatch }: Ap
   if (sect) rows.push(['差事', '對手與你同階']);
   if (!sect) rows.push(['出沒', location.enemies.map((id) => byId(enemies, id).name).join('、')]);
   if (location.id === abodeRules.site) rows.push(['洞府', save.meta.abode ? abodeSummary(save.meta.abode) : `結成金丹後可在此開闢，需 ${abodeRules.openCost} 靈石`]);
+  const boss = bossAt(life, location.id);
+  if (boss) rows.push(['強敵', `${boss.enemy.name}，${stageName(boss.stage)}`]);
   if (isAwaited(save, location.id)) rows.push(['故人', beatAt(save, location.id)!.name]);
   const blocked = here ? '你正在這裡。'
     : !isOpenTo(life, location) ? `修為達${stageName(location.minStage)}才能前往。`
     : busy ? '眼前的事還沒了結，不能離開。' : null;
+  const refusal = boss && whyCannotChallenge(life, boss);
+  const canChallenge = boss && !busy && !refusal;
   openDialog({
     title: location.name,
     className: 'place-card',
@@ -60,10 +65,14 @@ export function openPlace(location: Location, save: LivingSave, { dispatch }: Ap
       h('p', {}, location.description),
       h('dl', { class: 'facts' }, ...rows.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))),
       ...(ferryHome(life)?.id === location.id ? [h('p', { class: 'note' }, `你的修為還走不到這裡。築基之前，由宗門飛舟往返${byId(locations, map.ferry.from).name}，單程${duration(map.ferry.months)}。`)] : []),
+      ...(boss ? [h('div', { class: 'landmark-foe' },
+        h('p', {}, boss.text),
+        h('p', { class: 'note' }, `這是死鬥，動手之前隨時能退。勝者${describeRhyme(boss)}。${refusal && here ? `${refusal}。` : ''}`))] : []),
       ...(blocked ? [h('p', { class: 'note' }, blocked)] : []),
     ],
     choices: blocked || !months
-      ? [{ label: '關閉', primary: true }]
+      ? canChallenge ? [{ label: boss.challenge, primary: true, onChoose: () => dispatch({ type: 'challengeBoss', id: boss.id }) }, { label: '關閉' }]
+      : [{ label: '關閉', primary: true }]
       : [
         { label: `前往（${duration(months)}）`, primary: true, onChoose: () => dispatch({ type: 'move', to: location.id }) },
         { label: '關閉' },

@@ -533,6 +533,14 @@ button:disabled { cursor: not-allowed; }
   --edge: rgb(18 34 31 / 0.55);
   --on-scene: #eef0e0; --scene-veil: rgb(32 50 46 / 0.8);
 }
+/* 倒懸古宮：天在腳下，殿宇垂在頭頂 */
+.realm[data-realm='palace'] {
+  --sky-0: #6d7f86; --sky-1: #a9b8b8; --sky-2: #dfe3d6;
+  --far: #92a3a6; --mid: #63757b; --near: #435359; --inner: #4d5e64; --shade: rgb(24 38 44 / 0.38);
+  --glow: #fbf6df; --orb: #fffaea; --mist: #dbe3df; --mote: #f7faf2;
+  --edge: rgb(30 44 50 / 0.45);
+  --scene-veil: rgb(238 238 226 / 0.84);
+}
 /* 宗門秘境：演武的石臺、地底的靈脈與霧裡的碑林 */
 .realm[data-realm='arena'] {
   --sky-0: #d9a877; --sky-1: #efd9b4; --sky-2: #e6d3b0;
@@ -586,6 +594,13 @@ button:disabled { cursor: not-allowed; }
   --on-scene: #aeb5ab;
   --slip: linear-gradient(#1d2928, #16201f); --slip-hover: linear-gradient(#243231, #1b2726); --panel: rgb(20 29 28 / 0.94); --scene-veil: rgb(13 21 21 / 0.85); --slip-line: #3e524e;
 }
+:root[data-theme='dark'] .realm[data-realm='palace'] {
+  --sky-0: #0a0f12; --sky-1: #141d21; --sky-2: #222c2e;
+  --far: #1d282d; --mid: #151e22; --near: #0c1316; --inner: #0b1114; --shade: rgb(140 164 168 / 0.16);
+  --glow: #45524f; --orb: #a7aa9b; --mist: #2c393d; --mote: #8fa0a0;
+  --edge: rgb(2 5 7 / 0.7);
+  --slip: linear-gradient(#20292d, #182024); --slip-hover: linear-gradient(#273237, #1e272b); --panel: rgb(22 29 32 / 0.94); --scene-veil: rgb(16 22 25 / 0.86); --slip-line: #42504f;
+}
 :root[data-theme='dark'] .realm[data-realm='arena'] {
   --sky-0: #120d0d; --sky-1: #2a1d18; --sky-2: #1f1613;
   --far: #2e221d; --mid: #241a16; --near: #191210; --shade: rgb(150 112 78 / 0.3);
@@ -625,6 +640,7 @@ button:disabled { cursor: not-allowed; }
 .realm-art .far { fill: var(--far); }
 .realm-art .mid { fill: var(--mid); }
 .realm-art .near { fill: var(--near); }
+.realm-art .inner { fill: var(--inner); }
 .realm-art .hollow { fill-rule: evenodd; }
 .realm-art .shade { fill: var(--shade); }
 .realm-art :is(.texture, .ripple, .crest, .heat) { fill: none; stroke: var(--shade); stroke-width: 1.2; stroke-linecap: round; }
@@ -851,6 +867,23 @@ button:disabled { cursor: not-allowed; }
 :root[data-theme='dark'] .chart .beacon { fill: #1b262b; }
 :root[data-theme='dark'] .chart .boat { fill: #3b2b1d; }
 
+/* 倒懸古宮：階梯倒掛，第一層在最下面，踏面朝上 */
+.inverted-steps { display: flex; flex-direction: column-reverse; gap: 8px; margin-top: 8px; }
+.inverted-steps > li { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 14px; width: min(80%, 760px); padding: 8px 18px 8px 12px; border: 1px solid var(--slip-line); border-top: 7px solid var(--near); border-radius: 3px; background: var(--slip); line-height: 1.5; }
+.inverted-steps > li:nth-child(2) { margin-left: 10%; }
+.inverted-steps > li:nth-child(3) { margin-left: 20%; }
+.inverted-steps i { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--ink-soft); border-radius: 50%; font-size: 1.2rem; font-style: normal; }
+.inverted-steps p > b { margin-right: 12px; font-size: 1.2rem; font-weight: normal; }
+.inverted-steps :is(p > span, .step-text) { color: var(--ink-soft); font-size: 0.92rem; }
+.inverted-steps ul { display: flex; flex-wrap: wrap; gap: 0 20px; list-style: none; font-size: 0.92rem; }
+.inverted-steps ul b { margin-right: 8px; font-weight: normal; color: var(--cinnabar); }
+.inverted-steps em { font-style: normal; white-space: nowrap; }
+.inverted-steps > .climbed { opacity: 0.72; }
+.inverted-steps > .climbed i { border-color: var(--jade); background: var(--jade); color: var(--on-accent); }
+.inverted-steps > .next { border-color: var(--gild); }
+.inverted-steps > .next em { padding: 0 10px; background: var(--primary); color: var(--on-accent); }
+.inverted-steps > .ahead { border-style: dashed; border-top-style: solid; }
+
 /* 雲夢古洞：往地底走的石階 */
 .depths { flex: 1; min-height: 0; max-height: 430px; display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .depths li { flex: 1; min-height: 58px; display: grid; grid-template-columns: 52px auto 1fr auto; align-items: center; gap: 16px; width: min(76%, 720px); padding: 4px 20px 4px 10px; border: 1px solid var(--slip-line); border-bottom: 7px solid var(--near); border-radius: 3px; background: var(--slip); }
@@ -919,6 +952,9 @@ button:disabled { cursor: not-allowed; }
   .palace-marks svg { width: 22px; height: 22px; }
   .maze-page { gap: 5px; }
   .depths { gap: 5px; margin-top: 3px; }
+  .inverted-steps { gap: 5px; margin-top: 3px; }
+  .inverted-steps > li { padding-block: 4px; }
+  .inverted-steps .step-text { display: none; }
   .depths li { gap: 10px; }
 }
 /* 放不下古塔，改用橫向進度條 */
@@ -1044,6 +1080,8 @@ button:disabled { cursor: not-allowed; }
 .foresight th { font-weight: normal; color: var(--ink-soft); }
 .foresight :is(thead th:first-child, tbody th) { text-align: left; }
 .foresight ul { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; line-height: 1.5; }
+.field-notice > b { font-weight: normal; letter-spacing: 0.1em; color: var(--cinnabar); }
+.field-notice li b { color: var(--cinnabar); }
 .sensed > b { font-weight: normal; letter-spacing: 0.1em; color: var(--azurite); }
 .sensed p b { margin-right: 8px; font-weight: normal; color: var(--azurite); }
 .sensed ol { display: flex; flex-direction: column; gap: 4px; margin: 0; padding-left: 1.4em; line-height: 1.5; }
@@ -1100,6 +1138,12 @@ button:disabled { cursor: not-allowed; }
 .condition option { background: var(--paper); color: var(--ink); }
 .resonances { padding: 4px 18px; border-top: 1px solid var(--line); font-size: 0.82rem; line-height: 1.5; list-style: none; }
 .resonances b { margin-right: 8px; color: var(--cinnabar); }
+.domain-row { padding: 6px 18px; border-top: 1px solid var(--line); font-size: 0.85rem; line-height: 1.5; }
+.domain-row label { display: flex; align-items: baseline; gap: 10px; }
+.domain-row b { font-weight: normal; color: var(--cinnabar); }
+.domain-row select { flex: 1; min-width: 0; padding: 0; border: 0; border-bottom: 1px dotted var(--ink-soft); border-radius: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.domain-row option { background: var(--paper); color: var(--ink); }
+.domain-row > span { color: var(--ink-soft); }
 .wardrobe dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 18px; padding: 6px 18px; border-top: 1px solid var(--line); font-size: 0.88rem; line-height: 1.6; }
 .wardrobe dl div { display: flex; justify-content: space-between; }
 .wardrobe dt { color: var(--ink-soft); }
@@ -1219,6 +1263,14 @@ button:disabled { cursor: not-allowed; }
 .round { display: flex; align-items: center; justify-content: center; gap: 3px; min-width: 84px; padding: 2px 10px; border-block: 1px solid var(--battle-line); font-size: 0.86rem; line-height: 1.6; white-space: nowrap; }
 .round b { font-size: 1.08rem; font-weight: normal; }
 .round span { opacity: 0.75; }
+/* 回合章下方的細條：本場的領域與殘界法則，全文在滑鼠停留時顯示 */
+.midfield { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.field-rules { display: flex; flex-direction: column; align-items: center; gap: 2px; list-style: none; font-size: 0.8rem; line-height: 1.5; letter-spacing: 0.08em; }
+.field-rules li { position: relative; padding: 0 8px; border-bottom: 1px solid var(--battle-line); cursor: help; white-space: nowrap; }
+.field-rules .law { color: var(--hud-bad); }
+.field-rules .status-tip { left: 50%; translate: -50%; letter-spacing: 0; white-space: normal; }
+.field-rules li:is(:hover, :focus-visible) { z-index: 2; outline: 0; }
+.field-rules li:is(:hover, :focus-visible) .status-tip { display: flex; }
 /* 靈力條下方：雙方當下的增益與減益。增益石綠、減益硃砂並加底線，不只靠顏色區分 */
 .statuses { display: flex; flex-wrap: wrap; gap: 4px 10px; min-height: 26px; margin: 5px 0 0; }
 .statuses li { --tint: var(--hud-good); position: relative; display: flex; align-items: flex-end; height: 26px; color: var(--tint); cursor: help; animation: battle-badge calc(240ms / var(--speed, 1)) ease-out; }

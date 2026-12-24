@@ -22,6 +22,7 @@ import { isOpenTo, locationOf } from './map';
 import { pillCount, pillsFor, superbCount, swallow } from './pills';
 import { isGuarded, spendGuard } from './circle';
 import { boonFactor, boonSum, treeOnly } from './boons';
+import { rhymeBonus } from './bosses';
 import { physiqueLifespan } from './physique';
 import type { Rng } from './rng';
 import {
@@ -134,6 +135,7 @@ function breakthroughFactors(life: Life, pill?: string, burning = false): RateFa
     { label: '丹毒', value: major ? toxicMajorPenalty(life) : 0 },
     { label: '體質', value: breakthroughBonusOf(life, major) },
     { label: '輪迴樹', value: boonSum(treeOnly(life), 'breakthroughBonus') + (major ? boonSum(life, 'majorBonus') : 0) },
+    { label: '道韻', value: major ? rhymeBonus(life) : 0 },
     { label: '燃壽', value: burning ? balance.burnLifespan.breakthroughBonus : 0 },
     { label: '飾品', value: boonSum({ relics: life.relics }, 'breakthroughBonus') },
     ...life.afflictions.map((affliction) => {
@@ -299,8 +301,9 @@ export function attemptBreakthrough(save: LivingSave, rng: Rng, pill?: string, b
 
   // 金丹品級看突破前的累積，先算好再清掉
   const parts = coreParts(life, pill !== undefined);
-  // 沉澱與丹藥只助這一次突破，不論成敗
+  // 沉澱、丹藥與道韻只助這一次突破，不論成敗
   life.settledMonths = 0;
+  if (preview.major) life.rhymes = [];
   if (pill) swallow(life, pill);
 
   const months = rng.int(...preview.months);

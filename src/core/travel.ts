@@ -2,7 +2,7 @@ import { simulateBattle, type Fighter } from './battle';
 import { begin, meetAdventure, meetFate, type Story } from './adventure';
 import { beatAt } from './characters';
 import { canStudy, canStudySecond, canUseSkill, skillSlots } from './arts';
-import { adventures, arts, balance, byId, enemies, gearRules, goods, sects, skillConditions, skills, talents, texts, type Art, type Passive, type Skill } from './data';
+import { adventures, arts, balance, byId, domains, enemies, gearRules, goods, sects, skillConditions, skills, talents, texts, type Art, type Passive, type Skill } from './data';
 import { payFate, payStones, playerFighter, profileOf, readyInnate, type BattleResult } from './fighter';
 import { addChronicle, addLog, remainingMonths, stageStats, traitsOf } from './life';
 import { carryWounds } from './sect-trial';
@@ -27,13 +27,15 @@ import { finishBout, finishQuota, rollSectEnemy } from './sect-hall';
 import { realmIndex, stageName } from './stages';
 import { advanceMonth } from './time';
 import { customOf } from './training';
+import { defeatBoss } from './bosses';
+import { canUnfold } from './domains';
 import { seizeSkill } from './facility';
 import type { Encounter, Life, LivingSave, Loadout } from './types';
 
 /** 救下柳青禾後得到的信符 */
 export const ALLY = 'ally';
 
-export function enemyFighter({ enemyId, stage, strength, foeHealth }: Encounter): Fighter {
+export function enemyFighter({ enemyId, stage, strength, foeHealth, domain, laws }: Encounter): Fighter {
   const enemy = byId(enemies, enemyId);
   const passives = talents.filter((t) => t.root === enemy.element).map((t) => t.passive);
   let known = enemy.skills;
@@ -56,6 +58,8 @@ export function enemyFighter({ enemyId, stage, strength, foeHealth }: Encounter)
     luck: 5,
     attackName: enemy.attackName,
     ...(foeHealth && { health: foeHealth }),
+    ...(domain && { domain }),
+    ...(laws && { laws }),
   };
 }
 
@@ -231,7 +235,7 @@ function leaveMentor(life: Life, encounter: Encounter): string[] {
 }
 
 /** 認輸或讓出也算收場的場合，不必真的跑得掉 */
-const CONCEDABLE: Encounter['kind'][] = ['tournament', 'quota', 'prison', 'usurper', 'writClaim'];
+const CONCEDABLE: Encounter['kind'][] = ['tournament', 'quota', 'prison', 'usurper', 'writClaim', 'boss'];
 
 /** 體質太重，眼前這個敵人避不開 */
 export const isCornered = (life: Life): boolean =>
@@ -248,6 +252,11 @@ export function avoidEncounter(save: LivingSave, rng: Rng): boolean {
   if (cost) {
     addLog(life, `${texts.travelAvoid}${cost.notes.join('，')}。`);
     return cost.died;
+  }
+  if (kind === 'boss') {
+    // 強敵守在原處，不追來人
+    addLog(life, texts.bossRetreat);
+    return false;
   }
   if (kind === 'tournament') {
     addLog(life, `你向對手抱拳認輸。${finishBout(save, rng, false).join('，')}。`);
@@ -394,6 +403,7 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false, offe
     if (encounter.spoils) notes.push(...applyEffects(save, rng, spoilEffects(encounter.spoils)).notes);
     const earned = encounter.merit && addMerit(life, encounter.merit);
     if (earned) notes.push(earned);
+    if (encounter.kind === 'boss') notes.push(...defeatBoss(save, rng, encounter.enemyId));
     if (encounter.kind === 'leaving') departSect(life, false);
     if (encounter.kind === 'pursuit' && life.pursuit) {
       life.pursuit.huntersLeft -= 1;
@@ -506,10 +516,12 @@ export function equip(life: Life, loadout: Loadout): void {
   if ([loadout.art, loadout.second].some((id) => id !== null && !canStudy(life, byId(arts, id)))) throw new Error('殘軀修不了這門功法');
   if (loadout.skills.some((id) => !canUseSkill(life, byId(skills, id), loadout))) throw new Error('靈根不合，無法施展這門技法');
   if (loadout.formation !== null && !canLay(life, loadout.formation)) throw new Error('不能佈下這個陣法');
+  if (loadout.domain !== life.loadout.domain && !canUnfold(life)) throw new Error('煉虛之後才能展開領域');
+  if (loadout.domain !== null) byId(domains, loadout.domain);
   const conditions = Object.entries(loadout.conditions);
   if (conditions.some(([id, condition]) => !life.knownSkills.includes(id) || !skillConditions.some((c) => c.id === condition))) throw new Error('施放條件不合法');
   life.loadout = {
-    art: loadout.art, second: loadout.second, formation: loadout.formation, skills: [...loadout.skills],
+    art: loadout.art, second: loadout.second, formation: loadout.formation, domain: loadout.domain, skills: [...loadout.skills],
     conditions: Object.fromEntries(conditions.filter(([, condition]) => condition !== 'always')),
   };
 }

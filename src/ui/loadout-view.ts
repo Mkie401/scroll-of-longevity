@@ -4,7 +4,7 @@ import { boonSum, describeBoons } from '../core/boons';
 import { homemade, superbNote, whyCannotTake } from '../core/alchemy';
 import { bodyAllowsSkill } from '../core/crippled';
 import {
-  abodeRules, arts, balance, byId, elements, elixirRules, elixirs, gearItems, gearRules, heirlooms, pills, plates, realms, relics, skillConditions, skills, texts, type Art, type Elixir, type GearItem, type Heirloom, type Pill, type Plate, type Relic, type Skill, type SkillConditionId,
+  abodeRules, arts, balance, byId, domains, elements, elixirRules, elixirs, gearItems, gearRules, heirlooms, pills, plates, realms, relics, skillConditions, skills, texts, type Art, type Elixir, type GearItem, type Heirloom, type Pill, type Plate, type Relic, type Skill, type SkillConditionId,
 } from '../core/data';
 import { STAT_NAMES, describePassive, slotName } from '../core/gear';
 import type { Action } from '../core/game';
@@ -17,6 +17,7 @@ import type { CombatId, GearSlot, Life, Loadout } from '../core/types';
 import type { AppContext } from './app';
 import { playerLook } from './battle/look';
 import { POSES, drawFigure } from './battle/rig';
+import { canUnfold, defaultDomain, domainOf } from '../core/domains';
 import { formationOf } from '../core/heirloom';
 import { traitsOf } from '../core/life';
 import { h } from './dom';
@@ -269,6 +270,21 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
     return canvas;
   }
 
+  /** 煉虛後展開的領域；不指定時跟著主修功法走 */
+  function domainPicker(life: Life): HTMLElement {
+    const current = domainOf(life)!;
+    const picker = h('select', {
+      'data-domain': '', 'aria-label': '戰鬥開場時展開的領域',
+      onChange: () => {
+        dispatch({ type: 'equip', loadout: { ...life.loadout, domain: (picker.value || null) as Loadout['domain'] } });
+        refresh('[data-domain]');
+      },
+    },
+    h('option', { value: '', selected: life.loadout.domain === null }, `隨主修（${defaultDomain(life).name}）`),
+    ...domains.map(({ id, name }) => h('option', { value: id, selected: life.loadout.domain === id }, name)));
+    return h('div', { class: 'domain-row' }, h('label', {}, h('b', {}, '領域'), picker), h('span', {}, `${current.description}。`));
+  }
+
   function wardrobe(life: Life): HTMLElement {
     const slots = slotsOf(life, tab);
     const column = (side: Slot['side']) => h('div', { class: 'slots' }, ...slots.filter((slot) => slot.side === side).map((slot) => slotView(life, slot)));
@@ -276,6 +292,7 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
     const resonances = tab === 'arts' ? activeResonances(life) : [];
     return h('section', { class: 'wardrobe', 'aria-label': '已裝備' },
       h('div', { class: 'dressing' }, column('left'), figure(life), column('right')),
+      tab === 'arts' && canUnfold(life) && domainPicker(life),
       resonances.length > 0 && h('ul', { class: 'resonances', 'aria-label': '主輔共鳴' }, ...resonances.map(({ name, description }) => h('li', { title: description }, h('b', {}, name), description))),
       h('dl', {}, ...(Object.keys(STAT_NAMES) as CombatId[]).map((id) => h('div', {}, h('dt', {}, STAT_NAMES[id]), h('dd', {}, String(stats[id]))))));
   }

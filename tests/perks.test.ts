@@ -128,7 +128,7 @@ describe('輪迴樹', () => {
 
   it('道心不移：金丹起輔修五折，元嬰八折', () => {
     const [first, second] = arts.filter((art) => !art.sect && !art.secret && !art.basic && art.passive?.stats).map(({ id }) => id);
-    const at = (stage: number, upgrades: Record<string, number>) => blessed(upgrades, [], { stage, knownArts: [first!, second!], loadout: { art: first!, second: second!, formation: null, skills: [], conditions: {} } }).life;
+    const at = (stage: number, upgrades: Record<string, number>) => blessed(upgrades, [], { stage, knownArts: [first!, second!], loadout: { art: first!, second: second!, formation: null, domain: null, skills: [], conditions: {} } }).life;
     expect(canStudySecond(at(6, {}))).toBe(false);
     expect(canStudySecond(at(5, { upg_unwavering_dao: 1 }))).toBe(false);
     const [[id, whole]] = Object.entries(byId(arts, second!).passive!.stats!) as [[keyof ReturnType<typeof combatStats>, number]];

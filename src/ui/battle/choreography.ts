@@ -55,6 +55,35 @@ async function act(stage: Stage, line: BattleLine, index: number, onProgress: On
     await stage.wait(320);
     return;
   }
+  if (action.type === 'thunder') {
+    // 殘缺劫雷自天頂劈下，不屬於任何一方
+    const target = stage.actors[line.hit!.target];
+    schools.lightning(stage.fx, target, true);
+    stage.impact(target, 'bolt', true);
+    stage.flash(target);
+    stage.shake(5, { x: 0, y: 1 });
+    void stage.pose(target, 'hurt', 90);
+    stage.damage(target, line.hit!.amount, false);
+    onProgress(1);
+    if (line.hp[target.side] <= 0) {
+      await knockOut(stage, target);
+      return;
+    }
+    await stage.wait(460);
+    await stage.pose(target, 'idle', 200);
+    return;
+  }
+  if (action.type === 'domain' || action.type === 'shift') {
+    // 展開領域是腳下的一圈法印；倒轉只是一陣短促的氣息
+    const opening = action.type === 'domain';
+    for (const actor of Object.values(stage.actors)) {
+      if (opening) stage.fx.sigil({ x: actor.x, y: 414 }, 'mind', 120, 1100);
+      else stage.aura(actor, 'spark', 4);
+    }
+    onProgress(1);
+    await stage.wait(opening ? 900 : 320);
+    return;
+  }
   if (action.type === 'omen') {
     stage.aura(stage.actors[action.side], action.lucky ? 'mind' : 'charm', 6);
     onProgress(1);

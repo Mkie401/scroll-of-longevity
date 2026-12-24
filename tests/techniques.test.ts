@@ -67,7 +67,7 @@ describe('施放條件', () => {
 
   it('寫在整備裡，不合法的會被拒絕，就緒即放不必記', () => {
     const save = born(1, { roots: ['fire'], knownSkills: ['fireball'] });
-    const base = { art: null, second: null, formation: null, skills: ['fireball'] };
+    const base = { art: null, second: null, formation: null, domain: null, skills: ['fireball'] };
     const { life } = living(act(save, { type: 'equip', loadout: { ...base, conditions: { fireball: 'opening' } } }).save);
     expect(playerFighter(life).skills[0]!.condition).toBe('opening');
     expect(living(act(save, { type: 'equip', loadout: { ...base, conditions: { fireball: 'always' } } }).save).life.loadout.conditions).toEqual({});
@@ -78,7 +78,7 @@ describe('施放條件', () => {
 
 describe('五重化境', () => {
   const own = (change: Partial<Life> = {}) => born(1, {
-    roots: ['fire'], knownSkills: ['fireball'], mastery: { fireball: 1000 }, loadout: { art: null, second: null, formation: null, skills: ['fireball'], conditions: {} }, ...change,
+    roots: ['fire'], knownSkills: ['fireball'], mastery: { fireball: 1000 }, loadout: { art: null, second: null, formation: null, domain: null, skills: ['fireball'], conditions: {} }, ...change,
   });
 
   it('每門技法都有兩條，說明完整、確實改變了效果，而且都能打完一場', () => {
@@ -290,7 +290,7 @@ describe('九門野外技法', () => {
     expect(won.winner).toBe('player');
     expect(won.stonesSpent).toBeLessThan(times(won) * 3);
 
-    const save = born(1, { stones: 100, knownSkills: ['scatterStones'], loadout: { art: null, second: null, formation: null, skills: ['scatterStones'], conditions: {} }, encounter: { enemyId: 'fox', stage: 0, strength: 4, deadly: false } });
+    const save = born(1, { stones: 100, knownSkills: ['scatterStones'], loadout: { art: null, second: null, formation: null, domain: null, skills: ['scatterStones'], conditions: {} }, encounter: { enemyId: 'fox', stage: 0, strength: 4, deadly: false } });
     const { save: after, battle } = act(save, { type: 'fight' });
     expect(battle!.report.winner).toBe('enemy');
     expect(battle!.report.stonesSpent).toBeGreaterThan(0);
@@ -304,7 +304,7 @@ describe('第 21 版存檔', () => {
     const old = JSON.parse(JSON.stringify({ ...save, version: 20 }));
     delete old.life.loadout.conditions;
     delete old.life.masteryBranches;
-    expect(parseSave(JSON.stringify(old))).toEqual({ ...save, version: 23 });
+    expect(parseSave(JSON.stringify(old))).toEqual({ ...save, version: 24 });
     const broken = (change: Partial<Life>) => () => parseSave(JSON.stringify({ ...save, life: { ...save.life, ...change } }));
     expect(broken({ masteryBranches: { fireball: 'nothing' } })).toThrow('masteryBranches');
     expect(broken({ masteryBranches: { swordQi: 'twin' } })).toThrow('masteryBranches');

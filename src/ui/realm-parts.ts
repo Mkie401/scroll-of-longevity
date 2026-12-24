@@ -1,10 +1,10 @@
 import type { Action } from '../core/game';
 import { lootName } from '../core/haul';
-import type { MazeDelve, TowerDelve, TrialDelve, VoyageDelve } from '../core/types';
+import type { MazeDelve, PalaceDelve, TowerDelve, TrialDelve, VoyageDelve } from '../core/types';
 import { h, svg } from './dom';
 
 /** 有行囊與資源的秘境；古洞只有層數，沿用原本的行動與遇敵流程 */
-export type Exploring = TowerDelve | MazeDelve | VoyageDelve | TrialDelve;
+export type Exploring = TowerDelve | MazeDelve | VoyageDelve | PalaceDelve | TrialDelve;
 export type Run = (action: Action) => () => void;
 
 
@@ -30,7 +30,7 @@ export const wayCard = (way: Way, onClick: () => void, index: number): HTMLEleme
     h('b', {}, way.name), h('span', { class: 'way-text' }, way.text),
     h('span', { class: 'way-facts' }, ...way.facts.map(([label, text]) => h('span', { class: label === '收穫' ? 'gain' : undefined }, h('i', {}, label), h('span', {}, text)))));
 
-export interface RealmButton { id: string; label: string; note: string; disabled?: boolean; onClick: () => void }
+export interface RealmButton { id: string; label: string; note: string; primary?: boolean; disabled?: boolean; onClick: () => void }
 
 
 /** 戰利品的小圖示，畫在 24 見方的格子裡 */

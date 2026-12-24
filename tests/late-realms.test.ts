@@ -135,7 +135,7 @@ describe('神識探查', () => {
 });
 
 describe('天外古域', () => {
-  it('與東海、朔北相通，化神前去不了，倒懸古宮只留入口', () => {
+  it('與東海、朔北相通，化神前去不了', () => {
     const places = locations.filter(({ region }) => region === 'outerVoid');
     expect(places).toHaveLength(6);
     const roads = map.roads.filter(([a, b]) => (byId(locations, a).region === 'outerVoid') !== (byId(locations, b).region === 'outerVoid'));
@@ -144,8 +144,6 @@ describe('天外古域', () => {
       expect(travelMonths(at(minStage, { location: 'harbor' }).life, id), id).toBeGreaterThan(0);
       expect(travelMonths(at(11, { location: 'harbor' }).life, id), id).toBeNull();
     }
-    const gate = at(14, { location: 'invertedPalace' });
-    expect(() => act(gate, { type: 'delve' })).toThrow(byId(locations, 'invertedPalace').sealed!);
   });
 
   it('突破化神時可能想起《高空餘響》，無聲殘殿也聽得見', () => {
@@ -166,7 +164,7 @@ describe('第 22 版存檔', () => {
     expect(parseSave(JSON.stringify({ ...save, version: 21 }))).toEqual(save);
     const capped = at(11, { location: 'sea', cultivation: requiredCultivation(11) });
     const upgraded = living(parseSave(JSON.stringify({ ...capped, version: 21 })));
-    expect(upgraded.version).toBe(23);
+    expect(upgraded.version).toBe(24);
     expect(upgraded.life.log.at(-1)!.text).toContain('化神');
     expect(() => act(upgraded, { type: 'breakthrough' })).not.toThrow();
   });

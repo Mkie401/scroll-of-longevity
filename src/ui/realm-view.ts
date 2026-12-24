@@ -1,9 +1,12 @@
-import { expeditions, map, type TowerRoom } from '../core/data';
+import { byId, domains, expeditions, laws, map, type TowerRoom } from '../core/data';
 import { lootName } from '../core/haul';
+import { remainingMonths } from '../core/life';
 import { locationOf } from '../core/map';
+import { BURN_MONTHS, canBurn, wardenStage } from '../core/palace';
+import { stageName } from '../core/stages';
 import { reachable, seeThroughChance } from '../core/maze';
 import { isLanding, isSummit, towerRoom, trialChance } from '../core/tower';
-import type { CaveDelve, Delve, Life, LivingSave, MazeCell, MazeDelve, TowerDelve, TrialDelve, VoyageDelve } from '../core/types';
+import type { CaveDelve, Delve, Life, LivingSave, MazeCell, MazeDelve, PalaceDelve, TowerDelve, TrialDelve, VoyageDelve } from '../core/types';
 import { hasArrived, heading, kindleCost, lampRisk, oilPrice, returnCost } from '../core/voyage';
 import { isTrial } from '../core/sect-trial';
 import type { AppContext } from './app';
@@ -252,8 +255,39 @@ function depthGauge({ floor, cleared }: CaveDelve): HTMLElement {
     floors.at(-1)!.deadly && h('span', {}, `${floor === floors.length - 1 ? '這裡就是最深處' : '最深處'}，守關者敗則葬身`));
 }
 
+/** 倒懸古宮：階梯倒掛，愈往上愈深；每一層的規則先擺出來 */
+function palaceScene(life: Life, delve: PalaceDelve): Node[] {
+  const { floors, burnYears } = expeditions.palace;
+  const steps = floors.map((floor, index) => {
+    const state = index < delve.floor ? 'climbed' : index === delve.floor ? 'next' : 'ahead';
+    const rules = [...floor.laws.map((id) => ({ ...byId(laws, id), kind: '法則' })), ...(floor.domain ? [{ ...byId(domains, floor.domain), kind: '領域' }] : [])];
+    return h('li', { class: state, 'aria-current': state === 'next' ? 'step' : undefined },
+      h('i', {}, chineseNumber(index + 1)),
+      h('div', {},
+        h('p', {}, h('b', {}, floor.name), h('span', {}, state === 'climbed' ? '守關者已敗' : `${floor.title}，${stageName(wardenStage(life, floor))}`)),
+        h('p', { class: 'step-text' }, floor.text),
+        h('ul', {}, ...rules.map(({ name, kind, brief, description }) => h('li', { title: description }, h('b', {}, `${kind}．${name}`), brief)))),
+      h('em', {}, state === 'climbed' ? '已破' : `燃壽${burnYears}年`));
+  });
+  return [h('div', { class: 'choices' },
+    h('h2', {}, `倒懸古宮，${ordinal(delve.floor)} ${floors[delve.floor]!.name}`),
+    h('p', { class: canBurn(life) ? 'note' : 'warning dire' }, canBurn(life)
+      ? `天在腳下，階梯朝上倒掛。每上一層須燃去${burnYears}年壽元，抵住此地的倒懸之壓。`
+      : `你的壽元已不足${burnYears}年，抵不住再上一層的倒懸之壓。只能帶著行囊離開。`),
+    h('ol', { class: 'inverted-steps' }, ...steps))];
+}
+
+/** 古宮以壽元為資糧 */
+function lifespanGauge(life: Life, { floor }: PalaceDelve): HTMLElement {
+  const { floors, burnYears } = expeditions.palace;
+  const cost = (floors.length - floor) * BURN_MONTHS;
+  return h('div', { class: canBurn(life) ? 'supply palace' : 'supply palace low' },
+    h('p', {}, h('b', {}, `壽元尚餘 ${duration(remainingMonths(life))}`)),
+    h('span', {}, `每上一層燃去${burnYears}年，走到盡頭還要 ${cost / 12} 年`));
+}
+
 /** 氣珠、水滴與燭焰，畫在 16x20 的格子裡 */
-type GreatRealm = Exclude<Exploring, TrialDelve>;
+type GreatRealm = Exclude<Exploring, TrialDelve | PalaceDelve>;
 const BEADS: Record<GreatRealm['kind'], [body: string, shine: string]> = {
   tower: ['M8 1.5L14.5 10L8 18.5L1.5 10Z', 'M8 5L4.8 9.4'],
   maze: [DROP, 'M5.4 13.4Q5.6 15.6 7.4 16.2'],
@@ -283,10 +317,10 @@ export const realmDanger = (delve: Delve | null): string =>
 /** 秘境的整個畫面；遇敵時只留下背景與資源，讓位給遇敵卡 */
 export function realmScene(life: Life, delve: Delve, run: Run): Node[] {
   const main = life.encounter ? [] : isTrial(delve) ? trialScene(life, delve, run) : delve.kind === 'cave' ? caveScene(delve) : delve.kind === 'tower' ? towerScene(life, delve, run)
-    : delve.kind === 'maze' ? mazeScene(life, delve, run) : voyageScene(delve, run);
+    : delve.kind === 'maze' ? mazeScene(life, delve, run) : delve.kind === 'palace' ? palaceScene(life, delve) : voyageScene(delve, run);
   return [
     realmArt(delve.kind),
-    h('div', { class: 'realm-side' }, ...(delve.kind === 'cave' ? [depthGauge(delve)] : [isTrial(delve) ? trialSupply(delve) : supply(delve), haulList(delve)])),
+    h('div', { class: 'realm-side' }, ...(delve.kind === 'cave' ? [depthGauge(delve)] : [isTrial(delve) ? trialSupply(delve) : delve.kind === 'palace' ? lifespanGauge(life, delve) : supply(delve), haulList(delve)])),
     h('div', { class: 'realm-main' }, ...main),
   ];
 }
@@ -297,6 +331,13 @@ export function realmButtons(life: Life, delve: Exploring, run: Run): RealmButto
   const leave = (label: string, note: string, disabled = false): RealmButton => ({ id: 'leaveRealm', label, note, disabled, onClick: run({ type: 'leaveRealm' }) });
   if (delve.kind === 'tower') return [isLanding(delve) ? leave('下塔', '行囊全數保留') : leave('躍出塔外', '行囊遺落一半')];
   if (delve.kind === 'maze') return [leave('走出沙海', '行囊全數保留')];
+  if (delve.kind === 'palace') {
+    const { floors, burnYears } = expeditions.palace;
+    return [
+      { id: 'delve', label: `燃壽深入${floors[delve.floor]!.name}`, note: canBurn(life) ? `耗壽元${burnYears}年，隨即迎戰守關者` : `壽元不足${burnYears}年`, primary: true, disabled: !canBurn(life), onClick: run({ type: 'explore', index: 0 }) },
+      leave('離開古宮', '行囊全數保留'),
+    ];
+  }
   const { kindle } = expeditions.voyage;
   const cost = kindleCost(life, delve);
   const back = returnCost(delve);
@@ -308,12 +349,13 @@ export function realmButtons(life: Life, delve: Exploring, run: Run): RealmButto
 
 /** 避開眼前敵人的代價 */
 export const fleeNote = (delve: Exploring): string => isTrial(delve) ? trialFleeNote(delve) :
-  delve.kind === 'tower' ? `氣力 -${expeditions.tower.fleeCost}，另尋他路` : delve.kind === 'maze' ? `水 -${expeditions.maze.fleeCost}，退回原處`
+  delve.kind === 'palace' ? '墜出古宮，行囊遺落一半' : delve.kind === 'tower' ? `氣力 -${expeditions.tower.fleeCost}，另尋他路` : delve.kind === 'maze' ? `水 -${expeditions.maze.fleeCost}，退回原處`
     : `燈火 -${expeditions.voyage.fleeCost}${delve.lamp <= expeditions.voyage.fleeCost ? '，燈會熄滅' : ''}`;
 
 export const defeatNote = (delve: Exploring): string => {
   const { tower, maze, voyage } = expeditions;
   if (isTrial(delve)) return trialDefeatNote(delve);
+  if (delve.kind === 'palace') return '敗則受傷墜出古宮，行囊遺落一半';
   if (delve.kind === 'tower') return `敗則氣力 -${tower.fightCost}${delve.vigor <= tower.fightCost ? '，會跌落' : ''}`;
   if (delve.kind === 'maze') return `敗則水 -${maze.defeatCost}${delve.water <= maze.defeatCost ? '，會昏倒' : ''}`;
   return `敗則燈火 -${voyage.defeatCost}${delve.lamp <= voyage.defeatCost ? '，即身死' : ''}`;
@@ -322,7 +364,12 @@ export const defeatNote = (delve: Exploring): string => {
 /** 戰敗會讓燈火耗盡，等同死鬥 */
 export const isFatal = (delve: Exploring): boolean => delve.kind === 'voyage' && delve.lamp <= expeditions.voyage.defeatCost;
 
-const RULES: Record<GreatRealm['kind'], string[]> = {
+const RULES: Record<GreatRealm['kind'] | 'palace', string[]> = {
+  palace: [
+    `共${chineseNumber(expeditions.palace.floors.length)}層。每上一層須燃去${expeditions.palace.burnYears}年壽元，壽元不足就無法深入。`,
+    '每層都有守關的渡劫殘骸，與改不掉的殘界法則。規則事先看得見，可以先整備再上去。',
+    '守關戰不會送命，但落敗會受傷墜出，行囊遺落一半。兩層之間離開，行囊全數保留。',
+  ],
   tower: [
     `共${chineseNumber(expeditions.tower.floors)}層，每層三條路選一條，選了就不能回頭。愈往上，路愈險。`,
     `你有 ${expeditions.tower.vigor} 點氣力，戰敗與失手都會消耗。用盡就會跌落塔外，受傷並遺落一半行囊。`,
@@ -345,7 +392,7 @@ export function openRealmEntry(save: LivingSave, { dispatch }: AppContext): void
   const { life } = save;
   const location = locationOf(life);
   const { realm } = location;
-  if (!realm || realm === 'cave' || realm === 'palace') {
+  if (!realm || realm === 'cave') {
     dispatch({ type: 'delve' });
     return;
   }
@@ -374,7 +421,7 @@ export function openRealmEntry(save: LivingSave, { dispatch }: AppContext): void
         h('div', { class: 'entry-danger' }, h('b', {}, '死'), h('p', { class: 'warning' }, '燈火耗盡就會死，這一世直接結束。盡頭的守燈者也是死鬥。')),
         h('div', { class: 'entry-oil' }, h('b', {}, '添購燈油'), store),
       ] : []),
-      h('p', { class: 'note' }, `一世只能去一次，中途離開也算。探索耗時${duration(expeditions.months)}。走到最後可得一件從未得過的飾品，跨世保留，每一世可選幾件帶上。`),
+      h('p', { class: 'note' }, `一世只能去一次，中途離開也算。探索耗時${duration(expeditions.months)}。走到最後可得${realm === 'palace' ? '一條主線線索與' : ''}一件從未得過的飾品，跨世保留，每一世可選幾件帶上。`),
     ],
     choices: [
       { label: '踏入秘境', primary: true, onChoose: () => dispatch(realm === 'voyage' ? { type: 'delve', oil: jars } : { type: 'delve' }) },

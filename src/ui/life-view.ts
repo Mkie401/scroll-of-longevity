@@ -1,11 +1,12 @@
 import { burnCost, canBreakthrough, pillBonus, previewBreakthrough, settledBonus, settlingMonthsLeft, settlingRate } from '../core/breakthrough';
-import { boostedStats } from '../core/battle';
+import { boostedStats, clashDomains } from '../core/battle';
+import { domainOf } from '../core/domains';
 import { boonSum, describeBoons } from '../core/boons';
 import { infamyName } from '../core/demonic';
 import { canSeekRefuge, refugeCost } from '../core/discipline';
 import { fillNames, foeName, isGuarded, nameOf } from '../core/circle';
 import { choiceCost, describeAdventure } from '../core/adventure';
-import { abodeRules, adventures, balance, byId, consequences, elements, elixirs, enemies, map, pills, ranks, relics, sects } from '../core/data';
+import { abodeRules, adventures, balance, byId, consequences, domains, elements, elixirs, enemies, laws, map, pills, ranks, relics, sects, type Domain } from '../core/data';
 import { inAbode, whyCannotOpen } from '../core/abode';
 import { describePassive, slotName, STAT_NAMES, wornGear } from '../core/gear';
 import { superbNote } from '../core/alchemy';
@@ -256,6 +257,7 @@ export class LifeView {
         isCornered(life) ? { id: 'avoid', label: '逃離', note: '身子太重，躲不開', disabled: true, onClick: () => undefined }
         : kind === 'usurper' ? { id: 'avoid', label: '讓位', note: '性命無虞，降一階', onClick: run({ type: 'avoid' }) }
         : kind === 'writClaim' ? { id: 'avoid', label: '讓給他', note: '魔令作廢，得少許貢獻', onClick: run({ type: 'avoid' }) }
+        : kind === 'boss' ? { id: 'avoid', label: '暫退', note: '尚未動手，沒有損失', onClick: run({ type: 'avoid' }) }
         : { id: 'avoid', label: kind === 'prison' ? '收手' : deadly ? '逃離' : bout ? '認輸' : '避開', note: delve ? fleeNote(delve) : kind === 'prison' ? '沒有損失' : deadly ? flee : bout ? '以目前名次結算' : '沒有損失', onClick: run({ type: 'avoid' }) },
       ];
     }
@@ -464,7 +466,7 @@ function standing(life: Life): string {
   return life.pursuit ? '叛門之人' : '散修';
 }
 
-const ENCOUNTER_TITLES = { war: '宗門戰爭', tournament: '宗門大比', leaving: '離宗比試', pursuit: '宗門追兵', heirloom: '秘傳試煉', prison: '萬法牢獄', quota: '秘境名額', blood: '血鬥奪位', usurper: '有人奪位', writ: '魔令', writClaim: '同門搶功', feud: '仇家尋仇' } as const;
+const ENCOUNTER_TITLES = { war: '宗門戰爭', tournament: '宗門大比', leaving: '離宗比試', pursuit: '宗門追兵', heirloom: '秘傳試煉', prison: '萬法牢獄', quota: '秘境名額', blood: '血鬥奪位', usurper: '有人奪位', writ: '魔令', writClaim: '同門搶功', feud: '仇家尋仇', boss: '道標強敵' } as const;
 
 function encounterCard(life: Life, encounter: Encounter): Node[] {
   const enemy = byId(enemies, encounter.enemyId);
@@ -476,6 +478,7 @@ function encounterCard(life: Life, encounter: Encounter): Node[] {
     h('h2', {}, foeName(life, encounter, enemy.name)),
     h('p', {}, `${stageName(encounter.stage)}，${byId(elements, enemy.element).name}屬性`),
     h('p', { class: 'odds' }, h('span', {}, '勝算'), h('b', {}, oddsWord(rate)), h('span', {}, `約 ${percent(rate)}`)),
+    ...fieldNotice(life, encounter),
     ...(boonSum(life, 'foresight') ? [foresight(life, encounter)] : []),
     ...(realmIndex(life.stage) >= balance.divineSense.realm ? [divineSense(life, encounter)] : []),
     ...(delve && !encounter.deadly && isFatal(delve) ? [h('p', { class: 'warning' }, '燈火所剩無幾，戰敗會使燈火耗盡，這一世會直接結束。')] : []),
@@ -488,6 +491,29 @@ function encounterCard(life: Life, encounter: Encounter): Node[] {
       ? [h('p', { class: 'note' }, '柳青禾的信符還在懷中，落敗時可保住性命一次。')]
       : encounter.deadly && !life.delve && isGuarded(life) ? [h('p', { class: 'note' }, `落敗時，師父${nameOf(life, 'mentor')}會出手保住你的性命。`)] : []),
   ];
+}
+
+/** 敵方所持的領域與殘界法則。這些擺在明處，神識不如人也看得見，才來得及回整備頁換招 */
+function fieldNotice(life: Life, encounter: Encounter): Node[] {
+  const [own, foe] = [domainOf(life), encounter.domain && byId(domains, encounter.domain)];
+  const rules = [...(foe ? [{ ...foe, kind: '領域' }] : []), ...(encounter.laws ?? []).map((id) => ({ ...byId(laws, id), kind: '法則' }))];
+  if (!rules.length && !own) return [];
+  return [h('div', { class: 'foresight field-notice' },
+    h('b', {}, rules.length ? '此地規則' : '領域'),
+    ...(rules.length ? [h('ul', {}, ...rules.map(({ name, kind, description }) => h('li', {}, h('b', {}, `${kind}．${name}`), description)))] : []),
+    ...(own ? [h('p', { class: 'note' }, clashNote(life, encounter, own))] : []))];
+}
+
+/** 自己的領域開場時會怎樣 */
+function clashNote(life: Life, encounter: Encounter, own: Domain): string {
+  const { domain } = encounter;
+  if (!domain) return `你將展開${own.name}：${own.description}。`;
+  if (domain === own.id) return `你與對方同持${own.name}，開場只算一座。`;
+  const spiritOf = (fighter: Parameters<typeof boostedStats>[0]) => boostedStats(fighter).spirit;
+  const { crushedBy } = clashDomains({ domain: own.id, spirit: spiritOf(playerFighter(life)) }, { domain, spirit: spiritOf(enemyFighter(encounter)) });
+  return crushedBy === 'player' ? `你的神識足以壓碎對方領域，只會展開${own.name}：${own.description}。`
+    : crushedBy === 'enemy' ? `對方神識遠勝於你，你的${own.name}會被壓碎。`
+      : `雙方神識相近，你的${own.name}將與之並立：${own.description}。`;
 }
 
 /** 化神後的神識探查：神識不輸對方，才看得清他的底細 */

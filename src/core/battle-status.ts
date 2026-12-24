@@ -131,6 +131,10 @@ export function statusesOf(unit: Unit): BattleStatus[] {
     id: 'poison', good: false, name: `中毒 x${poison.stacks}`, detail: `每回合結束損失約 ${Math.max(1, Math.round(poison.stacks * poison.amount))} 點氣血，不會自行消退`, count: poison.stacks,
   }));
   add(confused, () => ({ id: 'confuse', good: false, name: '迷亂', detail: `下一次攻擊有 ${percent(confused)} 機率打向自己` }));
+  const { thunderIn, parched, inverted } = unit.field;
+  add(thunderIn !== null, () => ({ id: 'thunder', good: false, name: '雷罰', detail: `劫雷此刻認定了你，${thunderIn ? `再過 ${thunderIn} 回合落下` : '這回合結束便會落下'}`, count: thunderIn! }));
+  add(parched, () => ({ id: 'dearth', good: false, name: '斷流', detail: '不能回復靈力，每回合結束損失氣血' }));
+  add(inverted, () => ({ id: 'inverted', good: true, name: '五行倒轉', detail: '相剋反成受制，受制反成相剋' }));
   for (const [id, rounds] of seals) {
     const sealed = skills.find((skill) => skill.id === id);
     add(sealed, () => ({ id: `seal:${id}`, good: false, name: `封．${sealed?.name}`, detail: '這門技法暫時無法施展', rounds }));

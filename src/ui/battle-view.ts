@@ -1,6 +1,6 @@
 import type { BattleLine, Side } from '../core/battle';
 import type { BattleStatus } from '../core/battle-status';
-import { byId, elements, enemies, gearItems, heirlooms, origins, physiques, plates, schools } from '../core/data';
+import { byId, domains, elements, enemies, gearItems, heirlooms, laws, origins, physiques, plates, schools } from '../core/data';
 import { describePassive, slotName } from '../core/gear';
 import { masteredSkill, masteryName } from '../core/mastery';
 import { stageName } from '../core/stages';
@@ -104,6 +104,13 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
   };
   const roundNumber = h('b', {}, '一');
   const medal = h('div', { class: 'round' }, h('span', {}, '第'), roundNumber, h('span', {}, '回'));
+  // 本場的規則：領域在前，不受壓制的殘界法則在後
+  const rules = [
+    ...report.field.domains.map((id) => ({ ...byId(domains, id), kind: '領域' })),
+    ...report.field.laws.map((id) => ({ ...byId(laws, id), kind: '法則' })),
+  ];
+  const field = h('ul', { class: 'field-rules', 'aria-label': '領域與殘界法則' }, ...rules.map(({ name, kind, description }) =>
+    h('li', { class: kind === '領域' ? 'domain' : 'law', tabindex: 0 }, name, h('div', { class: 'status-tip' }, h('b', {}, `${kind}．${name}`), h('span', {}, description)))));
   const reportBox = h('div', { class: 'report-lines', tabindex: 0, role: 'log', 'aria-label': '戰報' });
   const verdict = h('p', { class: 'verdict' });
   const main = h('button', { type: 'button', class: 'button primary' }, '直接看結果');
@@ -142,7 +149,7 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
     { class: 'slip battle', 'aria-label': title },
     h('div', { class: deadly ? 'stage deadly' : 'stage' },
       stage.canvas,
-      h('div', { class: 'hud' }, gauges.player.element, medal, gauges.enemy.element)),
+      h('div', { class: 'hud' }, gauges.player.element, h('div', { class: 'midfield' }, medal, rules.length > 0 && field), gauges.enemy.element)),
     h('div', { class: 'battle-bar' },
       h('div', { class: 'skill-cards', role: 'group', 'aria-label': '技能' }, ...(learned.length ? learned : [h('span', { class: 'none' }, '尚無技能')])),
       h('div', { class: 'battle-side' },
