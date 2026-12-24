@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { previewBreakthrough } from '../src/core/breakthrough';
-import { bosses, byId, enemies, expeditions, gearItems, locations, relics } from '../src/core/data';
+import { arts, bosses, byId, enemies, expeditions, gearItems, locations, relics } from '../src/core/data';
 import { domainOf } from '../src/core/domains';
 import { act } from '../src/core/game';
 import { reachable } from '../src/core/maze';
@@ -315,5 +315,16 @@ describe('個人領域', () => {
     expect(domainOf(chosen.life)!.id).toBe('soulDomain');
     const young = born(1, { stage: 14, maxStage: 14 });
     expect(() => act(young, { type: 'equip', loadout: { ...young.life.loadout, domain: 'soulDomain' } })).toThrow();
+  });
+
+  it('修為盡廢後，留在欄位裡的輔修與領域不擋住其他調整', () => {
+    const save = born(1, { stage: 15, maxStage: 15 });
+    save.life.knownArts = [arts[0]!.id, arts[1]!.id];
+    save.life.loadout = { ...save.life.loadout, art: null, second: arts[1]!.id, domain: 'soulDomain' };
+    save.life.stage = 0;
+    expect(domainOf(save.life)).toBeNull();
+    const after = living(run(save, { type: 'equip', loadout: { ...save.life.loadout, skills: [] } }));
+    expect(after.life.loadout.skills).toEqual([]);
+    expect(() => act(living(run(save, { type: 'equip', loadout: { ...save.life.loadout, second: null } })), { type: 'equip', loadout: save.life.loadout })).toThrow('元嬰後才能輔修');
   });
 });

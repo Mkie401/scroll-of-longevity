@@ -504,13 +504,15 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false, offe
 
 export function equip(life: Life, loadout: Loadout): void {
   const unique = new Set(loadout.skills);
-  if (unique.size !== loadout.skills.length || unique.size > skillSlots(life)) {
+  // 境界跌落後多出來的技法不生效，同樣不擋住其他調整
+  if (unique.size !== loadout.skills.length || unique.size > Math.max(skillSlots(life), life.loadout.skills.length)) {
     throw new Error('技能欄位配置不合法');
   }
   if (loadout.skills.some((id) => !life.knownSkills.includes(id))) throw new Error('尚未習得這門技法');
   if (loadout.art !== null && !life.knownArts.includes(loadout.art)) throw new Error('尚未習得這門功法');
   if (loadout.second !== null) {
-    if (!canStudySecond(life)) throw new Error('元嬰後才能輔修');
+    // 修為盡廢後，原本的輔修留在欄位裡不生效，不能因此擋住其他調整
+    if (!canStudySecond(life) && loadout.second !== life.loadout.second) throw new Error('元嬰後才能輔修');
     if (!life.knownArts.includes(loadout.second) || loadout.second === loadout.art) throw new Error('不能輔修這門功法');
   }
   if ([loadout.art, loadout.second].some((id) => id !== null && !canStudy(life, byId(arts, id)))) throw new Error('殘軀修不了這門功法');

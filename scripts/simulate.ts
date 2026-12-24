@@ -282,6 +282,8 @@ function choose(save: LivingSave, wander: boolean): Action {
     const better = tuneDomain(life);
     if (better) return better;
     if (canIntimidate(life, life.encounter)) return { type: 'intimidate' };
+    // 挑戰之前估過勝算；暫退不花時間，在這裡重估會來回不停
+    if (life.encounter.kind === 'boss') return { type: 'fight' };
     // 提審俘虜隨時可以重來，勝算不高就換一個
     const threshold = life.encounter.kind === 'prison' ? 0.92 : life.encounter.deadly ? 0.75 : 0.5;
     if (estimateWinRate(life, life.encounter, 10) >= threshold || isCornered(life)) return { type: 'fight' };
