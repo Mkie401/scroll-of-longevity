@@ -1,5 +1,5 @@
 import { applyConsequence, settledBonus, settlingMonthsLeft } from './breakthrough';
-import { arts, balance, byId, consequences, elements, elixirs, gearItems, gearRules, origins, pills, relicRules, sects, skills, spoils, type Art, type Effect, type Elixir, type Skill } from './data';
+import { abodeRules, arts, balance, byId, consequences, elements, elixirs, gearItems, gearRules, origins, pills, relicRules, sects, skills, spoils, type Art, type Effect, type Elixir, type Skill } from './data';
 import { canStudy, canUseSkill, skillSlots } from './arts';
 import { gainClue } from './clues';
 import { bodyAllowsSkill } from './crippled';
@@ -15,6 +15,7 @@ import type { Rng } from './rng';
 import { addMerit, enterSect, matchingSects, rivalsOf, sectOf, whyCannotJoin } from './sect';
 import { LAST_STAGE, realmIndex } from './stages';
 import { advanceMonth } from './time';
+import { whyCannotDose } from './toxicity';
 import type { AttributeId, Life, LivingSave } from './types';
 
 const ATTRIBUTE_NAMES: Record<AttributeId, string> = { insight: '悟性', mood: '心境', luck: '運氣' };
@@ -47,23 +48,10 @@ export function gainMedicine(life: Life, { id, name, description }: Elixir): str
   return `得到${name}，${description}`;
 }
 
-/** 療傷：藥效十足就痊癒，不足時只縮短剩下的時間 */
-function heal(life: Life, power: number): string[] {
-  const notes: string[] = [];
-  life.afflictions = life.afflictions.filter((affliction) => {
-    if (!CURABLE.includes(affliction.id)) return true;
-    const { name, restMonths = 0, durationMonths = 0 } = byId(consequences, affliction.id);
-    const key = affliction.restMonthsLeft === undefined ? 'monthsLeft' : 'restMonthsLeft';
-    const left = Math.ceil((affliction[key] ?? 0) - (restMonths || durationMonths) * power);
-    if (power >= 1 || left <= 0) {
-      notes.push(`${name}痊癒`);
-      return false;
-    }
-    affliction[key] = left;
-    notes.push(`${name}好轉，藥力不足以根治`);
-    return true;
-  });
-  return notes;
+/** 照著丹方，丹房等級不夠也能煉 */
+function learnRecipe(life: Life, id: string): string {
+  life.recipes.push(id);
+  return `得到${byId<{ id: string; name: string }>([...pills, ...elixirs], id).name}的丹方`;
 }
 
 export function inflict(save: LivingSave, rng: Rng, id: string): string | undefined {
@@ -109,7 +97,7 @@ export function whyUseless(life: Life, effects: Effect[]): string | null {
       default: return false;
     }
   });
-  return useless ? '目前用不上' : null;
+  return useless ? '目前用不上' : whyCannotDose(life, effects);
 }
 
 /** 把 @own、@rival 換成同門或敵宗弟子 */
@@ -229,7 +217,9 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
         break;
       }
       case 'heal': {
-        notes.push(...heal(life, effect.power ?? 1));
+        const healed = life.afflictions.filter((a) => CURABLE.includes(a.id));
+        life.afflictions = life.afflictions.filter((a) => !healed.includes(a));
+        notes.push(...healed.map((a) => `${byId(consequences, a.id).name}痊癒`));
         break;
       }
       case 'lifespan':
@@ -242,6 +232,20 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
         else cultivate(balance.adventure.fallbackMonths);
         break;
       }
+      case 'antidote':
+        life.training.antidotes += 1;
+        notes.push('得到清毒散一份');
+        break;
+      case 'recipe': {
+        const pool = abodeRules.recipes.filter(({ id }) => (!effect.id || effect.id === id) && !life.recipes.includes(id));
+        if (pool.length) notes.push(learnRecipe(life, rng.pick(pool).id));
+        else cultivate(balance.adventure.fallbackMonths);
+        break;
+      }
+      case 'ingredient':
+        life.ingredients += effect.value;
+        notes.push(`靈材 +${effect.value}`);
+        break;
       case 'elixir':
         notes.push(gainMedicine(life, byId(elixirs, effect.id)));
         break;

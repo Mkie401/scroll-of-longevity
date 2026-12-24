@@ -188,7 +188,7 @@ function createUnit(side: Side, fighter: Fighter, opponentRealm: number, rng: Rn
 }
 
 type PassiveSum = 'damage' | 'heavySkill' | 'skillDamage' | 'alternate' | 'healing' | 'burn' | 'control' | 'extraHit' | 'haste' | 'pursuit' | 'critical' | 'guard' | 'thrift'
-  | 'senseGuard' | 'steadfast' | 'firstStrike' | 'onset' | 'poisonDamage' | 'hitPoison' | 'corrode' | 'fury' | 'leech' | 'pursuitLeech' | 'soulDrain' | 'sha';
+  | 'senseGuard' | 'steadfast' | 'firstStrike' | 'onset' | 'poisonDamage' | 'hitPoison' | 'corrode' | 'fury' | 'leech' | 'pursuitLeech' | 'soulDrain' | 'sha' | 'openingPoison';
 
 const passiveSum = (unit: Unit, key: PassiveSum): number =>
   unit.passives.reduce((sum, passive) => sum + (passive[key] ?? 0), 0);
@@ -770,6 +770,10 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     return playerFirst ? [player, enemy] : [enemy, player];
   }
 
+  for (const unit of [player, enemy]) {
+    const stacks = passiveSum(unit, 'openingPoison');
+    if (stacks) addPoison(unit, opponent(unit), stacks);
+  }
   for (const unit of [player, enemy]) for (const { companion } of unit.passives) if (companion) summon(unit, companion, 1);
   const opening = scene();
 

@@ -209,6 +209,13 @@ export interface Life {
   medicines: string[];
   /** 體內的丹毒 */
   toxicity: number;
+  /** 到這個年齡（月）才能再服清毒散 */
+  antidoteAge: number;
+  /** 收著的丹藥中哪些是極品，同一種可有多枚；服用時先用極品 */
+  superb: string[];
+  /** 學會的丹方與手邊的靈材 */
+  recipes: string[];
+  ingredients: number;
   /** 洞府跨世保留，內容與 meta.abode 相同；還沒開闢為 null */
   abode: Abode | null;
   delve: Delve | null;

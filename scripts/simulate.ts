@@ -1,6 +1,6 @@
 /** 以固定策略自動玩大量輪迴，檢查數值平衡：npm run simulate */
 import { choiceCost } from '../src/core/adventure';
-import { adventures, arts, balance, byId, expeditions, gearItems, heirlooms, locations, missions, perks, physiqueGrades, physiques, rootGrades, scenarios, sects, skills, type Location } from '../src/core/data';
+import { abodeRules, adventures, arts, balance, byId, elixirs, expeditions, gearItems, heirlooms, locations, missions, perks, physiqueGrades, physiques, rootGrades, scenarios, sects, skills, type Location } from '../src/core/data';
 import { wornItem } from '../src/core/gear';
 import { act, canSitThrough, newSave, type Action } from '../src/core/game';
 import { isAtCap, isFull, rootGrade } from '../src/core/life';
@@ -21,7 +21,10 @@ import { canPromote, sectOf, whyCannotJoin } from '../src/core/sect';
 import { facilityOf, whyCannotUse } from '../src/core/facility';
 import { offersFor, tournamentSchedule } from '../src/core/sect-hall';
 import { estimateWinRate, whyCannotBuy } from '../src/core/travel';
-import type { Delve, Life, LivingSave, Save } from '../src/core/types';
+import { whyCannotDetox } from '../src/core/toxicity';
+import { inAbode } from '../src/core/abode';
+import { furnaceLevel, whyCannotBrew, whyCannotTake } from '../src/core/alchemy';
+import type { Abode, Delve, Life, LivingSave, Save } from '../src/core/types';
 
 
 interface Row {
@@ -44,11 +47,28 @@ function hunt(life: Life): string {
   return closest[life.ageMonths % closest.length]!.id;
 }
 
+/** 有丹爐就煉缺的東西；修為丹藥只在丹毒輕時煉來服 */
+function alchemy(life: Life): Action | undefined {
+  if (life.toxicity >= 40 && whyCannotDetox(life) === null) return { type: 'takeAntidote' };
+  const dose = elixirs.find(({ id, effects }) => effects.some(({ type }) => type === 'cultivation') && whyCannotTake(life, id) === null);
+  if (dose && life.toxicity < 40) return { type: 'takeMedicine', id: dose.id };
+  if (furnaceLevel(life) === null) return undefined;
+  const ready = (id: string) => whyCannotBrew(life, byId(abodeRules.recipes, id)) === null;
+  if (life.stage < LAST_STAGE) {
+    const { id } = pillFor(life.stage + 1);
+    if (!life.pills.includes(id) && ready(id)) return { type: 'brew', recipe: id, ingredient: life.ingredients > 0 };
+  }
+  const best = life.toxicity < 30 && !isFull(life) ? ['splendor', 'essence', 'gather'].find(ready) : undefined;
+  return best ? { type: 'brew', recipe: best } : undefined;
+}
+
 /** 靈石夠就去坊市補給，築基中期去探秘境，平時待在境界容許的好地方 */
 function roaming(save: LivingSave): Action | undefined {
   const { life } = save;
   const wanted = 'gather';
-  const canBuy = (id: string) => whyCannotBuy(life, id) === null;
+  const canBuy = (id: string) => whyCannotBuy(life, id) === null && (id !== wanted || life.toxicity < 40);
+  const potion = alchemy(life);
+  if (potion) return potion;
   if (locationOf(life).kind === 'market' && canBuy(wanted)) return { type: 'buy', id: wanted };
   const go = (to: string): Action | undefined => (life.location === to || travelMonths(life, to) === null ? undefined : { type: 'move', to });
   // 一世只有一次，等到大境界的中期再去，才打得過高一階的守關者
@@ -187,6 +207,12 @@ function choose(save: LivingSave, wander: boolean): Action {
     return { type: 'equip', loadout: { ...loadout, skills: loadout.skills.filter((id) => canUseSkill(life, byId(skills, id), loadout)) } };
   }
   if (isAtCap(life)) return { type: 'awaitEnd' };
+  // 有洞府的人，衝擊大境界前先回洞府
+  if (life.abode && isFull(life) && life.stage % 3 === 2 && !inAbode(life) && travelMonths(life, abodeRules.site) !== null) return { type: 'move', to: abodeRules.site };
+  if (!wander && inAbode(life)) {
+    const potion = alchemy(life);
+    if (potion) return potion;
+  }
   if (wander) {
     const roam = roaming(save);
     if (roam) return roam;
@@ -204,7 +230,7 @@ function choose(save: LivingSave, wander: boolean): Action {
 const fullTree = Object.fromEntries(perks.flatMap((perk) => (perk.unavailable ? [] : [[perk.id, perk.costs.length]])));
 const nothing: Record<string, number> = {};
 
-function simulate(wander: boolean, total: number, tree = nothing, active: string[] = []): void {
+function simulate(wander: boolean, total: number, tree = nothing, active: string[] = [], abode: Abode | null = null): void {
   const rows = new Map<string, Row>();
   const cores = new Map<string, number>();
   const demons = { player: 0, enemy: 0 };
@@ -214,6 +240,7 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
     start.meta.upgrades = { ...tree };
     start.meta.scenariosOn = active;
     start.meta.scenarios = active;
+    start.meta.abode = abode && { ...abode };
     let save: Save = act(start, { type: 'reincarnate' }).save;
     if (save.phase !== 'life') throw new Error('投胎失敗');
     const grade = rootGrade(save.life.roots).id;
@@ -282,7 +309,7 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
   }
 
   const percent = (n: number, d: number) => (d ? `${((n / d) * 100).toFixed(0)}%` : '-');
-  console.log(`\n${wander ? '遊歷為主' : '只打坐'}${tree === nothing ? '' : '，輪迴樹升滿'}${active.map((id) => `，${byId(scenarios, id).name}`).join('')}`);
+  console.log(`\n${wander ? '遊歷為主' : '只打坐'}${tree === nothing ? '' : '，輪迴樹升滿'}${active.map((id) => `，${byId(scenarios, id).name}`).join('')}${abode ? '，洞府滿級' : ''}`);
   console.table(rootGrades.flatMap(({ id, name }) => {
     const r = rows.get(id);
     return r ? [{
@@ -353,6 +380,7 @@ simulate(false, 1500);
 simulate(false, 500, fullTree);
 simulate(true, quick ? 80 : 150);
 simulate(true, quick ? 40 : 80, fullTree);
+simulate(true, quick ? 40 : 80, nothing, [], { array: 5, furnace: 5, chamber: 5 });
 if (!quick) {
   growTree(false, 200, 40);
   growTree(true, 20, 30);

@@ -1,4 +1,4 @@
-import { balance, byId, consequences, elements, map, origins, pills, rootGrades, talents, texts, type Consequence, type Pill } from './data';
+import { balance, byId, consequences, elements, elixirRules, map, origins, pills, rootGrades, talents, texts, type Consequence, type Pill } from './data';
 import { abodeSite, facilityValue } from './abode';
 import { crippledOf } from './crippled';
 import {
@@ -17,7 +17,7 @@ import { GOLDEN_STAGE, coreGradeFor, coreParts, demonScore, nextCoreGrade, polis
 import { fightDemon } from './inner-demon';
 import { clueFromBreakthrough, gainClue } from './clues';
 import { isOpenTo, locationOf } from './map';
-import { pillCount, pillFor, swallow } from './pills';
+import { pillCount, pillsFor, superbCount, swallow } from './pills';
 import { boonFactor, boonSum, treeOnly } from './boons';
 import { physiqueLifespan, physiqueOf } from './physique';
 import type { Rng } from './rng';
@@ -29,7 +29,7 @@ import {
   stageName,
 } from './stages';
 import { advanceMonth } from './time';
-import { efficacyOf, potencyOf } from './toxicity';
+import { efficacyOf, potencyOf, toxicDeviation, toxicMajorPenalty } from './toxicity';
 import type { Life, LivingSave, Meta, Tier } from './types';
 
 export interface RateFactor {
@@ -102,9 +102,9 @@ const maxRateFor = (targetStage: number): number => balance.breakthrough.maxRate
 
 const rawRate = (factors: RateFactor[]): number => factors.reduce((sum, factor) => sum + factor.value, 0);
 
-/** 服下丹藥提高的成功率，看藥效與體內的丹毒 */
+/** 服下丹藥提高的成功率，看品質、體質與體內的丹毒 */
 export const pillBonus = (life: Life, pill: Pill): number =>
-  pill.bonus * potencyOf(life) * efficacyOf(life);
+  pill.bonus * potencyOf(life) * efficacyOf(life) * (superbCount(life, pill.id) ? elixirRules.superb : 1);
 
 function breakthroughFactors(life: Life, pill?: string, burning = false): RateFactor[] {
   const rules = balance.breakthrough;
@@ -120,6 +120,7 @@ function breakthroughFactors(life: Life, pill?: string, burning = false): RateFa
     { label: '沉澱', value: settledBonus(life) },
     { label: '丹藥', value: pill ? pillBonus(life, byId(pills, pill)) : 0 },
     { label: '靜室', value: facilityValue(life, 'chamber') },
+    { label: '丹毒', value: major ? toxicMajorPenalty(life) : 0 },
     { label: '體質', value: physiqueOf(life)?.breakthroughBonus ?? 0 },
     { label: '輪迴樹', value: boonSum(treeOnly(life), 'breakthroughBonus') + (major ? boonSum(life, 'majorBonus') : 0) },
     { label: '燃壽', value: burning ? balance.burnLifespan.breakthroughBonus : 0 },
@@ -189,7 +190,7 @@ function rollConsequence(life: Life, rng: Rng, severity: Record<Tier, number>): 
   for (const tier of TIERS) {
     roll -= severity[tier];
     if (roll >= 0) continue;
-    const deviationFactor = (byId(origins, life.originId).deviationFactor ?? 1) * boonFactor(life, 'deviationFactor');
+    const deviationFactor = (byId(origins, life.originId).deviationFactor ?? 1) * boonFactor(life, 'deviationFactor') * toxicDeviation(life);
     return rng.weighted(
       eligible(life, tier),
       (c) => c.weight * (c.id === 'deviation' ? deviationFactor : 1),
@@ -279,7 +280,7 @@ export function burnLifespan(life: Life): void {
 export function attemptBreakthrough(save: LivingSave, rng: Rng, pill?: string, burning = false): BreakthroughOutcome {
   const { life, meta } = save;
   if (!canBreakthrough(life)) throw new Error('尚未達到突破條件');
-  if (pill !== undefined && (!pillCount(life, pill) || pillFor(life.stage + 1).id !== pill)) throw new Error('這枚丹藥用不上');
+  if (pill !== undefined && (!pillCount(life, pill) || !pillsFor(life.stage + 1).some(({ id }) => id === pill))) throw new Error('這枚丹藥用不上');
   if (burning) burnLifespan(life);
   const preview = previewBreakthrough(life, pill, burning);
   const target = stageName(preview.targetStage);

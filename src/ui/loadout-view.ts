@@ -1,7 +1,7 @@
 import { canStudy, canStudySecond, canUseSkill, describeArt, secondFactor, skillSlots } from '../core/arts';
 import { boostedStats } from '../core/battle';
 import { boonSum, describeBoons } from '../core/boons';
-import { doseOf, whyCannotTake } from '../core/alchemy';
+import { homemade, superbNote, whyCannotTake } from '../core/alchemy';
 import { bodyAllowsSkill } from '../core/crippled';
 import {
   abodeRules, arts, balance, byId, elements, elixirRules, elixirs, gearItems, gearRules, heirlooms, pills, realms, relics, skills, texts, type Art, type Elixir, type GearItem, type Heirloom, type Pill, type Relic, type Skill,
@@ -11,7 +11,7 @@ import type { Action } from '../core/game';
 import { artLevel, masteryLevel, masteryName, masteryPoints, nextNeed, ownSkill, refineSkill } from '../core/mastery';
 import { describePill, pillCount } from '../core/pills';
 import { stageName } from '../core/stages';
-import { describeToxicity, efficacyOf, toxicityFrom } from '../core/toxicity';
+import { describeToxicity, toxicityFrom, whyCannotDetox } from '../core/toxicity';
 import { playerFighter } from '../core/fighter';
 import type { CombatId, GearSlot, Life, Loadout } from '../core/types';
 import type { AppContext } from './app';
@@ -57,7 +57,7 @@ interface Slot {
 
 const RANK_GRADES: Record<Skill['rank'], number> = { outer: 0, inner: 1, true: 2, wander: 3, secret: 3 };
 const gradeOfArt = (art: Art): number => (art.secret ? 3 : art.sect ? 2 : art.basic ? 1 : 0);
-const gradeOfPill = ({ target }: Pill): number => Math.max(0, realms.findIndex(({ id }) => id === target));
+const gradeOfPill = ({ target }: Pill): number => target === 'major' ? 3 : Math.max(0, realms.findIndex(({ id }) => id === target));
 const gradeNames = (tab: Tab): string[] => (tab === 'gear' ? [...gearRules.tiers, '輪迴'] : texts.grades);
 
 const TYPES: Record<Tab, { id: string; name: string }[]> = {
@@ -303,7 +303,7 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
     };
   }
 
-  const pillDetail = (life: Life, pill: Pill): Detail => ({ title: pill.name, lines: [`${describePill(pill)}，丹毒 +${toxicityFrom(life, pill.toxicity)}`, pill.lore], controls: [] });
+  const pillDetail = (life: Life, pill: Pill): Detail => ({ title: pill.name, lines: [`${describePill(pill)}，丹毒 +${toxicityFrom(life, pill.toxicity)}${superbNote(life, pill.id)}`, pill.lore], controls: [] });
 
   /** 服用丹藥；眼前有事未了時不能服 */
   const dose = (life: Life, reason: string | null, action: Action): Node => {
@@ -315,12 +315,11 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
   };
 
   function elixirDetail(life: Life, elixir: Elixir): Detail {
-    const weakened = efficacyOf(life) < 1 && doseOf(life, elixir.effects).some(({ type: kind }) => kind === 'cultivation' || kind === 'heal');
     return {
       title: elixir.name,
       lines: [
-        `${elixir.description}，丹毒 +${toxicityFrom(life, elixir.toxicity)}`,
-        `目前丹毒 ${describeToxicity(life)}。${weakened ? '等丹毒消退些再服，才不會浪費。' : ''}`,
+        `${elixir.description}，丹毒 +${toxicityFrom(life, homemade(elixir).toxicity)}${superbNote(life, elixir.id)}`,
+        `目前丹毒 ${describeToxicity(life)}。`,
         elixir.lore,
       ],
       controls: [dose(life, whyCannotTake(life, elixir.id), { type: 'takeMedicine', id: elixir.id })],
@@ -329,8 +328,8 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
 
   const antidoteDetail = (life: Life): Detail => ({
     title: '清毒散',
-    lines: [`化去 ${elixirRules.toxicity.antidote} 點丹毒`, `目前丹毒 ${describeToxicity(life)}。`],
-    controls: [dose(life, life.toxicity > 0 ? null : '體內沒有丹毒', { type: 'takeAntidote' })],
+    lines: [`化去 ${elixirRules.toxicity.antidote} 點丹毒，${elixirRules.toxicity.antidoteWait} 個月內只能服一份`, `目前丹毒 ${describeToxicity(life)}。`],
+    controls: [dose(life, whyCannotDetox(life), { type: 'takeAntidote' })],
   });
 
   const relicDetail = (relic: Relic): Detail => ({ title: relic.name, lines: [describeBoons(relic.effects), relic.lore], controls: [] });

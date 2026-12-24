@@ -2,7 +2,6 @@ import { facilityLevel, inAbode } from './abode';
 import { artLevel } from './mastery';
 import { abodeRules, balance, byId } from './data';
 import { rootGrade } from './life';
-import { efficacyOf } from './toxicity';
 import type { Life } from './types';
 
 /** 衝擊這個階段時結丹 */
@@ -23,7 +22,7 @@ const settledTimes = (life: Life): number => Math.min(rules.settling.most, Math.
 /** 打磨根基還差幾個月才滿分 */
 export const polishingLeft = ({ settledMonths }: Life): number => Math.max(0, rules.settling.most * rules.settling.months - settledMonths);
 
-/** 突破前就能算出的評分。聚靈陣要在洞府裡結丹才算，丹藥會被丹毒打折 */
+/** 突破前就能算出的評分。聚靈陣要在洞府裡結丹才算 */
 export function coreParts(life: Life, pill = false): CorePart[] {
   const { settling, artScore, arrayScore, pillScore } = rules;
   const array = facilityLevel(life, 'array');
@@ -33,7 +32,7 @@ export function coreParts(life: Life, pill = false): CorePart[] {
     { label: '靈根底蘊', value: rootGrade(life.roots).coreScore, max: 30 },
     { label: '沉澱', value: times * settling.score, max: settling.most * settling.score, detail: `${times}/${settling.most} 次` },
     { label: '主修功法', value: level * artScore, max: balance.mastery.levels.length * artScore, detail: art ? `${level} 重` : '沒有主修' },
-    { label: '丹藥', value: pill ? Math.round(pillScore * efficacyOf(life)) : 0, max: pillScore },
+    { label: '丹藥', value: pill ? pillScore : 0, max: pillScore },
     { label: '聚靈陣', value: array * arrayScore, max: byId(abodeRules.facilities, 'array').costs.length * arrayScore, detail: inAbode(life) ? `${array} 級` : life.abode ? '不在洞府' : '沒有洞府' },
   ];
 }

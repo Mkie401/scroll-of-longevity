@@ -218,7 +218,7 @@
     {
       "id": "scn_pill_sha_body", "name": "藥煞入體", "category": "cultivation_pace", "unlockCost": 25, "pointBonusPct": 0, "mutuallyExclusiveWith": [],
       "description": "無視丹毒的藥效遞減，但累積丹毒轉為藥煞：戰鬥每回合扣血並等比增傷。",
-      "note": "丹毒最高 100，此時每回合流失 4% 氣血上限（不會因此倒下），所有傷害 +40%；丹毒愈少，兩者都等比降低。",
+      "note": "不受丹毒任何懲罰，可以一直服丹。丹毒最高 100，此時每回合流失 4% 氣血上限（不會因此倒下），所有傷害 +40%；丹毒愈少，兩者都等比降低。",
       "modifiers": [
         { "type": "ignore_pill_toxicity_penalty", "value": true },
         { "type": "enable_mechanic", "value": "pill_sha_berserk" }

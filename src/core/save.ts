@@ -296,7 +296,7 @@ function patchTrial(save: Json): void {
 /** 第 17 版加入洞府、煉丹與丹毒 */
 function upgradeFromV16(save: Json): void {
   requireObject(save.meta, 'meta').abode = null;
-  if (save.phase === 'life') Object.assign(requireObject(save.life, 'life'), { medicines: [], toxicity: 0, abode: null });
+  if (save.phase === 'life') Object.assign(requireObject(save.life, 'life'), { medicines: [], toxicity: 0, antidoteAge: 0, superb: [], recipes: [], ingredients: 0, abode: null });
   save.version = 17;
 }
 
@@ -392,9 +392,11 @@ function checkSect(life: Json): void {
 
 function checkWandering(life: Json): void {
   byId(locations, String(life.location));
-  requireNumbers(life, ['stones', 'toxicity']);
-  requireArrays(life, ['adventures', 'flags', 'pills', 'medicines', 'realmsVisited']);
+  requireNumbers(life, ['stones', 'toxicity', 'antidoteAge', 'ingredients']);
+  requireArrays(life, ['adventures', 'flags', 'pills', 'medicines', 'superb', 'recipes', 'realmsVisited']);
   (life.medicines as string[]).forEach((id) => byId(elixirs, id));
+  (life.superb as string[]).forEach((id) => byId<{ id: string }>([...pills, ...elixirs], id));
+  (life.recipes as string[]).forEach((id) => byId(abodeRules.recipes, id));
   (life.realmsVisited as string[]).forEach((id) => byId(locations, id));
   (life.adventures as string[]).forEach((id) => byId(adventures, id));
   (life.pills as string[]).forEach((id) => byId(pills, id));

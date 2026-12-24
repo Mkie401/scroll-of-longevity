@@ -59,6 +59,8 @@ export interface Origin {
   /** 坊市價格的倍率 */
   discount?: number;
   startingArts?: number;
+  /** 煉丹成功率的加成 */
+  brewing?: number;
   flags?: string[];
   bornInSect?: boolean;
 }
@@ -474,12 +476,14 @@ export interface Passive {
   soulDrain?: number;
   /** 召喚物的上限與繼承比例加成，以召喚物 id 為鍵 */
   minions?: Record<string, { cap?: number; inherit?: number }>;
-  /** 療傷與破境丹藥的藥效加成 */
+  /** 破境丹藥的藥效加成 */
   pillPotency?: number;
   /** 煉丹成功率的加成 */
   brewing?: number;
   /** 藥煞：每回合流失的氣血比例，不會致命 */
   sha?: number;
+  /** 開戰時讓對手身中幾層毒 */
+  openingPoison?: number;
   formation?: Formation;
   /** 每次命中都讓對方灼燒 */
   ember?: { power: number; rounds: number };
@@ -684,13 +688,18 @@ export type Effect =
   /** 殘軀另起爐灶：學會並裝上功法與技法，用不上的舊技法散去，熟練度按比例化入新技法 */
   | { type: 'relearn'; art: string; skill: string; text: string }
   | { type: 'affliction'; id: string }
-  /** 治癒丹藥治得好的傷；power 不到 1 時只減輕，縮短餘下的時間 */
-  | { type: 'heal'; power?: number }
+  | { type: 'heal' }
   | { type: 'lifespan'; years: number }
   /** 破境丹藥；未指定 id 時給往後用得上的，major 限大境界用的 */
   | { type: 'pill'; id?: string; major?: boolean }
   /** 收著、想服用時再服的丹藥 */
   | { type: 'elixir'; id: string }
+  /** 清毒散一份 */
+  | { type: 'antidote' }
+  /** 一張丹方，不必等丹房升級就能照著煉；未指定 id 時隨機一張還沒有的 */
+  | { type: 'recipe'; id?: string }
+  /** 靈材，開爐時加入可提高成功率與極品機會 */
+  | { type: 'ingredient'; value: number }
   /** 加深沉澱，等於多坐幾個月 */
   | { type: 'settle'; months: number }
   /** 讀到人物留下的一頁文字 */
@@ -955,6 +964,10 @@ export interface Physique {
   noSevere?: boolean;
   /** 丹毒累積的倍率 */
   toxicityFactor?: number;
+  /** 丹毒攻心時仍能服修為丹藥 */
+  doseUnlimited?: boolean;
+  /** 把自身的丹毒化為開戰時的毒 */
+  venomous?: boolean;
   /** 需要施展的神通 */
   innate?: Innate;
   /** 一直生效的神通；lifespanCost 為替死一次耗去餘下壽元的比例 */
@@ -968,14 +981,16 @@ export interface Pill {
   id: string;
   name: string;
   color: string;
-  /** minor 為小階段，其餘為要衝擊的大境界 */
+  /** minor 為小階段，major 為任何大境界，其餘為要衝擊的大境界 */
   target: string;
   bonus: number;
   /** 服下後增加的丹毒 */
   toxicity: number;
-  /** 宗門兌換所需的貢獻與階級 */
-  merit: number;
-  minRank: number;
+  /** 服下後折去剩餘壽元的比例 */
+  lifespanCost?: number;
+  /** 宗門兌換所需的貢獻與階級；沒寫的宗門不給，也不會隨機得到 */
+  merit?: number;
+  minRank?: number;
   lore: string;
 }
 
@@ -1145,7 +1160,8 @@ export const sectRules = sectsJson as unknown as {
   juniorMerit: number;
   donation: { stones: number; merit: number };
   prices: Record<'art' | 'inner' | 'true', number>;
-  pills: { good: string; merit: number; minRank: number }[];
+  /** only 限這些宗門才有 */
+  pills: { good: string; merit: number; minRank: number; only?: string[] }[];
   tournament: {
     periodMonths: number; openMonths: number; offsetMonths: number;
     strengths: number[];
@@ -1249,16 +1265,23 @@ export const innateSkills: Skill[] = physiques.flatMap(({ innate }) =>
 export const elixirRules = elixirsJson as unknown as {
   toxicity: {
     max: number;
-    /** 不超過這個數時藥效不減 */
-    harmless: number;
-    lossPerPoint: number;
-    leastEfficacy: number;
+    /** 濁氣積鬱與丹毒攻心，從多少丹毒開始 */
+    turbid: { from: number; efficacy: number; deviationFactor: number };
+    critical: { from: number; majorPenalty: number };
+    /** 打坐或靜養一個月化去多少 */
     decayPerMonth: number;
-    /** 一份清毒散化去多少 */
+    /** 一份清毒散化去多少，與再服一份要隔幾個月 */
     antidote: number;
+    antidoteWait: number;
   };
+  /** 自己煉的丹藥，丹毒是市售的幾成 */
+  homemade: number;
+  /** 極品丹藥的藥效倍率 */
+  superb: number;
   /** 丹毒全滿時，藥煞每回合流失的氣血比例與傷害加成 */
   sha: { bleed: number; damage: number };
+  /** 善毒的體質每多少丹毒化為一層毒 */
+  venom: { perStack: number };
   elixirs: Elixir[];
 };
 export const { elixirs } = elixirRules;
@@ -1269,7 +1292,22 @@ export const abodeRules = abodeJson as {
   openCost: number;
   facilities: AbodeFacility[];
   recipes: Recipe[];
-  brewing: { insightPerPoint: number; minRate: number; maxRate: number };
+  /** 宗門丹房依階級相當於洞府丹房的幾級，但沒有成功率加成 */
+  sectFurnace: number[];
+  brewing: {
+    insightPerPoint: number;
+    /** 適合丹修的體質 */
+    physique: number;
+    minRate: number;
+    maxRate: number;
+    /** 煉成時有多少比例是極品 */
+    superbShare: number;
+    ingredient: { rate: number; superbFactor: number };
+    /** 高階丹方煉出極品時，另外得到這枚丹藥的機率 */
+    rare: { id: string; fromLevel: number; chance: number };
+    /** 炸爐：失手最重的那一段受傷，其餘染上丹毒 */
+    mishap: { toxicity: number; injury: string; injuryShare: number };
+  };
 };
 /** 坊市的丹藥沿用丹藥資料，只另訂價錢 */
 export const goods: Good[] = (shopJson as unknown as (Omit<Good, 'elixir'> & { elixir?: boolean })[]).map(({ elixir, ...good }) => {

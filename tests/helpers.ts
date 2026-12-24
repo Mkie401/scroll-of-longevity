@@ -39,7 +39,7 @@ export function outdated(save: Save, version: number): any {
   for (const key of ['upgrades', 'scenarios', 'scenariosOn', 'equipped', 'marked', 'lastSkill', 'abode']) delete old.meta[key];
   Object.assign(old.meta, { perks: [], perksOff: [] });
   if (old.life) {
-    for (const key of ['upgrades', 'scenarios', 'carried', 'remembered', 'crossSkill', 'artMonths', 'stolenTalents', 'medicines', 'toxicity', 'abode']) delete old.life[key];
+    for (const key of ['upgrades', 'scenarios', 'carried', 'remembered', 'crossSkill', 'artMonths', 'stolenTalents', 'medicines', 'toxicity', 'antidoteAge', 'superb', 'recipes', 'ingredients', 'abode']) delete old.life[key];
     old.life.perks = [];
   }
   return old;

@@ -14,6 +14,7 @@ import { realmIndex, stageName } from '../core/stages';
 import { estimateWinRate } from '../core/travel';
 import { customOf, describeTraining, isHome, swordInsights } from '../core/training';
 import type { Entry, Life, LivingSave } from '../core/types';
+import { alchemyPanel } from './alchemy-view';
 import type { AppContext } from './app';
 import { openDialog } from './dialog';
 import { h } from './dom';
@@ -168,7 +169,7 @@ export function openGround(context: AppContext, place: PlaceKind): void {
       ...(customOf(save.life)?.libraryDiscount ? [h('p', { class: 'note' }, `宗風所致，劍訣只收${percent(customOf(save.life)!.libraryDiscount!)}的貢獻，下列為折後的數目。`)] : []),
       offers(save, ['art', 'skill']),
     ],
-    pills: (save) => [purse(save), offers(save, ['pill', 'breakPill'])],
+    pills: (save) => [purse(save), offers(save, ['pill', 'breakPill']), ...alchemyPanel(save.life, stayWith, render)],
     arena: ({ life, worldMonths }) => {
       const { open, months, edition } = tournamentSchedule(worldMonths);
       const compete = open && life.lastTournament !== edition;

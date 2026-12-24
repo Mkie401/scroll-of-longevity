@@ -1,17 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { improveCost, inAbode } from '../src/core/abode';
 import { isEligible } from '../src/core/adventure';
-import { brewCost, brewRate, whyCannotBrew } from '../src/core/alchemy';
+import { brewCost, brewRate, furnaceLevel, productOf, whyCannotBrew } from '../src/core/alchemy';
 import { simulateBattle } from '../src/core/battle';
 import { pillBonus, previewBreakthrough } from '../src/core/breakthrough';
-import { abodeRules, adventures, balance, byId, elixirs, pills } from '../src/core/data';
+import { abodeRules, adventures, byId, elixirs, goods, pills } from '../src/core/data';
 import { playerFighter } from '../src/core/fighter';
-import { act } from '../src/core/game';
+import { act, type Action } from '../src/core/game';
 import { coreParts } from '../src/core/golden-core';
 import { auraOf, requirementOf } from '../src/core/life';
+import { swallow, takeOut } from '../src/core/pills';
+import { applyEffects, priceOf } from '../src/core/rewards';
 import { Rng } from '../src/core/rng';
 import { parseSave } from '../src/core/save';
-import { addToxicity, efficacyOf } from '../src/core/toxicity';
+import { offersFor } from '../src/core/sect-hall';
+import { efficacyOf, toxicDeviation } from '../src/core/toxicity';
+import { whyCannotBuy } from '../src/core/travel';
 import type { Abode, Life, LivingSave } from '../src/core/types';
 import { hasStatusIcon } from '../src/ui/status-icon';
 import { born, living, outdated, run, search } from './helpers';
@@ -75,7 +79,7 @@ describe('洞府', () => {
     const old = JSON.parse(JSON.stringify(at('city')));
     old.version = 16;
     delete old.meta.abode;
-    for (const key of ['abode', 'medicines', 'toxicity']) delete old.life[key];
+    for (const key of ['abode', 'medicines', 'toxicity', 'antidoteAge', 'superb', 'recipes', 'ingredients']) delete old.life[key];
     expect(parseSave(JSON.stringify(old))).toEqual(at('city'));
     expect(outdated(save, 13).life.toxicity).toBeUndefined();
   });
@@ -89,97 +93,148 @@ describe('洞府', () => {
   });
 });
 
+const sect = { id: 'lieyang', rank: 0, merit: 500, totalMerit: 500, joinedAge: 200 };
+
 describe('煉丹', () => {
-  it('丹房等級決定能煉什麼，成功率隨等級與悟性提高', () => {
-    expect(whyCannotBrew(home({}, { ...full, furnace: 0 }).life, recipe('gather'))).toContain('1 級');
+  it('丹房等級或丹方決定能煉什麼，宗門丹房依階級開放', () => {
+    expect(whyCannotBrew(home({}, { ...full, furnace: 0 }).life, recipe('gather'))).toContain('沒有丹爐');
     expect(whyCannotBrew(home({}, { ...full, furnace: 4 }).life, recipe('splendor'))).toContain('5 級');
+    expect(whyCannotBrew(home({ recipes: ['splendor'] }, { ...full, furnace: 4 }).life, recipe('splendor'))).toBeNull();
     expect(whyCannotBrew(home().life, recipe('goldenPill'))).toContain('用不上');
-    expect(whyCannotBrew(at('city', { abode: { ...full } }).life, recipe('gather'))).toContain('洞府');
-    const rate = (furnace: number, insight = 5) => brewRate(home({ attributes: { insight, mood: 5, luck: 5 } }, { ...full, furnace }).life, recipe('essence'));
-    expect(rate(5)).toBeCloseTo(rate(3) + 0.1);
-    expect(rate(3, 8)).toBeCloseTo(rate(3) + 0.06);
+    expect(whyCannotBrew(at('city', { abode: { ...full } }).life, recipe('gather'))).toContain('沒有丹爐');
+    expect([0, 1, 2, 3].map((rank) => furnaceLevel(at('lieyang', { sect: { ...sect, rank } }).life))).toEqual([1, 2, 3, 4]);
+    expect(living(run(at('lieyang', { sect }), { type: 'brew', recipe: 'gather' })).life.stones).toBeLessThan(100000);
   });
 
-  it('成敗都要靈石與時間，煉成的收著，突破丹藥放進破境丹藥', () => {
-    const attempt = (id: string, ok: boolean) => search((seed) => {
-      const { life } = living(run(home({}, full, seed), { type: 'brew', recipe: id }));
-      return life.medicines.length + life.pills.length > 0 === ok ? life : undefined;
-    });
-    const cost = brewCost(home().life, recipe('essence'));
-    for (const life of [attempt('essence', true), attempt('essence', false)]) {
-      expect(life.stones).toBe(100000 - cost);
-      expect(life.ageMonths).toBe(home().life.ageMonths + recipe('essence').months);
+  it('成功率看丹房、悟性、功法、體質、出身與靈材', () => {
+    const rate = (furnace: number, change: Partial<Life> = {}, ingredient = false) => brewRate(home({ originId: 'farmer', ...change }, { ...full, furnace }).life, recipe('nascentPill'), ingredient);
+    expect(rate(5)).toBeCloseTo(rate(3) + 0.1);
+    expect(rate(3, { attributes: { insight: 8, mood: 5, luck: 5 } })).toBeCloseTo(rate(3) + 0.06);
+    expect(rate(3, { physique: 'evergreen' })).toBeCloseTo(rate(3) + 0.05);
+    expect(rate(3, { originId: 'apothecary' })).toBeCloseTo(rate(3) + 0.1);
+    expect(rate(3, {}, true)).toBeCloseTo(rate(3) + 0.1);
+  });
+
+  it('自煉的聚氣丹與養元丹比坊市便宜三到四成，丹毒也較輕', () => {
+    const { life } = home();
+    for (const id of ['gather', 'nourish']) {
+      const ratio = brewCost(life, recipe(id)) / recipe(id).batch / priceOf(life, byId(goods, id).price);
+      expect(ratio).toBeGreaterThanOrEqual(0.6);
+      expect(ratio).toBeLessThanOrEqual(0.7);
+      expect(productOf(recipe(id)).toxicity).toBeLessThan(byId(elixirs, id).toxicity);
     }
-    expect(attempt('essence', true).medicines).toEqual(['essence', 'essence']);
-    expect(attempt('nascentPill', true).pills).toEqual(['nascentPill']);
+  });
+
+  it('三種結果都花去靈石與時間：成丹、極品、炸爐', () => {
+    const attempt = (fits: (life: Life) => boolean, id = 'gather', furnace = 1) => search((seed) => {
+      const save = home({ stage: 6 }, { ...full, furnace }, seed);
+      const { life } = living(run(save, { type: 'brew', recipe: id }));
+      expect(life.stones).toBe(100000 - brewCost(save.life, recipe(id)));
+      expect(life.ageMonths).toBe(save.life.ageMonths + recipe(id).months);
+      return fits(life) ? life : undefined;
+    });
+    expect(attempt((life) => life.medicines.length > 0 && !life.superb.length).medicines).toEqual(['gather', 'gather']);
+    expect(attempt((life) => life.superb.length > 0).superb).toEqual(['gather', 'gather']);
+    expect(attempt((life) => life.toxicity > 0)).toMatchObject({ toxicity: 10, medicines: [], afflictions: [] });
+    expect(attempt((life) => life.afflictions.length > 0)).toMatchObject({ toxicity: 0, medicines: [], afflictions: [{ id: 'meridian' }] });
+    // 高階丹方煉出極品，才有機會另得燃血破境丹
+    expect(attempt((life) => life.pills.includes('bloodPill'), 'nascentPill', 5).superb).toEqual(['nascentPill']);
+  });
+
+  it('極品藥效一點三倍且沒有丹毒，優先服用；獻給宗門時留到最後', () => {
+    const take = (superb: string[]) => living(run(at('city', { cultivation: 0, medicines: ['essence', 'essence'], superb }), { type: 'takeMedicine', id: 'essence' })).life;
+    const [plain, fine] = [take([]), take(['essence'])];
+    expect(fine.cultivation).toBeCloseTo(plain.cultivation * 1.3);
+    expect([plain.toxicity, fine.toxicity, fine.superb.length, fine.medicines.length]).toEqual([16, 0, 0, 1]);
+    const { life } = at('city', { stage: 5, pills: ['goldenPill', 'goldenPill'], superb: ['goldenPill'] });
+    expect(pillBonus(life, byId(pills, 'goldenPill'))).toBeCloseTo(0.12 * 1.3);
+    expect(takeOut(life, life.pills, 'goldenPill', false)).toBe(false);
+    expect(takeOut(life, life.pills, 'goldenPill', false)).toBe(true);
+    expect([life.pills, life.superb]).toEqual([[], []]);
+  });
+
+  it('燃血破境丹任何大境界都能用，折去壽元，宗門與隨機都不給', () => {
+    const save = at('city', { stage: 5, pills: ['bloodPill'] });
+    save.life.cultivation = requirementOf(save.life);
+    expect(previewBreakthrough(save.life, 'bloodPill').rate - previewBreakthrough(save.life).rate).toBeCloseTo(0.2);
+    swallow(save.life, 'bloodPill');
+    expect(save.life.lifespanMonths).toBeLessThan(12000);
+    const minor = at('city', { stage: 6, pills: ['bloodPill'] });
+    minor.life.cultivation = requirementOf(minor.life);
+    expect(() => act(minor, { type: 'breakthrough', pill: 'bloodPill' })).toThrow('用不上');
+    expect(offersFor(at('lieyang', { sect }).life).some(({ id }) => id === 'bloodPill')).toBe(false);
   });
 });
 
 describe('丹毒', () => {
-  it('短時間內連服，藥效愈來愈低，隨時間消退', () => {
-    let save = at('city', { medicines: Array(6).fill('essence') });
-    const gains: number[] = [];
-    for (let i = 0; i < 6; i++) {
-      save = living(run({ ...save, life: { ...save.life, cultivation: 0 } }, { type: 'takeMedicine', id: 'essence' }));
-      gains.push(save.life.cultivation);
-    }
-    expect(gains[1]).toBeCloseTo(gains[0]!);
-    expect(gains[5]!).toBeLessThan(gains[2]! * 0.8);
-    expect(save.life).toMatchObject({ toxicity: 90, medicines: [] });
-    expect(save.life.flags).toContain('pill');
-    const later = living(run(save, { type: 'sit', months: 12 }));
-    expect(later.life.toxicity).toBeCloseTo(90 - 12 * 0.5);
-    const swift = living(run({ ...save, life: { ...save.life, upgrades: { upg_instant_insight: 2 } } }, { type: 'sit', months: 12 }));
-    expect(swift.life.toxicity).toBeCloseTo(90 - 12 * 0.75);
+  it('三段：四十起藥效七折，八十起不能再服修為丹藥且大境界突破減一成', () => {
+    const gain = (toxicity: number) => living(run(at('city', { cultivation: 0, toxicity, medicines: ['gather'] }), { type: 'takeMedicine', id: 'gather' })).life.cultivation;
+    expect(gain(39)).toBeCloseTo(gain(0));
+    expect(gain(40)).toBeCloseTo(gain(0) * 0.7);
+    expect(() => gain(80)).toThrow('丹毒攻心');
+    expect(whyCannotBuy(at('market', { toxicity: 80 }).life, 'gather')).toBe('丹毒攻心');
+    expect(whyCannotBuy(at('market', { toxicity: 80 }).life, 'longevity')).toBeNull();
+    const penalty = (stage: number, toxicity: number) => previewBreakthrough(at('city', { stage, toxicity }).life).factors.find(({ label }) => label === '丹毒')?.value;
+    expect([penalty(5, 80), penalty(5, 79), penalty(6, 80)]).toEqual([-0.1, undefined, undefined]);
+    expect([toxicDeviation(at('city', { toxicity: 39 }).life), toxicDeviation(at('city', { toxicity: 40 }).life)]).toEqual([1, 1.5]);
+    expect(pillBonus(at('city', { stage: 5, toxicity: 50 }).life, byId(pills, 'goldenPill'))).toBeCloseTo(0.12 * 0.7);
   });
 
-  it('坊市買的與突破時服的也算，也都打折', () => {
-    const bought = living(run(at('market'), { type: 'buy', id: 'gather' }));
-    expect(bought.life.toxicity).toBe(10);
-    expect(bought.life.medicines).toEqual([]);
-    const { life } = at('city', { stage: 5, toxicity: 70, pills: ['goldenPill'] });
-    const pill = byId(pills, 'goldenPill');
-    expect(pillBonus(life, pill)).toBeCloseTo(pill.bonus * 0.6);
-    expect(coreParts(life, true).find(({ label }) => label === '丹藥')!.value).toBe(Math.round(balance.goldenCore.pillScore * 0.6));
-    const ready = { ...at('city', { stage: 3, pills: ['barrier'] }) };
-    ready.life.cultivation = requirementOf(ready.life);
-    const after = living(run(ready, { type: 'breakthrough', pill: 'barrier' }));
-    expect(after.life.toxicity).toBeGreaterThan(0);
+  it('坊市的丹藥照規格累積，只有打坐與靜養每月化去兩點', () => {
+    const buy = (id: string) => living(run(at('market'), { type: 'buy', id })).life.toxicity;
+    expect([buy('gather'), buy('longevity')]).toEqual([15, 25]);
+    const after = (action: Action, change: Partial<Life> = {}) => living(run(at('city', { toxicity: 60, ...change }), action)).life.toxicity;
+    expect(after({ type: 'sit', months: 1 })).toBe(58);
+    expect(after({ type: 'rest' })).toBe(48);
+    expect(after({ type: 'move', to: 'market' })).toBe(60);
+    expect(after({ type: 'sit', months: 1 }, { upgrades: { upg_instant_insight: 2 } })).toBe(57);
   });
 
-  it('療傷丹在丹毒重時只能減輕傷勢，藥王脈撐得比較久', () => {
-    const hurt = { afflictions: [{ id: 'meridian', restMonthsLeft: 12 }], medicines: ['nourish'] };
-    const heal = (change: Partial<Life>) => living(run(at('city', { ...hurt, ...change }), { type: 'takeMedicine', id: 'nourish' })).life;
-    expect(heal({}).afflictions).toEqual([]);
-    expect(heal({ toxicity: 80 }).afflictions[0]!.restMonthsLeft).toBe(6);
-    expect(heal({ toxicity: 45 }).afflictions).toHaveLength(1);
-    expect(heal({ toxicity: 45, physique: 'venomProof' }).afflictions).toEqual([]);
-    const tough = at('city', { physique: 'venomProof' }).life;
-    addToxicity(tough, 20);
-    expect(tough.toxicity).toBe(10);
-  });
-
-  it('清毒散一份化去五十點，沒有丹毒時不能服', () => {
-    const training = { ...at('city').life.training, antidotes: 1 };
-    const { life } = living(run(at('city', { toxicity: 80, training }), { type: 'takeAntidote' }));
-    expect([life.toxicity, life.training.antidotes]).toEqual([30, 0]);
+  it('清毒散化去四十點，六個月內不能服第二份；坊市、長青門與丹鼎閣才有', () => {
+    const training = { ...at('city').life.training, antidotes: 2 };
+    const save = living(run(at('city', { toxicity: 90, training }), { type: 'takeAntidote' }));
+    expect([save.life.toxicity, save.life.training.antidotes]).toEqual([50, 1]);
+    expect(() => act(save, { type: 'takeAntidote' })).toThrow('6 個月後');
+    expect(living(run(save, { type: 'rest' }, { type: 'takeAntidote' })).life.toxicity).toBe(0);
     expect(() => act(at('city', { training }), { type: 'takeAntidote' })).toThrow('沒有丹毒');
-    expect(() => act(at('city', { toxicity: 80 }), { type: 'takeAntidote' })).toThrow('沒有清毒散');
+    expect(living(run(at('market'), { type: 'buy', id: 'antidote' })).life.training.antidotes).toBe(1);
+    const sells = (id: string) => offersFor(at(id, { sect: { ...sect, id } }).life).some((offer) => offer.id === 'antidote');
+    expect(['changqing', 'danding', 'lieyang'].map(sells)).toEqual([true, true, false]);
+    expect(living(run(at('danding', { sect: { ...sect, id: 'danding' } }), { type: 'exchange', id: 'antidote' })).life.training.antidotes).toBe(1);
   });
 
-  it('藥煞入體不減藥效，戰鬥中傷害提高並流失氣血，但不會因此倒下', () => {
-    const sha = at('city', { scenarios: ['scn_pill_sha_body'], toxicity: 100 }).life;
-    expect(efficacyOf(sha)).toBe(1);
-    const fighter = playerFighter(sha);
+  it('混沌無垢體減半且不受封鎖，百毒不侵體把丹毒化為開場的毒', () => {
+    const pure = at('city', { physique: 'chaosPure', toxicity: 80, cultivation: 0, medicines: ['gather'] });
+    expect(living(run(pure, { type: 'takeMedicine', id: 'gather' })).life.toxicity).toBe(86);
+    const venom = at('city', { physique: 'venomProof', toxicity: 60 }).life;
+    expect(playerFighter(venom).passives).toContainEqual({ openingPoison: 3 });
+    const foe = { ...playerFighter(at('city').life), name: '木人' };
+    expect(simulateBattle(playerFighter(venom), foe, new Rng(1)).opening.statuses.enemy.map(({ id }) => id)).toContain('poison');
+  });
+
+  it('藥煞入體不受任何懲罰，戰鬥中傷害提高並流失氣血，但不會因此倒下', () => {
+    const sha = at('city', { scenarios: ['scn_pill_sha_body'], toxicity: 100, medicines: ['gather'], cultivation: 0 });
+    expect(living(run(sha, { type: 'takeMedicine', id: 'gather' })).life.cultivation).toBeGreaterThan(0);
+    expect([efficacyOf(sha.life), toxicDeviation(sha.life)]).toEqual([1, 1]);
+    const fighter = playerFighter(sha.life);
     expect(fighter.passives).toContainEqual({ damage: 0.4, sha: 0.04 });
-    expect(playerFighter({ ...sha, scenarios: [] }).passives.some((p) => p.sha)).toBe(false);
-    // 對手不會攻擊到致死：雙方都只剩藥煞在扣血
+    expect(playerFighter({ ...sha.life, scenarios: [] }).passives.some((p) => p.sha)).toBe(false);
     const idle = { ...fighter, skills: [], stats: { ...fighter.stats, attack: 1, spirit: 1 }, passives: [{ damage: 0.4, sha: 0.04 }] };
     const report = simulateBattle(idle, { ...idle, name: '木人' }, new Rng(3));
-    const lines = report.rounds.flatMap((round) => round.lines);
-    expect(lines.some(({ action }) => action.type === 'ailment' && action.status === 'sha')).toBe(true);
-    expect(lines.filter(({ action }) => action.type === 'ailment').every(({ hp }) => hp.player > 0 && hp.enemy > 0)).toBe(true);
+    const bleeding = report.rounds.flatMap((round) => round.lines).filter(({ action }) => action.type === 'ailment');
+    expect(bleeding.length).toBeGreaterThan(0);
+    expect(bleeding.every(({ hp }) => hp.player > 0 && hp.enemy > 0)).toBe(true);
     expect(report.opening.statuses.player.map(({ id }) => id)).toContain('sha');
     expect(hasStatusIcon('sha')).toBe(true);
+  });
+
+  it('奇遇能給丹方與靈材，丹方全有了改給修為', () => {
+    const save = at('city', { cultivation: 0 });
+    const { notes } = applyEffects(save, new Rng(1), [{ type: 'recipe' }, { type: 'ingredient', value: 2 }, { type: 'elixir', id: 'gather' }]);
+    expect(notes).toHaveLength(3);
+    expect(save.life).toMatchObject({ ingredients: 2, medicines: ['gather'] });
+    save.life.recipes = recipes.map(({ id }) => id);
+    applyEffects(save, new Rng(1), [{ type: 'recipe' }]);
+    expect(save.life.cultivation).toBeGreaterThan(0);
   });
 });

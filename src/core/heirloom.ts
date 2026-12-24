@@ -4,6 +4,7 @@ import { arts, byId, heirlooms, pills, ranks, skills, type Heirloom, type Heirlo
 import { addChronicle, addLog } from './life';
 import { masteryLevel, masteryName } from './mastery';
 import { applyEffects, learnArt, learnSkill, scaleStones } from './rewards';
+import { takeOut } from './pills';
 import type { Rng } from './rng';
 import { championFlag, sectOf } from './sect';
 import { LAST_STAGE } from './stages';
@@ -86,7 +87,7 @@ export function seekHeirloom(save: LivingSave, rng: Rng): SeekResult {
   life.stones -= scaleStones(life, cost.stones ?? 0);
   // 從最尋常的丹藥用起
   const offered = pills.flatMap(({ id }) => life.pills.filter((held) => held === id)).slice(0, cost.pills ?? 0);
-  for (const id of offered) life.pills.splice(life.pills.indexOf(id), 1);
+  for (const id of offered) takeOut(life, life.pills, id, false);
   const rate = trialRate(life, heirloom);
   for (let i = 0; i < cost.months; i++) {
     if (advanceMonth(save, rng, 'travel')) return { died: true };

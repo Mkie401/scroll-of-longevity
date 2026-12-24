@@ -50,8 +50,9 @@ export function describePassive(passive: Passive): string {
   if (passive.attackSlow) parts.push(`普通攻擊使對方速度 ${signed(passive.attackSlow.value)}，持續 ${passive.attackSlow.rounds} 回合`);
   if (passive.dotImmune) parts.push('免疫灼燒、寒氣與中毒');
   else if (passive.poisonImmune) parts.push('免疫中毒');
-  add(passive.pillPotency, (v) => `療傷與破境丹藥的藥效 ${v}`);
+  add(passive.pillPotency, (v) => `破境丹藥的藥效 ${v}`);
   add(passive.brewing, (v) => `煉丹成功率 ${v}`);
+  if (passive.openingPoison) parts.push(`開戰時令對手身中 ${passive.openingPoison} 層毒`);
   add(passive.sha, (v) => `每回合流失 ${v.slice(1)} 氣血`);
   if (passive.realmGuard) parts.push(`境界壓制減輕 ${signed(passive.realmGuard).slice(1)}`);
   if (passive.nullify) parts.push(`每${passive.nullify}回合化去一次敵方技法的傷害`);

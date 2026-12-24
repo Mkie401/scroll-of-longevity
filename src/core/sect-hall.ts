@@ -96,12 +96,12 @@ export function offersFor(life: Life): Offer[] {
     ...sect.skills.map((id, rank) => offer(
       { id, kind: 'skill', name: byId(skills, id).name, merit: Math.round([0, prices.inner, prices.true][rank]! * discount), minRank: rank },
       life.knownSkills.includes(id) ? '已習得' : bodyAllowsSkill(life, byId(skills, id)) ? null : CRIPPLED)),
-    ...pills.map(({ good, merit, minRank }) => offer(
+    ...pills.filter(({ only }) => only?.includes(sect.id) ?? true).map(({ good, merit, minRank }) => offer(
       { id: good, kind: 'pill', name: byId(goods, good).name, merit, minRank },
       whyUseless(life, byId(goods, good).effects))),
-    ...breakPills.map((pill) => offer(
-      { id: pill.id, kind: 'breakPill', name: pill.name, merit: pill.merit, minRank: pill.minRank },
-      isPillUseful(life, pill) ? null : '目前用不上')),
+    ...breakPills.flatMap((pill) => (pill.merit === undefined ? [] : offer(
+      { id: pill.id, kind: 'breakPill', name: pill.name, merit: pill.merit, minRank: pill.minRank ?? 0 },
+      isPillUseful(life, pill) ? null : '目前用不上'))),
   ];
 }
 
@@ -115,7 +115,8 @@ export function exchange(save: LivingSave, rng: Rng, id: string): void {
   const notes = offer.kind === 'art' ? [learnArt(life, byId(arts, id))]
     : offer.kind === 'skill' ? [learnSkill(life, byId(skills, id))]
     : offer.kind === 'breakPill' ? [gainPill(life, byId(breakPills, id))]
-    : takeElixir(save, rng, byId(goods, id).elixir!);
+    : byId(goods, id).elixir ? takeElixir(save, rng, byId(goods, id).elixir!)
+    : applyEffects(save, rng, byId(goods, id).effects).notes;
   addLog(life, `你以 ${offer.merit} 貢獻換得${offer.name}。${notes.join('，')}。`, 'good');
 }
 

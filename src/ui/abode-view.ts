@@ -1,15 +1,12 @@
 import { abodeSite, describeFacility, improveCost, inAbode, whyCannotOpen } from '../core/abode';
-import { brewCost, brewRate, productOf, whyCannotBrew } from '../core/alchemy';
 import { abodeRules, byId } from '../core/data';
 import type { Action } from '../core/game';
 import { auraOf } from '../core/life';
 import type { Abode, AbodeFacilityId, Entry, Life, LivingSave } from '../core/types';
-import { describeToxicity } from '../core/toxicity';
+import { alchemyPanel } from './alchemy-view';
 import type { AppContext } from './app';
 import { openDialog } from './dialog';
 import { h, svg } from './dom';
-import { duration, percent } from './format';
-import { pillIcon } from './item-icon';
 
 const WIDTH = 1600;
 const HEIGHT = 720;
@@ -216,23 +213,6 @@ export function openFacility({ currentSave, dispatch }: AppContext, id: AbodeFac
         : button(`${level ? '升級' : '修建'}，${cost} 靈石${cost > life.stones ? '，不足' : ''}`, { type: 'improveAbode', facility: id }, 'improve', cost > life.stones)));
   }
 
-  function recipes({ life }: LivingSave): Node[] {
-    return [
-      h('h3', {}, '丹方'),
-      h('ul', { class: 'recipes' }, ...abodeRules.recipes.map((recipe) => {
-        const product = productOf(recipe);
-        const reason = whyCannotBrew(life, recipe);
-        const locked = life.abode!.furnace < recipe.level;
-        return h('li', { class: locked ? 'locked' : undefined }, pillIcon(product),
-          h('div', {}, h('b', {}, product.name),
-            h('span', {}, `${product.description}，丹毒 +${product.toxicity}`),
-            !locked && h('span', {}, `成功率 ${percent(brewRate(life, recipe))}，一爐 ${recipe.batch} 枚，費時${duration(recipe.months)}`)),
-          h('span', {}, button(locked ? reason! : `${brewCost(life, recipe)} 靈石${reason ? `，${reason}` : ''}`, { type: 'brew', recipe: recipe.id }, recipe.id, reason !== null)));
-      })),
-      h('p', { class: 'note' }, `煉不成也會耗去靈石與時間，成功率隨丹房等級與悟性提高。煉成的丹藥收在整備的物品欄。目前丹毒 ${describeToxicity(life)}。`),
-    ];
-  }
-
   function render(): void {
     const save = currentSave();
     if (save.phase !== 'life') return;
@@ -242,7 +222,10 @@ export function openFacility({ currentSave, dispatch }: AppContext, id: AbodeFac
       ...(result ? [h('p', { class: `result ${result.kind}`, role: 'status' }, result.text)] : []),
       h('p', { class: 'balance' }, '靈石 ', h('strong', {}, String(life.stones)), id === 'array' && `，此處打坐倍率 ${+auraOf(life).toFixed(2)}`),
       h('ul', {}, upgrade(save)),
-      ...(id === 'furnace' ? recipes(save) : []),
+      ...(id === 'furnace' ? alchemyPanel(life, (action) => act(action, action.type === 'brew' ? action.recipe : ''), () => {
+        render();
+        body.querySelector<HTMLButtonElement>('.dose button')?.focus();
+      }) : []),
     );
   }
 

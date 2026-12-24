@@ -30,7 +30,7 @@ export function advanceMonth(save: LivingSave, rng: Rng, activity: Activity, sit
 
   life.ageMonths += 1;
   save.worldMonths += 1;
-  fadeToxicity(life);
+  if (activity === 'sit' || activity === 'burden' || activity === 'rest') fadeToxicity(life);
 
   life.training.tempered = life.training.tempered.flatMap((item) => (item.monthsLeft > 1 ? [{ ...item, monthsLeft: item.monthsLeft - 1 }] : []));
 

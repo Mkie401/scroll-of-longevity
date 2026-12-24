@@ -64,8 +64,8 @@ export type Action =
   | { type: 'useFacility'; option: string }
   | { type: 'openAbode' }
   | { type: 'improveAbode'; facility: AbodeFacilityId }
-  /** 在丹房開一爐 */
-  | { type: 'brew'; recipe: string }
+  /** 在丹房開一爐，可加一份靈材 */
+  | { type: 'brew'; recipe: string; ingredient?: boolean }
   | { type: 'takeMedicine'; id: string }
   | { type: 'takeAntidote' }
   | { type: 'leaveSect'; way: LeavingWay }
@@ -265,7 +265,7 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
       return { save };
     case 'brew': {
       const wasFull = isFull(life);
-      if (brew(save, rng, action.recipe)) return end(save, 'lifespan');
+      if (brew(save, rng, action.recipe, action.ingredient)) return end(save, 'lifespan');
       if (!wasFull) announceFull(life);
       return { save };
     }
@@ -276,7 +276,7 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
       return { save };
     }
     case 'takeAntidote':
-      addLog(life, `你以溫水送服清毒散，丹毒化去 ${Math.ceil(takeAntidote(life))}。`, 'good');
+      takeAntidote(life);
       return { save };
     case 'leaveSect':
       leaveSect(life, action.way);
