@@ -48,8 +48,8 @@
 - `src/ui/`：畫面，只讀取狀態並送出 action
 - 整備畫面（`loadout-view.ts`）：左邊人物與欄位，右邊格狀物品欄，裝備、丹藥、技法與功法共用同一種格子；圖示在 `item-icon.ts`，品階顏色用 `--grade-*`
 - 色系：深淺兩套都用 `style.css` 開頭的 CSS 變數，新增畫面不要寫死顏色。切換與記憶在 `theme.ts`
-- `src/ui/battle/`：格鬥式戰鬥畫面，全部掛在 `stage.ts` 的同一個時鐘上（倍速、慢動作、頓幀）。`rig.ts` 是小人骨架與動作（整備頁也用）；`palette.ts` 是各屬性與四套布景（深淺、死鬥）的顏色；`scene.ts` 布景、`camera.ts` 鏡頭與背景壓暗、`vfx.ts` 粒子與地面痕跡、`schools.ts` 各屬性的飛行物與命中、`lettering.ts` 招式名與傷害數字；`choreography.ts` 把戰報逐行演成動作。敵人造型在 `enemies.json` 的 `look`
-- 戰鬥畫面一律平塗加墨線（使用者決定）：畫布與 CSS 都不用漸變、光暈、加亮疊色與陰影。傷害平常白字、暴擊紅字，不加印記或大字。新增屬性要在 `palette.ts` 對應樣式並在 `schools.ts` 補演出，沒有對應的一律用 `spark`
+- `src/ui/battle/`：戰鬥畫面，全部掛在 `stage.ts` 的同一個時鐘上（倍速、慢動作、頓幀）。`rig.ts` 是姿勢表、骨架與 `drawFigure`（整備頁也用），修士畫在 `cultivator.ts`、六種異獸畫在 `beasts.ts`、靈寶在 `treasure.ts`，共用 `ink.ts` 的筆觸；`palette.ts` 是各屬性與四套布景（深淺、死鬥）的顏色；`scene.ts` 布景、`camera.ts` 鏡頭、`vfx.ts` 粒子與地面痕跡、`schools.ts` 各屬性的飛行物與命中、`lettering.ts` 招式名與傷害數字；`choreography.ts` 把戰報逐行演成動作。敵人造型在 `enemies.json` 的 `look`
+- 戰鬥畫面是古風水墨（使用者決定）：雅正、清冷、克制、留白。墨暈過渡只用在衣襬、袖口、獸毛、遠山薄霧與題字的底，血條、玉牌等介面一律平塗；不用發光、加亮疊色、全屏閃白與螢光色。動畫中不用 `shadowBlur`、`filter`，粒子上限 120。傷害平常白字、暴擊紅字，不加大字；戰報不顯示回合。深色由 `palette.ts` 換一套顏色與月白線條，不用濾鏡壓暗。新增屬性要在 `palette.ts` 對應樣式並在 `schools.ts` 補演出，沒有對應的一律用水墨氣勁 `qi`
 - 字體是霞鶩文楷（`src/ui/fonts/wenkai.woff2`，OFL），只收遊戲用到的字。新增文案後若有字變成系統楷體，照 `scripts/subset-font.py` 開頭的說明重跑
 - `tests/`：規則與存檔的測試
 

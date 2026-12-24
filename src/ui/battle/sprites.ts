@@ -12,36 +12,6 @@ export function alpha(hex: string, opacity: number): string {
   return `rgb(${value >> 16} ${(value >> 8) & 255} ${value & 255} / ${opacity})`;
 }
 
-function cached<A extends (string | number)[]>(make: (...key: A) => HTMLCanvasElement): (...key: A) => HTMLCanvasElement {
-  const store = new Map<string, HTMLCanvasElement>();
-  return (...key) => {
-    const id = key.join('|');
-    const sprite = store.get(id) ?? make(...key);
-    store.set(id, sprite);
-    return sprite;
-  };
-}
-
-/** 毛筆橫掃的一筆：濃墨平塗，兩端露出參差的筆鋒 */
-export const brushSprite = cached((width: number, height: number, color: string, seed: number) => {
-  const ctx = surface(width * 2, height * 2);
-  const rng = new Rng(seed);
-  ctx.scale(2, 2);
-  ctx.strokeStyle = color;
-  const bristles = Math.round(height / 3);
-  for (let i = 0; i < bristles; i++) {
-    const across = (i + 0.5) / bristles;
-    const edge = Math.abs(across - 0.5) * 2;
-    const y = height * (0.1 + across * 0.8);
-    ctx.lineWidth = rng.range(2.6, 3.8);
-    ctx.beginPath();
-    ctx.moveTo(width * (0.02 + edge * edge * 0.05 + rng.range(0, 0.04)), y);
-    ctx.lineTo(width * (0.98 - edge * edge * 0.08 - rng.range(0, 0.1)), y + rng.range(-1, 1));
-    ctx.stroke();
-  }
-  return ctx.canvas;
-});
-
 /** 半徑約為 1 的水墨飛沫，邊緣有幾道甩出的墨尾 */
 export const BLOTS: Path2D[] = [3, 17, 42, 88].map((seed) => {
   const rng = new Rng(seed);
@@ -74,32 +44,23 @@ export const ROCKS: Path2D[] = [5, 23, 61].map((seed) => {
   return path;
 });
 
-/** 半徑 100 的八卦陣，使用時壓扁成地上的透視 */
+/** 半徑 100 的八卦環：一圈細線，內側排列八卦；使用時壓扁成地上的透視 */
 export const SIGIL: Path2D = (() => {
   const path = new Path2D();
-  for (const radius of [100, 94, 66, 26]) {
-    path.moveTo(radius, 0);
-    path.arc(0, 0, radius, 0, Math.PI * 2);
-  }
+  path.moveTo(100, 0);
+  path.arc(0, 0, 100, 0, Math.PI * 2);
   // 乾兌離震坤艮坎巽，由外而內三爻
   [0b111, 0b110, 0b101, 0b100, 0b000, 0b001, 0b010, 0b011].forEach((lines, i) => {
     const angle = (i / 8) * Math.PI * 2;
     const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
     for (let row = 0; row < 3; row++) {
-      const radius = 88 - row * 7;
-      const segments = (lines >> row) & 1 ? [[-15, 15]] : [[-15, -3], [3, 15]];
+      const radius = 90 - row * 7;
+      const segments = (lines >> row) & 1 ? [[-13, 13]] : [[-13, -3], [3, 13]];
       for (const [from, to] of segments as [number, number][]) {
         path.moveTo(cos * radius - sin * from, sin * radius + cos * from);
         path.lineTo(cos * radius - sin * to, sin * radius + cos * to);
       }
     }
-    path.moveTo(cos * 66, sin * 66);
-    const next = ((i + 3) / 8) * Math.PI * 2;
-    path.lineTo(Math.cos(next) * 66, Math.sin(next) * 66);
   });
-  // 中央太極
-  path.moveTo(0, -26);
-  path.arc(0, -13, 13, -Math.PI / 2, Math.PI / 2);
-  path.arc(0, 13, 13, -Math.PI / 2, Math.PI / 2, true);
   return path;
 })();
