@@ -46,7 +46,7 @@ function chip(name: string, description: string): HTMLElement {
   return h('span', { class: 'chip', title: description }, name);
 }
 
-/** 技法是一個方格，格內寫屬性，施放時以硃砂框起 */
+/** 技法是一枚小玉牌：屬性、名稱與重數，施放時換上硃砂細框 */
 function skillCard(name: string, element: string, note: string, description: string): HTMLElement {
   const kind = [...elements, ...schools].find(({ id }) => id === element)?.name ?? '通';
   const card = h('span', { class: 'skill-card', title: description },
@@ -101,8 +101,8 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
     player: createGauge('player', result.playerName, stageName(result.playerStage)),
     enemy: createGauge('enemy', result.enemyName ?? enemy.name, stageName(result.enemyStage)),
   };
-  const roundNumber = h('b', {}, '第一');
-  const medal = h('div', { class: 'round' }, roundNumber, h('span', {}, '回合'));
+  const roundNumber = h('b', {}, '一');
+  const medal = h('div', { class: 'round' }, h('span', {}, '第'), roundNumber, h('span', {}, '回'));
   const reportBox = h('div', { class: 'report-lines', tabindex: 0, role: 'log', 'aria-label': '戰報' });
   const verdict = h('p', { class: 'verdict' });
   const main = h('button', { type: 'button', class: 'button primary' }, '直接看結果');
@@ -134,10 +134,9 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
     { class: 'slip battle', 'aria-label': title },
     h('div', { class: deadly ? 'stage deadly' : 'stage' },
       stage.canvas,
-      h('div', { class: 'hud' }, gauges.player.element, gauges.enemy.element)),
+      h('div', { class: 'hud' }, gauges.player.element, medal, gauges.enemy.element)),
     h('div', { class: 'battle-bar' },
       h('div', { class: 'skill-cards', role: 'group', 'aria-label': '技能' }, ...(learned.length ? learned : [h('span', { class: 'none' }, '尚無技能')])),
-      medal,
       h('div', { class: 'battle-side' },
         h('div', { class: 'speeds', role: 'group', 'aria-label': '戰鬥倍速' }, ...speedButtons),
         h('div', { class: 'chips' }, chipGroup('被動', passives), chipGroup('裝備', gear), secrets.length > 0 && chipGroup('秘傳', secrets)))),
@@ -154,13 +153,12 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
     const [hpMeter, qiMeter] = [meter('hp'), meter('qi')];
     const meters = h('div', { class: 'meters' }, hpMeter, qiMeter);
     let shown = report.maxHp[side];
-    const value = h('b', {});
-    hpMeter.append(value);
+    const value = h('small', {});
     const badges = new Map<string, ReturnType<typeof statusBadge>>();
     const statuses = h('ul', { class: 'statuses', 'aria-label': '狀態' });
     return {
       element: h('section', { class: `gauge ${side}` },
-        h('div', { class: 'gauge-name' }, h('b', {}, name), h('span', {}, stageLabel)), meters, statuses),
+        h('div', { class: 'gauge-name' }, h('b', {}, name), h('span', {}, stageLabel), value), meters, statuses),
       setHp: (current: number) => {
         const ratio = current / report.maxHp[side];
         value.textContent = `${Math.round(current)} / ${report.maxHp[side]}`;
@@ -168,9 +166,8 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
         meters.classList.toggle('low', ratio > 0 && ratio < LOW_HP);
         if (current < shown) {
           pulse(meters, [
-            { transform: 'translate(0)' }, { transform: 'translate(-5px, 2px)' }, { transform: 'translate(4px, -2px)' },
-            { transform: 'translate(-2px, 1px)' }, { transform: 'translate(0)' },
-          ], 260, stage.speed);
+            { transform: 'translate(0)' }, { transform: 'translate(-2px)' }, { transform: 'translate(1px)' }, { transform: 'translate(0)' },
+          ], 200, stage.speed);
         }
         shown = current;
       },
@@ -183,7 +180,7 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
           badge.update(status);
           return badge.element;
         });
-        // 只增減有變動的徽章：重新插入會讓其他徽章的說明閃掉，也會重播彈出動畫
+        // 只增減有變動的徽章：重新插入會讓其他徽章的說明閃掉，也會重播淡入動畫
         for (const element of [...statuses.children]) if (!elements.includes(element as HTMLLIElement)) element.remove();
         elements.forEach((element, i) => {
           if (statuses.children[i] !== element) statuses.insertBefore(element, statuses.children[i] ?? null);
@@ -208,10 +205,8 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
 
   function writeLine({ line, round }: (typeof lines)[number]): void {
     if (round !== null) {
-      if (!finished && round > 1) {
-        pulse(medal, [{ transform: 'scale(1.1)' }, { transform: 'scale(1)' }], 260, stage.speed);
-      }
-      roundNumber.textContent = `第${chineseNumber(round)}`;
+      if (!finished && round > 1) pulse(roundNumber, [{ opacity: 0.2 }, { opacity: 1 }], 320, stage.speed);
+      roundNumber.textContent = chineseNumber(round);
     }
     reportBox.append(h('p', { class: line.side ?? undefined }, line.text));
   }

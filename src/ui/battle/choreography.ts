@@ -1,12 +1,20 @@
 import type { BattleLine, Side } from '../../core/battle';
 import { anySkill, innateSkills, type Skill } from '../../core/data';
+import { BEAST_FRONT } from './beasts';
 import type { Point } from './camera';
 import { ailmentStyle, minionStyle, styleOf, type EffectStyle } from './palette';
 import { FIGURE_SCALE, type PoseName } from './rig';
 import * as schools from './schools';
 import type { Actor, Stage } from './stage';
 
-const REACH = 92 * FIGURE_SCALE;
+/** 近身出招時手或兵刃搆得到的距離；異獸以自己的頭爪迎上去 */
+const REACH = { bare: 72, armed: 106, claw: 22 };
+const frontOf = ({ look }: Actor): number => (look.feature === 'human' || look.feature === 'masked' ? 0 : BEAST_FRONT[look.feature]);
+const reachOf = (actor: Actor, target: Actor): number => {
+  const front = frontOf(actor);
+  const reach = front ? front + REACH.claw : actor.weapon ? REACH.armed : REACH.bare;
+  return (reach * actor.look.scale + (frontOf(target) * 0.8 + 10) * target.look.scale) * FIGURE_SCALE;
+};
 const other = (side: Side): Side => (side === 'player' ? 'enemy' : 'player');
 const MELEE: PoseName[] = ['jab', 'kick', 'cross'];
 /** 連擊到這個段數以上，最後一段當作終結技 */
@@ -26,7 +34,7 @@ export async function perform(stage: Stage, line: BattleLine, index: number, onP
   const { action, side } = line;
   if (action.type === 'ailment') {
     const target = stage.actors[line.hit!.target];
-    stage.aura(target, ailmentStyle(action.status), 18);
+    stage.aura(target, ailmentStyle(action.status), 6);
     stage.flash(target);
     stage.damage(target, line.hit!.amount, false);
     onProgress(1);
@@ -36,8 +44,7 @@ export async function perform(stage: Stage, line: BattleLine, index: number, onP
   }
   if (action.type === 'recover') {
     stage.muster(line);
-    stage.aura(stage.actors[action.side], 'heal', 12);
-    stage.fx.sigil({ x: stage.actors[action.side].x, y: 414 }, 'heal', 72, 520);
+    stage.aura(stage.actors[action.side], 'heal', 6);
     onProgress(1);
     await stage.wait(320);
     return;
@@ -52,7 +59,6 @@ export async function perform(stage: Stage, line: BattleLine, index: number, onP
   if (action.type === 'disabled') {
     onProgress(1);
     await stage.pose(actor, 'dizzy', 180);
-    stage.fx.spray('orb', 'bolt', { x: actor.x, y: actor.chest.y - 85 }, 8, { speed: [0.04, 0.18], size: [2, 4] });
     await stage.wait(420);
     await stage.pose(actor, 'idle', 160);
     return;
@@ -76,7 +82,7 @@ export async function perform(stage: Stage, line: BattleLine, index: number, onP
 
   // 神智迷亂時，打中的是自己
   if (line.hit?.target === side) {
-    stage.aura(actor, 'charm', 20);
+    stage.aura(actor, 'charm', 6);
     await stage.pose(actor, 'dizzy', 200);
     stage.impact(actor, 'charm', false);
     stage.flash(actor);
@@ -103,23 +109,23 @@ export async function perform(stage: Stage, line: BattleLine, index: number, onP
     if (actor.weapon) {
       // 持兵刃時改以劈砍與上撩交替
       const [ready, swing]: [PoseName, PoseName] = index % 2 ? ['slashUp', 'slashDown'] : ['windup', 'slashUp'];
-      await stage.pose(actor, ready, 90);
-      await stage.pose(actor, swing, 70);
+      await stage.pose(actor, ready, 130);
+      await stage.pose(actor, swing, 80);
       schools.slash(stage.fx, target.chest, actor.facing, index);
       land(1, 'slash', action.critical);
     } else {
       const move = MELEE[index % MELEE.length] ?? 'jab';
-      await stage.pose(actor, 'windup', 90);
-      await stage.pose(actor, move, 70);
+      await stage.pose(actor, 'windup', 120);
+      await stage.pose(actor, move, 80);
+      schools.fistWind(stage.fx, actor.hand, actor.facing);
       land(1, 'spark', action.critical);
     }
-    await stage.wait(action.critical ? 130 : 80);
+    await stage.wait(action.critical ? 200 : 140);
   } else if (action.type === 'skill') {
     const skill = anySkill(action.skillId);
     const style = styleOf(skill.element);
     const { critical, hits } = action;
     stage.callout(actor, skill.name);
-    if (isGrand(skill)) stage.dim(0.42, 620);
     if (hits > 0) {
       await castAttack(stage, actor, target, { style, hits, heavy: critical || isGrand(skill), brawl: skill.element === 'body' },
         (ratio) => land(ratio, style, critical, isGrand(skill) || hits >= FINISHER_HITS));
@@ -129,7 +135,7 @@ export async function perform(stage: Stage, line: BattleLine, index: number, onP
     }
   } else {
     // 日後新增、還沒有專屬演出的行動
-    stage.aura(actor, 'spark', 14);
+    stage.aura(actor, 'spark', 5);
     if (line.hit) land(1, 'spark', false);
     onProgress(1);
     await stage.wait(320);
@@ -163,58 +169,46 @@ async function formationAttack(stage: Stage, actor: Actor, target: Actor, blades
   await Promise.all(Array.from({ length: blades }, async (_, i) => {
     await stage.wait(i * (260 / blades));
     const to: Point = { x: target.chest.x, y: target.chest.y + (i % 3 - 1) * 16 };
-    await stage.projectile(stage.bladeAt(actor.side, i, blades), to, 'slash', 170);
-    stage.fx.spray('streak', 'slash', to, 5, { speed: [0.2, 0.7], size: [1.5, 3.5], life: [140, 300] });
+    await stage.projectile(stage.bladeAt(actor.side, i, blades), to, 'slash', 190);
   }));
-  schools.crossScar(stage.fx, target.chest, 'slash', 84);
+  schools.scar(stage.fx, target.chest, 'slash', 72, 0.5);
 }
 
+/** 俐落的短距滑步 */
 async function approach(stage: Stage, actor: Actor, target: Actor): Promise<void> {
-  void stage.pose(actor, 'dash', 80);
+  void stage.pose(actor, 'dash', 90);
   actor.dashing = true;
-  const reach = REACH * Math.max(1, (actor.look.scale + target.look.scale) / 2);
-  await stage.move(actor, target.x - actor.facing * reach, 200, true);
+  await stage.move(actor, target.x - actor.facing * reachOf(actor, target), 190, true);
   actor.dashing = false;
 }
 
 function strike(stage: Stage, target: Actor, style: EffectStyle, weight: Weight): void {
   const heavy = weight !== 'light';
-  const away: Point = { x: -target.facing, y: 0.2 };
   stage.impact(target, style, heavy);
   stage.flash(target);
-  stage.shake({ light: 6, finisher: 12, critical: 16 }[weight], away);
-  if (weight === 'critical') {
-    stage.hitstop(target.chest, 85, 1.12);
-    stage.dim(0.4, 190);
-  } else if (weight === 'finisher') {
-    stage.hitstop(target.chest, 50, 1.07);
-    stage.dim(0.28, 130);
-  }
-  void stage.pose(target, 'hurt', 60);
-  void stage.move(target, target.x - target.facing * (heavy ? 44 : 20), 130);
+  stage.shake({ light: 2.5, finisher: 4, critical: 7 }[weight], { x: -target.facing, y: 0.2 });
+  if (weight === 'critical') stage.hitstop(target.chest, 55, 1.03);
+  void stage.pose(target, 'hurt', 90);
+  void stage.move(target, target.x - target.facing * (heavy ? 26 : 12), 160);
 }
 
 interface Cast { style: EffectStyle; hits: number; heavy: boolean; /** 體修以拳腳近身 */ brawl: boolean }
 
 async function castAttack(stage: Stage, actor: Actor, target: Actor, { style, hits, heavy, brawl }: Cast, land: Land): Promise<void> {
-  stage.aura(actor, style, 18);
   const { fx } = stage;
 
-  if (style === 'slash') {
-    // 徒手時暫時凝出一把劍；中途跳過由舞台收回
-    actor.weapon ??= 'sword';
-    await stage.pose(actor, 'slashUp', 200);
+  // 持劍者近身出劍；徒手的劍修則留在原地，以劍訣御劍
+  if (style === 'slash' && actor.weapon) {
+    await stage.pose(actor, 'charge', 180);
+    await stage.wait(80);
     await approach(stage, actor, target);
-    actor.dashing = hits > 1;
     for (let i = 0; i < hits; i++) {
-      await stage.pose(actor, i % 2 ? 'slashUp' : 'slashDown', 75);
+      await stage.pose(actor, i % 2 ? 'slashUp' : 'slashDown', 90);
       schools.slash(fx, target.chest, actor.facing, i);
       land((i + 1) / hits);
-      await stage.wait(75);
+      await stage.wait(100);
     }
-    actor.dashing = false;
-    await stage.wait(90);
-    actor.weapon = actor.look.weapon;
+    await stage.wait(140);
     return;
   }
 
@@ -226,16 +220,16 @@ async function castAttack(stage: Stage, actor: Actor, target: Actor, { style, hi
       await stage.pose(actor, i % 2 ? 'jab' : 'cross', 60);
       schools.fistWind(fx, actor.hand, actor.facing);
       land((i + 1) / hits);
-      stage.shake(17, { x: actor.facing, y: 0.4 });
       await stage.wait(110);
     }
     await stage.wait(110);
     return;
   }
 
+  stage.aura(actor, style, 5);
   if (style === 'bolt' || style === 'spike' || style === 'vine') {
-    await stage.pose(actor, 'raise', 240);
-    await stage.wait(110);
+    await stage.pose(actor, 'raise', 260);
+    await stage.wait(140);
     for (let i = 0; i < hits; i++) {
       await stage.pose(actor, 'slam', 90);
       if (style === 'bolt') schools.lightning(fx, target, heavy);
@@ -248,15 +242,15 @@ async function castAttack(stage: Stage, actor: Actor, target: Actor, { style, hi
     return;
   }
 
-  await stage.pose(actor, 'charge', 220);
-  await stage.wait(110);
-  await stage.pose(actor, 'release', 80);
+  await stage.pose(actor, 'charge', 240);
+  await stage.wait(160);
+  await stage.pose(actor, 'release', 90);
   await Promise.all(Array.from({ length: hits }, async (_, i) => {
     await stage.wait(i * 130);
     await stage.projectile({ ...actor.hand }, { ...target.chest }, style, 280);
     land((i + 1) / hits);
   }));
-  await stage.wait(130);
+  await stage.wait(200);
 }
 
 /** 不造成傷害的技法：增益與回復作用在自己身上，控制與疊毒作用在對方身上 */
@@ -267,19 +261,15 @@ async function castSupport(stage: Stage, actor: Actor, target: Actor, style: Eff
   );
   const { fx } = stage;
   await stage.pose(actor, hostile ? 'raise' : 'meditate', 200);
-  if (hostile) stage.aura(actor, style, 18);
-  else {
-    schools.blessing(fx, actor, heals ? 'heal' : style, 760);
-    stage.aura(actor, heals ? 'heal' : style, 14);
-  }
+  if (hostile) stage.aura(actor, style, 4);
+  else schools.blessing(fx, actor, heals ? 'heal' : style, 860);
   await stage.wait(260);
   if (hostile) {
     await stage.pose(actor, 'release', 80);
     if (style === 'spike') schools.pillars(fx, target, false);
     if (style === 'vine') schools.vines(fx, target, false);
-    fx.sigil({ x: target.x, y: 414 }, style, 104, 620);
+    fx.sigil({ x: target.x, y: 414 }, style, 88, 640);
     stage.impact(target, style, false);
-    stage.aura(target, style, 22);
     void stage.pose(target, 'dizzy', 120);
   }
   await stage.wait(320);
@@ -288,24 +278,19 @@ async function castSupport(stage: Stage, actor: Actor, target: Actor, style: Eff
 async function knockOut(stage: Stage, target: Actor): Promise<void> {
   target.breathing = false;
   stage.disperse(target.side);
-  stage.hitstop(target.chest, 90, 1.14);
-  stage.dim(0.45, 420);
-  stage.shake(18, { x: -target.facing, y: 0.3 });
-  stage.fx.shockwave({ ...target.chest }, 'spark', 210, { width: 20, life: 460 });
-  void stage.slowMotion(900);
-  void stage.pose(target, 'fall', 160);
+  stage.hitstop(target.chest, 80, 1.05);
+  stage.shake(8, { x: -target.facing, y: 0.3 });
+  void stage.slowMotion(620);
+  void stage.pose(target, 'fall', 180);
   const from = target.x;
-  await stage.tween(430, (t) => {
-    target.x = from - target.facing * 110 * t;
-    target.lift = Math.sin(t * Math.PI) * 74;
+  await stage.tween(400, (t) => {
+    target.x = from - target.facing * 64 * t;
+    target.lift = Math.sin(t * Math.PI) * 20;
   });
-  await stage.pose(target, 'down', 120);
-  stage.shake(10);
+  await stage.pose(target, 'down', 220);
   const floor = { x: target.x, y: 414 };
-  stage.fx.spray('rock', 'spike', floor, 9, { speed: [0.08, 0.3], lift: 0.12, gravity: 0.0014, size: [3, 7] });
-  stage.fx.lift('smoke', 'spike', floor, 9, 90, 10);
-  stage.fx.decal('crack', floor, 'spike', 80);
-  await stage.wait(260);
+  stage.fx.lift('smoke', 'spark', floor, 4, 60, 8);
+  await stage.wait(300);
 }
 
 /** 略過演出時直接擺出結局，與逐行播放後的樣子一致 */

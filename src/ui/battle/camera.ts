@@ -6,16 +6,13 @@ export interface Point { x: number; y: number }
 const approach = (value: number, target: number, step: number, constant: number) =>
   target + (value - target) * Math.exp(-step / constant);
 
-/** 鏡頭：拉近、震動與背景壓暗。命中頓幀時人物停住，鏡頭仍繼續動。 */
+/** 鏡頭：拉近與震動。命中頓幀時人物停住，鏡頭仍繼續動。 */
 export class Camera {
   zoom = 1;
-  /** 背景壓暗的程度 */
-  dimming = 0;
   offset: Point = { x: 0, y: 0 };
   private readonly focus: Point;
   private aim: Point;
   private hold = { time: 0, zoom: 1 };
-  private shade = { time: 0, level: 0 };
   private shaking = 0;
   private direction: Point = { x: 0, y: 0 };
   private age = 0;
@@ -27,11 +24,9 @@ export class Camera {
 
   reset(): void {
     this.zoom = 1;
-    this.dimming = 0;
     this.shaking = 0;
     this.offset = { x: 0, y: 0 };
     this.hold = { time: 0, zoom: 1 };
-    this.shade = { time: 0, level: 0 };
     Object.assign(this.focus, this.center);
   }
 
@@ -54,21 +49,13 @@ export class Camera {
     this.age = 0;
   }
 
-  dim(level: number, time: number): void {
-    if (this.calm) return;
-    this.shade = { time: Math.max(time, this.shade.time), level: Math.max(level, this.shade.time > 0 ? this.shade.level : 0) };
-  }
-
   advance(step: number): void {
     this.hold.time -= step;
-    this.shade.time -= step;
     this.age += step;
     const zoomed = this.hold.time > 0;
     this.zoom = approach(this.zoom, zoomed ? this.hold.zoom : 1, step, zoomed ? 38 : 170);
     this.focus.x = approach(this.focus.x, this.aim.x, step, 90);
     this.focus.y = approach(this.focus.y, this.aim.y, step, 90);
-    const shaded = this.shade.time > 0;
-    this.dimming = approach(this.dimming, shaded ? this.shade.level : 0, step, shaded ? 45 : 160);
     this.shaking = Math.max(0, this.shaking - step * 0.045);
     const swing = Math.cos(this.age / 16) * this.shaking;
     this.offset = this.shaking > 0
