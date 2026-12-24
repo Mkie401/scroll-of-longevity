@@ -268,7 +268,10 @@ describe('功法與技法', () => {
     const change = { knownArts: ['lieyangArt', 'galeStep'] };
     expect(() => act(at('city', { ...change, stage: 8 }), { type: 'equip', loadout })).toThrow('元嬰');
     const { life } = living(act(at('city', { ...change, stage: 9 }), { type: 'equip', loadout }).save);
-    expect(activeArts(life)[1]!.passive.stats?.speed).toBeCloseTo(0.075);
+    // 散修功法與鎮派功法共鳴「散道歸元」，折算由五成升到六成五
+    expect(activeArts(life)[1]!.passive.stats?.speed).toBeCloseTo(0.0975);
+    const plain = { ...life, knownArts: ['cloudDream', 'galeStep'], loadout: { ...life.loadout, art: 'cloudDream' } };
+    expect(activeArts(plain)[1]!.passive.stats?.speed).toBeCloseTo(0.075);
     expect(() => act(at('city', { ...change, stage: 9 }), { type: 'equip', loadout: { ...loadout, second: 'lieyangArt' } })).toThrow('不能輔修');
   });
 

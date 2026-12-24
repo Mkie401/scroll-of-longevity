@@ -311,6 +311,8 @@ export interface Life {
   mastery: Record<string, number>;
   /** 各門技法選定的化境，選定後這一世不能更改 */
   masteryBranches: Record<string, string>;
+  /** 各門鎮派功法第三層選定的道統 */
+  artBranches: Record<string, string>;
   /** 每門功法主修過多少個月 */
   artMonths: Record<string, number>;
   /** 從心魔手中竊得的靈根天賦，記的是靈根 */
@@ -456,7 +458,7 @@ export interface Meta {
 }
 
 interface SaveBase {
-  version: 21;
+  version: 23;
   /** 亂數狀態一併存檔，重新整理也無法改變結果 */
   rng: number;
   worldMonths: number;

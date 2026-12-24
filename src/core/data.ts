@@ -2,6 +2,7 @@ import abodeJson from '../data/abode.json';
 import achievementsJson from '../data/achievements.json';
 import adventuresJson from '../data/adventures.json';
 import artsJson from '../data/arts.json';
+import resonancesJson from '../data/resonances.json';
 import balance from '../data/balance.json';
 import charactersJson from '../data/characters.json';
 import cluesJson from '../data/clues.json';
@@ -33,6 +34,7 @@ import conditionsJson from '../data/conditions.json';
 import skillsJson from '../data/skills.json';
 import talentsJson from '../data/talents.json';
 import texts from '../data/texts.json';
+import type { ArtPassive } from './art-rules';
 import { readPhysique, type InnateEffect, type Physique, type PhysiquePassive, type RawPhysique } from './physique-rules';
 import type { AbodeFacilityId, AttributeId, CircleRole, CombatId, DeathCause, EncounterKind, EnemyKind, GearSlot, HallId, Tier, TrialKind } from './types';
 
@@ -560,7 +562,7 @@ export interface Formation {
   power: number;
 }
 
-export interface Passive extends PhysiquePassive {
+export interface Passive extends PhysiquePassive, ArtPassive {
   stats?: Partial<Record<CombatId, number>>;
   /** 每回合回復的最大氣血比例 */
   regen?: number;
@@ -761,9 +763,36 @@ export interface Heirloom {
   failText?: string;
 }
 
+/** 鎮派功法第三層的道統，二選一，一世不能更改 */
+export interface ArtBranch {
+  id: string;
+  name: string;
+  /** 選定後第三層的完整效果 */
+  description: string;
+  passive: Passive;
+}
+
 export interface ArtLayer {
   description: string;
   passive: Passive;
+  branches?: [ArtBranch, ArtBranch];
+}
+
+export type ArtTag =
+  | 'metal' | 'wood' | 'water' | 'fire' | 'earth' | 'sword' | 'thunder' | 'ice' | 'poison' | 'body' | 'alchemy' | 'mind' | 'soul' | 'blood' | 'charm' | 'corpse' | 'formless'
+  | 'righteous' | 'demonic' | 'wild';
+
+/** 主修與輔修各佔一邊標籤時產生的共鳴；sect 代表任何一門鎮派功法 */
+export interface Resonance {
+  id: string;
+  name: string;
+  description: string;
+  tags: [(ArtTag | 'sect')[], (ArtTag | 'sect')[]];
+  passive?: Passive;
+  /** 輔修效果至少提高到這個比例 */
+  secondFactor?: number;
+  /** 走火入魔的權重倍率 */
+  deviationFactor?: number;
 }
 
 export interface Art {
@@ -772,8 +801,11 @@ export interface Art {
   /** 鎮派功法沒有單一效果，改用 layers */
   description?: string;
   passive?: Passive;
-  /** 只在秘境取得 */
+  tags: ArtTag[];
+  /** 只由秘境與奇遇取得 */
   secret?: boolean;
+  /** 失傳功法，連帶著秘卷出生的人也不會有 */
+  lost?: boolean;
   /** 鎮派功法所屬的宗門 */
   sect?: string;
   /** 不屬於宗門的流派功法 */
@@ -1066,6 +1098,7 @@ export interface Expeditions {
     /** 宮殿的數量，只有一座是真的；距離起點至少幾步 */
     palaces: number; palaceDistance: number;
     contents: { kind: MazeContent; real: number; false: number }[];
+    steleLoot: WeightedLoot[];
     chestLoot: WeightedLoot[];
     campLoot: WeightedLoot[];
     camp: Foe; ambush: Foe;
@@ -1613,6 +1646,7 @@ export const achievements = achievementsJson as Achievement[];
 export const skills = skillsJson as unknown as Skill[];
 export const skillConditions = conditionsJson.conditions as SkillCondition[];
 export const arts = artsJson as Art[];
+export const resonances = resonancesJson as Resonance[];
 export const talents = talentsJson as Talent[];
 export const enemies = enemiesJson as Enemy[];
 export const perks = perksJson.upgrades as Perk[];

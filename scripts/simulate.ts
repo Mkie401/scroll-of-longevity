@@ -3,7 +3,7 @@ import { choiceCost } from '../src/core/adventure';
 import { abodeRules, adventures, arts, balance, byId, commons, elixirs, expeditions, factionRules, gearItems, heirlooms, locations, missions, origins, perks, physiqueGrades, physiques, rootGrades, scenarios, sects, sectTrials, skills, type Location } from '../src/core/data';
 import { wornItem } from '../src/core/gear';
 import { act, canSitThrough, newSave, type Action } from '../src/core/game';
-import { isAtCap, isFull, rootGrade } from '../src/core/life';
+import { isAtCap, isFull, rootGrade, traitsOf } from '../src/core/life';
 import { locationOf, threatOf, travelMonths } from '../src/core/map';
 import { reachable } from '../src/core/maze';
 import { isLanding, towerRoom, trialChance } from '../src/core/tower';
@@ -16,7 +16,7 @@ import { pillFor } from '../src/core/pills';
 import { isReachable, nextCost } from '../src/core/perks';
 import { canAttain } from '../src/core/mastery';
 import { LAST_STAGE } from '../src/core/stages';
-import { canStudy, canUseSkill, skillSlots } from '../src/core/arts';
+import { canSettleArt, canStudy, canStudySecond, canUseSkill, resonancesOf, skillSlots } from '../src/core/arts';
 import { crippledOf } from '../src/core/crippled';
 import { conditionsOf, heirloomOf, trialEncounter } from '../src/core/heirloom';
 import { canPromote, sectOf, whyCannotJoin } from '../src/core/sect';
@@ -254,13 +254,22 @@ function choose(save: LivingSave, wander: boolean): Action {
   if (life.delve) return inRealm(life, life.delve);
   if (locationOf(life).kind === 'sect' && isFull(life) && wander && life.stage % 3 !== 2) return advance(life);
   // 每個欄位都換上階級最高的一件
-  for (const id of life.gear.owned) {
+  if (!traitsOf(life).noGear) for (const id of life.gear.owned) {
     const item = byId(gearItems, id);
     if (item.tier > (wornItem(life, item.slot)?.tier ?? -1)) return { type: 'wear', slot: item.slot, id };
   }
   // 練到五重就參悟化境，兩條輪流選
   const attained = life.knownSkills.find((id) => canAttain(life, id));
   if (attained) return { type: 'chooseMasteryBranch', skillId: attained, branchId: byId(skills, attained).branches![save.worldMonths % 2]!.id };
+  // 道統也輪流選；元嬰後輔修能與主修共鳴的功法
+  const settling = life.knownArts.map((id) => byId(arts, id)).find((art) => canSettleArt(life, art));
+  if (settling) return { type: 'chooseArtBranch', artId: settling.id, branchId: settling.layers![2]!.branches![save.worldMonths % 2]!.id };
+  if (canStudySecond(life) && life.loadout.art && !life.loadout.second) {
+    const main = byId(arts, life.loadout.art);
+    const others = life.knownArts.map((id) => byId(arts, id)).filter((art) => art.id !== main.id && canStudy(life, art));
+    const partner = others.find((art) => resonancesOf(main, art).length > 0) ?? others[0];
+    if (partner) return { type: 'equip', loadout: { ...life.loadout, second: partner.id } };
+  }
   const spare = life.knownSkills.find(
     (id) => !life.loadout.skills.includes(id) && canUseSkill(life, byId(skills, id)) && byId(skills, id).effects.some((e) => ATTACKING.includes(e.type)),
   );
@@ -277,7 +286,7 @@ function choose(save: LivingSave, wander: boolean): Action {
   if (sectArt && life.loadout.art !== sectArt && life.stage >= 3) {
     // 換了功法，有些技法就施展不了
     const loadout = { ...life.loadout, art: sectArt, second: null };
-    return { type: 'equip', loadout: { ...loadout, skills: loadout.skills.filter((id) => canUseSkill(life, byId(skills, id), loadout)) } };
+    return { type: 'equip', loadout: { ...loadout, skills: loadout.skills.filter((id) => canUseSkill(life, byId(skills, id), loadout)).slice(0, skillSlots(life)) } };
   }
   if (isAtCap(life)) return { type: 'awaitEnd' };
   // 有洞府的人，衝擊大境界前先回洞府
