@@ -1083,6 +1083,7 @@ button:disabled { cursor: not-allowed; }
 .foresight :is(thead th:first-child, tbody th) { text-align: left; }
 .foresight ul { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; line-height: 1.5; }
 .field-notice > b { font-weight: normal; letter-spacing: 0.1em; color: var(--cinnabar); }
+.field-notice + .sensed { margin-top: 0; padding-top: 0; border-top: 0; }
 .field-notice li b { color: var(--cinnabar); }
 .sensed > b { font-weight: normal; letter-spacing: 0.1em; color: var(--azurite); }
 .sensed p b { margin-right: 8px; font-weight: normal; color: var(--azurite); }

@@ -279,11 +279,11 @@ function palaceScene(life: Life, delve: PalaceDelve): Node[] {
 
 /** 古宮以壽元為資糧 */
 function lifespanGauge(life: Life, { floor }: PalaceDelve): HTMLElement {
-  const { floors, burnYears } = expeditions.palace;
+  const { floors } = expeditions.palace;
   const cost = (floors.length - floor) * BURN_MONTHS;
   return h('div', { class: canBurn(life) ? 'supply palace' : 'supply palace low' },
     h('p', {}, h('b', {}, `壽元尚餘 ${duration(remainingMonths(life))}`)),
-    h('span', {}, `每上一層燃去${chineseNumber(burnYears)}年，走到盡頭還要${chineseNumber(cost / 12)}年`));
+    h('span', {}, `走到盡頭還要燃去${chineseNumber(cost / 12)}年`));
 }
 
 /** 氣珠、水滴與燭焰，畫在 16x20 的格子裡 */
