@@ -5,9 +5,10 @@ import { boonSum, describeBoons } from '../core/boons';
 import { infamyName } from '../core/demonic';
 import { canSeekRefuge, refugeCost } from '../core/discipline';
 import { fillNames, foeName, isGuarded, nameOf } from '../core/circle';
-import { choiceCost, describeAdventure } from '../core/adventure';
+import { choiceCost, describeAdventure, openChoices } from '../core/adventure';
 import { abodeRules, adventures, balance, byId, consequences, domains, elements, elixirs, enemies, laws, map, pills, ranks, relics, sects, type Domain } from '../core/data';
 import { inAbode, whyCannotOpen } from '../core/abode';
+import { COMPANION, hasCompanion, isDaoMate, scrollOf } from '../core/companion';
 import { describePassive, slotName, STAT_NAMES, wornGear } from '../core/gear';
 import { superbNote } from '../core/alchemy';
 import { describePill, pillCount, pillFor, pillsFor, superbCount } from '../core/pills';
@@ -231,7 +232,7 @@ export class LifeView {
       id: 'loadout', label: '整備', note: '裝備與技法', onClick: () => openLoadout(this.context),
     };
     if (life.adventure) {
-      return (byId(adventures, life.adventure).choices ?? []).map((choice, index) => {
+      return openChoices(save, byId(adventures, life.adventure)).map(({ choice, index }) => {
         const cost = choiceCost(save, choice);
         const price = cost ? `${cost} 靈石${cost > life.stones ? '，不足' : ''}` : '';
         return {
@@ -412,6 +413,8 @@ export class LifeView {
           ['運氣', `${life.attributes.luck}，影響修為起伏、戰鬥發揮與遊歷際遇`],
           ['戰鬥', `攻擊 ${stats.attack}，防禦 ${stats.defense}，速度 ${stats.speed}，神識 ${stats.spirit}`],
           ['身份', standing(life)],
+          ...(isDaoMate(life) ? [['道侶', `${COMPANION}，${hasCompanion(life) ? '還能替你擋下一次突破失敗的中重度後果或死鬥落敗' : '已經替你擋過一次劫難'}`] as [string, string]] : []),
+          ...(scrollOf(life) ? [[scrollOf(life)!.name, describePassive(scrollOf(life)!.passive)] as [string, string]] : []),
           ...(life.infamy ? [['惡名', `${life.infamy}，${infamyName(life)}`] as [string, string]] : []),
           ...(life.feuds.length ? [['仇家', life.feuds.map(({ sect, name }) => `${byId(sects, sect).name}${name}`).join('、')] as [string, string]] : []),
           ...(goldenCoreOf(life) ? [['金丹', `${goldenCoreOf(life)!.name}，元嬰後修為 ${goldenCoreOf(life)!.cultivation} 倍，全屬性 ${goldenCoreOf(life)!.combat} 倍`] as [string, string]] : []),
@@ -489,7 +492,8 @@ function encounterCard(life: Life, encounter: Encounter): Node[] {
     ...(encounter.ownHealth ? [h('p', { class: 'warning' }, `行蹤被察覺，你以 ${percent(encounter.ownHealth)} 氣血應戰。`)] : []),
     ...(encounter.deadly && !life.delve && life.flags.includes(ALLY)
       ? [h('p', { class: 'note' }, '柳青禾的信符還在懷中，落敗時可保住性命一次。')]
-      : encounter.deadly && !life.delve && isGuarded(life) ? [h('p', { class: 'note' }, `落敗時，師父${nameOf(life, 'mentor')}會出手保住你的性命。`)] : []),
+      : encounter.deadly && !life.delve && isGuarded(life) ? [h('p', { class: 'note' }, `落敗時，師父${nameOf(life, 'mentor')}會出手保住你的性命。`)]
+      : encounter.deadly && !life.delve && hasCompanion(life) ? [h('p', { class: 'note' }, `落敗時，${COMPANION}會展開素絹保住你的性命一次。`)] : []),
   ];
 }
 

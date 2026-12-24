@@ -124,5 +124,9 @@
     "clue": 15,
     "firstRealmByRoot": { "foundation": 1, "golden": 2, "nascent": 3, "soulFormation": 4, "voidRefining": 5 },
     "specialRootMultiplier": 1.5
+  },
+  "chengyun": {
+    "noteChance": 0.6,
+    "scroll": { "name": "定界殘圖", "passive": { "stats": { "spirit": 0.1 }, "damage": 0.05, "realmGuard": 0.15 } }
   }
 }

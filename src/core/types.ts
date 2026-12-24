@@ -416,6 +416,12 @@ export interface Keepsake {
   id: string;
 }
 
+/** 澄雲替你保管到下一世的東西 */
+export interface KeptItem {
+  kind: 'gear' | 'pill' | 'skill';
+  id: string;
+}
+
 export interface PointLine {
   label: string;
   points: number;
@@ -470,12 +476,15 @@ export interface Meta {
   pages: string[];
   /** 上一世對劇情人物的重大選擇，只影響台詞 */
   echoes: string[];
+  /** 上一世怎麼結束的：結局的 flag，沒有則為死因 */
+  lastCause: string | null;
+  keptByPainter: KeptItem | null;
   /** 開闢過的洞府 */
   abode: Abode | null;
 }
 
 interface SaveBase {
-  version: 24;
+  version: 25;
   /** 亂數狀態一併存檔，重新整理也無法改變結果 */
   rng: number;
   worldMonths: number;

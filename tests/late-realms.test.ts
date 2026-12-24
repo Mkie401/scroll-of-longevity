@@ -164,7 +164,7 @@ describe('第 22 版存檔', () => {
     expect(parseSave(JSON.stringify({ ...save, version: 21 }))).toEqual(save);
     const capped = at(11, { location: 'sea', cultivation: requiredCultivation(11) });
     const upgraded = living(parseSave(JSON.stringify({ ...capped, version: 21 })));
-    expect(upgraded.version).toBe(24);
+    expect(upgraded.version).toBe(25);
     expect(upgraded.life.log.at(-1)!.text).toContain('化神');
     expect(() => act(upgraded, { type: 'breakthrough' })).not.toThrow();
   });
