@@ -498,8 +498,8 @@ if (process.argv.includes('--origins')) {
 /** `--only=2` 只跑其中一項，可同時開幾個行程分頭跑 */
 const only = process.argv.find((arg) => arg.startsWith('--only='))?.slice(7);
 const runs = [
-  () => simulate(false, 1500),
-  () => simulate(false, 500, fullTree),
+  () => simulate(false, quick ? 200 : 1500),
+  () => simulate(false, quick ? 80 : 500, fullTree),
   () => simulate(true, quick ? 80 : 150),
   () => simulate(true, quick ? 40 : 80, fullTree),
   () => simulate(true, quick ? 40 : 80, nothing, [], { array: 5, furnace: 5, chamber: 5 }),
