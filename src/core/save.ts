@@ -10,6 +10,7 @@ import { drawPhysiques, freshBody } from './physique';
 import { swordInsights, untrained } from './training';
 import { Rng } from './rng';
 import { LAST_STAGE } from './stages';
+import { addToCollection, checkCollection, emptyCollection, recordCollection } from './collection';
 import { formCircle } from './circle';
 import { championFlag, freshStanding } from './sect';
 import { canLay } from './heirloom';
@@ -482,6 +483,33 @@ function upgradeFromV26(save: Json): void {
   save.version = 27;
 }
 
+/** 第 28 版加入圖鑑：從手上的東西與留有紀錄的往事補起，其餘無從得知 */
+function upgradeFromV27(save: Json): void {
+  const meta = requireObject(save.meta, 'meta');
+  requireArrays(meta, ['unlockedWildArts', 'unlockedWildSkills', 'sectsJoined']);
+  const collection = emptyCollection();
+  meta.collection = collection;
+  const old = { collection };
+  addToCollection(old, 'arts', meta.unlockedWildArts as string[]);
+  addToCollection(old, 'skills', meta.unlockedWildSkills as string[]);
+  // 拜入宗門必定學到第一門技法
+  addToCollection(old, 'skills', (meta.sectsJoined as string[]).map((id) => byId(sects, id).skills[0]!));
+  if (meta.lastSkill) addToCollection(old, 'skills', [String(meta.lastSkill)]);
+  const settled = save.phase === 'settlement' ? requireObject(save.settlement, 'settlement').keepsakes : [];
+  for (const item of [meta.marked, meta.keptByPainter, ...(Array.isArray(settled) ? settled : [])]) {
+    if (!item) continue;
+    const { kind, id } = requireObject(item, 'keepsake');
+    addToCollection(old, kind === 'gear' ? 'gear' : kind === 'pill' ? 'pills' : 'skills', [String(id)]);
+  }
+  if (save.phase === 'life') {
+    const life = requireObject(save.life, 'life');
+    requireArrays(life, ['knownArts', 'knownSkills', 'heirlooms', 'plates', 'pills', 'medicines']);
+    requireArrays(requireObject(life.gear, 'gear'), ['owned']);
+    recordCollection(old, life as unknown as Life);
+  }
+  save.version = 28;
+}
+
 function checkLegacy(meta: Json): void {
   requireNumbers(meta, ['highestStageReached']);
   checkStage(meta.highestStageReached);
@@ -721,7 +749,8 @@ export function parseSave(text: string): Save {
   // 第 26 版由合體與大乘的分支補上
   if (save.version === 25) save.version = 26;
   if (save.version === 26) upgradeFromV26(save);
-  if (save.version !== 27) throw new Error('不支援這個存檔版本');
+  if (save.version === 27) upgradeFromV27(save);
+  if (save.version !== 28) throw new Error('不支援這個存檔版本');
   requireNumbers(save, ['rng', 'worldMonths']);
 
   const meta = requireObject(save.meta, 'meta');
@@ -738,6 +767,7 @@ export function parseSave(text: string): Save {
   checkDestined(meta.destined);
   checkPastLife(meta);
   checkLegacy(meta);
+  checkCollection(requireObject(meta.collection, 'collection'));
   checkClues(meta);
   checkAbode(meta);
   requireArrays(meta, ['pages', 'echoes']);

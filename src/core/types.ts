@@ -441,6 +441,17 @@ export interface Settlement {
   keepsakes: Keepsake[];
 }
 
+/** 圖鑑：歷世得到過的東西，用掉或失去後仍在 */
+export interface Collection {
+  arts: string[];
+  skills: string[];
+  gear: string[];
+  heirlooms: string[];
+  plates: string[];
+  /** 破境丹藥與其他丹藥 */
+  pills: string[];
+}
+
 export interface Meta {
   points: number;
   lives: number;
@@ -490,10 +501,11 @@ export interface Meta {
   tribulationSeen?: boolean;
   /** 偏門承緒選定、投胎時帶上的野外功法 */
   heirArt: string | null;
+  collection: Collection;
 }
 
 interface SaveBase {
-  version: 27;
+  version: 28;
   /** 亂數狀態一併存檔，重新整理也無法改變結果 */
   rng: number;
   worldMonths: number;

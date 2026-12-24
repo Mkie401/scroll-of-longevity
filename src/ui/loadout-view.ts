@@ -4,7 +4,7 @@ import { boonSum, describeBoons } from '../core/boons';
 import { homemade, superbNote, whyCannotTake } from '../core/alchemy';
 import { bodyAllowsSkill } from '../core/crippled';
 import {
-  abodeRules, arts, balance, byId, elements, elixirRules, elixirs, gearItems, gearRules, heirlooms, pills, plates, realms, relics, skillConditions, skills, texts, type Art, type Elixir, type GearItem, type Heirloom, type Pill, type Plate, type Relic, type Skill, type SkillConditionId,
+  arts, balance, byId, elements, elixirRules, elixirs, gearItems, gearRules, heirlooms, pills, plates, realms, relics, skillConditions, skills, type Art, type Elixir, type GearItem, type Heirloom, type Pill, type Plate, type Relic, type Skill, type SkillConditionId,
 } from '../core/data';
 import { STAT_NAMES, describePassive, slotName } from '../core/gear';
 import type { Action } from '../core/game';
@@ -23,6 +23,7 @@ import { traitsOf } from '../core/life';
 import { h } from './dom';
 import { chineseNumber, percent } from './format';
 import { artIcon, gearIcon, pillIcon, relicIcon, skillIcon } from './item-icon';
+import { ART_GRADES, GEAR_GRADES, RANK_GRADES, RELIC_GRADE, gradeOfArt, gradeOfElixir, gradeOfPill } from './item-grade';
 import { describeSkill, skillLabel } from './skill-text';
 import { themeButton } from './theme';
 
@@ -62,10 +63,7 @@ interface Slot {
   order?: string;
 }
 
-const RANK_GRADES: Record<Skill['rank'], number> = { outer: 0, inner: 1, true: 2, wander: 3, secret: 3 };
-const gradeOfArt = (art: Art): number => (art.secret ? 3 : art.sect ? 2 : art.basic ? 1 : 0);
-const gradeOfPill = ({ target }: Pill): number => target === 'major' ? 3 : Math.max(0, realms.findIndex(({ id }) => id === target));
-const gradeNames = (tab: Tab): string[] => (tab === 'gear' ? [...gearRules.tiers, '輪迴'] : texts.grades);
+const gradeNames = (tab: Tab): string[] => (tab === 'gear' ? GEAR_GRADES : ART_GRADES);
 
 const TYPES: Record<Tab, { id: string; name: string }[]> = {
   gear: [...gearRules.slots, { id: 'pill', name: '丹藥' }, { id: 'relic', name: '飾品' }],
@@ -89,7 +87,7 @@ const pillEntry = (life: Life, pill: Pill): Item => ({
 });
 /** 隨時能服的丹藥，品階依丹方要求的丹房等級 */
 const elixirEntry = (life: Life, elixir: Elixir): Item => ({
-  id: elixir.id, name: elixir.name, grade: Math.min(3, Math.floor((abodeRules.recipes.find(({ id }) => id === elixir.id)?.level ?? 0) / 2)), type: 'pill', icon: () => pillIcon(elixir),
+  id: elixir.id, name: elixir.name, grade: gradeOfElixir(elixir), type: 'pill', icon: () => pillIcon(elixir),
   mark: String(life.medicines.filter((id) => id === elixir.id).length), worn: false,
 });
 /** 清毒散收在宗門修練的成果裡，物品欄中另給一個 id */
@@ -98,7 +96,7 @@ const antidoteEntry = ({ training }: Life): Item => ({
   id: ANTIDOTE, name: '清毒散', grade: 1, type: 'pill', icon: () => pillIcon({ color: '#c9cdb4' }), mark: String(training.antidotes), worn: false,
 });
 const relicEntry = (relic: Relic): Item => ({
-  id: relic.id, name: relic.name, grade: gearRules.tiers.length, type: 'relic', icon: () => relicIcon(relic), worn: true,
+  id: relic.id, name: relic.name, grade: RELIC_GRADE, type: 'relic', icon: () => relicIcon(relic), worn: true,
 });
 /** 陣法要佈下才生效；異火與丹靈得到後一直生效 */
 const heirloomEntry = (life: Life, item: Heirloom): Item => ({

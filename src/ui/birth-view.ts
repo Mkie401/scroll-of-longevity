@@ -5,6 +5,7 @@ import type { Life, Meta, Save } from '../core/types';
 import { heirArts } from '../core/wild';
 import { abodeSummary } from './abode-view';
 import type { AppContext } from './app';
+import { openCodex } from './codex-view';
 import { h } from './dom';
 import { chineseNumber, duration } from './format';
 import { originFacts, originSummary } from './origin-view';
@@ -35,6 +36,7 @@ export function birthView(save: Save, context: AppContext): HTMLElement {
       { class: 'row' },
       h('button', { type: 'button', class: 'button primary large', onClick: () => dispatch({ type: 'reincarnate' }) }, '投胎'),
       h('button', { type: 'button', class: 'button', onClick: openSaveMenu }, '存檔'),
+      h('button', { type: 'button', class: 'button', onClick: () => openCodex(save) }, '圖鑑'),
       themeButton(),
     ),
   );

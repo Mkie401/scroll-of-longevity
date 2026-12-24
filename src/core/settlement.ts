@@ -11,6 +11,7 @@ import {
   type Achievement,
   type Ending,
 } from './data';
+import { recordCollection } from './collection';
 import { wornGear } from './gear';
 import { keepsakesOf } from './keepsake';
 import { addChronicle } from './life';
@@ -82,6 +83,7 @@ export function settle(life: Life, meta: Meta, cause: DeathCause): Settlement {
   meta.lives += 1;
   meta.highestStageReached = Math.max(meta.highestStageReached ?? 0, life.maxStage);
   recordWild(meta, life);
+  recordCollection(meta, life);
   meta.echoes = characters.flatMap(({ echoes }) => echoes).filter((id) => life.flags.includes(id));
   meta.lastCause = ending.flag ?? cause;
   if (cause === 'beast' || cause === 'human' || cause === 'secretRealm' || cause === 'sectWar') meta.timesSlain += 1;

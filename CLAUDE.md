@@ -67,6 +67,7 @@
 - 輪迴樹（`perks.json`、`perks.ts`）：內容是使用者寫定的，不要自行增減或改價格。`upgrades` 是強化節點，`valuesByLevel` 每一項是該級的總值，不逐級相加；`scenarios` 是情境，解鎖後每世選擇開關，結算點數加成在 `pointBonusPct`。資料的效果 `type` 由 `perks.ts` 翻譯成 `BoonEffects`。`note` 是補充說明，`pending` 是部分效果未開放，`unavailable` 是整個不能買、也不擋後面的節點；系統做好後拿掉並補上翻譯。投胎時鎖定到 `life.upgrades`、`life.scenarios`，之後的調整只影響下一世。介面上「天賦」專指戰鬥中的靈根天賦，不要用來稱呼輪迴樹節點
 - 輪迴樹的「道途」頁（`perks.json` 的 `pages`、分支的 `page`）：十三個中後期節點，種類與效果由使用者寫定，價格是 Claude 先定。`minStageReached` 對 `meta.highestStageReached`、`requireTribulationSeen` 對 `meta.tribulationSeen`，未達成的由 `isRevealed` 判定，畫面只畫剪影，不能透露名稱與效果；`requireUnlocked` 是看得到但還不能買
 - 野外功法與技法（`wild.ts`）：不屬宗門、不是秘傳的功法與 `rank: "wander"` 的技法，結算時併入 `meta.unlockedWildArts`、`unlockedWildSkills`；偏門承緒選定的記在 `meta.heirArt`，投胎時由 `inheritWild` 帶上。「殘卷眼力」要加權的奇遇與戰利品由 `lore.ts` 的 `isLore` 判斷，秘境戰利品的權重經過 `haul.ts` 的 `lootFavor`。`lore.ts` 不能引用其他規則模組，否則會循環載入
+- 圖鑑（`collection.ts`、`ui/codex-view.ts`、`ui/collection-view.ts`）：歷世得到過的功法、技法、裝備、秘傳、陣盤與丹藥記在 `meta.collection`，由 `act` 在每次行動後比對這一世的持有物統一記錄，新增取得途徑不必另外寫；當場用掉、不進持有物的（`takeElixir`）才要自己呼叫 `addToCollection`。飾品直接讀 `meta.relics`。「收藏」分頁直接列出資料檔的全部內容，未取得只顯示問號、類型、品階與屬性，不透露名稱與效果；「見聞」分頁是線索、人物與奇遇。品階的算法在 `ui/item-grade.ts`，與整備畫面共用
 - 化境重參：`mastery.ts` 的 `recast` 是唯一能改掉已定化境或道統的地方，每世一次，記在 `life.recastUsed`
 - 改版前的輪迴樹（`perks-v13.json`）：只用來替舊存檔退還點數，以及讓當時進行中的一世保有加成（`life.carried`），不要刪
 - 前塵遺物（`keepsake.ts`）：結算時刻印一件裝備或非宗門技法，記在 `meta.marked`，下一世以 `during: "keepsake"` 的奇遇取回

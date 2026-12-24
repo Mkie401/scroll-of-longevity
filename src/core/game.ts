@@ -4,6 +4,7 @@ import { createLife } from './birth';
 import { begin, chooseOption, meetAdventure, meetFate, type Story } from './adventure';
 import { beatAt } from './characters';
 import { leaveNote } from './companion';
+import { emptyCollection, recordCollection } from './collection';
 import { circleOf, mentorOf } from './circle';
 import { stirCircle, visit } from './circle-story';
 import { boonFactor, boonSum } from './boons';
@@ -136,7 +137,7 @@ export const NAME_MAX = 8;
 
 export function newSave(seed: number): Save {
   return {
-    version: 27,
+    version: 28,
     rng: seed | 0,
     worldMonths: 0,
     phase: 'birth',
@@ -170,6 +171,7 @@ export function newSave(seed: number): Save {
       unlockedWildSkills: [],
       tribulationSeen: false,
       heirArt: null,
+      collection: emptyCollection(),
     },
   };
 }
@@ -180,6 +182,8 @@ export function act(current: Save, action: Action): ActionResult {
   const rng = new Rng(save.rng);
   const result = apply(save, rng, action);
   result.save.rng = rng.state;
+  // 每次行動後都記一遍，之後用掉、賣掉或失去的也留在圖鑑裡
+  if (result.save.phase === 'life') recordCollection(result.save.meta, result.save.life);
   return result;
 }
 
