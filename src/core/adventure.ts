@@ -1,7 +1,7 @@
-import { adventures, balance, byId, clueEntries, clues, pages, type Adventure, type Choice, type Occasion, type Outcome } from './data';
+import { adventures, balance, byId, clueEntries, clues, pages, sects, type Adventure, type Choice, type Occasion, type Outcome } from './data';
 import { addChronicle, addLog } from './life';
 import { locationOf } from './map';
-import { fitsSect, sectOf } from './sect';
+import { fitsSect, sectOf, whyCannotJoin } from './sect';
 import { inAbode } from './abode';
 import { boonFactor, boonSum } from './boons';
 import { isComplete } from './clues';
@@ -46,6 +46,7 @@ export function isEligible({ life, meta }: LivingSave, adventure: Adventure, { d
     life.stage >= (adventure.minStage ?? 0) &&
     life.stage <= (adventure.maxStage ?? Infinity) &&
     fitsSect(life, adventure) &&
+    (adventure.origins?.includes(life.originId) ?? true) &&
     // 在別人的山門打坐，不會遇到自家宗門的事
     (kind !== 'sect' || !adventure.sect || sectOf(life)?.location === life.location) &&
     life.ageMonths >= (adventure.minAge ?? 0) * 12 &&
@@ -59,18 +60,34 @@ export function isEligible({ life, meta }: LivingSave, adventure: Adventure, { d
 /** 避世清修的人容易遇上的奇遇 */
 const ROGUE = ['legacy', 'treasure', 'people', 'abode'];
 
-/** 會引人入門的奇遇 */
-const invites = ({ choices = [] }: Adventure): boolean => choices.some(({ outcomes }) => outcomes.some(({ effects }) => effects.some(({ type }) => type === 'joinSect')));
+/** 會引人入哪幾個宗門；match 為靈根相合的，由 fitsSect 判斷 */
+const invites = ({ choices = [] }: Adventure): string[] =>
+  choices.flatMap(({ outcomes }) => outcomes.flatMap(({ effects }) => effects.flatMap((effect) => (effect.type === 'joinSect' ? [effect.sect] : []))));
+
+/** 這一世去不了的宗門，不會有人來相邀 */
+const isWelcome = (life: LivingSave['life'], adventure: Adventure): boolean => {
+  const targets = invites(adventure);
+  return targets.length === 0 || (!boonSum(life, 'hermit') && targets.some((id) => id === 'match' || whyCannotJoin(life, byId(sects, id)) === null));
+};
 
 /** 抽出一段奇遇並記入跨世圖鑑，可限定類別。沒有選項的日常小奇遇當場結算。 */
 export function meetAdventure(save: LivingSave, rng: Rng, category?: string, setting?: Setting): Story | undefined {
   const { life } = save;
   const favor = (a: Adventure) => (a.demonic ? boonFactor(life, 'demonicFactor') : 1) *
     (ROGUE.includes(a.category) ? boonFactor(life, 'rogueFactor') : 1) * (a.category === 'peril' ? boonFactor(life, 'dangerFactor') : 1);
-  const recluse = boonSum(life, 'hermit') > 0;
-  const pool = adventures.filter((a) => (!category || a.category === category) && isEligible(save, a, setting) && !(recluse && invites(a)));
+  const pool = adventures.filter((a) => (!category || a.category === category) && isEligible(save, a, setting) && isWelcome(life, a));
   if (pool.length === 0) return undefined;
   return begin(save, rng, rng.weighted(pool, (a) => a.weight * favor(a)));
+}
+
+/** 躲不掉的宿命：到了境界，遲早會找上門。urgency 為這段時間找上門的機率，過了 certain 的階段就是必定 */
+export function meetFate(save: LivingSave, rng: Rng, urgency: number): boolean {
+  const { life } = save;
+  const fate = adventures.find((a) => isEligible(save, a, { during: 'fate' }));
+  if (!fate || life.encounter || life.adventure) return false;
+  if (life.stage <= fate.minStage! && !rng.chance(urgency)) return false;
+  begin(save, rng, fate);
+  return true;
 }
 
 /** 開始一段奇遇：記入圖鑑，有選項的留給玩家決定，沒有的當場結算 */
@@ -122,8 +139,9 @@ function resolve(
   // 屬性越高，對應的好結果越容易出現
   const open = outcomes.filter(({ flags = [], without = [] }) => flags.every((id) => life.flags.includes(id)) && !without.some((id) => life.flags.includes(id)));
   const known = [...save.meta.clues];
+  const omen = boonFactor(life, 'fortuneFactor') * (locationOf(life).ruin ? boonFactor(life, 'ruinFactor') : 1);
   const outcome = rng.weighted(open, ({ weight = 1, favors }) =>
-    weight * (favors ? Math.max(0.1, 1 + (life.attributes[favors] - 5) * balance.adventure.favorPerPoint) : 1));
+    weight * (favors ? omen * Math.max(0.1, 1 + (life.attributes[favors] - 5) * balance.adventure.favorPerPoint) : 1));
   const { notes, died } = applyEffects(save, rng, enrich(life, outcome.effects));
   const readings = outcome.effects.flatMap((effect): Reading[] =>
     effect.type === 'page' ? [byId(pages, effect.id)]

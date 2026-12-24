@@ -305,6 +305,8 @@ export interface Meta {
   equipped: string[];
   /** 刻上印記、等著取回的東西 */
   marked: Keepsake | null;
+  /** 以輪迴點指定的下一世出身，與付出的點數 */
+  destined: { id: string; paid: number } | null;
   /** 上一世最熟練的技法 */
   lastSkill: string | null;
   /** 得到過的主線線索，拆開的線索以碎片計 */
@@ -318,7 +320,7 @@ export interface Meta {
 }
 
 interface SaveBase {
-  version: 17;
+  version: 18;
   /** 亂數狀態一併存檔，重新整理也無法改變結果 */
   rng: number;
   worldMonths: number;

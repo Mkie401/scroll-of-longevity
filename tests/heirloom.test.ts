@@ -250,7 +250,7 @@ describe('陣法欄位與存檔', () => {
     delete old.life.sect.joinedAge;
     const upgraded = living(parseSave(JSON.stringify(old)));
     expect(upgraded).toMatchObject({
-      version: 17, meta: { clues: [] },
+      version: 18, meta: { clues: [] },
       life: { heirlooms: [], clues: [], loadout: { formation: null }, sect: { joinedAge: 640 }, flags: [championFlag('gengjin')] },
     });
     expect(() => parseSave(JSON.stringify({ ...save, life: { ...save.life, loadout: { ...save.life.loadout, formation: 'swordArray' } } }))).toThrow('loadout');

@@ -63,6 +63,29 @@ export interface Origin {
   brewing?: number;
   flags?: string[];
   bornInSect?: boolean;
+  /** 特殊出身：機率較低，也能以輪迴點指定。各有代價 */
+  special?: {
+    /** 指定下一世生為此身要付的輪迴點 */
+    cost: number;
+    boon: string;
+    price: string;
+    /** 還沒有作用的部分 */
+    pending?: string;
+  };
+  /** 與輪迴樹、飾品共用的加成 */
+  effects?: BoonEffects;
+  /** 壽元增減的年數，投胎時在兩者之間擲定 */
+  lifespanRange?: [number, number];
+  /** 開局自帶一門秘境才有的功法 */
+  startingSecret?: boolean;
+  /** 開局自帶一件練氣期的裝備 */
+  startingGear?: GearSlot;
+  /** 生來就握有的主線線索 */
+  clue?: string;
+  /** 不用尋常姓氏 */
+  surnames?: string[];
+  /** 每場戰鬥自動發動一次 */
+  innate?: Innate;
 }
 
 export interface RootElement {
@@ -88,6 +111,7 @@ export interface RootGrade {
   count: number;
   special: boolean;
   weight: number;
+  /** 無靈根不看這一項，改用 balance.tempering */
   multiplier: number;
   /** 主修功法與靈根相合時改用的修練倍率 */
   matchedMultiplier?: number;
@@ -277,6 +301,32 @@ export interface BoonEffects {
   pillSha?: number;
   /** 奇遇與秘境所得的倍率 */
   bountyFactor?: number;
+  /** 特殊出身的出現機率與指定時的花費 */
+  specialOriginFactor?: number;
+  originPriceFactor?: number;
+  /** 投胎便帶著體修的基礎功法 */
+  bodyManual?: number;
+  /** 練氣期所有修為獲得量的倍率 */
+  qiRealmFactor?: number;
+  /** 正派晉升所需貢獻的倍率 */
+  righteousMeritFactor?: number;
+  /** 正派收人與晉升時，修為須比常人高幾個小階段 */
+  righteousStages?: number;
+  /** 遇敵時看得見對手的底細 */
+  foresight?: number;
+  /** 逃離死鬥不損修為 */
+  safeEscape?: number;
+  /** 奇遇中看屬性的好結果，出現的倍率 */
+  fortuneFactor?: number;
+  /** 同上，只在傳說時代的遺跡生效 */
+  ruinFactor?: number;
+  /** 遊歷時另外遇上劫修死鬥的機率 */
+  robberChance?: number;
+  /** 妖獸不與自己動手的機率 */
+  beastKin?: number;
+  /** 靈寶與陣法的效果 */
+  treasureFactor?: number;
+  formationFactor?: number;
 }
 
 /** 設定檔裡的一項效果；valuesByLevel 是升到該級時的總值 */
@@ -547,7 +597,7 @@ export interface ClueEntry {
 
 export interface Clue extends ClueEntry {
   /** 突破到這個階段時有機會想通；faction 限該陣營的弟子 */
-  breakthrough?: { stage: number; faction?: Sect['faction'] };
+  breakthrough?: { stage: number; faction?: Sect['faction']; /** 只有無靈根的人會想通，而且必定想通 */ rootless?: boolean };
   /** 拆成幾片分開取得，湊齊才看得到 text */
   fragments?: ClueEntry[];
 }
@@ -747,7 +797,8 @@ export interface Aside {
   text: string;
 }
 
-export type Occasion = 'travel' | 'sit' | 'settle' | 'story' | 'crisis' | 'keepsake';
+/** kin 為妖獸放行時，delve 為踏入秘境時，fate 為躲不掉的宿命 */
+export type Occasion = 'travel' | 'sit' | 'settle' | 'story' | 'crisis' | 'keepsake' | 'kin' | 'delve' | 'fate';
 
 /** 奇遇。日常小奇遇只有 outcomes，其餘由玩家在 choices 中選擇 */
 export interface Adventure {
@@ -769,6 +820,8 @@ export interface Adventure {
   maxStage?: number;
   /** 宗門身份：none 無門無派，recruitable 另須有靈根相合的正派可入 */
   sect?: 'none' | 'recruitable' | 'member' | 'righteous' | 'demonic';
+  /** 只有這些出身會遇到 */
+  origins?: string[];
   /** 只發生在特定宗門的門下 */
   only?: string[];
   minRank?: number;
@@ -804,6 +857,8 @@ export interface Location {
   enemyChance: number;
   /** 死鬥機率的倍率 */
   dangerFactor: number;
+  /** 傳說時代的遺跡 */
+  ruin?: boolean;
   enemies: string[];
   /** 遊歷所遇敵人的境界上下限；宗門與秘境沒有固定範圍 */
   foes?: [number, number];
@@ -1217,7 +1272,7 @@ export const heirlooms = heirloomsJson as unknown as Heirloom[];
 export const pillRules: { minorId: string; pills: Pill[] } = pillsJson;
 export const { pills } = pillRules;
 export const realms: Realm[] = realmsJson;
-export const origins: Origin[] = originsJson;
+export const origins = originsJson as unknown as Origin[];
 export const elements: RootElement[] = rootsJson.elements;
 export const schools: School[] = rootsJson.schools;
 export const minions: Minion[] = minionsJson;
@@ -1259,8 +1314,8 @@ export const legacyPhysiques: Record<string, string> = physiquesJson.legacy;
 export const physiqueGrades: { id: string; name: string; weight: number }[] = physiquesJson.grades;
 export const routes = physiquesJson.routes as Route[];
 export const physiqueRules = physiquesJson.rules;
-/** 神通以技法的形式進入戰鬥 */
-export const innateSkills: Skill[] = physiques.flatMap(({ innate }) =>
+/** 體質的神通與出身的異變，以技法的形式進入戰鬥 */
+export const innateSkills: Skill[] = [...physiques, ...origins].flatMap(({ innate }) =>
   innate ? [{ id: innate.id, name: innate.name, element: 'none', effects: innate.effects, rank: 'wander', cooldown: 0, qiCost: 0 }] : []);
 export const elixirRules = elixirsJson as unknown as {
   toxicity: {

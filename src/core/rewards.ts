@@ -1,11 +1,11 @@
 import { applyConsequence, settledBonus, settlingMonthsLeft } from './breakthrough';
 import { abodeRules, arts, balance, byId, consequences, elements, elixirs, gearItems, gearRules, origins, pills, relicRules, sects, skills, spoils, type Art, type Effect, type Elixir, type Skill } from './data';
-import { canStudy, canUseSkill, skillSlots } from './arts';
+import { canStudy, canUseSkill, needsRoot, skillSlots } from './arts';
 import { gainClue } from './clues';
 import { bodyAllowsSkill } from './crippled';
 import { meetEnemy } from './foes';
 import { gainGear, rollGear } from './gear';
-import { clampAttribute, isFull, monthlyGain, requirementOf } from './life';
+import { clampAttribute, isFull, isRootless, monthlyGain, requirementOf } from './life';
 import { MASTERY_MAX, masteryLevel, masteryName, masteryPoints } from './mastery';
 import { gainPill, rollPill } from './pills';
 import { boonFactor, describeBoons } from './boons';
@@ -70,13 +70,13 @@ export function inflict(save: LivingSave, rng: Rng, id: string): string | undefi
 
 /**
  * 在宗門之外能學到的技法。內門與真傳技法只在門內傳授，屬於靈根的外門技法則流傳在外；
- * 體修、神識等流派的技法須拜入宗門才學得到。
+ * 體修、神識等流派的技法須拜入宗門才學得到。無靈根的人只碰得了不拘靈根的那幾門。
  */
 export function learnableSkills(life: Life): Skill[] {
   const everything = life.knownArts.some((id) => byId(arts, id).layers?.some((layer) => layer.passive.anyElement));
   return skills.filter((s) =>
-    !life.knownSkills.includes(s.id) && bodyAllowsSkill(life, s) &&
-    s.rank === 'outer' && elements.some(({ id }) => id === s.element) && (everything || life.roots.includes(s.element)));
+    !life.knownSkills.includes(s.id) && bodyAllowsSkill(life, s) && !(isRootless(life) && needsRoot(s)) &&
+    s.rank === 'outer' && elements.some(({ id }) => id === s.element) && (everything || isRootless(life) || life.roots.includes(s.element)));
 }
 
 /** 奇遇與秘境才有的機緣：不拘靈根的罕見技法 */
@@ -141,7 +141,7 @@ export function relearn(life: Life, art: Art, skill: Skill, text: string): strin
 
   const kept = life.loadout.skills.filter((id) => id !== skill.id && canUseSkill(life, byId(skills, id)));
   life.loadout.skills = [skill.id, ...kept].slice(0, skillSlots(life));
-  notes.push(`${text.replace('{}', life.roots.includes('sword') ? '劍意' : '靈力')}，${skill.name}直達${masteryName(masteryLevel(life, skill.id))}`);
+  notes.push(`${text.replace('{}', life.roots.includes('sword') ? '劍意' : isRootless(life) ? '舊日所學' : '靈力')}，${skill.name}直達${masteryName(masteryLevel(life, skill.id))}`);
   return notes;
 }
 

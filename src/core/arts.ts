@@ -1,6 +1,7 @@
-import { arts, balance, byId, schools, sects, skills, type Art, type Passive, type Skill } from './data';
+import { arts, balance, byId, elements, schools, sects, skills, type Art, type Passive, type Skill } from './data';
 import { boonSum } from './boons';
 import { bodyAllowsArt, bodyAllowsSkill } from './crippled';
+import { isRootless } from './life';
 import { scalePassive } from './passive';
 import { realmIndex, realmOf } from './stages';
 import type { Life, Loadout } from './types';
@@ -74,9 +75,12 @@ export function isAttuned(life: Life): boolean {
   return Boolean(element && life.roots.includes(element));
 }
 
+/** 沒有靈根就碰不得的技法；無相心法也幫不了無靈根的人 */
+export const needsRoot = ({ element, anyRoot }: Skill): boolean => !anyRoot && elements.some(({ id }) => id === element);
+
 /** 靈根相合、不拘靈根、出自體修或神識等流派，或以無相心法駕馭 */
 export function canUseSkill(life: Life, skill: Skill, loadout: Loadout = life.loadout): boolean {
-  if (!bodyAllowsSkill(life, skill)) return false;
+  if (!bodyAllowsSkill(life, skill) || (isRootless(life) && needsRoot(skill))) return false;
   return skill.element === 'none' || skill.anyRoot || (skill.element !== 'formless' && schools.some(({ id }) => id === skill.element)) || life.roots.includes(skill.element) ||
     activeArts(life, loadout).some(({ passive }) => passive.anyElement);
 }

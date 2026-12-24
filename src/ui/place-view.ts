@@ -1,6 +1,7 @@
 import { abodeRules, byId, enemies, goods, locations, map, type Location } from '../core/data';
 import { ferryHome, foesMet, isOpenTo, locationOf, threatOf, travelMonths } from '../core/map';
 import { canEnterRealm } from '../core/expedition';
+import { isRootless } from '../core/life';
 import { describeToxicity } from '../core/toxicity';
 import { abodeSummary } from './abode-view';
 import { priceOf } from '../core/rewards';
@@ -36,7 +37,7 @@ export function openPlace(location: Location, save: LivingSave, { dispatch }: Ap
   else if (location.kind === 'secretRealm') rows.push(['秘境', realmStatus(life, location)]);
   else {
     rows.push(
-      ['靈氣', `打坐倍率 ${location.aura}`],
+      ['靈氣', isRootless(life) ? '無靈根，濃淡都一樣' : `打坐倍率 ${location.aura}`],
       ['遇敵', level(location.enemyChance, [[0.3, '少'], [0.5, '尋常']], '頻繁')],
       ['死鬥', location.dangerFactor === 0 ? '不會發生' : level(location.dangerFactor, [[0.8, '罕見'], [1.2, '偶有']], '須當心')],
     );

@@ -3,8 +3,8 @@ import { boostedStats } from '../core/battle';
 import { boonSum, describeBoons } from '../core/boons';
 import { inAbode, whyCannotOpen } from '../core/abode';
 import { choiceCost, describeAdventure } from '../core/adventure';
-import { abodeRules, adventures, balance, byId, consequences, elements, elixirs, enemies, map, origins, pills, ranks, relics } from '../core/data';
-import { describePassive, slotName, wornGear } from '../core/gear';
+import { abodeRules, adventures, balance, byId, consequences, elements, elixirs, enemies, map, pills, ranks, relics } from '../core/data';
+import { STAT_NAMES, describePassive, slotName, wornGear } from '../core/gear';
 import { superbNote } from '../core/alchemy';
 import { describePill, pillCount, pillFor, pillsFor, superbCount } from '../core/pills';
 import { canSitThrough, type Action } from '../core/game';
@@ -20,7 +20,7 @@ import { locationOf } from '../core/map';
 import { stageName } from '../core/stages';
 import type { Affliction, Encounter, Life, LivingSave } from '../core/types';
 import { activeTalents, playerFighter } from '../core/fighter';
-import { ALLY, escapeLoss, estimateWinRate } from '../core/travel';
+import { ALLY, enemyFighter, escapeLoss, escapeUnsettles, estimateWinRate } from '../core/travel';
 import { rankOf, sectAt, sectOf } from '../core/sect';
 import { describeToxicity, efficacyOf, isTurbid, toxicityFrom } from '../core/toxicity';
 import { abodeSummary, createAbode, openAbodeGate, openFacility } from './abode-view';
@@ -34,11 +34,13 @@ import { ageYears, duration, finePercent, percent, worldDate } from './format';
 import { openLoadout } from './loadout-view';
 import { createGround } from './ground-view';
 import { createMap } from './map-view';
+import { originFacts } from './origin-view';
 import { treeFacts, openPerkTree } from './perk-tree-view';
 import { openCodex } from './codex-view';
 import { openPlace, openShop, realmStatus } from './place-view';
 import { openPhysique, physiqueFacts } from './physique-view';
 import { rootSpeed, rootTraits } from './root-text';
+import { skillLabel, describeEffects } from './skill-text';
 import { defeatNote, fleeNote, isFatal, openRealmEntry, realmButtons, realmDanger, realmScene, type Exploring } from './realm-view';
 import { themeButton } from './theme';
 
@@ -225,13 +227,14 @@ export class LifeView {
     if (life.encounter) {
       const { deadly, kind } = life.encounter;
       const bout = kind === 'tournament';
-      const flee = escapeLoss(life) === balance.travel.escapeDeadly.cultivationLoss ? '，心神不寧' : '';
+      const loss = escapeLoss(life);
+      const flee = [loss ? `損失修為 ${percent(loss)}` : '不損修為', escapeUnsettles(life) && '心神不寧'].filter(Boolean).join('，');
       const delve = expeditionOf(life);
       return [
         { id: 'fight', label: '迎戰', note: deadly ? '敗則此世終結' : delve ? defeatNote(delve) : bout ? '點到為止，敗亦無傷' : '敗則受傷損修為', primary: true, onClick: run({ type: 'fight' }) },
         ...(deadly && boonSum(life, 'burnLifespan') ? [{ id: 'burn', label: '燃壽迎戰', note: `耗壽元${duration(burnCost(life))}，全屬性 +${percent(balance.burnLifespan.stats)}`, onClick: run({ type: 'fight', burn: true }) }] : []),
         prepare,
-        { id: 'avoid', label: kind === 'prison' ? '收手' : deadly ? '逃離' : bout ? '認輸' : '避開', note: delve ? fleeNote(delve) : kind === 'prison' ? '沒有損失' : deadly ? `損失修為 ${percent(escapeLoss(life))}${flee}` : bout ? '以目前名次結算' : '沒有損失', onClick: run({ type: 'avoid' }) },
+        { id: 'avoid', label: kind === 'prison' ? '收手' : deadly ? '逃離' : bout ? '認輸' : '避開', note: delve ? fleeNote(delve) : kind === 'prison' ? '沒有損失' : deadly ? flee : bout ? '以目前名次結算' : '沒有損失', onClick: run({ type: 'avoid' }) },
       ];
     }
     const exploring = expeditionOf(life);
@@ -374,12 +377,11 @@ export class LifeView {
 
   private showAttributes(life: Life): void {
     const stats = boostedStats(playerFighter(life));
-    const origin = byId(origins, life.originId);
     openDialog({
       title: '命格',
       body: [
         facts([
-          ['出身', `${origin.name}，${origin.trait}`],
+          ...originFacts(life),
           ['靈根', [rootName(life.roots), rootSpeed(life), rootTraits(life)].filter(Boolean).join('，')],
           ...(life.physique ? physiqueFacts(life) : []),
           ['悟性', `${life.attributes.insight}，影響修練速度與突破`],
@@ -451,6 +453,7 @@ function encounterCard(life: Life, encounter: Encounter): Node[] {
     h('h2', {}, enemy.name),
     h('p', {}, `${stageName(encounter.stage)}，${byId(elements, enemy.element).name}屬性`),
     h('p', { class: 'odds' }, h('span', {}, '勝算'), h('b', {}, oddsWord(rate)), h('span', {}, `約 ${percent(rate)}`)),
+    ...(boonSum(life, 'foresight') ? [foresight(life, encounter)] : []),
     ...(delve && !encounter.deadly && isFatal(delve) ? [h('p', { class: 'warning' }, '燈火所剩無幾，戰敗會使燈火耗盡，這一世會直接結束。')] : []),
     ...(encounter.deadly
       ? [h('p', { class: 'warning' }, '這是一場死鬥，戰敗這一世會直接結束。')]
@@ -460,6 +463,19 @@ function encounterCard(life: Life, encounter: Encounter): Node[] {
       : []),
   ];
 }
+
+/** 天機之子看得見的底細：雙方屬性，與對手會使的技法 */
+function foresight(life: Life, encounter: Encounter): HTMLElement {
+  const foe = enemyFighter(encounter);
+  const [own, other] = [boostedStats(playerFighter(life)), boostedStats(foe)];
+  return h('div', { class: 'foresight' },
+    h('table', {},
+      h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, '天機'), ...FORESEEN.map((id) => h('th', { scope: 'col' }, STAT_NAMES[id])))),
+      h('tbody', {}, ...([['你', own], ['對手', other]] as const).map(([name, stats]) =>
+        h('tr', {}, h('th', { scope: 'row' }, name), ...FORESEEN.map((id) => h('td', {}, String(stats[id]))))))),
+    h('ul', {}, ...foe.skills.map((skill) => h('li', {}, h('b', {}, skillLabel(skill)), describeEffects(skill)))));
+}
+const FORESEEN = ['hp', 'attack', 'defense', 'speed', 'spirit'] as const;
 
 function oddsWord(rate: number): string {
   if (rate >= 0.9) return '勝券在握';

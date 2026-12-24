@@ -1,8 +1,8 @@
 import { activeArts, canUseSkill, describeArt, skillSlots } from './arts';
 import type { BattleReport, Fighter } from './battle';
-import { boonPassives } from './boons';
+import { boonFactor, boonPassives } from './boons';
 import { crippledOf } from './crippled';
-import { byId, innateSkills, skills, talents, type Passive, type Talent } from './data';
+import { byId, innateSkills, origins, skills, talents, type Passive, type Talent } from './data';
 import { describePassive, wornGear, wornItem } from './gear';
 import { activeHeirlooms } from './heirloom';
 import { combatStats, remainingMonths, rootGrade } from './life';
@@ -29,6 +29,8 @@ export interface BattleResult {
   gear: string[];
   /** 陣法、異火與常伴的丹靈 */
   heirlooms: string[];
+  /** 出身自帶的異變，畫面據此列出 */
+  origin: string;
   /** 體質與當時的加成 */
   physique: { id: string; passive: Passive } | null;
   /** 戰後的收穫與損失 */
@@ -46,20 +48,29 @@ export function activeTalents(life: Life): Talent[] {
     .map((talent) => ({ ...talent, passive: scalePassive(talent.passive, talentFactor) }));
 }
 
+/** 靈寶與陣法，古族血脈能讓它們多發揮幾分 */
+const heritage = (passive: Passive, factor: number): Passive => (factor === 1 ? passive : scalePassive(passive, factor));
+
+/** 身上裝備與秘傳的效果 */
+const possessions = (life: Life): Passive[] => [
+  ...wornGear(life).map(({ slot, passive }) => heritage(passive, slot === 'treasure' ? boonFactor(life, 'treasureFactor') : 1)),
+  ...activeHeirlooms(life).flatMap(({ kind, passive }) => (passive ? [heritage(passive, kind === 'formation' ? boonFactor(life, 'formationFactor') : 1)] : [])),
+];
+
 /** 欄位內且目前功法駕馭得了的技法 */
 const usableSkills = (life: Life): string[] =>
   life.loadout.skills.slice(0, skillSlots(life)).filter((id) => canUseSkill(life, byId(skills, id)));
 
 export function playerFighter(life: Life): Fighter {
   const passives = activeTalents(life).map((talent) => talent.passive);
-  const born = physiqueOf(life);
+  const innates = [physiqueOf(life)?.innate, byId(origins, life.originId).innate].filter((innate) => innate !== undefined);
   const { ownDamage } = rootGrade(life.roots);
   if (ownDamage) passives.push({ elementDamage: Object.fromEntries(life.roots.map((root) => [root, ownDamage])) });
   passives.push(...physiquePassives(life));
   passives.push(...boonPassives(life));
   const crippled = crippledOf(life);
   if (crippled) passives.push(crippled.boon.passive);
-  passives.push(...activeArts(life).map(({ passive }) => passive), ...wornGear(life).map(({ passive }) => passive), ...activeHeirlooms(life).flatMap(({ passive }) => passive ?? []), ...trainingPassives(life), ...toxicPassives(life));
+  passives.push(...activeArts(life).map(({ passive }) => passive), ...possessions(life), ...trainingPassives(life), ...toxicPassives(life));
   return {
     name: life.name,
     stats: combatStats(life),
@@ -70,12 +81,12 @@ export function playerFighter(life: Life): Fighter {
     realm: realmIndex(life.stage),
     luck: life.attributes.luck,
     attackName: crippled?.bodiless ? '神念' : wornItem(life, 'sword')?.name ?? '拳掌',
-    ...(born?.innate && { innate: { skill: byId(innateSkills, born.innate.id), when: born.innate.when, below: born.innate.below } }),
+    innates: innates.map(({ id, when, below }) => ({ skill: byId(innateSkills, id), when, below })),
   };
 }
 
 /** 戰鬥畫面上列出的功法、天賦、技法與隨身之物 */
-export const profileOf = (life: Life): Pick<BattleResult, 'arts' | 'talents' | 'skills' | 'gear' | 'heirlooms' | 'physique'> => ({
+export const profileOf = (life: Life): Pick<BattleResult, 'arts' | 'talents' | 'skills' | 'gear' | 'heirlooms' | 'origin' | 'physique'> => ({
   arts: activeArts(life).map(({ art, second }) => ({
     name: second ? `${art.name}（輔修）` : art.name, description: describeArt(life, art),
   })),
@@ -83,6 +94,7 @@ export const profileOf = (life: Life): Pick<BattleResult, 'arts' | 'talents' | '
   skills: usableSkills(life).map((id) => ({ id, mastery: masteryLevel(life, id) })),
   gear: wornGear(life).map((item) => item.id),
   heirlooms: activeHeirlooms(life).map(({ id }) => id),
+  origin: life.originId,
   physique: life.physique ? { id: life.physique, passive: physiquePassive(life)! } : null,
 });
 

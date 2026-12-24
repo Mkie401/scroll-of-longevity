@@ -1,8 +1,9 @@
+import { needsRoot } from './arts';
 import { boonFactor } from './boons';
 import { bodyAllowsSkill } from './crippled';
 import { byId, enemies, facilities, ranks, sects, skills, type Facility, type FacilityOption, type Skill } from './data';
 import { wornItem } from './gear';
-import { addChronicle, addLog, isFull, remainingMonths } from './life';
+import { addChronicle, addLog, isFull, isRootless, remainingMonths } from './life';
 import { MASTERY_MAX, gainMastery, masteryLevel } from './mastery';
 import { gainCultivation, inflict, learnSkill, scaleStones } from './rewards';
 import type { Rng } from './rng';
@@ -26,6 +27,7 @@ export const usesLeft = (life: Life, option: FacilityOption): number | null =>
 /** 這名對手使得出、而自己可以奪來的異屬性技法 */
 function seizable(life: Life, sectId: string): Skill[] {
   return byId(sects, sectId).skills.slice(0, Math.max(1, realmIndex(life.stage))).map((id) => byId(skills, id))
+    .filter((skill) => !(isRootless(life) && needsRoot(skill)))
     .filter(({ id, element }) => !life.roots.includes(element) && !life.knownSkills.includes(id) && bodyAllowsSkill(life, byId(skills, id)));
 }
 

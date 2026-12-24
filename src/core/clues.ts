@@ -1,10 +1,10 @@
 import { balance, byId, clueEntries, clues, sects, type Clue } from './data';
-import { addChronicle } from './life';
+import { addChronicle, isRootless } from './life';
 import type { Rng } from './rng';
 import type { Life, LivingSave, Meta } from './types';
 
 /** 記下一條線索。跨世只算一次，已經有的回傳 undefined */
-export function gainClue({ life, meta }: LivingSave, id: string): string | undefined {
+export function gainClue({ life, meta }: Pick<LivingSave, 'life' | 'meta'>, id: string): string | undefined {
   const { name } = byId(clueEntries, id);
   if (meta.clues.includes(id)) return undefined;
   meta.clues.push(id);
@@ -20,7 +20,11 @@ export const isComplete = (meta: Meta, { id, fragments }: Clue): boolean =>
 /** 突破時可能想通的線索 */
 export function clueFromBreakthrough(life: Life, meta: Meta, rng: Rng): string | undefined {
   const faction = life.sect && byId(sects, life.sect.id).faction;
-  const found = clues.find(({ id, breakthrough: when }) =>
-    when?.stage === life.stage && (!when.faction || when.faction === faction) && !meta.clues.includes(id));
+  const fits = (rootless = false) => clues.find(({ id, breakthrough: when }) =>
+    when?.stage === life.stage && Boolean(when.rootless) === rootless && (!when.faction || when.faction === faction) && !meta.clues.includes(id));
+  // 沒有借過靈氣的人，走到這一步自然看得見
+  const own = isRootless(life) && fits(true);
+  if (own) return own.id;
+  const found = fits();
   return found && rng.chance(balance.clues.breakthroughChance) ? found.id : undefined;
 }

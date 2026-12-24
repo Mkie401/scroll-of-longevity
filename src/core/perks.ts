@@ -52,8 +52,8 @@ const TRANSLATE: Record<string, (value: number) => BoonEffects> = {
   loot_quality_multiplier: (v) => ({ bountyFactor: v }),
   pill_toxicity_decay_pct: (v) => ({ toxicityDecayFactor: 1 + v }),
   inner_demon_power_pct: (v) => ({ demonFactor: 1 + v }),
-  special_origin_chance_pct: () => ({}),
-  special_origin_buy_discount_pct: () => ({}),
+  special_origin_chance_pct: (v) => ({ specialOriginFactor: 1 + v }),
+  special_origin_buy_discount_pct: (v) => ({ originPriceFactor: 1 - v }),
   init_righteous_reputation: () => ({}),
 };
 
@@ -61,6 +61,8 @@ const TRANSLATE: Record<string, (value: number) => BoonEffects> = {
 const SWITCHES: Record<string, BoonEffects> = {
   'force_root_pool:special_only': { rootPool: 'special' },
   'force_root_pool:five_elements': { rootPool: 'penta' },
+  'force_root_pool:none': { rootPool: 'none' },
+  'grant_starting_manual:manual_body_basic': { bodyManual: 1 },
   'starting_severe_injury:random_paralyzed_or_meridian': { startCrippled: 1 },
   // 向死而生寫在殘軀本身，不必另外給
   'grant_starting_talent:talent_born_from_death': {},

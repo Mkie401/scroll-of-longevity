@@ -1,5 +1,6 @@
+import { begin, isEligible, type Story } from './adventure';
 import { boonSum } from './boons';
-import { byId, expeditions, map, texts } from './data';
+import { adventures, byId, expeditions, map, texts } from './data';
 import { meetEnemy } from './foes';
 import { leaveWith } from './haul';
 import { addChronicle, addLog } from './life';
@@ -27,8 +28,14 @@ export function canEnterRealm({ realmsVisited, ...life }: Life, id: string): boo
   return visits === 0 || (visits === 1 && repeats < boonSum(life, 'extraRealms'));
 }
 
-/** 進入所在地的秘境，每個秘境一世只能進去一次，中途離開也算。回傳壽元是否在途中耗盡 */
-export function enterRealm(save: LivingSave, rng: Rng, oil = 0): boolean {
+/** 踏入秘境時的隱藏敘事 */
+function glimpse(save: LivingSave, rng: Rng): Story | undefined {
+  const vision = adventures.find((a) => isEligible(save, a, { during: 'delve' }));
+  return vision && begin(save, rng, vision);
+}
+
+/** 進入所在地的秘境，每個秘境一世只能進去一次，中途離開也算。帶著異寶的人另會看見旁人看不見的東西 */
+export function enterRealm(save: LivingSave, rng: Rng, oil = 0): { died: boolean; story?: Story } {
   const { life } = save;
   const { realm, name, id } = locationOf(life);
   if (life.delve) throw new Error('已經身在秘境');
@@ -40,14 +47,15 @@ export function enterRealm(save: LivingSave, rng: Rng, oil = 0): boolean {
   else life.delve = embark(life, rng, oil);
   life.realmsVisited.push(id);
   if (life.delve.kind === 'cave') {
+    const story = glimpse(save, rng);
     meetWarden(save, rng, life.delve);
-    return false;
+    return { died: false, story };
   }
   addLog(life, `你踏入${name}。`);
   for (let i = 0; i < expeditions.months; i++) {
-    if (advanceMonth(save, rng, 'travel')) return true;
+    if (advanceMonth(save, rng, 'travel')) return { died: true };
   }
-  return false;
+  return { died: false, story: glimpse(save, rng) };
 }
 
 /** 在秘境中往前一步：古洞深入一層，其餘依各自的選項。回傳是否身死 */
