@@ -53,7 +53,10 @@ function alchemy(life: Life): Action | undefined {
   const dose = elixirs.find(({ id, effects }) => effects.some(({ type }) => type === 'cultivation') && whyCannotTake(life, id) === null);
   if (dose && life.toxicity < 40) return { type: 'takeMedicine', id: dose.id };
   if (furnaceLevel(life) === null) return undefined;
-  const ready = (id: string) => whyCannotBrew(life, byId(abodeRules.recipes, id)) === null;
+  const ready = (id: string) => {
+    const recipe = abodeRules.recipes.find((entry) => entry.id === id);
+    return recipe !== undefined && whyCannotBrew(life, recipe) === null;
+  };
   if (life.stage < LAST_STAGE) {
     const { id } = pillFor(life.stage + 1);
     if (!life.pills.includes(id) && ready(id)) return { type: 'brew', recipe: id, ingredient: life.ingredients > 0 };
@@ -208,12 +211,14 @@ function choose(save: LivingSave, wander: boolean): Action {
   }
   if (isAtCap(life)) return { type: 'awaitEnd' };
   // 有洞府的人，衝擊大境界前先回洞府
-  if (life.abode && isFull(life) && life.stage % 3 === 2 && !inAbode(life) && travelMonths(life, abodeRules.site) !== null) return { type: 'move', to: abodeRules.site };
-  if (!wander && inAbode(life)) {
+  const retreating = life.abode !== null && isFull(life) && life.stage % 3 === 2;
+  if (retreating && !inAbode(life) && travelMonths(life, abodeRules.site) !== null) return { type: 'move', to: abodeRules.site };
+  if ((retreating || !wander) && inAbode(life)) {
     const potion = alchemy(life);
     if (potion) return potion;
   }
-  if (wander) {
+  // 回到洞府就等突破完再出門，否則會在洞府與坊市之間來回
+  if (wander && !(retreating && inAbode(life))) {
     const roam = roaming(save);
     if (roam) return roam;
   }
