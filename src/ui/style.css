@@ -34,16 +34,14 @@
   --roller-edge: #26150d;
   --roller-shine: #7a4c30;
   /* 戰鬥畫面：畫布的顏色在 battle/palette.ts，這裡只管血條、外框等介面 */
-  --battle-ink: #2a251d;
-  --battle-line: #8d7a55;
-  --battle-track: #d3c39c;
-  --battle-hp: #a8321f;
-  --battle-lost: #e3b98a;
-  --battle-qi: #2f6f8f;
-  --battle-plate: #f6ecd2;
-  --battle-panel: #24443d;
-  --battle-rule: #b8955a;
-  --on-panel: #efe4c8;
+  --battle-line: rgb(74 63 44 / 0.42);
+  --battle-hair: rgb(74 63 44 / 0.18);
+  --battle-track: rgb(74 63 44 / 0.2);
+  --battle-hp: #a84a38;
+  --battle-lost: #d9a98a;
+  --battle-qi: #5a8494;
+  --battle-jade: #f3ecd8;
+  --battle-cast: #f0dcc8;
   --hud-ink: #2a251d;
   --hud-good: #1f6b48;
   --hud-bad: #a5281a;
@@ -100,16 +98,14 @@
   --weave: #161719;
   --roller-edge: #1b1c1e;
   --roller-shine: #37393c;
-  --battle-ink: #0f1112;
-  --battle-line: #5d5a50;
-  --battle-track: #3a3d3e;
-  --battle-hp: #9c3f31;
-  --battle-lost: #7d6550;
-  --battle-qi: #4d7d92;
-  --battle-plate: #1b1e20;
-  --battle-panel: #1c2624;
-  --battle-rule: #6f6242;
-  --on-panel: #b9b4a4;
+  --battle-line: rgb(180 191 189 / 0.34);
+  --battle-hair: rgb(180 191 189 / 0.14);
+  --battle-track: rgb(180 191 189 / 0.18);
+  --battle-hp: #96493c;
+  --battle-lost: #6d5650;
+  --battle-qi: #4f7382;
+  --battle-jade: #202628;
+  --battle-cast: #37302c;
   --hud-ink: #d8d3c4;
   --hud-good: #8fbf9f;
   --hud-bad: #d98a78;
@@ -1118,104 +1114,95 @@ button:disabled { cursor: not-allowed; }
 
 /* 戰鬥：上方是舞台與血條，下方是戰報 */
 .slip.battle { width: min(1120px, 100% - 32px, 111vh); max-width: none; padding: 28px 28px 20px; }
-/* 墨線框住舞台。戰鬥介面一律平塗，不用漸變、光暈與陰影 */
-.stage { position: relative; aspect-ratio: 1080 / 466; overflow: hidden; border: 2px solid var(--battle-ink); background: var(--battle-track); }
+/* 細線裝裱，內側再描一道更淡的線；血條、玉牌等介面一律平塗 */
+.stage { position: relative; aspect-ratio: 1080 / 466; overflow: hidden; border: 1px solid var(--battle-line); }
 .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.stage::after { content: ''; position: absolute; inset: 4px; border: 1px solid var(--battle-hair); pointer-events: none; }
 
-/* 血條貼著左右上角，中央留白給人物 */
-.hud { position: absolute; z-index: 1; inset: 10px 14px auto; display: grid; grid-template-columns: 38% 38%; justify-content: space-between; align-items: start; color: var(--hud-ink); }
+/* 雙方分列兩側，中央只留回合小章 */
+.hud { position: absolute; z-index: 1; inset: 14px 20px auto; display: grid; grid-template-columns: 1fr auto 1fr; gap: 46px; align-items: start; color: var(--hud-ink); }
 .stage.deadly { --hud-bad: #8a1f14; }
 :root[data-theme='dark'] .stage.deadly { --hud-bad: #e39a86; }
-/* 姓名在上，氣血與靈力在下 */
 .gauge-name { display: flex; align-items: baseline; gap: 10px; line-height: 1.35; }
-.gauge-name b { font-size: 1.15rem; font-weight: normal; }
-.gauge-name span { font-size: 0.85rem; }
+.gauge-name b { font-size: 1.18rem; font-weight: normal; letter-spacing: 0.06em; }
+.gauge-name span { font-size: 0.84rem; opacity: 0.8; }
+.gauge-name small { margin-left: auto; font-size: 0.84rem; font-variant-numeric: tabular-nums; }
 .gauge.enemy .gauge-name { flex-direction: row-reverse; }
-/* 血條是一筆硃砂：墨線勾邊，內端收成筆鋒 */
-.meter { position: relative; background: var(--battle-ink); clip-path: polygon(0 0, 97.5% 0, 99% 24%, 100% 60%, 99% 86%, 97.8% 100%, 0 100%); }
-.gauge.enemy .meter { clip-path: polygon(100% 0, 2.5% 0, 1% 24%, 0 60%, 1% 86%, 2.2% 100%, 100% 100%); }
-.meter.hp { height: 20px; }
-.meter.qi { width: 68%; height: 8px; margin-top: 3px; }
-.meter .track { position: absolute; inset: 2px; overflow: hidden; background: var(--battle-track); clip-path: inherit; }
-.meter.qi .track { inset: 1.5px; }
+.gauge.enemy .gauge-name small { margin: 0 auto 0 0; }
+.meters { margin-top: 3px; }
+.meter { height: 12px; }
+.meter.qi { width: 100%; height: 4px; margin-top: 2px; }
+.meter .track { position: relative; height: 100%; overflow: hidden; background: var(--battle-track); }
 .meter .track i { position: absolute; inset: 0; transform: scaleX(var(--ratio, 1)); transform-origin: left; }
-.meter .lost { background: var(--battle-lost); transition: transform calc(500ms / var(--speed, 1)) calc(350ms / var(--speed, 1)) ease-in; }
-.meter .fill { background: var(--battle-hp); transition: transform calc(80ms / var(--speed, 1)) linear; }
-.meter b { position: absolute; inset: 0; color: #fbf6e8; font-size: 0.82rem; font-weight: normal; font-variant-numeric: tabular-nums; line-height: 20px; text-align: center; -webkit-text-stroke: 3px var(--battle-ink); paint-order: stroke fill; }
-.meter.qi .lost { background: none; }
+.meter .lost { background: var(--battle-lost); transition: transform calc(600ms / var(--speed, 1)) calc(350ms / var(--speed, 1)) ease-in-out; }
+.meter .fill { background: var(--battle-hp); transition: transform calc(120ms / var(--speed, 1)) linear; }
+.meter.qi .lost { display: none; }
 .meter.qi .fill { background: var(--battle-qi); }
-.meters.low .hp { animation: battle-warning 700ms steps(1) infinite; }
-@keyframes battle-warning { 50% { background: var(--battle-hp); } }
+.meters.low .hp { outline: 1px solid var(--battle-hp); outline-offset: 1px; }
 /* 雙方的血條都往外側收 */
 .gauge.enemy .track i { transform-origin: right; }
-.gauge.enemy .meter.qi { margin-left: auto; }
-/* 靈力條下方：雙方當下的增益與減益，圓形為增益、方形為減益 */
-.statuses { display: flex; flex-wrap: wrap; gap: 6px 9px; min-height: 30px; margin: 7px 0 0; }
-.statuses li { --tint: var(--hud-good); position: relative; width: 28px; height: 28px; border: 1.5px solid var(--tint); border-radius: 50%; background: var(--battle-plate); color: var(--tint); cursor: help; animation: battle-badge calc(240ms / var(--speed, 1)) ease-out; }
-.statuses .debuff { --tint: var(--hud-bad); border-radius: 0; }
-@keyframes battle-badge { from { transform: scale(1.5); opacity: 0; } }
-.statuses svg { display: block; width: 100%; height: 100%; padding: 4px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.round { display: flex; align-items: center; justify-content: center; gap: 3px; min-width: 84px; padding: 2px 10px; border-block: 1px solid var(--battle-line); font-size: 0.86rem; line-height: 1.6; white-space: nowrap; }
+.round b { font-size: 1.08rem; font-weight: normal; }
+.round span { opacity: 0.75; }
+/* 靈力條下方：雙方當下的增益與減益。增益石綠、減益硃砂並加底線，不只靠顏色區分 */
+.statuses { display: flex; flex-wrap: wrap; gap: 4px 10px; min-height: 26px; margin: 5px 0 0; }
+.statuses li { --tint: var(--hud-good); position: relative; display: flex; align-items: flex-end; height: 26px; color: var(--tint); cursor: help; animation: battle-badge calc(240ms / var(--speed, 1)) ease-out; }
+.statuses .debuff { --tint: var(--hud-bad); border-bottom: 1px solid var(--tint); }
+@keyframes battle-badge { from { opacity: 0; } }
+.statuses svg { display: block; width: 24px; height: 24px; padding: 2px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
 .statuses .trend { fill: currentColor; stroke: none; }
-.statuses small { position: absolute; right: -6px; bottom: -5px; min-width: 14px; padding: 0 3px; background: var(--tint); color: var(--battle-plate); font-size: 0.68rem; font-variant-numeric: tabular-nums; line-height: 14px; text-align: center; }
-.status-tip { position: absolute; top: calc(100% + 8px); left: -2px; z-index: 3; display: none; flex-direction: column; width: max-content; max-width: 260px; padding: 6px 12px; border: 1.5px solid var(--battle-ink); background: var(--paper-light); color: var(--ink); font-size: 0.9rem; line-height: 1.5; pointer-events: none; }
+.statuses small { font-size: 0.72rem; font-variant-numeric: tabular-nums; line-height: 1.3; }
+.status-tip { position: absolute; top: calc(100% + 6px); left: -2px; z-index: 3; display: none; flex-direction: column; width: max-content; max-width: 260px; padding: 6px 12px; border: 1px solid var(--battle-line); background: var(--paper-light); color: var(--ink); font-size: 0.9rem; line-height: 1.5; pointer-events: none; }
 .gauge.enemy .status-tip { right: -2px; left: auto; }
-.statuses li:is(:hover, :focus-visible) { z-index: 2; outline: 1.5px solid var(--hud-ink); outline-offset: 1px; }
+.statuses li:is(:hover, :focus-visible) { z-index: 2; outline: 1px solid var(--battle-line); outline-offset: 2px; }
 .statuses li:is(:hover, :focus-visible) .status-tip { display: flex; }
 .gauge.enemy .statuses { justify-content: flex-end; }
 
-/* 舞台下緣的深色長案：左邊技法、中央回合圓盤、右邊倍速與被動 */
-.battle-bar { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 104px minmax(0, 1fr); align-items: start; gap: 6px 14px; margin: -2px 0 12px; padding: 10px 14px 8px; border: 2px solid var(--battle-ink); background: var(--battle-panel); color: var(--on-panel); }
-.battle-bar::before { content: ''; position: absolute; inset: 3px; border: 1px solid var(--battle-rule); pointer-events: none; }
-.battle-bar .none { opacity: 0.7; }
-.round { position: relative; z-index: 1; display: grid; place-content: center; align-self: start; width: 104px; height: 104px; margin-top: -46px; border: 2px solid var(--battle-ink); border-radius: 50%; background: var(--battle-panel); text-align: center; line-height: 1.3; }
-.round::before { content: ''; position: absolute; inset: 5px; border: 1.5px solid var(--battle-rule); border-radius: 50%; }
-.round b { font-size: 1.25rem; font-weight: normal; white-space: nowrap; }
-.round span { font-size: 0.82rem; }
-.skill-cards { display: flex; flex-wrap: wrap; gap: 6px 4px; }
-.skill-card { --element: var(--battle-line); display: grid; justify-items: center; min-width: 68px; cursor: help; line-height: 1.35; }
-.skill-card i { display: grid; place-items: center; width: 42px; height: 42px; margin: 3px 3px 4px; border: 2px solid var(--battle-ink); outline: 1px solid var(--battle-rule); background: var(--element); color: #fbf6e8; font-size: 1.35rem; font-style: normal; }
-.skill-card b { font-size: 0.88rem; font-weight: normal; white-space: nowrap; }
-.skill-card small { font-size: 0.74rem; opacity: 0.75; white-space: nowrap; }
-.skill-card.casting i { outline: 3px solid #fbf6e8; }
-.battle-side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
-.chips { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; font-size: 0.84rem; line-height: 1.55; }
-.chip-group { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 0 12px; }
-.chip-group > b { font-weight: normal; opacity: 0.75; }
-.chip { border-bottom: 1px solid var(--battle-rule); line-height: 1.45; cursor: help; }
-.speeds { display: flex; border: 1px solid var(--battle-rule); }
-.speeds button { min-width: 40px; padding: 0 8px; border: 0; border-radius: 0; background: none; color: inherit; font-size: 0.88rem; }
-.speeds button:hover { background: rgb(255 255 255 / 0.08); }
-.speeds button[aria-pressed='true'] { background: var(--battle-rule); color: #1a1712; }
+/* 舞台下方：左邊技法玉牌，右邊倍速與次要的被動、裝備 */
+.battle-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 6px 24px; margin: 10px 0; }
+.battle-bar .none { color: var(--ink-soft); }
+.skill-cards { display: flex; flex-wrap: wrap; gap: 8px; }
+.skill-card { --element: var(--ink-soft); display: flex; align-items: center; gap: 8px; padding: 3px 12px 3px 5px; border: 1px solid var(--battle-line); border-radius: 3px; background: var(--battle-jade); cursor: help; line-height: 1.6; white-space: nowrap; }
+.skill-card i { display: grid; place-items: center; width: 26px; height: 26px; border: 1px solid currentColor; border-radius: 50%; color: var(--element); font-size: 0.9rem; font-style: normal; line-height: 1; }
+:root[data-theme='dark'] .skill-card i { color: inherit; opacity: 0.75; }
+.skill-card b { font-size: 0.95rem; font-weight: normal; }
+.skill-card small { color: var(--ink-soft); font-size: 0.76rem; }
+.skill-card.casting { border-color: var(--cinnabar); background: var(--battle-cast); }
+.battle-side { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; max-width: 460px; }
+.chips { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 18px; color: var(--ink-soft); font-size: 0.82rem; line-height: 1.6; }
+.chip-group { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 0 9px; }
+.chip-group > b { font-weight: normal; opacity: 0.7; }
+.chip { cursor: help; }
+.chip:hover { color: var(--ink); }
+.speeds { display: flex; gap: 2px; }
+.speeds button { min-width: 36px; padding: 0 8px; border: 0; border-bottom: 1px solid transparent; border-radius: 0; background: none; color: var(--ink-soft); font-size: 0.88rem; line-height: 1.6; }
+.speeds button:hover { color: var(--ink); }
+.speeds button[aria-pressed='true'] { border-bottom-color: var(--cinnabar); color: var(--ink); }
 
 /* 戰報：高度固定為整行的倍數，捲到底時不會切到字；--fewer 由畫面高度不足時設定 */
-.report { --report-line: 28px; padding: 6px 4px 6px 12px; border-block: 1.5px solid var(--battle-line); }
+.report { --report-line: 28px; padding: 6px 6px 6px 14px; border-block: 1px solid var(--battle-line); background: var(--paper-light); }
 .report-lines { height: calc(var(--report-line) * (5 - var(--fewer, 0))); overflow-y: auto; line-height: var(--report-line); scrollbar-width: thin; scrollbar-color: var(--battle-line) transparent; }
-.report p { padding-left: 12px; box-shadow: inset 3px 0 transparent; }
-.report .player { box-shadow: inset 3px 0 var(--report-player); }
-.report .enemy { box-shadow: inset 3px 0 var(--report-enemy); }
 .battle .slip-choices { align-items: center; margin-top: 16px; }
 @media (max-height: 860px) {
-  .slip.battle { width: min(1120px, 100% - 32px, 103vh); padding: 18px 22px 12px; }
-  .hud { inset: 8px 10px auto; }
-  .gauge-name b { font-size: 1rem; }
-  .meter.hp { height: 17px; }
-  .meter b { font-size: 0.74rem; line-height: 17px; }
-  .meter.qi { height: 7px; }
-  .statuses { gap: 5px 8px; min-height: 26px; margin-top: 5px; }
-  .statuses li { width: 25px; height: 25px; }
+  .slip.battle { width: min(1120px, 100% - 32px, 106vh); padding: 18px 22px 12px; }
+  .hud { inset: 11px 16px auto; gap: 30px; }
+  .gauge-name b { font-size: 1.02rem; }
+  .gauge-name :is(span, small) { font-size: 0.78rem; }
+  .round { min-width: 70px; padding: 0 8px; font-size: 0.8rem; }
+  .round b { font-size: 0.95rem; }
+  .statuses { min-height: 24px; margin-top: 3px; }
+  .statuses li { height: 23px; }
+  .statuses svg { width: 21px; height: 21px; }
   .report-lines { height: calc(var(--report-line) * (4 - var(--fewer, 0))); }
   .battle .slip-choices { margin-top: 10px; }
-  .battle-bar { margin-bottom: 8px; padding: 6px 10px 5px; font-size: 0.9rem; }
-  .battle-bar { grid-template-columns: minmax(0, 1fr) 84px minmax(0, 1fr); column-gap: 8px; }
-  .round { width: 84px; height: 84px; margin-top: -40px; }
-  .round b { font-size: 1.05rem; }
-  .skill-cards { gap: 4px 2px; }
-  .skill-card { min-width: 58px; }
-  .skill-card i { width: 32px; height: 32px; margin-bottom: 2px; font-size: 1.05rem; }
-  .skill-card b { font-size: 0.76rem; }
+  .battle-bar { gap: 4px 14px; margin: 7px 0; }
+  .skill-cards { gap: 5px; }
+  .skill-card { gap: 5px; padding: 1px 8px 1px 3px; }
+  .skill-card i { width: 22px; height: 22px; font-size: 0.78rem; }
+  .skill-card b { font-size: 0.84rem; }
   .skill-card small { display: none; }
-  .chips { font-size: 0.78rem; }
-  .speeds button { min-width: 36px; padding: 0 6px; }
+  .battle-side { gap: 2px; max-width: 340px; }
+  .chips { font-size: 0.76rem; gap: 0 12px; }
 }
 .report .player { color: var(--report-player); }
 .report .enemy { color: var(--report-enemy); }
