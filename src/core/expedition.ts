@@ -1,11 +1,12 @@
 import { begin, isEligible, type Story } from './adventure';
 import { boonSum } from './boons';
-import { adventures, byId, expeditions, map, texts } from './data';
+import { adventures, byId, expeditions, locations, map, texts } from './data';
 import { meetEnemy } from './foes';
 import { leaveWith } from './haul';
 import { addChronicle, addLog } from './life';
 import { locationOf } from './map';
 import { crossMaze, enterMaze, retreatInMaze, winInMaze } from './maze';
+import { ascend, enterPalace, retreatInPalace, winInPalace } from './palace';
 import { applyEffects, enrich } from './rewards';
 import type { Rng } from './rng';
 import { advanceMonth } from './time';
@@ -24,6 +25,7 @@ function meetWarden({ life }: LivingSave, rng: Rng, delve: CaveDelve): void {
 
 /** 每個秘境一世只能去一次；塵緣未盡能挑一座再去 */
 export function canEnterRealm({ realmsVisited, ...life }: Life, id: string): boolean {
+  if (locations.find((place) => place.id === id)?.sealed) return false;
   const visits = realmsVisited.filter((other) => other === id).length;
   const repeats = realmsVisited.length - new Set(realmsVisited).size;
   return visits === 0 || (visits === 1 && repeats < boonSum(life, 'extraRealms'));
@@ -38,13 +40,15 @@ function glimpse(save: LivingSave, rng: Rng): Story | undefined {
 /** 進入所在地的秘境，每個秘境一世只能進去一次，中途離開也算。帶著異寶的人另會看見旁人看不見的東西 */
 export function enterRealm(save: LivingSave, rng: Rng, oil = 0): { died: boolean; story?: Story } {
   const { life } = save;
-  const { realm, name, id } = locationOf(life);
+  const { realm, name, id, sealed } = locationOf(life);
   if (life.delve) throw new Error('已經身在秘境');
   if (!realm) throw new Error('這裡沒有秘境');
+  if (sealed) throw new Error(sealed);
   if (!canEnterRealm(life, id)) throw new Error('這一世已經進去過了');
   if (realm === 'cave') life.delve = { kind: 'cave', floor: 0, cleared: false };
   else if (realm === 'tower') life.delve = enterTower(rng);
   else if (realm === 'maze') life.delve = enterMaze(life, rng);
+  else if (realm === 'palace') life.delve = enterPalace();
   else life.delve = embark(life, rng, oil);
   life.realmsVisited.push(id);
   if (life.delve.kind === 'cave') {
@@ -52,7 +56,7 @@ export function enterRealm(save: LivingSave, rng: Rng, oil = 0): { died: boolean
     meetWarden(save, rng, life.delve);
     return { died: false, story };
   }
-  addLog(life, `你踏入${name}。`);
+  addLog(life, `你踏入${name}。${realm === 'palace' ? expeditions.palace.texts.enter : ''}`);
   for (let i = 0; i < expeditions.months; i++) {
     if (advanceMonth(save, rng, 'travel')) return { died: true };
   }
@@ -67,7 +71,7 @@ export function explore(save: LivingSave, rng: Rng, index: number): { died: bool
   return { died: advance(save, rng, index) };
 }
 
-/** 四座大秘境裡的一步，回傳是否身死 */
+/** 五座大秘境裡的一步，回傳是否身死 */
 function advance(save: LivingSave, rng: Rng, index: number): boolean {
   const { delve } = save.life;
   switch (delve?.kind) {
@@ -81,6 +85,9 @@ function advance(save: LivingSave, rng: Rng, index: number): boolean {
       return false;
     case 'maze':
       crossMaze(save, rng, delve, index);
+      return false;
+    case 'palace':
+      ascend(save, delve);
       return false;
     case 'voyage':
       return sail(save, rng, delve, index);
@@ -115,6 +122,9 @@ export function leaveRealm(save: LivingSave, rng: Rng): void {
     case 'maze':
       leaveWith(save, rng, { text: expeditions.maze.texts.leave });
       return;
+    case 'palace':
+      leaveWith(save, rng, { text: expeditions.palace.texts.leave });
+      return;
     case 'voyage':
       sailHome(save, rng, delve);
       return;
@@ -140,6 +150,7 @@ export function winInRealm(save: LivingSave, rng: Rng): string[] {
     }
     case 'tower': return winInTower(save, rng, delve);
     case 'maze': return winInMaze(save, rng, delve);
+    case 'palace': return winInPalace(save, rng, delve);
     case 'voyage': return winAtSea(save, rng, delve);
     default: return [];
   }
@@ -153,6 +164,7 @@ export function retreatInRealm(save: LivingSave, rng: Rng, fled: boolean): { not
   switch (delve?.kind) {
     case 'tower': return { notes: retreatInTower(save, rng, delve, fled), died: false };
     case 'maze': return { notes: retreatInMaze(save, rng, delve, fled), died: false };
+    case 'palace': return { notes: retreatInPalace(save, rng, fled), died: false };
     case 'voyage': return retreatAtSea(save, delve, fled);
     default:
       life.delve = null;

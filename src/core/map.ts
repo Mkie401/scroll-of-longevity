@@ -41,12 +41,13 @@ const clamp = (value: number, [low, high]: [number, number]) => Math.min(high, M
 export const foeStage = (life: Life, location: Location, offset: number): number =>
   clamp(clamp(life.stage + offset, location.foes ?? [0, LAST_STAGE]), [0, LAST_STAGE]);
 
-const { tower, maze, voyage } = expeditions;
+const { tower, maze, voyage, palace } = expeditions;
 /** 各秘境的對手比玩家高或低幾階 */
 const REALM_OFFSETS: Record<RealmKind, number[]> = {
   cave: map.secretRealm.floors.map(({ offset }) => offset),
   tower: [...tower.rooms, ...tower.guardians].flatMap(({ fight }) => fight?.offset ?? []),
   maze: [maze.camp, maze.ambush, maze.boss].map(({ offset }) => offset),
+  palace: palace.floors.map(({ offset }) => offset),
   voyage: [...voyage.headings.flatMap(({ events }) => events.flatMap(({ fight }) => fight?.offset ?? [])), voyage.boss.offset],
 };
 

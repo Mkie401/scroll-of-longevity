@@ -2,6 +2,7 @@ import { activeArts, activeResonances, canUseSkill, describeArt, skillSlots } fr
 import type { BattleReport, Fighter } from './battle';
 import { boonFactor, boonPassives } from './boons';
 import { crippledOf } from './crippled';
+import { domainOf } from './domains';
 import { byId, innateSkills, origins, skills, talents, type Innate, type Passive, type Talent } from './data';
 import { describePassive, wornGear, wornItem } from './gear';
 import { activeHeirlooms } from './heirloom';
@@ -100,6 +101,7 @@ export function playerFighter(life: Life): Fighter {
     stones: life.stones,
     attackName: crippled?.bodiless ? '神念' : wornItem(life, 'sword')?.name ?? '拳掌',
     innates: innates.map(readyInnate),
+    domain: domainOf(life)?.id,
   };
 }
 

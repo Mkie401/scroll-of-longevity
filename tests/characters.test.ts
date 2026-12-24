@@ -131,8 +131,8 @@ describe('醫者一脈', () => {
 });
 
 describe('主線線索', () => {
-  it('六條線索，碎片湊齊才顯示全文', () => {
-    expect(clues.map(({ name }) => name)).toEqual(['斷代史籍', '殘缺碑文', '正派秘辛', '魔道殘卷', '問壽錄終頁', '凡軀之證']);
+  it('八條線索，碎片湊齊才顯示全文', () => {
+    expect(clues.map(({ name }) => name)).toEqual(['斷代史籍', '殘缺碑文', '正派秘辛', '魔道殘卷', '問壽錄終頁', '凡軀之證', '高空餘響', '墜落者遺骨']);
     const letter = byId(clues, 'righteous');
     expect(letter.text).toContain(letter.fragments!.map(({ text }) => text).join(''));
     const { meta } = at('village');
@@ -177,7 +177,7 @@ describe('主線線索', () => {
     delete old.meta.pages;
     delete old.meta.echoes;
     const save = living(parseSave(JSON.stringify(old)));
-    expect(save).toMatchObject({ version: 23, meta: { clues: ['taibai', 'danding'], pages: [], echoes: [] }, life: { clues: ['danding'] } });
+    expect(save).toMatchObject({ version: 24, meta: { clues: ['taibai', 'danding'], pages: [], echoes: [] }, life: { clues: ['danding'] } });
     expect(save.meta.clues.map((id) => byId(clueEntries, id).name)).toEqual(['正派秘辛．其一', '正派秘辛．其五']);
     expect(pages.length).toBeGreaterThan(0);
   });

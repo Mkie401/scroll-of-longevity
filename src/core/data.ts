@@ -8,6 +8,8 @@ import charactersJson from '../data/characters.json';
 import cluesJson from '../data/clues.json';
 import consequencesJson from '../data/consequences.json';
 import elixirsJson from '../data/elixirs.json';
+import bossesJson from '../data/bosses.json';
+import domainsJson from '../data/domains.json';
 import enemiesJson from '../data/enemies.json';
 import endingsJson from '../data/endings.json';
 import expeditionsJson from '../data/expeditions.json';
@@ -887,7 +889,7 @@ export type Effect =
   | { type: 'wait'; months: number }
   | { type: 'merit'; value: number }
   /** 隨機一件合乎境界的裝備；better 較容易得到高一階的 */
-  | { type: 'gear'; slot?: GearSlot; better?: boolean }
+  | { type: 'gear'; slot?: GearSlot; better?: boolean; /** 指定品階，0 起算；都有了便改給靈石 */ tier?: number }
   /** 一件從未得到過的飾品，跨世保留 */
   | { type: 'relic' }
   /** 取回上一世刻下印記的東西 */
@@ -1003,6 +1005,8 @@ export interface Location {
   kind: 'village' | 'market' | 'wild' | 'secretRealm' | 'sect';
   /** 秘境的探索方式 */
   realm?: RealmKind;
+  /** 秘境尚未開放時，寫在入口的說明 */
+  sealed?: string;
   region: string;
   minStage: number;
   /** 在地圖上的百分比位置 */
@@ -1021,7 +1025,72 @@ export interface Location {
 }
 
 /** 古洞逐層戰鬥、高塔三選一、沙海迷宮、燈火有限的航程 */
-export type RealmKind = 'cave' | 'tower' | 'maze' | 'voyage';
+export type DomainId = 'swordDomain' | 'silenceDomain' | 'witherDomain' | 'soulDomain' | 'formlessDomain';
+export type LawId = 'thunderCountdown' | 'qiDrought' | 'karmaMirror' | 'decayingLife';
+
+/** 領域改變的戰鬥規則，對雙方一視同仁 */
+export interface DomainRules {
+  /** 防禦力歸零 */
+  noDefense?: boolean;
+  shieldFactor?: number;
+  sureHit?: boolean;
+  qiCostFactor?: number;
+  noNaturalQi?: boolean;
+  healFactor?: number;
+  /** 回合末灼燒、寒氣與毒多結算的比例 */
+  ailmentBonus?: number;
+  /** 主動技法多出的冷卻 */
+  cooldown?: number;
+  senseDamage?: number;
+  controlChance?: number;
+  /** 每幾回合反轉一次五行相剋 */
+  invertEvery?: number;
+  swapBuffs?: boolean;
+}
+
+/** 戰場規則在畫面上的樣子；seal 是印章裡的一個字，brief 是標籤上的短句 */
+interface FieldRule<Id extends string> { id: Id; name: string; seal: string; description: string; brief: string }
+
+export interface Domain extends FieldRule<DomainId> {
+  /** 主修功法帶有其中一種標籤時，預設展開這座領域 */
+  tags: ArtTag[];
+  opening: string;
+  rules: DomainRules;
+}
+
+/** 殘界法則各自的數值 */
+export interface LawRules {
+  /** power 以雙方攻擊與神識中最高的一項計算 */
+  thunderCountdown: { every: number; power: number };
+  qiDrought: { from: number; drain: number };
+  karmaMirror: { threshold: number };
+  decayingLife: { ratio: number };
+}
+
+/** 殘界法則：綁在強敵與倒懸古宮上，不受領域與神識影響 */
+export interface Law extends FieldRule<LawId> { rules: LawRules[LawId] }
+
+/** 道標強敵：守在固定的地方，每一世只能擊敗一次 */
+export interface Boss {
+  id: string;
+  /** 對應的敵人資料 */
+  enemy: Enemy;
+  location: string;
+  stage: number;
+  /** 達到這個階段才能挑戰 */
+  minStage: number;
+  strength: number;
+  domain?: DomainId;
+  laws: LawId[];
+  /** 地點說明裡的一句話，與挑戰的按鈕 */
+  text: string;
+  challenge: string;
+  /** 擊敗後留下的道韻，提高下一次大境界突破 */
+  rhyme: { name: string; bonus: number };
+  rewards: Effect[];
+}
+
+export type RealmKind = 'cave' | 'tower' | 'maze' | 'voyage' | 'palace';
 
 export interface Foe {
   /** 比玩家高或低幾個小階段 */
@@ -1118,6 +1187,26 @@ export interface Expeditions {
     boss: Foe & { loot: string[] };
     headings: Heading[];
   };
+  palace: {
+    /** 每推進一層燃去的壽元 */
+    burnYears: number;
+    floors: PalaceFloor[];
+    texts: Record<'enter' | 'leave' | 'expelled' | 'triumph', string>;
+    clue: string;
+    /** 飾品都得到過之後，改給的東西 */
+    exhausted: Effect[];
+  };
+}
+
+export interface PalaceFloor extends Foe {
+  name: string;
+  text: string;
+  /** 守在這一層的渡劫殘骸 */
+  enemyId: string;
+  title: string;
+  laws: LawId[];
+  domain?: DomainId;
+  loot: string[];
 }
 
 export interface TrialWay { name: string; text: string }
@@ -1648,7 +1737,19 @@ export const skillConditions = conditionsJson.conditions as SkillCondition[];
 export const arts = artsJson as Art[];
 export const resonances = resonancesJson as Resonance[];
 export const talents = talentsJson as Talent[];
-export const enemies = enemiesJson as Enemy[];
+export const bosses = bossesJson as unknown as Boss[];
+export const enemies: Enemy[] = [...enemiesJson as Enemy[], ...bosses.map(({ enemy }) => enemy)];
+export const domainRules = domainsJson as unknown as {
+  /** 從這個階段起能展開領域 */
+  unlockStage: number;
+  /** 神識高出對方這個比例，便壓碎對方的領域 */
+  crush: number;
+  /** 主修功法對應不到任何領域時展開哪一座 */
+  fallback: DomainId;
+  domains: Domain[];
+  laws: Law[];
+};
+export const { domains, laws } = domainRules;
 export const perks = perksJson.upgrades as Perk[];
 export const scenarios = perksJson.scenarios as Scenario[];
 export const scenarioCategories: { id: string; name: string }[] = perksJson.scenarioCategories;

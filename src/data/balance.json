@@ -32,9 +32,8 @@
     }
   },
   "travel": {
-    "gainByRealm": [1, 1, 2.5, 5],
-    "strengthByRealm": [1.07, 1.18, 1.28, 1.37],
-    "months": 3,
+    "gainByRealm": [1, 1, 2.5, 5, 10, 20],
+    "strengthByRealm": [1.07, 1.18, 1.28, 1.37, 1.45, 1.54],
     "adventureChance": 0.3,
     "deadlyChance": 0.14,
     "luckPerPoint": 0.05,
@@ -49,11 +48,19 @@
     "escapeDeadly": { "cultivationLoss": 0.15 }
   },
   "specialOriginChance": 0.08,
-  "tempering": [1.1, 1.3, 1.6, 1.8],
+  "tempering": [1.1, 1.3, 1.6, 1.8, 2, 2.2],
   "fate": { "perTravel": 0.25, "perMonth": 0.03, "reborn": { "enemy": "nemesis", "strength": [0.9, 1.0] } },
   "clues": { "breakthroughChance": 0.5 },
-  "sitting": { "eventChance": [0.035, 0.018, 0.009, 0.006], "settleChance": 0.05 },
-  "stones": { "realmScale": [1, 2.5, 6, 15], "win": { "normal": [1, 5], "deadly": [8, 15] } },
+  "pace": [
+    { "realm": 0, "sit": [{ "months": 1, "label": "打坐" }, { "months": 12, "label": "久坐" }], "settle": [1, 12], "travel": { "months": 3, "label": "遊歷" } },
+    { "realm": 4, "sit": [{ "months": 12, "label": "閉關一年" }, { "months": 60, "label": "閉關五年" }], "settle": [3, 12], "travel": { "months": 12, "label": "遠遊一年" } },
+    { "realm": 5, "sit": [{ "months": 60, "label": "閉關五年" }, { "months": 120, "label": "閉關十年" }], "settle": [3, 12], "travel": { "months": 12, "label": "遠遊一年" } }
+  ],
+  "worldlyMonths": 60,
+  "intimidate": { "realm": 4, "stoneChance": 0.5, "stones": [1, 3] },
+  "divineSense": { "realm": 4 },
+  "sitting": { "eventChance": [0.035, 0.018, 0.009, 0.006, 0.004, 0.003], "settleChance": 0.05 },
+  "stones": { "realmScale": [1, 2.5, 6, 15, 35, 80], "win": { "normal": [1, 5], "deadly": [8, 15] } },
   "adventure": { "favorPerPoint": 0.15, "fallbackMonths": 8, "rescueCultivationLoss": 0.3 },
   "goldenCore": {
     "settling": { "months": 6, "score": 3, "most": 5 },
@@ -74,7 +81,7 @@
   "artYears": [0, 10, 25, 45, 70],
   "burnLifespan": { "share": 0.2, "breakthroughBonus": 0.3, "stats": 0.5 },
   "secondArt": { "minStage": 9, "factor": 0.5 },
-  "relearn": { "masteryRatio": 0.5, "floor": [0, 60, 200, 500] },
+  "relearn": { "masteryRatio": 0.5, "floor": [0, 60, 200, 500, 700, 900] },
   "deviationArtFactor": { "righteous": 0.5, "demonic": 1.2 },
   "mastery": {
     "names": ["一重", "二重", "三重", "四重", "五重"],
@@ -85,7 +92,7 @@
       { "need": 500, "power": 1.18, "support": 1.09, "cost": 0.82, "cooldown": 0.7 },
       { "need": 1000, "power": 1.25, "support": 1.12, "cost": 0.75, "cooldown": 0.6 }
     ],
-    "enemyLevels": [1, 3, 4, 5]
+    "enemyLevels": [1, 3, 4, 5, 5, 5]
   },
   "battle": {
     "pursuitPower": 0.5,
@@ -115,7 +122,7 @@
     "perMajorRealm": 10,
     "minimum": 5,
     "clue": 15,
-    "firstRealmByRoot": { "foundation": 1, "golden": 2, "nascent": 3 },
+    "firstRealmByRoot": { "foundation": 1, "golden": 2, "nascent": 3, "soulFormation": 4, "voidRefining": 5 },
     "specialRootMultiplier": 1.5
   }
 }

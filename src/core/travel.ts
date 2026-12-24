@@ -2,7 +2,7 @@ import { simulateBattle, type Fighter } from './battle';
 import { begin, meetAdventure, meetFate, type Story } from './adventure';
 import { beatAt } from './characters';
 import { canStudy, canStudySecond, canUseSkill, skillSlots } from './arts';
-import { adventures, arts, balance, byId, enemies, gearRules, goods, sects, skillConditions, skills, talents, texts, type Art, type Passive, type Skill } from './data';
+import { adventures, arts, balance, byId, domains, enemies, gearRules, goods, sects, skillConditions, skills, talents, texts, type Art, type Passive, type Skill } from './data';
 import { payFate, payStones, playerFighter, profileOf, readyInnate, spareFate, type BattleResult } from './fighter';
 import { addChronicle, addLog, remainingMonths, stageStats, traitsOf } from './life';
 import { carryWounds } from './sect-trial';
@@ -20,19 +20,22 @@ import { applyEffects, gainCultivation, inflict, learnArt, learnSkill, learnable
 import { Rng } from './rng';
 import { burnLifespan } from './breakthrough';
 import { addFeud, addInfamy, failWrit, feudText, holdSeat, infamyReward, decideFate, loseSeat, settleFeud, winDuel, winWrit, yieldSeat } from './demonic';
+import { BASE_PACE, paceOf } from './pace';
 import { KEEPSAKE, keepsakeStage } from './keepsake';
 import { addMerit, departSect, expose } from './sect';
 import { finishBout, finishQuota, rollSectEnemy } from './sect-hall';
 import { realmIndex, stageName } from './stages';
 import { advanceMonth } from './time';
 import { customOf } from './training';
+import { defeatBoss } from './bosses';
+import { canUnfold } from './domains';
 import { seizeSkill } from './facility';
 import type { Encounter, Life, LivingSave, Loadout } from './types';
 
 /** 救下柳青禾後得到的信符 */
 export const ALLY = 'ally';
 
-export function enemyFighter({ enemyId, stage, strength, foeHealth }: Encounter): Fighter {
+export function enemyFighter({ enemyId, stage, strength, foeHealth, domain, laws }: Encounter): Fighter {
   const enemy = byId(enemies, enemyId);
   const passives = talents.filter((t) => t.root === enemy.element).map((t) => t.passive);
   let known = enemy.skills;
@@ -55,6 +58,8 @@ export function enemyFighter({ enemyId, stage, strength, foeHealth }: Encounter)
     luck: 5,
     attackName: enemy.attackName,
     ...(foeHealth && { health: foeHealth }),
+    ...(domain && { domain }),
+    ...(laws && { laws }),
   };
 }
 
@@ -91,10 +96,11 @@ export function travel(save: LivingSave, rng: Rng): TravelResult {
   const { life, meta } = save;
   const rules = balance.travel;
   const { find } = gearRules.rules;
+  const { months } = paceOf(life).travel;
   const location = locationOf(life);
   if (location.kind === 'secretRealm') throw new Error('秘境須由洞口進入');
   if (location.kind === 'sect') throw new Error('山門之內不能遊歷');
-  for (let i = 0; i < rules.months; i++) {
+  for (let i = 0; i < months; i++) {
     if (advanceMonth(save, rng, 'travel')) return { died: true };
   }
   const beat = beatAt(save);
@@ -121,7 +127,7 @@ export function travel(save: LivingSave, rng: Rng): TravelResult {
     return { died: false };
   }
   if (!rng.chance(location.enemyChance)) {
-    const gained = gainCultivation(life, rules.calmGainMonths);
+    const gained = gainCultivation(life, rules.calmGainMonths * (months / BASE_PACE.travel.months));
     addLog(life, rng.pick(texts.travelCalm) + (gained >= 0.05 ? `修為增加${gained.toFixed(1)}。` : ''));
     if (rng.chance(find.calm * luckFactor(life))) addLog(life, `${rng.pick(texts.gearFound)}${applyEffects(save, rng, [{ type: 'gear' }]).notes.join('，')}。`, 'good');
     return { died: false };
@@ -190,6 +196,25 @@ export function gapReward(life: Life, enemyStage: number): number {
   return Math.min(strongest, 1 + (gap - 1) * strongerPerStage);
 }
 
+/** 高出一個大境界以上，尋常對手只看一眼就能逼退。牽涉恩怨、任務、戰利品或秘境的對手嚇不走 */
+export function canIntimidate(life: Life, { stage, deadly, kind, spoils, merit, who, name }: Encounter): boolean {
+  const realm = realmIndex(life.stage);
+  return realm >= balance.intimidate.realm && realmIndex(stage) < realm && !deadly && !kind && !spoils && !merit && !who && !name && !life.delve;
+}
+
+/** 以威壓逼退眼前的敵人，不花時間也不受傷；對方有時會丟下靈石 */
+export function intimidateEncounter({ life }: LivingSave, rng: Rng): void {
+  const encounter = requireEncounter(life);
+  if (!canIntimidate(life, encounter)) throw new Error('威壓嚇不退眼前的敵人');
+  const { stoneChance, stones } = balance.intimidate;
+  const [fewest, most] = stones;
+  const dropped = rng.chance(stoneChance) ? Math.round(rng.int(fewest!, most!) * balance.stones.realmScale[realmIndex(encounter.stage)]!) : 0;
+  life.stones += dropped;
+  life.encounter = null;
+  const fled = rng.pick(texts.intimidate).replace('{}', byId(enemies, encounter.enemyId).name);
+  addLog(life, `${fled}${dropped ? `地上留下 ${dropped} 靈石。` : ''}`, dropped ? 'good' : 'normal');
+}
+
 function requireEncounter(life: Life): Encounter {
   if (!life.encounter) throw new Error('眼前沒有敵人');
   return life.encounter;
@@ -209,8 +234,8 @@ function leaveMentor(life: Life, encounter: Encounter): string[] {
   return note ? [note] : [];
 }
 
-/** 收手或讓出就能了結的場合，不必真的跑得掉；同門比試不算，不能逃的體質得打完 */
-const CONCEDABLE: Encounter['kind'][] = ['prison', 'usurper', 'writClaim'];
+/** 收手或讓出就能了結的場合，不必真的跑得掉；道標強敵動手前也隨時能退；同門比試不算，不能逃的體質得打完 */
+const CONCEDABLE: Encounter['kind'][] = ['prison', 'usurper', 'writClaim', 'boss'];
 
 /** 體質太重，眼前這個敵人避不開 */
 export const isCornered = (life: Life): boolean =>
@@ -227,6 +252,11 @@ export function avoidEncounter(save: LivingSave, rng: Rng): boolean {
   if (cost) {
     addLog(life, `${texts.travelAvoid}${cost.notes.join('，')}。`);
     return cost.died;
+  }
+  if (kind === 'boss') {
+    // 強敵守在原處，不追來人
+    addLog(life, texts.bossRetreat);
+    return false;
   }
   if (kind === 'tournament') {
     addLog(life, `你向對手抱拳認輸。${finishBout(save, rng, false).join('，')}。`);
@@ -373,6 +403,7 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false, offe
     if (encounter.spoils) notes.push(...applyEffects(save, rng, spoilEffects(encounter.spoils)).notes);
     const earned = encounter.merit && addMerit(life, encounter.merit);
     if (earned) notes.push(earned);
+    if (encounter.kind === 'boss') notes.push(...defeatBoss(save, rng, encounter.enemyId));
     if (encounter.kind === 'leaving') departSect(life, false);
     if (encounter.kind === 'pursuit' && life.pursuit) {
       life.pursuit.huntersLeft -= 1;
@@ -473,22 +504,26 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false, offe
 
 export function equip(life: Life, loadout: Loadout): void {
   const unique = new Set(loadout.skills);
-  if (unique.size !== loadout.skills.length || unique.size > skillSlots(life)) {
+  // 境界跌落後多出來的技法不生效，同樣不擋住其他調整
+  if (unique.size !== loadout.skills.length || unique.size > Math.max(skillSlots(life), life.loadout.skills.length)) {
     throw new Error('技能欄位配置不合法');
   }
   if (loadout.skills.some((id) => !life.knownSkills.includes(id))) throw new Error('尚未習得這門技法');
   if (loadout.art !== null && !life.knownArts.includes(loadout.art)) throw new Error('尚未習得這門功法');
   if (loadout.second !== null) {
-    if (!canStudySecond(life)) throw new Error('元嬰後才能輔修');
+    // 修為盡廢後，原本的輔修留在欄位裡不生效，不能因此擋住其他調整
+    if (!canStudySecond(life) && loadout.second !== life.loadout.second) throw new Error('元嬰後才能輔修');
     if (!life.knownArts.includes(loadout.second) || loadout.second === loadout.art) throw new Error('不能輔修這門功法');
   }
   if ([loadout.art, loadout.second].some((id) => id !== null && !canStudy(life, byId(arts, id)))) throw new Error('殘軀修不了這門功法');
   if (loadout.skills.some((id) => !canUseSkill(life, byId(skills, id), loadout))) throw new Error('靈根不合，無法施展這門技法');
   if (loadout.formation !== null && !canLay(life, loadout.formation)) throw new Error('不能佈下這個陣法');
+  if (loadout.domain !== life.loadout.domain && !canUnfold(life)) throw new Error('煉虛之後才能展開領域');
+  if (loadout.domain !== null) byId(domains, loadout.domain);
   const conditions = Object.entries(loadout.conditions);
   if (conditions.some(([id, condition]) => !life.knownSkills.includes(id) || !skillConditions.some((c) => c.id === condition))) throw new Error('施放條件不合法');
   life.loadout = {
-    art: loadout.art, second: loadout.second, formation: loadout.formation, skills: [...loadout.skills],
+    art: loadout.art, second: loadout.second, formation: loadout.formation, domain: loadout.domain, skills: [...loadout.skills],
     conditions: Object.fromEntries(conditions.filter(([, condition]) => condition !== 'always')),
   };
 }

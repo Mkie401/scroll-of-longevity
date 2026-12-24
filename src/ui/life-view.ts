@@ -1,11 +1,12 @@
 import { burnCost, canBreakthrough, pillBonus, previewBreakthrough, settledBonus, settlingMonthsLeft, settlingRate } from '../core/breakthrough';
-import { boostedStats } from '../core/battle';
+import { boostedStats, clashDomains } from '../core/battle';
+import { domainOf } from '../core/domains';
 import { boonSum, describeBoons } from '../core/boons';
 import { infamyName } from '../core/demonic';
 import { canSeekRefuge, refugeCost } from '../core/discipline';
 import { fillNames, foeName, isGuarded, nameOf } from '../core/circle';
 import { choiceCost, describeAdventure } from '../core/adventure';
-import { abodeRules, adventures, balance, byId, consequences, elements, elixirs, enemies, map, pills, ranks, relics, sects } from '../core/data';
+import { abodeRules, adventures, balance, byId, consequences, domains, elements, elixirs, enemies, laws, map, pills, ranks, relics, sects, type Domain } from '../core/data';
 import { inAbode, whyCannotOpen } from '../core/abode';
 import { describePassive, slotName, STAT_NAMES, wornGear } from '../core/gear';
 import { superbNote } from '../core/alchemy';
@@ -22,10 +23,12 @@ import {
 import { offerCost } from '../core/physique';
 import { MEDICINE } from '../core/rewards';
 import { locationOf } from '../core/map';
-import { stageName } from '../core/stages';
+import { paceOf } from '../core/pace';
+import { realmIndex, stageName } from '../core/stages';
 import type { Affliction, Encounter, Life, LivingSave } from '../core/types';
 import { activeTalents, playerFighter } from '../core/fighter';
-import { ALLY, enemyFighter, escapeLoss, escapeUnsettles, estimateWinRate, isCornered } from '../core/travel';
+import { probe } from '../core/divine-sense';
+import { ALLY, enemyFighter, escapeLoss, escapeUnsettles, estimateWinRate, canIntimidate, isCornered } from '../core/travel';
 import { rankOf, sectAt, sectOf } from '../core/sect';
 import { describeToxicity, efficacyOf, isTurbid, toxicityFrom } from '../core/toxicity';
 import { abodeSummary, createAbode, openAbodeGate, openFacility } from './abode-view';
@@ -35,7 +38,7 @@ import { describeTraining, isHome, swordInsights } from '../core/training';
 import type { AppContext } from './app';
 import { openDialog } from './dialog';
 import { h } from './dom';
-import { ageYears, duration, finePercent, percent, worldDate } from './format';
+import { ageYears, chineseNumber, duration, finePercent, percent, worldDate } from './format';
 import { openLoadout } from './loadout-view';
 import { createGround } from './ground-view';
 import { createMap } from './map-view';
@@ -61,6 +64,9 @@ interface ActionButton {
 
 const facts = (rows: [string, string][]) =>
   h('dl', { class: 'facts' }, ...rows.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v))));
+
+/** 打坐與沉澱的兩個按鈕，時間隨境界而變，位置不變 */
+const SITTING = ['sit1', 'sit12'];
 
 /** 主畫面：中央是地圖，下方是對話與行動。骨架只建立一次，更新時替換各區內容。 */
 export class LifeView {
@@ -240,8 +246,10 @@ export class LifeView {
       const loss = escapeLoss(life);
       const flee = [loss ? `損失修為 ${percent(loss)}` : '不損修為', escapeUnsettles(life) && '心神不寧'].filter(Boolean).join('，');
       const delve = expeditionOf(life);
+      const cowed = canIntimidate(life, life.encounter);
       return [
-        { id: 'fight', label: '迎戰', note: deadly ? '敗則此世終結' : delve ? defeatNote(delve) : bout ? '點到為止，敗亦無傷' : '敗則受傷損修為', primary: true, onClick: run({ type: 'fight' }) },
+        ...(cowed ? [{ id: 'intimidate', label: '釋放威壓', note: '不戰而退敵，不費時日', primary: true, onClick: run({ type: 'intimidate' }) }] : []),
+        { id: 'fight', label: '迎戰', note: deadly ? '敗則此世終結' : delve ? defeatNote(delve) : bout ? '點到為止，敗亦無傷' : '敗則受傷損修為', primary: !cowed, onClick: run({ type: 'fight' }) },
         ...(deadly && boonSum(life, 'burnLifespan') ? [{ id: 'burn', label: '燃壽迎戰', note: `耗壽元${duration(burnCost(life))}，全屬性 +${percent(balance.burnLifespan.stats)}`, onClick: run({ type: 'fight', burn: true }) }] : []),
         ...(offerCost(life) === null ? [] : [{ id: 'offer', label: '燃命決戰', note: `獻壽元${duration(offerCost(life)!)}，勝算約 ${percent(estimateWinRate(life, life.encounter, undefined, true))}`, onClick: run({ type: 'fight', offer: true }) }]),
         prepare,
@@ -249,6 +257,7 @@ export class LifeView {
         isCornered(life) ? { id: 'avoid', label: bout ? '認輸' : '逃離', note: bout ? '身子太重，退不下臺' : '身子太重，躲不開', disabled: true, onClick: () => undefined }
         : kind === 'usurper' ? { id: 'avoid', label: '讓位', note: '性命無虞，降一階', onClick: run({ type: 'avoid' }) }
         : kind === 'writClaim' ? { id: 'avoid', label: '讓給他', note: '魔令作廢，得少許貢獻', onClick: run({ type: 'avoid' }) }
+        : kind === 'boss' ? { id: 'avoid', label: '暫退', note: '尚未動手，沒有損失', onClick: run({ type: 'avoid' }) }
         : { id: 'avoid', label: kind === 'prison' ? '收手' : deadly ? '逃離' : bout ? '認輸' : '避開', note: delve ? fleeNote(delve) : kind === 'prison' ? '沒有損失' : deadly ? flee : bout ? '以目前名次結算' : '沒有損失', onClick: run({ type: 'avoid' }) },
       ];
     }
@@ -264,6 +273,7 @@ export class LifeView {
     }
     const location = locationOf(life);
     const sect = sectAt(location.id);
+    const pace = paceOf(life);
     const facility = isHome(life) ? facilityOf(life) : null;
     const explore: ActionButton = sect
       ? { id: 'sect', label: isHome(life) ? '宗門大殿' : sect.name, note: sectNote(save, sect), onClick: () => openSect(this.context) }
@@ -272,20 +282,18 @@ export class LifeView {
         id: 'delve', label: '入秘境', note: realmStatus(life, location),
         disabled: !canEnterRealm(life, location.id), onClick: () => openRealmEntry(save, this.context),
       }
-      : { id: 'travel', label: '遊歷', note: '三個月', onClick: run({ type: 'travel' }) };
+      : { id: 'travel', label: pace.travel.label, note: pace.realm ? `${pace.travel.months} 個月` : duration(pace.travel.months), onClick: run({ type: 'travel' }) };
     const full = isFull(life);
     const settling = settlingMonthsLeft(life);
     const settleNote = (months: number) =>
       `成功率 +${finePercent(Math.min(months, settling) * settlingRate(life))}`;
     const sitting: ActionButton[] = full && settling > 0
       ? [
-        { id: 'sit1', label: '沉澱一月', note: settleNote(1), onClick: run({ type: 'sit', months: 1 }) },
-        { id: 'sit12', label: '沉澱一年', note: settleNote(12), onClick: run({ type: 'sit', months: 12 }) },
+        ...pace.settle.map((months, i) => ({ id: SITTING[i]!, label: `沉澱${months === 1 ? '一月' : months < 12 ? `${chineseNumber(months)}月` : duration(months)}`, note: settleNote(months), onClick: run({ type: 'sit', months }) })),
         { id: 'sitFull', label: '沉澱至極', note: `${duration(settling)}，+${finePercent(settling * settlingRate(life))}`, onClick: run({ type: 'sitUntilFull' }) },
       ]
       : [
-        { id: 'sit1', label: '打坐', note: '一個月', disabled: full, onClick: run({ type: 'sit', months: 1 }) },
-        { id: 'sit12', label: '久坐', note: '一年', disabled: full, onClick: run({ type: 'sit', months: 12 }) },
+        ...pace.sit.map(({ months, label }, i) => ({ id: SITTING[i]!, label, note: pace.realm ? `${months} 個月` : duration(months), disabled: full, onClick: run({ type: 'sit', months }) })),
         { id: 'sitFull', label: '坐至瓶頸', note: full ? (isAtCap(life) ? '修為已滿' : '沉澱已極') : canSitThrough(life) ? roughly(Math.ceil((requirementOf(life) - life.cultivation) / sittingGain(life))) : '一點靈明點滿解鎖', disabled: full || !canSitThrough(life), onClick: run({ type: 'sitUntilFull' }) },
       ];
     const buttons: ActionButton[] = [
@@ -458,7 +466,7 @@ function standing(life: Life): string {
   return life.pursuit ? '叛門之人' : '散修';
 }
 
-const ENCOUNTER_TITLES = { war: '宗門戰爭', tournament: '宗門大比', leaving: '離宗比試', pursuit: '宗門追兵', heirloom: '秘傳試煉', prison: '萬法牢獄', quota: '秘境名額', blood: '血鬥奪位', usurper: '有人奪位', writ: '魔令', writClaim: '同門搶功', feud: '仇家尋仇' } as const;
+const ENCOUNTER_TITLES = { war: '宗門戰爭', tournament: '宗門大比', leaving: '離宗比試', pursuit: '宗門追兵', heirloom: '秘傳試煉', prison: '萬法牢獄', quota: '秘境名額', blood: '血鬥奪位', usurper: '有人奪位', writ: '魔令', writClaim: '同門搶功', feud: '仇家尋仇', boss: '道標強敵' } as const;
 
 function encounterCard(life: Life, encounter: Encounter): Node[] {
   const enemy = byId(enemies, encounter.enemyId);
@@ -470,17 +478,56 @@ function encounterCard(life: Life, encounter: Encounter): Node[] {
     h('h2', {}, foeName(life, encounter, enemy.name)),
     h('p', {}, `${stageName(encounter.stage)}，${byId(elements, enemy.element).name}屬性`),
     h('p', { class: 'odds' }, h('span', {}, '勝算'), h('b', {}, oddsWord(rate)), h('span', {}, `約 ${percent(rate)}`)),
-    ...(boonSum(life, 'foresight') ? [foresight(life, encounter)] : []),
-    ...(delve && !encounter.deadly && isFatal(delve) ? [h('p', { class: 'warning' }, '燈火所剩無幾，戰敗會使燈火耗盡，這一世會直接結束。')] : []),
     ...(encounter.deadly
       ? [h('p', { class: 'warning' }, '這是一場死鬥，戰敗這一世會直接結束。')]
       : []),
+    ...fieldNotice(life, encounter),
+    ...(boonSum(life, 'foresight') ? [foresight(life, encounter)] : []),
+    ...(realmIndex(life.stage) >= balance.divineSense.realm ? [divineSense(life, encounter)] : []),
+    ...(delve && !encounter.deadly && isFatal(delve) ? [h('p', { class: 'warning' }, '燈火所剩無幾，戰敗會使燈火耗盡，這一世會直接結束。')] : []),
     ...(encounter.foeHealth ? [h('p', { class: 'note' }, `偷襲得手，對手只剩 ${percent(encounter.foeHealth)} 氣血。`)] : []),
     ...(encounter.ownHealth ? [h('p', { class: 'warning' }, `行蹤被察覺，你以 ${percent(encounter.ownHealth)} 氣血應戰。`)] : []),
     ...(encounter.deadly && !life.delve && life.flags.includes(ALLY)
       ? [h('p', { class: 'note' }, '柳青禾的信符還在懷中，落敗時可保住性命一次。')]
       : encounter.deadly && !life.delve && isGuarded(life) ? [h('p', { class: 'note' }, `落敗時，師父${nameOf(life, 'mentor')}會出手保住你的性命。`)] : []),
   ];
+}
+
+/** 敵方所持的領域與殘界法則。這些擺在明處，神識不如人也看得見，才來得及回整備頁換招 */
+function fieldNotice(life: Life, encounter: Encounter): Node[] {
+  const [own, foe] = [domainOf(life), encounter.domain && byId(domains, encounter.domain)];
+  const rules = [...(foe ? [{ ...foe, kind: '領域' }] : []), ...(encounter.laws ?? []).map((id) => ({ ...byId(laws, id), kind: '法則' }))];
+  if (!rules.length && !own) return [];
+  return [h('div', { class: 'foresight field-notice' },
+    h('b', {}, rules.length ? '此地規則' : '領域'),
+    ...(rules.length ? [h('ul', {}, ...rules.map(({ name, kind, description }) => h('li', {}, h('b', {}, `${kind}．${name}`), description)))] : []),
+    ...(own ? [h('p', { class: 'note' }, clashNote(life, encounter, own))] : []))];
+}
+
+/** 自己的領域開場時會怎樣 */
+function clashNote(life: Life, encounter: Encounter, own: Domain): string {
+  const { domain } = encounter;
+  if (!domain) return `你將展開${own.name}：${own.description}。`;
+  if (domain === own.id) return `你與對方同持${own.name}，開場只算一座。`;
+  const spiritOf = (fighter: Parameters<typeof boostedStats>[0]) => boostedStats(fighter).spirit;
+  const { crushedBy } = clashDomains({ domain: own.id, spirit: spiritOf(playerFighter(life)) }, { domain, spirit: spiritOf(enemyFighter(encounter)) });
+  return crushedBy === 'player' ? `你的神識足以壓碎對方領域，只會展開${own.name}：${own.description}。`
+    : crushedBy === 'enemy' ? `對方神識遠勝於你，你的${own.name}會被壓碎。`
+      : `雙方神識相近，你的${own.name}將與之並立：${own.description}。`;
+}
+
+/** 化神後的神識探查：神識不輸對方，才看得清他的底細 */
+function divineSense(life: Life, encounter: Encounter): HTMLElement {
+  const { clear, skills, passives, element, strongest } = probe(life, encounter);
+  if (!clear) {
+    return h('div', { class: 'foresight sensed' }, h('b', {}, '神識探查'), h('p', { class: 'note' }, '對方神識晦暗，未能窺盡底細。'),
+      h('p', {}, `只辨得出${byId(elements, element).name}屬性的氣息${strongest ? `，與一門「${strongest.name}」` : ''}。`));
+  }
+  return h('div', { class: 'foresight sensed' }, h('b', {}, '神識探查'),
+    h('p', { class: 'note' }, '由上而下，便是他出手時的先後。可先整備，再決定迎戰。'),
+    h('ol', {}, ...skills.map(({ skill, level, condition }) =>
+      h('li', {}, h('b', {}, `${skill.name}．${level}`), h('span', { class: 'when' }, condition), describeEffects(skill)))),
+    h('p', {}, h('b', {}, '根基'), passives.length ? passives.map(describePassive).join('，') : '沒有特別的倚仗'));
 }
 
 /** 天機之子看得見的底細：雙方屬性，與對手會使的技法 */

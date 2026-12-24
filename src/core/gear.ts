@@ -125,9 +125,10 @@ function suits(life: Life, { passive }: GearItem): boolean {
 }
 
 /** 從還沒有的裝備中挑一件，不會超過目前境界太多；全都有了則回傳 null */
-export function rollGear(life: Life, rng: Rng, slot?: GearSlot, better = false): GearItem | null {
+export function rollGear(life: Life, rng: Rng, slot?: GearSlot, better = false, tier?: number): GearItem | null {
   const { tierWeights, betterChance, mismatchFactor } = gearRules.rules;
-  const fresh = gearItems.filter((item) => !life.gear.owned.includes(item.id) && (!slot || item.slot === slot));
+  const fresh = gearItems.filter((item) => !life.gear.owned.includes(item.id) && (!slot || item.slot === slot) && (tier === undefined || item.tier === tier));
+  if (tier !== undefined) return fresh.length ? rng.weighted(fresh, (item) => (suits(life, item) ? 1 : mismatchFactor)) : null;
   const realm = realmIndex(life.stage);
   const higher = fresh.filter((item) => item.tier === realm + 1);
   const pool = better && higher.length && rng.chance(betterChance) ? higher : fresh.filter((item) => item.tier <= realm);

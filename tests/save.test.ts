@@ -71,9 +71,9 @@ describe('舊版存檔', () => {
     save.meta.points = 77;
     const upgraded = parseSave(toV1(save));
     expect(upgraded).toMatchObject({
-      version: 23,
+      version: 24,
       meta: { points: 77, timesSlain: 0 },
-      life: { cultivation: 42, knownSkills: ['rejuvenate'], loadout: { art: null, second: null, formation: null, skills: ['rejuvenate'], conditions: {} }, encounter: null },
+      life: { cultivation: 42, knownSkills: ['rejuvenate'], loadout: { art: null, second: null, formation: null, domain: null, skills: ['rejuvenate'], conditions: {} }, encounter: null },
     });
     expect(run(upgraded, { type: 'travel' }).phase).toBe('life');
   });
@@ -106,7 +106,7 @@ describe('舊版存檔', () => {
 
   it('第 4 版的散修保留學過的宗門技法，從無門無派開始', () => {
     const skills = ['fireball', 'blazingBody'];
-    const save = born(4, { roots: ['fire'], stage: 5, maxStage: 5, location: 'cliff', knownSkills: skills, loadout: { art: null, second: null, formation: null, skills, conditions: {} } });
+    const save = born(4, { roots: ['fire'], stage: 5, maxStage: 5, location: 'cliff', knownSkills: skills, loadout: { art: null, second: null, formation: null, domain: null, skills, conditions: {} } });
     const old = outdated(save, 4);
     delete old.meta.sectsJoined;
     delete old.life.loadout.second;
@@ -146,14 +146,39 @@ describe('舊版存檔', () => {
   });
 
   it('第 1 版的投胎與結算階段也能讀取', () => {
-    expect(parseSave(toV1(newSave(1))).version).toBe(23);
+    expect(parseSave(toV1(newSave(1))).version).toBe(24);
     expect(parseSave(toV1(run(born(1), { type: 'retire' }))).phase).toBe('settlement');
+  });
+});
+
+describe('第 23 版存檔', () => {
+  it('補上領域、道標強敵與道韻，其餘不變', () => {
+    const save = born(2, { stage: 15, maxStage: 15 });
+    const old = JSON.parse(JSON.stringify(save));
+    old.version = 23;
+    delete old.life.loadout.domain;
+    delete old.life.defeatedBosses;
+    delete old.life.rhymes;
+    const upgraded = living(parseSave(JSON.stringify(old)));
+    expect(upgraded).toEqual(save);
+    expect(upgraded.life).toMatchObject({ defeatedBosses: [], rhymes: [], loadout: { domain: null } });
+  });
+
+  it('不存在的領域與強敵讀不進來', () => {
+    const save = born(2, { stage: 15, maxStage: 15 });
+    const changed = (change: object) => () => parseSave(JSON.stringify({ ...save, life: { ...save.life, ...change } }));
+    expect(changed({ loadout: { ...save.life.loadout, domain: 'soulDomain' }, defeatedBosses: ['qiEater'], rhymes: ['qiEater'] })).not.toThrow();
+    expect(changed({ loadout: { ...save.life.loadout, domain: 'noSuch' } })).toThrow();
+    expect(changed({ defeatedBosses: ['noSuch'] })).toThrow();
+    expect(changed({ rhymes: ['qiEater'] })).toThrow();
+    expect(changed({ defeatedBosses: undefined })).toThrow();
   });
 });
 
 describe('中文格式', () => {
   it('數字與時間', () => {
     expect([10, 16, 20, 101, 110, 200, 1005].map(chineseNumber)).toEqual(['十', '十六', '二十', '一百零一', '一百一十', '二百', '一千零五']);
+    expect([10_000, 10_005, 12_010, 21_300].map(chineseNumber)).toEqual(['一萬', '一萬零五', '一萬二千零一十', '二萬一千三百']);
     expect(duration(24)).toBe('兩年');
     expect(duration(147)).toBe('十二年三個月');
     expect(worldDate(0)).toBe('天衍元年 正月');
@@ -165,7 +190,7 @@ describe('第 7 版存檔', () => {
     const old = outdated(born(1), 7);
     delete old.life.mastery;
     const save = parseSave(JSON.stringify(old));
-    expect(save).toMatchObject({ version: 23, life: { mastery: {} } });
-    expect(() => parseSave(JSON.stringify({ ...born(1), life: { ...born(1).life, knownSkills: [], loadout: { art: null, second: null, formation: null, skills: [], conditions: {} }, mastery: { fireball: 3 } } }))).toThrow('mastery');
+    expect(save).toMatchObject({ version: 24, life: { mastery: {} } });
+    expect(() => parseSave(JSON.stringify({ ...born(1), life: { ...born(1).life, knownSkills: [], loadout: { art: null, second: null, formation: null, domain: null, skills: [], conditions: {} }, mastery: { fireball: 3 } } }))).toThrow('mastery');
   });
 });

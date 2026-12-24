@@ -232,7 +232,53 @@ function stele(): Element[] {
   ];
 }
 
-const SCENES: Record<RealmKind, () => Element[]> = { cave, tower, maze, voyage, arena, vein, stele };
+/** 一座倒掛的殿宇：基座朝天，屋脊朝下 */
+function hangingHall(tone: Tone, x: number, y: number, size: number, tiers: number): SVGGElement {
+  const parts: Element[] = [shape('M-118 -30H118L104 0H-104Z', tone), shape('M-118 -30H118L114 -22H-114Z', 'shade')];
+  let half = 86;
+  let top = 0;
+  for (let i = 0; i < tiers; i++) {
+    const [foot, tip] = [top + 58, top + 92];
+    const pillars = [-0.92, -0.46, 0, 0.46, 0.92].map((side) => `M${side * half - 4} ${top}V${foot + 6}H${side * half + 4}V${top}Z`).join('');
+    parts.push(
+      shape(`M${-half * 0.86} ${top}V${foot}H${half * 0.86}V${top}Z`, 'inner'),
+      shape(pillars, tone),
+      shape(`M${-half - 52} ${foot - 12}Q${-half - 20} ${foot + 8} ${-half + 14} ${tip}H${half - 14}Q${half + 20} ${foot + 8} ${half + 52} ${foot - 12}Q${half + 22} ${foot - 4} ${half} ${foot}H${-half}Q${-half - 22} ${foot - 4} ${-half - 52} ${foot - 12}Z`, tone),
+      shape(Array.from({ length: 9 }, (_, n) => `M${(n - 4) * half * 0.25} ${foot + 3}L${(n - 4) * half * 0.2} ${tip - 3}`).join(''), 'texture'));
+    top = tip;
+    half *= 0.72;
+  }
+  parts.push(shape(`M${-half} ${top}H${half}L${half * 0.5} ${top + 10}H${-half * 0.5}ZM-3 ${top + 10}H3L0 ${top + 46}Z`, tone));
+  return svg('g', { transform: `translate(${x} ${y}) scale(${size})` }, ...parts);
+}
+
+/** 倒掛的岩根，把殿宇懸在頭頂 */
+const hangingRock = (tone: Tone, x: number, half: number, depth: number): SVGElement =>
+  shape(`M${x - half} -20H${x + half}L${x + half * 0.82} ${depth * 0.42}L${x + half * 0.6} ${depth * 0.55}L${x + half * 0.5} ${depth}H${x - half * 0.5}L${x - half * 0.64} ${depth * 0.6}L${x - half * 0.86} ${depth * 0.34}Z`, tone);
+
+function palace(): Element[] {
+  // 朝上倒掛的長階：一級一級往天頂退去
+  const stair = (x: number, y: number, side: number) => Array.from({ length: 9 }, (_, i) => `M${x + side * i * 30} ${y - i * 17}h${side * 44}v-8h${-side * 44}Z`).join('');
+  return [
+    canvas('ground',
+      svg('defs', {}, soft('palace-mist', 'mist'), soft('palace-glow', 'glow')),
+      blob('palace-glow', 700, 520, 520, 150), svg('circle', { cx: 700, cy: 520, r: 30, class: 'orb' }),
+      hangingRock('far', 250, 230, 92), hangingHall('far', 250, 120, 0.72, 2),
+      hangingRock('far', 1120, 260, 84), hangingHall('far', 1120, 112, 0.8, 2),
+      shape(stair(430, 300, 1), 'far'), shape(stair(960, 320, -1), 'far')),
+    clouds('palace', 'slow', [320, 214, 420, 40], [1080, 236, 430, 42]),
+    canvas('ground', hangingRock('mid', 690, 330, 80), hangingHall('mid', 690, 108, 1.3, 3)),
+    clouds('palace', 'fast', [180, 476, 460, 54], [760, 508, 520, 50], [1240, 470, 420, 52]),
+    canvas('ground',
+      hangingRock('near', -14, 74, 250), hangingRock('near', 1366, 78, 270),
+      // 天在腳下：碎裂的階石浮在下方
+      ...[[120, 520, 1.1], [330, 548, 0.8], [1010, 540, 0.9], [1210, 516, 1.2]].map(([x, y, size]) =>
+        svg('g', { transform: `translate(${x} ${y}) scale(${size})` }, shape('M-62 -8L-40 -20H46L64 -6L40 8L8 22L-30 10Z', 'near'), shape('M-40 -20H46L64 -6H-62Z', 'shade')))),
+    motes('dust', 61, 40, [0.9, 2.1]),
+  ];
+}
+
+const SCENES: Record<RealmKind, () => Element[]> = { cave, tower, maze, voyage, palace, arena, vein, stele };
 const painted = new Map<RealmKind, HTMLElement>();
 
 /** 秘境的遠景與暗角。每種只畫一次，之後沿用同一個節點，動效才不會在每次行動後重頭開始 */
@@ -249,6 +295,7 @@ const EMBLEMS: Record<RealmKind, string> = {
   cave: 'M8 52C8 22 18 10 32 10S56 22 56 52M20 52C20 34 25 25 32 25S44 34 44 52M22 13V24M32 10V18M42 13V22M4 52H60',
   tower: 'M20 56L23 14H41L44 56M14 56H50M16 45H48L44 41H20ZM17 33H47L43 29H21ZM19 21H45L41 17H23ZM24 14L32 5L40 14ZM28 56V49Q32 45 36 49V56',
   maze: 'M10 34V25H6L15 16L24 25H20V34M25 34V18H20L32 5L44 18H39V34M44 34V25H40L49 16L58 25H54V34M4 42Q14 35 24 42T44 42T60 41M9 52Q20 45 31 52T55 52',
+  palace: 'M8 8H56L52 14H12ZM16 14V28M26 14V28M38 14V28M48 14V28M4 25Q12 28 18 36H46Q52 28 60 25M22 36V44M42 36V44M14 42Q20 44 25 50H39Q44 44 50 42M32 50V60',
   arena: 'M6 52H58M12 52V44H52V52M18 44V12M46 44V12M18 14H8V32L13 28L18 32M46 14H56V32L51 28L46 32M26 38L38 18M38 38L26 18M24 34L30 40M40 34L34 40',
   vein: 'M14 54L10 34L18 22L26 34L24 54ZM24 54L26 20L34 6L42 20L40 54ZM40 54L44 36L52 28L56 40L50 54ZM34 6V54M4 54H60',
   stele: 'M18 52V16Q20 7 32 6Q44 7 46 16V52M10 58V52H54V58ZM26 16V40M32 14V44M38 16V36',

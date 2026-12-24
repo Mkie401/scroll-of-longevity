@@ -32,13 +32,14 @@ export interface Setting {
 }
 
 export function isEligible({ life, meta }: LivingSave, adventure: Adventure, { during = 'travel', satMonths = 0 }: Setting = {}): boolean {
+  // 場合不同的占大多數，先篩掉；長時間閉關會逐月判定上千次
+  if ((adventure.during ?? 'travel') !== during) return false;
   const { region, ...place } = locationOf(life);
   // 在洞府裡打坐，遇不到野外的事
   const kind = during !== 'travel' && inAbode(life) ? 'abode' : place.kind;
   const has = (flag: string) => life.flags.includes(flag);
   return (
     !(adventure.clue && meta.clues.includes(adventure.clue)) &&
-    (adventure.during ?? 'travel') === during &&
     (adventure.kinds?.includes(kind) ?? true) &&
     (adventure.regions?.includes(region) ?? true) &&
     satMonths >= (adventure.minSitMonths ?? 0) &&
@@ -82,11 +83,14 @@ export function meetAdventure(save: LivingSave, rng: Rng, category?: string, set
   return begin(save, rng, rng.weighted(pool, (a) => a.weight * favor(a)));
 }
 
+const FATES = adventures.filter(({ during }) => during === 'fate');
+
 /** 躲不掉的宿命：到了境界，遲早會找上門。urgency 為這段時間找上門的機率，過了 certain 的階段就是必定 */
 export function meetFate(save: LivingSave, rng: Rng, urgency: number): boolean {
   const { life } = save;
-  const fate = adventures.find((a) => isEligible(save, a, { during: 'fate' }));
-  if (!fate || life.encounter || life.adventure) return false;
+  if (life.encounter || life.adventure) return false;
+  const fate = FATES.find((a) => isEligible(save, a, { during: 'fate' }));
+  if (!fate) return false;
   if (life.stage <= fate.minStage! && !rng.chance(urgency)) return false;
   begin(save, rng, fate);
   return true;

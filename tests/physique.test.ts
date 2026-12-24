@@ -91,7 +91,7 @@ describe('體質的效果', () => {
 
   it('路線相合時加成放大，代價不變；不拘路線的不放大', () => {
     const studying = (physique: string, art: string | null, equipped: string[] = []) =>
-      life(physique, { stage: 6, loadout: { art, second: null, formation: null, skills: equipped, conditions: {} } });
+      life(physique, { stage: 6, loadout: { art, second: null, formation: null, domain: null, skills: equipped, conditions: {} } });
     expect(physiquePassive(studying('mysticSpirit', null))!.stats).toEqual({ qi: 0.25, defense: 0.15, hp: -0.1 });
     const matchedStats = physiquePassive(studying('mysticSpirit', 'lieyangArt'))!.stats!;
     expect(matchedStats.qi).toBeCloseTo(0.325);

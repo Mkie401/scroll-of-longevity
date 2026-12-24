@@ -36,7 +36,7 @@ const ratio = (a: Partial<Fighter>, b: Partial<Fighter>, target = foe()) => {
 const seen = (report: BattleReport, side: 'player' | 'enemy', id: string) => linesOf(report).flatMap((l) => l.statuses[side]).find((s) => s.id === id);
 
 describe('雙道統', () => {
-  const own = (change: Partial<Life> = {}) => born(1, { roots: ['fire'], stage: 9, knownArts: ['lieyangArt'], loadout: { art: 'lieyangArt', second: null, formation: null, skills: [], conditions: {} }, ...change });
+  const own = (change: Partial<Life> = {}) => born(1, { roots: ['fire'], stage: 9, knownArts: ['lieyangArt'], loadout: { art: 'lieyangArt', second: null, formation: null, domain: null, skills: [], conditions: {} }, ...change });
 
   it('十八宗的第三層各有兩條，其他功法沒有', () => {
     for (const { art } of sects) {
@@ -72,10 +72,10 @@ describe('雙道統', () => {
   });
 
   it('輔修時按比例折算；無相的兩條道統仍能駕馭各種屬性', () => {
-    const { life } = own({ knownArts: ['canglanArt', 'lieyangArt'], artBranches: { lieyangArt: 'sunShield' }, loadout: { art: 'canglanArt', second: 'lieyangArt', formation: null, skills: [], conditions: {} } });
+    const { life } = own({ knownArts: ['canglanArt', 'lieyangArt'], artBranches: { lieyangArt: 'sunShield' }, loadout: { art: 'canglanArt', second: 'lieyangArt', formation: null, domain: null, skills: [], conditions: {} } });
     expect(activeArts(life)[1]!.passive.burnGuard).toBeCloseTo(0.03);
     for (const branch of ['thousandFaces', 'returnToOne']) {
-      const formless = own({ knownArts: ['wuxiangArt'], artBranches: { wuxiangArt: branch }, loadout: { art: 'wuxiangArt', second: null, formation: null, skills: [], conditions: {} } }).life;
+      const formless = own({ knownArts: ['wuxiangArt'], artBranches: { wuxiangArt: branch }, loadout: { art: 'wuxiangArt', second: null, formation: null, domain: null, skills: [], conditions: {} } }).life;
       expect(canUseSkill(formless, byId(skills, 'waterArrows'))).toBe(true);
     }
   });
@@ -165,7 +165,7 @@ describe('主輔共鳴', () => {
   });
 
   it('元嬰能輔修才生效，並進入戰鬥被動', () => {
-    const at = (stage: number) => born(1, { roots: ['fire'], stage, knownArts: ['taibaiArt', 'lieyangArt'], loadout: { art: 'taibaiArt', second: 'lieyangArt', formation: null, skills: [], conditions: {} } }).life;
+    const at = (stage: number) => born(1, { roots: ['fire'], stage, knownArts: ['taibaiArt', 'lieyangArt'], loadout: { art: 'taibaiArt', second: 'lieyangArt', formation: null, domain: null, skills: [], conditions: {} } }).life;
     expect(activeResonances(at(8))).toEqual([]);
     expect(activeResonances(at(9)).map(({ id }) => id)).toEqual(['blazingSword']);
     expect(playerFighter(at(9)).passives).toContainEqual(bond('blazingSword'));
@@ -228,7 +228,7 @@ describe('失傳功法', () => {
     expect(textOf(fight(fighter({ passives, emptySlots: 3 })))).toContain('連擊兩次');
     const draining = foe({ skills: [skill('swordQi', { cooldown: 0, effects: [{ type: 'damage', power: 1, hits: 1 }, { type: 'drainQi', ratio: 0.2 }] })] });
     expect(linesOf(fight(fighter({ passives, emptySlots: 3 }), draining)).at(-1)!.qi.player).toBe(LONG.qi);
-    expect(playerFighter(born(1, { stage: 9, knownSkills: [], loadout: { art: null, second: null, formation: null, skills: [], conditions: {} } }).life).emptySlots).toBe(3);
+    expect(playerFighter(born(1, { stage: 9, knownSkills: [], loadout: { art: null, second: null, formation: null, domain: null, skills: [], conditions: {} } }).life).emptySlots).toBe(3);
   });
 
   it('借光經：四成傷害兩回合後才落下，先擊敗對手就勾銷', () => {
@@ -302,7 +302,7 @@ describe('第 23 版存檔', () => {
     const save = born(1, { knownArts: ['lieyangArt'] });
     const old = JSON.parse(JSON.stringify({ ...save, version: 21 }));
     delete old.life.artBranches;
-    expect(parseSave(JSON.stringify(old))).toEqual({ ...save, version: 23 });
+    expect(parseSave(JSON.stringify(old))).toEqual({ ...save, version: 24 });
     const broken = (artBranches: Record<string, string>) => () => parseSave(JSON.stringify({ ...save, life: { ...save.life, artBranches } }));
     expect(broken({ lieyangArt: 'nothing' })).toThrow('artBranches');
     expect(broken({ taibaiArt: 'swordRain' })).toThrow('artBranches');

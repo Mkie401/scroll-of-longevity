@@ -38,5 +38,25 @@
     "passiveGain": 0.4,
     "skillSlots": 3,
     "breakthroughRates": [0.22, 0.5, 0.4]
+  },
+  {
+    "id": "soulFormation",
+    "name": "化神",
+    "lifespanYears": 2000,
+    "cultivationBase": 7200,
+    "sitGain": 2.4,
+    "passiveGain": 1.0,
+    "skillSlots": 3,
+    "breakthroughRates": [0.18, 0.45, 0.38]
+  },
+  {
+    "id": "voidRefining",
+    "name": "煉虛",
+    "lifespanYears": 4000,
+    "cultivationBase": 18000,
+    "sitGain": 5.5,
+    "passiveGain": 2.2,
+    "skillSlots": 3,
+    "breakthroughRates": [0.15, 0.40, 0.35]
   }
 ]

@@ -29,7 +29,7 @@ function ready(sectId: string, change: Partial<Life> = {}, seed = 1): LivingSave
   return born(seed, {
     roots: [sect.element ?? 'fire'], stage: 7, maxStage: 7, location: sect.location, ageMonths: 1200, lifespanMonths: 6000,
     sect: { id: sectId, rank: 2, merit: 0, totalMerit: 500, joinedAge: 200, ...freshStanding() },
-    knownSkills: [...sect.skills], mastery: { [sect.skills[2]!]: 200 }, loadout: { art: null, second: null, formation: null, skills: [], conditions: {} },
+    knownSkills: [...sect.skills], mastery: { [sect.skills[2]!]: 200 }, loadout: { art: null, second: null, formation: null, domain: null, skills: [], conditions: {} },
     flags: [championFlag(sectId)], pills: ['barrier', 'goldenPill', 'nascentPill'], stones: 9999, ...change,
   });
 }
@@ -231,7 +231,7 @@ describe('秘傳在戰鬥中', () => {
 
 describe('陣法欄位與存檔', () => {
   it('只能佈下已得到的陣法，可以收起', () => {
-    const save = born(1, { heirlooms: ['swordArray', 'crowEmber'], loadout: { art: null, second: null, formation: 'swordArray', skills: [], conditions: {} } });
+    const save = born(1, { heirlooms: ['swordArray', 'crowEmber'], loadout: { art: null, second: null, formation: 'swordArray', domain: null, skills: [], conditions: {} } });
     const put = (formation: string | null) => living(act(save, { type: 'equip', loadout: { ...save.life.loadout, formation } }).save).life;
     expect(activeHeirlooms(put(null)).map(({ id }) => id)).toEqual(['crowEmber']);
     expect(() => put('crowEmber')).toThrow('陣法');
@@ -250,7 +250,7 @@ describe('陣法欄位與存檔', () => {
     delete old.life.sect.joinedAge;
     const upgraded = living(parseSave(JSON.stringify(old)));
     expect(upgraded).toMatchObject({
-      version: 23, meta: { clues: [] },
+      version: 24, meta: { clues: [] },
       life: { heirlooms: [], clues: [], loadout: { formation: null }, sect: { joinedAge: 640 }, flags: expect.arrayContaining([championFlag('gengjin')]) },
     });
     expect(() => parseSave(JSON.stringify({ ...upgraded, life: { ...upgraded.life, loadout: { ...upgraded.life.loadout, formation: 'swordArray' } } }))).toThrow('loadout');

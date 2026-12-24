@@ -7,6 +7,7 @@ import { circleOf, mentorOf } from './circle';
 import { stirCircle, visit } from './circle-story';
 import { boonFactor, boonSum } from './boons';
 import { attemptBreakthrough, settlingMonthsLeft, type BreakthroughOutcome } from './breakthrough';
+import { challengeBoss } from './bosses';
 import { balance, byId, missions, texts } from './data';
 import { wear } from './gear';
 import { seekHeirloom } from './heirloom';
@@ -30,7 +31,7 @@ import { drawStipend, seekRefuge } from './discipline';
 import { settle } from './settlement';
 import { realmIndex, realmOf } from './stages';
 import type { BattleResult } from './fighter';
-import { avoidEncounter, buy, equip, fightEncounter, luckFactor, moveTo, travel } from './travel';
+import { avoidEncounter, buy, equip, fightEncounter, intimidateEncounter, luckFactor, moveTo, travel } from './travel';
 import { advanceMonth } from './time';
 import type { AbodeFacilityId, CircleRole, DeathCause, GearSlot, HallId, Keepsake, Life, LivingSave, Loadout, Save } from './types';
 import { takeAntidote } from './toxicity';
@@ -102,6 +103,10 @@ export type Action =
   | { type: 'leaveSect'; way: LeavingWay }
   | { type: 'fight'; burn?: boolean; /** 獻出壽元，發動祭命道體的神通 */ offer?: boolean }
   | { type: 'avoid' }
+  /** 以威壓逼退低一個大境界以上的敵人 */
+  | { type: 'intimidate' }
+  /** 向此地的道標強敵登門挑戰 */
+  | { type: 'challengeBoss'; id: string }
   | { type: 'equip'; loadout: Loadout }
   /** 五重的技法二選一參悟化境 */
   | { type: 'chooseMasteryBranch'; skillId: string; branchId: string }
@@ -125,7 +130,7 @@ export const NAME_MAX = 8;
 
 export function newSave(seed: number): Save {
   return {
-    version: 23,
+    version: 24,
     rng: seed | 0,
     worldMonths: 0,
     phase: 'birth',
@@ -190,7 +195,7 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
   if (save.phase !== 'life') throw new Error('目前沒有進行中的一世');
 
   const { life } = save;
-  if (life.encounter && !['fight', 'avoid', 'refuge', ...ANYTIME].includes(action.type)) {
+  if (life.encounter && !['fight', 'avoid', 'intimidate', 'refuge', ...ANYTIME].includes(action.type)) {
     throw new Error('敵人當前，須先決定迎戰或避開');
   }
   if (life.adventure && !['choose', ...ANYTIME].includes(action.type)) throw new Error('奇遇當前，須先做出選擇');
@@ -238,6 +243,9 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
       const beat = beatAt(save);
       return { save, story: beat ? begin(save, rng, beat) : stirCircle(save, rng, 1) };
     }
+    case 'challengeBoss':
+      challengeBoss(save, action.id);
+      return { save };
     case 'delve': {
       const { died, story } = enterRealm(save, rng, action.oil);
       return died ? end(save, 'lifespan') : { save, story };
@@ -384,6 +392,9 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
       return { save };
     case 'avoid':
       return avoidEncounter(save, rng) ? end(save, 'secretRealm') : { save };
+    case 'intimidate':
+      intimidateEncounter(save, rng);
+      return { save };
     case 'fight': {
       const wasFull = isFull(life);
       const battle = fightEncounter(save, rng, action.burn, action.offer);
@@ -475,6 +486,8 @@ function sit(save: LivingSave, rng: Rng, months: number): ActionResult {
   }
   const lines = isRootless(life) ? texts.temper : texts;
   addLog(life, pickFresh(life, rng, elapsed >= 12 ? lines.sitLong : lines.sit));
+  // 一口氣坐得夠久，出關時人間已換了模樣
+  if (elapsed >= balance.worldlyMonths && !life.adventure && !life.encounter) addLog(life, rng.pick(texts.worldlyChanges));
   announceFull(life);
   return { save, story: gather(stories) };
 }
