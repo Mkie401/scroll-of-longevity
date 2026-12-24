@@ -29,8 +29,14 @@ type Land = (ratio: number) => void;
 /** 真傳、秘傳與神通是大招 */
 const isGrand = ({ id, rank }: Skill): boolean => rank === 'true' || rank === 'secret' || innateSkills.some((innate) => innate.id === id);
 
-/** 把一行戰報演成一段動作，結束時雙方回到對峙位置（倒地者除外）。 */
+/** 演完一行戰報；反震一類的旁生傷害也可能讓人倒下，補上倒地的動作 */
 export async function perform(stage: Stage, line: BattleLine, index: number, onProgress: OnProgress): Promise<void> {
+  await act(stage, line, index, onProgress);
+  for (const actor of Object.values(stage.actors)) if (line.hp[actor.side] <= 0 && actor.breathing) await knockOut(stage, actor);
+}
+
+/** 把一行戰報演成一段動作，結束時雙方回到對峙位置（倒地者除外）。 */
+async function act(stage: Stage, line: BattleLine, index: number, onProgress: OnProgress): Promise<void> {
   const { action, side } = line;
   if (action.type === 'ailment') {
     const target = stage.actors[line.hit!.target];
@@ -45,6 +51,12 @@ export async function perform(stage: Stage, line: BattleLine, index: number, onP
   if (action.type === 'recover') {
     stage.muster(line);
     stage.aura(stage.actors[action.side], 'heal', 6);
+    onProgress(1);
+    await stage.wait(320);
+    return;
+  }
+  if (action.type === 'omen') {
+    stage.aura(stage.actors[action.side], action.lucky ? 'mind' : 'charm', 6);
     onProgress(1);
     await stage.wait(320);
     return;

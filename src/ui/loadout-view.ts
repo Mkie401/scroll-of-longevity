@@ -1,4 +1,4 @@
-import { canStudy, canStudySecond, canUseSkill, describeArt, secondFactor, skillSlots } from '../core/arts';
+import { activeResonances, artBranch, artLayer, canSettleArt, canStudy, canStudySecond, canUseSkill, describeArt, resonancesOf, secondFactor, skillSlots } from '../core/arts';
 import { boostedStats } from '../core/battle';
 import { boonSum, describeBoons } from '../core/boons';
 import { homemade, superbNote, whyCannotTake } from '../core/alchemy';
@@ -119,7 +119,12 @@ const skillEntry = (life: Life, skill: Skill): Item => ({
 });
 const artEntry = (life: Life, art: Art): Item => ({
   id: art.id, name: art.name, grade: gradeOfArt(art), type: 'art', icon: () => artIcon(art), worn: [life.loadout.art, life.loadout.second].includes(art.id),
+  ...(canSettleArt(life, art) ? { mark: '可定道統', pending: true } : { mark: artBranch(life, art)?.name ?? (resonatesWithMain(life, art) ? '共鳴' : undefined) }),
 });
+
+/** 拿來輔修能與目前的主修共鳴 */
+const resonatesWithMain = (life: Life, art: Art): boolean =>
+  canStudySecond(life) && canStudy(life, art) && life.loadout.art !== null && resonancesOf(byId(arts, life.loadout.art), art).length > 0;
 
 /** 這一世擁有的東西，品階高的在前；飾品不必整備，排在最後 */
 function itemsOf(life: Life, tab: Tab): Item[] {
@@ -268,8 +273,10 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
     const slots = slotsOf(life, tab);
     const column = (side: Slot['side']) => h('div', { class: 'slots' }, ...slots.filter((slot) => slot.side === side).map((slot) => slotView(life, slot)));
     const stats = boostedStats(playerFighter(life));
+    const resonances = tab === 'arts' ? activeResonances(life) : [];
     return h('section', { class: 'wardrobe', 'aria-label': '已裝備' },
       h('div', { class: 'dressing' }, column('left'), figure(life), column('right')),
+      resonances.length > 0 && h('ul', { class: 'resonances', 'aria-label': '主輔共鳴' }, ...resonances.map(({ name, description }) => h('li', { title: description }, h('b', {}, name), description))),
       h('dl', {}, ...(Object.keys(STAT_NAMES) as CombatId[]).map((id) => h('div', {}, h('dt', {}, STAT_NAMES[id]), h('dd', {}, String(stats[id]))))));
   }
 
@@ -409,29 +416,49 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
   let pondering: string | null = null;
 
   /** 化境二選一；選定後不能反悔，所以要再按一次確認 */
-  function attainment(skill: Skill): HTMLElement {
-    return h('div', { class: 'attainment', role: 'group', 'aria-label': '參悟化境' }, ...skill.branches!.map((branch) => {
-      const key = `${skill.id}:${branch.id}`;
+  const attainment = (skill: Skill): HTMLElement => crossroads('參悟化境', '參悟', skill.id, skill.branches!.map((branch) => ({
+    ...branch, effect: describeSkill(masteredSkill(skill.id, masteryLevel(lifeNow()!, skill.id), branch.id)),
+    action: { type: 'chooseMasteryBranch', skillId: skill.id, branchId: branch.id },
+  })));
+
+  /** 第三層的道統二選一 */
+  const settlement = (art: Art): HTMLElement => crossroads('定下道統', '承此道統', art.id, art.layers![artLayer(lifeNow()!, art) - 1]!.branches!.map((branch) => ({
+    id: branch.id, name: branch.name, description: '', effect: branch.description, action: { type: 'chooseArtBranch', artId: art.id, branchId: branch.id },
+  })));
+
+  function crossroads(label: string, verb: string, owner: string, ways: { id: string; name: string; description: string; effect: string; action: Action }[]): HTMLElement {
+    return h('div', { class: 'attainment', role: 'group', 'aria-label': label }, ...ways.map((branch) => {
+      const key = `${owner}:${branch.id}`;
       const sure = pondering === key;
       return h('section', {},
         h('b', {}, branch.name), h('span', { class: 'note' }, branch.description),
-        h('p', {}, describeSkill(masteredSkill(skill.id, masteryLevel(lifeNow()!, skill.id), branch.id))),
+        h('p', {}, branch.effect),
         h('button', {
           type: 'button', class: sure ? 'button primary' : 'button', 'data-branch': key, onClick: () => {
             pondering = sure ? null : key;
-            if (sure) dispatch({ type: 'chooseMasteryBranch', skillId: skill.id, branchId: branch.id });
+            if (sure) dispatch(branch.action);
             refresh(sure ? '.item-detail .button:not(:disabled)' : `[data-branch="${key}"]`);
           },
-        }, sure ? '確定，此世不改' : '參悟'));
+        }, sure ? '確定，此世不改' : verb));
     }));
   }
 
   function artDetail(life: Life, art: Art): Detail {
     const active = life.loadout.art === art.id;
     const second = life.loadout.second === art.id;
+    const settling = canSettleArt(life, art);
+    const main = life.loadout.art && byId(arts, life.loadout.art);
+    // 已經在輔修的，共鳴列在人物下方
+    const partnered = active ? life.loadout : { ...life.loadout, second: art.id };
+    const echoes = main && !active && !second && canStudySecond(life) ? resonancesOf(main, art) : [];
     return {
       title: `${art.name}${active ? '（主修）' : second ? '（輔修）' : ''}`,
-      lines: [describeArt(life, art), artProgress(life, art.id), ...(canStudySecond(life) ? [`輔修時效果為 ${percent(secondFactor(life))}`] : [])],
+      lines: [
+        describeArt(life, art), [artProgress(life, art.id), canStudySecond(life) && `輔修時效果為 ${percent(secondFactor(life, partnered))}`].filter(Boolean).join('。'),
+        ...(settling ? ['已修至第三層，可定下道統，以下二選一，選定後這一世不能更改'] : []),
+        ...(echoes.length && main ? [`可與主修「${main.name}」共鳴：${echoes.map(({ name, description }) => `「${name}」${description}`).join('；')}`] : []),
+      ],
+      extra: settling ? settlement(art) : undefined,
       controls: !canStudy(life, art) ? [button('殘軀難修', () => {}, { disabled: true })] : [
         canStudySecond(life) && !active && button(second ? '停止輔修' : '輔修', () => change(life, { second: second ? null : art.id })),
         button(active ? '停修' : '主修', () => change(life, { art: active ? null : art.id }), { primary: !active }),

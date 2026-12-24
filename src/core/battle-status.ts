@@ -77,7 +77,7 @@ export const ascendBonus = ({ ascension, passives }: Unit): number =>
 
 /** 此刻身上所有的增益與減益，增益在前 */
 export function statusesOf(unit: Unit): BattleStatus[] {
-  const { control, poison, confused, seals, wards, freeCasts, empowered, guarding, steady, goesFirst, formation, passives, rebirths, skills, shield, sanctity, nullify, ascension, thrifty, hasty, composed, uphill, thorns, exposed, renewing, momentum, forbidden, reprisal, history } = unit;
+  const { control, poison, confused, seals, wards, freeCasts, empowered, guarding, steady, goesFirst, formation, passives, rebirths, skills, shield, sanctity, nullify, ascension, thrifty, hasty, composed, uphill, thorns, exposed, renewing, momentum, forbidden, reprisal, history, mirrored, emptySlots, hexagram, foreseen, debts, qi, stats } = unit;
   const list: BattleStatus[] = [...modifierStatuses(unit), ...dotStatuses(unit)];
   // 每一行戰報都要拍一次快照，沒有的狀態不組字
   const add = (active: unknown, status: () => BattleStatus) => {
@@ -103,6 +103,19 @@ export function statusesOf(unit: Unit): BattleStatus[] {
   add(thorns.value, () => ({ id: 'thorns', good: true, name: '反震', detail: `受擊時反彈自身防禦 ${percent(thorns.value)} 的傷害`, rounds: thorns.roundsLeft }));
   add(renewing.value, () => ({ id: 'renew', good: true, name: '生機', detail: `每回合結束回復 ${percent(renewing.value)} 氣血`, rounds: renewing.roundsLeft }));
   add(momentum, () => ({ id: 'momentum', good: true, name: '蓄勢', detail: `下一門造成傷害的技法威力 ${signed(momentum!.power)}、無視 ${percent(momentum!.ignoreDefense)} 防禦、不耗靈力${momentum!.critical ? '，必定暴擊' : ''}` }));
+  const passiveOf = <K extends 'augury' | 'simplicity' | 'drought'>(key: K) => passives.find((passive) => passive[key])?.[key];
+  add(mirrored, () => ({ id: 'mirror', good: true, name: '鑑心', detail: `照見對方的${STAT_NAMES[mirrored!]}補足自身，負面狀態有機率映回` }));
+  const plain = passiveOf('simplicity');
+  add(plain && emptySlots, () => ({ id: 'simplicity', good: true, name: `歸樸 x${emptySlots}`, detail: `空著 ${emptySlots} 個技法欄位，普通攻擊威力 ${signed(plain!.power * emptySlots!)}${skills.length ? '' : '，連擊兩次'}`, count: emptySlots }));
+  const drought = passiveOf('drought');
+  add(drought && qi < stats.qi * drought.under, () => ({
+    id: 'drought', good: true, name: qi > 0 ? '竭澤' : '乾涸', detail: `傷害 ${signed(drought!.damage)}、減傷 ${percent(drought!.guard)}${qi > 0 ? '' : `，普通攻擊威力 ${signed(drought!.power)}`}`,
+  }));
+  const augury = passiveOf('augury');
+  add(augury && hexagram === 'lucky', () => ({ id: 'omen:lucky', good: true, name: '大吉', detail: `這回合技法不耗靈力，威力 ${signed(augury!.power)}` }));
+  add(augury && hexagram === 'ill', () => ({ id: 'omen:ill', good: false, name: '大凶', detail: `這回合承受的傷害 ${signed(augury!.harm)}，下回合出手必定暴擊` }));
+  add(foreseen, () => ({ id: 'omen:turn', good: true, name: '轉機', detail: '這回合出手必定暴擊' }));
+  add(debts.length, () => ({ id: 'debt', good: false, name: '光陰債', detail: `${debts.map(({ amount, due }) => `第${due}回合結束損失 ${amount} 點氣血`).join('，')}；擊敗對手便不必還`, count: debts.reduce((sum, { amount }) => sum + amount, 0) }));
   add(steady, () => ({ id: 'steady', good: true, name: '不受控制', detail: '免疫暈眩、石化、凍結等控制', rounds: steady }));
   add(goesFirst, () => ({ id: 'initiative', good: true, name: '先手', detail: '下回合必定先出手' }));
   add(freeCasts, () => ({ id: 'freeCast', good: true, name: `免靈力 x${freeCasts}`, detail: `接下來 ${freeCasts} 門技法不耗靈力`, count: freeCasts }));

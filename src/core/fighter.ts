@@ -1,4 +1,4 @@
-import { activeArts, canUseSkill, describeArt, skillSlots } from './arts';
+import { activeArts, activeResonances, canUseSkill, describeArt, skillSlots } from './arts';
 import type { BattleReport, Fighter } from './battle';
 import { boonFactor, boonPassives } from './boons';
 import { crippledOf } from './crippled';
@@ -80,7 +80,7 @@ export function playerFighter(life: Life): Fighter {
   passives.push(...boonPassives(life));
   const crippled = crippledOf(life);
   if (crippled) passives.push(crippled.boon.passive);
-  passives.push(...activeArts(life).map(({ passive }) => passive), ...possessions(life), ...trainingPassives(life), ...toxicPassives(life));
+  passives.push(...activeArts(life).map(({ passive }) => passive), ...activeResonances(life).flatMap(({ passive }) => passive ?? []), ...possessions(life), ...trainingPassives(life), ...toxicPassives(life));
   return {
     name: life.name,
     // 演武時帶著上一場的傷
@@ -93,6 +93,7 @@ export function playerFighter(life: Life): Fighter {
       return { ...ownSkill(life, id), ...(condition && { condition }) };
     }),
     passives,
+    emptySlots: skillSlots(life) - usableSkills(life).length,
     realm: realmIndex(life.stage),
     stage: life.stage,
     luck: life.attributes.luck,
@@ -106,7 +107,7 @@ export function playerFighter(life: Life): Fighter {
 export const profileOf = (life: Life): Pick<BattleResult, 'arts' | 'talents' | 'skills' | 'gear' | 'heirlooms' | 'origin' | 'physique'> => ({
   arts: activeArts(life).map(({ art, second }) => ({
     name: second ? `${art.name}（輔修）` : art.name, description: describeArt(life, art),
-  })),
+  })).concat(activeResonances(life).map(({ name, description }) => ({ name: `共鳴．${name}`, description }))),
   talents: [...activeTalents(life), ...(crippledOf(life) ? [crippledOf(life)!.boon] : [])].map(({ name, passive }) => ({ name, description: describePassive(passive) })),
   skills: usableSkills(life).map((id) => ({ id, mastery: masteryLevel(life, id), branch: activeBranch(life, id)?.id })),
   gear: wornGear(life).map((item) => item.id),

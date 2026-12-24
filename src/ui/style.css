@@ -1098,6 +1098,8 @@ button:disabled { cursor: not-allowed; }
 .condition select:hover, .condition.set { color: var(--ink); }
 .condition.set select { border-bottom-style: solid; border-bottom-color: var(--primary); }
 .condition option { background: var(--paper); color: var(--ink); }
+.resonances { padding: 4px 18px; border-top: 1px solid var(--line); font-size: 0.82rem; line-height: 1.5; list-style: none; }
+.resonances b { margin-right: 8px; color: var(--cinnabar); }
 .wardrobe dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 18px; padding: 6px 18px; border-top: 1px solid var(--line); font-size: 0.88rem; line-height: 1.6; }
 .wardrobe dl div { display: flex; justify-content: space-between; }
 .wardrobe dt { color: var(--ink-soft); }
@@ -1129,6 +1131,7 @@ button:disabled { cursor: not-allowed; }
 .tile b { width: 100%; overflow: hidden; background: var(--grade); color: var(--on-grade); font-size: 0.78rem; font-weight: normal; white-space: nowrap; text-align: center; }
 .tile i { position: absolute; top: 1px; right: 4px; font-size: 0.74rem; font-style: normal; color: var(--ink); }
 .tile i.pending { right: 0; top: 0; padding: 0 4px; background: var(--primary); color: var(--on-accent); }
+.slot .tile i.pending { padding: 0 2px; font-size: 0.72rem; white-space: nowrap; }
 /* 使用中的東西左上角折一個角 */
 .tile.worn::before { content: ''; position: absolute; top: 0; left: 0; border: 9px solid; border-color: var(--primary) transparent transparent var(--primary); }
 .tile:hover:not(:disabled, .blank) { background: var(--paper-hover); }

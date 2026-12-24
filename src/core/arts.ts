@@ -1,7 +1,7 @@
-import { arts, balance, byId, elements, schools, sects, skills, type Art, type Passive, type Skill } from './data';
+import { arts, balance, byId, elements, resonances, schools, sects, skills, type Art, type ArtBranch, type Passive, type Resonance, type Skill } from './data';
 import { boonSum } from './boons';
 import { bodyAllowsArt, bodyAllowsSkill } from './crippled';
-import { embracesAll, isRootless, traitsOf } from './life';
+import { addChronicle, embracesAll, isRootless, traitsOf } from './life';
 import { scalePassive } from './passive';
 import { realmIndex, realmOf } from './stages';
 import type { Life, Loadout } from './types';
@@ -27,7 +27,43 @@ export function describeArt(life: Life, art: Art): string {
   if (!art.layers) return art.description ?? '';
   const layer = artLayer(life, art);
   if (layer === 0) return '築基後方可修習第一層';
+  const branch = artBranch(life, art);
+  if (branch) return `第三層「${branch.name}」：${branch.description}`;
   return `第${['一', '二', '三', '四'][layer - 1]}層：${art.layers.slice(0, layer).map((l) => l.description).join('；')}`;
+}
+
+/** 這門功法此刻所在的那一層有沒有道統可選；離宗後被壓回低層的不算 */
+const branchesOf = (life: Life, art: Art) => art.layers?.[artLayer(life, art) - 1]?.branches;
+
+/** 已經選定、此刻生效的道統 */
+export const artBranch = (life: Life, art: Art): ArtBranch | undefined =>
+  branchesOf(life, art)?.find(({ id }) => id === life.artBranches[art.id]);
+
+/** 修到第三層而還沒定下道統 */
+export const canSettleArt = (life: Life, art: Art): boolean =>
+  life.knownArts.includes(art.id) && canStudy(life, art) && branchesOf(life, art) !== undefined && !life.artBranches[art.id];
+
+/** 二選一定下道統，這一世不能更改 */
+export function chooseArtBranch(life: Life, artId: string, branchId: string): void {
+  const art = byId(arts, artId);
+  if (life.artBranches[artId]) throw new Error('這門功法的道統已經選定');
+  if (!canSettleArt(life, art)) throw new Error('這門功法還不能定下道統');
+  const branch = byId(branchesOf(life, art)!, branchId);
+  life.artBranches[artId] = branch.id;
+  addChronicle(life, `${art.name}修至第三層，承「${branch.name}」一脈。`, 'milestone');
+}
+
+const carries = (art: Art, tags: Resonance['tags'][0]): boolean => tags.some((tag) => (tag === 'sect' ? art.sect !== undefined : art.tags.includes(tag)));
+
+/** 兩門功法一主一輔時的共鳴，不分先後 */
+export const resonancesOf = (one: Art, other: Art): Resonance[] =>
+  one.id === other.id ? [] : resonances.filter(({ tags: [left, right] }) => (carries(one, left) && carries(other, right)) || (carries(one, right) && carries(other, left)));
+
+/** 主修與輔修都在生效時的共鳴 */
+export function activeResonances(life: Life, loadout: Loadout = life.loadout): Resonance[] {
+  if (!loadout.art || !loadout.second || !canStudySecond(life)) return [];
+  const pair = [byId(arts, loadout.art), byId(arts, loadout.second)] as const;
+  return pair.every((art) => canStudy(life, art) && artLayer(life, art) > 0) ? resonancesOf(...pair) : [];
 }
 
 export interface ActiveArt {
@@ -43,8 +79,8 @@ export function canStudySecond(life: Life): boolean {
 }
 
 /** 輔修功法的效果 */
-export const secondFactor = (life: Life): number =>
-  (life.stage >= balance.secondArt.minStage && boonSum(life, 'secondRatio')) || balance.secondArt.factor;
+export const secondFactor = (life: Life, loadout: Loadout = life.loadout): number =>
+  Math.max((life.stage >= balance.secondArt.minStage && boonSum(life, 'secondRatio')) || balance.secondArt.factor, ...activeResonances(life, loadout).map((resonance) => resonance.secondFactor ?? 0));
 
 export const skillSlots = (life: Life): number => (boonSum(life, 'skillSlots') || realmOf(life.stage).skillSlots) + (traitsOf(life).extraSkillSlots ?? 0);
 
@@ -58,11 +94,11 @@ export function activeArts(life: Life, loadout: Loadout = life.loadout): ActiveA
     if (!id) return [];
     const art = byId(arts, id);
     if (!canStudy(life, art)) return [];
-    const base = art.layers ? art.layers[artLayer(life, art) - 1]?.passive : art.passive;
+    const base = artBranch(life, art)?.passive ?? (art.layers ? art.layers[artLayer(life, art) - 1]?.passive : art.passive);
     if (!base) return [];
     // 魔氣入體：正派功法打折，魔道功法反而更順
     const tainted = art.sect && life.afflictions.some((a) => a.id === 'deviation');
-    const factor = (second ? secondFactor(life) : 1) *
+    const factor = (second ? secondFactor(life, loadout) : 1) *
       (tainted ? balance.deviationArtFactor[byId(sects, art.sect!).faction] : 1);
     return [{ art, second, passive: factor === 1 ? base : scalePassive(base, factor) }];
   });

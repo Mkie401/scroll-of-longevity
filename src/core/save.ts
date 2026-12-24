@@ -90,6 +90,9 @@ function checkCombat(life: Json): void {
   for (const [id, branch] of Object.entries(requireObject(life.masteryBranches, 'masteryBranches'))) {
     if (!knownSkills.includes(id) || !byId(skills, id).branches?.some((b) => b.id === branch)) throw new Error('存檔欄位有誤：masteryBranches');
   }
+  for (const [id, branch] of Object.entries(requireObject(life.artBranches, 'artBranches'))) {
+    if (!knownArts.includes(id) || !byId(arts, id).layers?.some(({ branches }) => branches?.some((b) => b.id === branch))) throw new Error('存檔欄位有誤：artBranches');
+  }
   const loadout = requireObject(life.loadout, 'loadout');
   requireArrays(loadout, ['skills']);
   for (const [id, condition] of Object.entries(requireObject(loadout.conditions, 'conditions'))) {
@@ -416,6 +419,12 @@ function upgradeFromV19(save: Json): void {
   save.version = 20;
 }
 
+/** 第 23 版加入鎮派功法的道統；第 22 版的結構與第 21 版相同 */
+function upgradeFromV22(save: Json): void {
+  if (save.phase === 'life') requireObject(save.life, 'life').artBranches = {};
+  save.version = 23;
+}
+
 /** 第 21 版加入技法的施放條件與五重化境 */
 function upgradeFromV20(save: Json): void {
   if (save.phase === 'life') {
@@ -642,7 +651,8 @@ export function parseSave(text: string): Save {
   if (save.version === 19) upgradeFromV19(save);
   if (save.version === 20) upgradeFromV20(save);
   if (save.version === 21) upgradeFromV21(save);
-  if (save.version !== 22) throw new Error('不支援這個存檔版本');
+  if (save.version === 22) upgradeFromV22(save);
+  if (save.version !== 23) throw new Error('不支援這個存檔版本');
   requireNumbers(save, ['rng', 'worldMonths']);
 
   const meta = requireObject(save.meta, 'meta');

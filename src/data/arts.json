@@ -1,29 +1,176 @@
 [
-  { "id": "wandererNotes", "name": "散修雜記", "description": "全屬性 +5%", "passive": { "stats": { "hp": 0.05, "qi": 0.05, "attack": 0.05, "defense": 0.05, "speed": 0.05, "spirit": 0.05 } } },
-  { "id": "breathFragment", "name": "吐納殘篇", "description": "每回合回復 2% 氣血", "passive": { "regen": 0.02 } },
-  { "id": "galeStep", "name": "疾風步訣", "description": "速度 +15%，攻擊 +5%", "passive": { "stats": { "speed": 0.15, "attack": 0.05 } } },
-  { "id": "cloudDream", "name": "雲夢心經", "description": "每回合回復 3% 氣血，靈力與神識 +15%", "secret": true, "passive": { "regen": 0.03, "stats": { "qi": 0.15, "spirit": 0.15 } } },
-  {"id": "witherBloom", "name": "枯榮長青經", "description": "氣血 +15%，每回合回復 5% 氣血，回復效果 +30%。每場一次，氣血耗盡時重生，回復 25% 氣血", "secret": true, "passive": {"stats": {"hp": 0.15}, "regen": 0.05, "healing": 0.3, "undying": 0.25}},
-  {"id": "steleFragments", "name": "斷碑經", "description": "氣血與神識 +12%，每回合回復 2% 氣血，受到的攻擊傷害 -5%", "secret": true, "passive": {"stats": {"hp": 0.12, "spirit": 0.12}, "regen": 0.02, "guard": 0.05}},
-  {"id": "gengjinArt", "name": "庚金訣", "sect": "gengjin", "layers": [{"description": "防禦 +15%", "passive": {"stats": {"defense": 0.15}}}, {"description": "冷卻 5 回合以上的技法傷害 +15%", "passive": {"stats": {"defense": 0.15}, "heavySkill": 0.15}}, {"description": "防禦提高到 +25%", "passive": {"stats": {"defense": 0.25}, "heavySkill": 0.15}}]},
-  {"id": "changqingArt", "name": "長青功", "sect": "changqing", "layers": [{"description": "每回合回復 3% 氣血", "passive": {"regen": 0.03}}, {"description": "回復效果 +20%", "passive": {"regen": 0.03, "healing": 0.2}}, {"description": "每回合回復提高到 5%", "passive": {"regen": 0.05, "healing": 0.2}}]},
-  {"id": "canglanArt", "name": "滄瀾訣", "sect": "canglan", "layers": [{"description": "連擊技法有 10% 機率多打一段", "passive": {"extraHit": 0.1}}, {"description": "速度 +10%", "passive": {"stats": {"speed": 0.1}, "extraHit": 0.1}}, {"description": "所有技法冷卻 -1 回合", "passive": {"stats": {"speed": 0.1}, "extraHit": 0.1, "haste": 1}}]},
-  {"id": "lieyangArt", "name": "烈陽心經", "sect": "lieyang", "layers": [{"description": "攻擊 +10%", "passive": {"stats": {"attack": 0.1}}}, {"description": "灼燒傷害 +20%", "passive": {"stats": {"attack": 0.1}, "burn": 0.2}}, {"description": "攻擊提高到 +20%", "passive": {"stats": {"attack": 0.2}, "burn": 0.2}}]},
-  {"id": "zhenyueArt", "name": "鎮嶽功", "sect": "zhenyue", "layers": [{"description": "氣血 +15%", "passive": {"stats": {"hp": 0.15}}}, {"description": "控制命中 +10%", "passive": {"stats": {"hp": 0.15}, "control": 0.1}}, {"description": "氣血提高到 +25%", "passive": {"stats": {"hp": 0.25}, "control": 0.1}}]},
-  {"id": "taibaiArt", "name": "太白劍經", "sect": "taibai", "layers": [{"description": "攻擊 +15%，防禦 -10%", "passive": {"stats": {"attack": 0.15, "defense": -0.1}}}, {"description": "攻擊後有 30% 機率御劍追擊", "passive": {"stats": {"attack": 0.15, "defense": -0.1}, "pursuit": 0.3}}, {"description": "攻擊提高到 +25%", "passive": {"stats": {"attack": 0.25, "defense": -0.1}, "pursuit": 0.3}}]},
-  {"id": "wuxiangArt", "name": "無相心法", "sect": "wuxiang", "layers": [{"description": "可使用任何屬性的技法，傷害 -10%", "passive": {"anyElement": true, "damage": -0.1}}, {"description": "連續使用不同屬性的技法時傷害 +10%", "passive": {"anyElement": true, "damage": -0.1, "alternate": 0.1}}, {"description": "不再損失傷害", "passive": {"anyElement": true, "alternate": 0.1}}]},
-  {"id": "jiuxiaoArt", "name": "九霄雷訣", "sect": "jiuxiao", "layers": [{"description": "速度 +15%", "passive": {"stats": {"speed": 0.15}}}, {"description": "該回合先出手時，傷害 +20%", "passive": {"stats": {"speed": 0.15}, "firstStrike": 0.2}}, {"description": "速度提高到 +25%", "passive": {"stats": {"speed": 0.25}, "firstStrike": 0.2}}]},
-  {"id": "lingshuangArt", "name": "凌霜心經", "sect": "lingshuang", "layers": [{"description": "普通攻擊使對方速度 -10%", "passive": {"attackSlow": {"value": -0.1, "rounds": 2}}}, {"description": "減速提高到 20%", "passive": {"attackSlow": {"value": -0.2, "rounds": 2}}}, {"description": "受到攻擊時，15% 機率凍結攻擊者", "passive": {"attackSlow": {"value": -0.2, "rounds": 2}, "retaliate": {"status": "freeze", "chance": 0.15}}}]},
-  {"id": "qianguArt", "name": "千蠱經", "sect": "qiangu", "layers": [{"description": "毒傷害 +10%", "passive": {"poisonDamage": 0.1}}, {"description": "每次攻擊額外疊加 1 層毒", "passive": {"poisonDamage": 0.1, "hitPoison": 1}}, {"description": "對方每有 5 層毒，防禦降低 5%", "passive": {"poisonDamage": 0.1, "hitPoison": 1, "corrode": 0.05}}]},
-  {"id": "jingangArt", "name": "金剛不壞功", "sect": "jingang", "layers": [{"description": "氣血 +20%，防禦 +10%", "passive": {"stats": {"hp": 0.2, "defense": 0.1}}}, {"description": "受到的攻擊傷害 -10%", "passive": {"stats": {"hp": 0.2, "defense": 0.1}, "guard": 0.1}}, {"description": "攻擊加上最大氣血的 5%", "passive": {"stats": {"hp": 0.2, "defense": 0.1}, "guard": 0.1, "bodyAttack": 0.05}}]},
-  {"id": "dandingArt", "name": "丹鼎心法", "sect": "danding", "layers": [{"description": "丹靈繼承的屬性由 20% 提高到 30%", "passive": {"minions": {"pillSpirit": {"inherit": 0.1}}}}, {"description": "在洞府煉丹的成功率 +25%", "passive": {"minions": {"pillSpirit": {"inherit": 0.1}}, "brewing": 0.25}}, {"description": "丹靈繼承的屬性提高到 45%", "passive": {"minions": {"pillSpirit": {"inherit": 0.25}}, "brewing": 0.25}}]},
-  {"id": "taiqingArt", "name": "太清神識經", "sect": "taiqing", "layers": [{"description": "神識 +20%，防禦 -10%", "passive": {"stats": {"spirit": 0.2, "defense": -0.1}}}, {"description": "神識技法傷害 +15%", "passive": {"stats": {"spirit": 0.2, "defense": -0.1}, "elementDamage": {"mind": 0.15}}}, {"description": "神識提高到 +35%", "passive": {"stats": {"spirit": 0.35, "defense": -0.1}, "elementDamage": {"mind": 0.15}}}]},
-  {"id": "canjianArt", "name": "殘劍訣", "sect": "canjian", "layers": [{"description": "攻擊 +15%，攻擊後有 20% 機率御劍追擊", "passive": {"stats": {"attack": 0.15}, "pursuit": 0.2}}, {"description": "氣血每低一成，攻擊 +4%", "passive": {"stats": {"attack": 0.15}, "pursuit": 0.2, "fury": 0.04}}, {"description": "追擊時吸血 20%", "passive": {"stats": {"attack": 0.15}, "pursuit": 0.2, "fury": 0.04, "pursuitLeech": 0.2}}]},
-  {"id": "wanhunArt", "name": "萬魂經", "sect": "wanhun", "layers": [{"description": "神識 +15%", "passive": {"stats": {"spirit": 0.15}}}, {"description": "神識攻擊命中後，對方神識 -5%，可累積", "passive": {"stats": {"spirit": 0.15}, "soulDrain": 0.05}}, {"description": "神識提高到 +30%", "passive": {"stats": {"spirit": 0.3}, "soulDrain": 0.05}}]},
-  {"id": "xueshaArt", "name": "血煞功", "sect": "xuesha", "layers": [{"description": "攻擊吸血 10%", "passive": {"leech": 0.1}}, {"description": "氣血每低一成，攻擊 +5%", "passive": {"leech": 0.1, "fury": 0.05}}, {"description": "吸血提高到 20%", "passive": {"leech": 0.2, "fury": 0.05}}]},
-  {"id": "hehuanArt", "name": "合歡心經", "sect": "hehuan", "layers": [{"description": "控制命中 +15%", "passive": {"control": 0.15}}, {"description": "受到攻擊時，10% 機率令對方停手", "passive": {"control": 0.15, "retaliate": {"status": "charm", "chance": 0.1}}}, {"description": "控制命中提高到 +25%", "passive": {"control": 0.25, "retaliate": {"status": "charm", "chance": 0.1}}}]},
-  {"id": "shiyinArt", "name": "屍陰訣", "sect": "shiyin", "layers": [{"description": "屍傀上限由 3 具提高到 4 具", "passive": {"minions": {"corpse": {"cap": 1, "inherit": 0}}}}, {"description": "屍傀繼承的屬性由 15% 提高到 20%", "passive": {"minions": {"corpse": {"cap": 1, "inherit": 0.05}}}}, {"description": "屍傀上限提高到 5 具", "passive": {"minions": {"corpse": {"cap": 2, "inherit": 0.05}}}}]},
-  {"id": "piledriving", "name": "負山樁", "school": "body", "basic": true, "layers": [{"description": "氣血 +8%", "passive": {"stats": {"hp": 0.08}}}, {"description": "氣血提高到 +15%，受到的攻擊傷害 -5%", "passive": {"stats": {"hp": 0.15}, "guard": 0.05}}, {"description": "氣血提高到 +20%，防禦 +5%，減傷提高到 8%，攻擊加上最大氣血的 2%", "passive": {"stats": {"hp": 0.2, "defense": 0.05}, "guard": 0.08, "bodyAttack": 0.02}}, {"description": "氣血提高到 +30%，防禦提高到 +10%，減傷提高到 10%，攻擊加上最大氣血的 5%", "passive": {"stats": {"hp": 0.3, "defense": 0.1}, "guard": 0.1, "bodyAttack": 0.05}}]},
-  {"id": "soulKeeping", "name": "守魄訣", "school": "soul", "basic": true, "layers": [{"description": "神識 +10%，普通攻擊與召喚物改以神識出手", "passive": {"stats": {"spirit": 0.1}, "mindful": 1}}, {"description": "神識提高到 +15%，每回合回復 1% 氣血", "passive": {"stats": {"spirit": 0.15}, "regen": 0.01, "mindful": 1}}, {"description": "神識提高到 +22%，神識攻擊命中後，對方神識 -3%，可累積", "passive": {"stats": {"spirit": 0.22}, "regen": 0.01, "soulDrain": 0.03, "mindful": 1}}, {"description": "神識提高到 +30%，每回合回復提高到 2%，削弱提高到 -5%", "passive": {"stats": {"spirit": 0.3}, "regen": 0.02, "soulDrain": 0.05, "mindful": 1}}]},
-  {"id": "innerGaze", "name": "內觀訣", "school": "mind", "basic": true, "layers": [{"description": "神識 +8%", "passive": {"stats": {"spirit": 0.08}}}, {"description": "神識提高到 +12%，丹靈繼承的屬性 +5%", "passive": {"stats": {"spirit": 0.12}, "minions": {"pillSpirit": {"inherit": 0.05}}}}, {"description": "神識提高到 +18%，神識技法傷害 +10%，丹靈繼承的屬性提高到 +10%", "passive": {"stats": {"spirit": 0.18}, "elementDamage": {"mind": 0.1}, "minions": {"pillSpirit": {"inherit": 0.1}}}}, {"description": "神識提高到 +25%，丹靈繼承的屬性提高到 +15%", "passive": {"stats": {"spirit": 0.25}, "elementDamage": {"mind": 0.1}, "minions": {"pillSpirit": {"inherit": 0.15}}}}]}
+  {"id": "wandererNotes", "name": "散修雜記", "description": "全屬性 +5%", "tags": ["wild"], "passive": {"stats": {"hp": 0.05, "qi": 0.05, "attack": 0.05, "defense": 0.05, "speed": 0.05, "spirit": 0.05}}},
+  {"id": "breathFragment", "name": "吐納殘篇", "description": "每回合回復 2% 氣血", "tags": ["wild", "wood"], "passive": {"regen": 0.02}},
+  {"id": "galeStep", "name": "疾風步訣", "description": "速度 +15%，攻擊 +5%", "tags": ["wild", "thunder"], "passive": {"stats": {"speed": 0.15, "attack": 0.05}}},
+  {"id": "cloudDream", "name": "雲夢心經", "description": "每回合回復 3% 氣血，靈力與神識 +15%", "secret": true, "tags": ["wild", "mind"], "passive": {"regen": 0.03, "stats": {"qi": 0.15, "spirit": 0.15}}},
+  {"id": "witherBloom", "name": "枯榮長青經", "description": "氣血 +15%，每回合回復 5% 氣血，回復效果 +30%。每場一次，氣血耗盡時重生，回復 25% 氣血", "secret": true, "tags": ["wood"], "passive": {"stats": {"hp": 0.15}, "regen": 0.05, "healing": 0.3, "undying": 0.25}},
+  {"id": "steleFragments", "name": "斷碑經", "description": "氣血與神識 +12%，每回合回復 2% 氣血，受到的攻擊傷害 -5%", "secret": true, "tags": ["wild", "earth"], "passive": {"stats": {"hp": 0.12, "spirit": 0.12}, "regen": 0.02, "guard": 0.05}},
+  {"id": "returnToSimplicity", "name": "歸樸真解", "description": "每空著一個可用的技法欄位，普通攻擊威力 +45%、無視 15% 防禦；一門主動技法都不裝時，普通攻擊連擊兩次（第二擊威力減半），並免疫封印與靈力流失", "secret": true, "lost": true, "tags": ["wild", "body"], "passive": {"simplicity": {"power": 0.45, "ignoreDefense": 0.15, "again": 0.5}}},
+  {"id": "borrowLight", "name": "借光經", "description": "受到的直接傷害有 40% 先不扣，記為光陰債，兩回合後才結算；若在那之前擊敗對手，便一筆勾銷", "secret": true, "lost": true, "tags": ["wild", "formless"], "passive": {"debt": {"ratio": 0.4, "rounds": 2}}},
+  {"id": "listenToWind", "name": "聽風錄", "description": "每回合必定後手；受擊之後緊接的出手，附帶這回合所受傷害 35% 的反擊，並回復 8% 靈力", "secret": true, "lost": true, "tags": ["wild", "thunder"], "passive": {"yielding": {"echo": 0.35, "qi": 0.08}}},
+  {"id": "drainThePond", "name": "竭澤心法", "description": "靈力低於 30% 時，傷害與減傷 +30%；靈力不足以施放技法、但還有一半時，可以傾盡餘力施放；靈力歸零後，普通攻擊化為乾涸氣勁，威力 1.6 倍、無視 30% 防禦", "secret": true, "lost": true, "tags": ["wild", "water"], "passive": {"drought": {"under": 0.3, "damage": 0.3, "guard": 0.3, "power": 0.6, "ignoreDefense": 0.3}}},
+  {"id": "divinationScroll", "name": "問卦殘卷", "description": "運氣每 1 點，暴擊與閃避各 +0.6%。每回合開場擲一卦：大吉時，這回合技法不耗靈力且威力 +30%；大凶時，這回合承受的傷害 +15%，但下回合出手必定暴擊；平卦無事", "secret": true, "lost": true, "tags": ["wild", "mind"], "passive": {"augury": {"perLuck": 0.006, "lucky": 0.25, "ill": 0.2, "power": 0.3, "harm": 0.15}}},
+  {"id": "mirrorHeart", "name": "鑑心鏡法", "description": "開戰時照見對方攻擊、防禦、速度、神識中勝過你最多的一項，取其 20% 補足自身；對方施加負面狀態或持續傷害時，50% 機率原樣映回", "secret": true, "lost": true, "tags": ["wild", "metal"], "passive": {"mirror": {"ratio": 0.2, "chance": 0.5}}},
+  {"id": "gengjinArt", "name": "庚金訣", "sect": "gengjin", "tags": ["metal", "righteous"], "layers": [
+    {"description": "防禦 +15%", "passive": {"stats": {"defense": 0.15}}},
+    {"description": "冷卻 5 回合以上的技法傷害 +15%", "passive": {"stats": {"defense": 0.15}, "heavySkill": 0.15}},
+    {"description": "防禦提高到 +25%", "passive": {"stats": {"defense": 0.25}, "heavySkill": 0.15}, "branches": [
+      {"id": "mountainBreaker", "name": "千鈞", "description": "防禦 +25%，冷卻 5 回合以上的技法傷害 +35%，且多無視 20% 防禦", "passive": {"stats": {"defense": 0.25}, "heavySkill": 0.35, "heavyPierce": 0.2}},
+      {"id": "bodyAsBlade", "name": "金身化刃", "description": "防禦 +25%，冷卻 5 回合以上的技法傷害 +15%；自身防禦的 25% 化為攻擊", "passive": {"stats": {"defense": 0.25}, "heavySkill": 0.15, "defenseAttack": 0.25}}
+    ]}
+  ]},
+  {"id": "changqingArt", "name": "長青功", "sect": "changqing", "tags": ["wood", "righteous"], "layers": [
+    {"description": "每回合回復 3% 氣血", "passive": {"regen": 0.03}},
+    {"description": "回復效果 +20%", "passive": {"regen": 0.03, "healing": 0.2}},
+    {"description": "每回合回復提高到 5%", "passive": {"regen": 0.05, "healing": 0.2}, "branches": [
+      {"id": "endless", "name": "生生不息", "description": "每回合回復 4% 氣血，回復效果 +20%；溢出的回復化為護盾，最多為最大氣血的 30%", "passive": {"regen": 0.04, "healing": 0.2, "overflow": 0.3}},
+      {"id": "lifeAsDeath", "name": "以生克死", "description": "每回合回復 3% 氣血，回復效果 +10%；自身每次回復氣血，都以同等的量化為木屬性反震，仍受對方防禦減輕", "passive": {"regen": 0.03, "healing": 0.1, "healStrike": 1}}
+    ]}
+  ]},
+  {"id": "canglanArt", "name": "滄瀾訣", "sect": "canglan", "tags": ["water", "righteous"], "layers": [
+    {"description": "連擊技法有 10% 機率多打一段", "passive": {"extraHit": 0.1}},
+    {"description": "速度 +10%", "passive": {"stats": {"speed": 0.1}, "extraHit": 0.1}},
+    {"description": "所有技法冷卻 -1 回合", "passive": {"stats": {"speed": 0.1}, "extraHit": 0.1, "haste": 1}, "branches": [
+      {"id": "surge", "name": "疊浪", "description": "速度 +10%，技法冷卻 -1 回合，連擊技法有 15% 機率多打一段；連擊時每一段都比前一段重 8%", "passive": {"stats": {"speed": 0.1}, "extraHit": 0.15, "haste": 1, "swell": 0.08}},
+      {"id": "undertow", "name": "迴瀾", "description": "速度 +10%，技法冷卻 -1 回合，連擊技法有 10% 機率多打一段；技法每命中一段回復 2% 靈力，並有 10% 機率閃過攻擊", "passive": {"stats": {"speed": 0.1}, "extraHit": 0.1, "haste": 1, "qiOnHit": 0.02, "dodge": 0.1}}
+    ]}
+  ]},
+  {"id": "lieyangArt", "name": "烈陽心經", "sect": "lieyang", "tags": ["fire", "righteous"], "layers": [
+    {"description": "攻擊 +10%", "passive": {"stats": {"attack": 0.1}}},
+    {"description": "灼燒傷害 +20%", "passive": {"stats": {"attack": 0.1}, "burn": 0.2}},
+    {"description": "攻擊提高到 +20%", "passive": {"stats": {"attack": 0.2}, "burn": 0.2}, "branches": [
+      {"id": "scorchedEarth", "name": "焚盡八荒", "description": "攻擊 +20%，灼燒傷害 +80%，同一門技法的灼燒可以不斷疊加；自身每回合結束也被灼去 2% 氣血，不會因此倒下", "passive": {"stats": {"attack": 0.2}, "burn": 0.8, "burnStack": true, "selfBurn": 0.02}},
+      {"id": "sunShield", "name": "陽火護體", "description": "攻擊 +20%，灼燒傷害 +20%；對方身上每有 1 層灼燒，對你造成的攻擊傷害 -6%", "passive": {"stats": {"attack": 0.2}, "burn": 0.2, "burnGuard": 0.06}}
+    ]}
+  ]},
+  {"id": "zhenyueArt", "name": "鎮嶽功", "sect": "zhenyue", "tags": ["earth", "righteous"], "layers": [
+    {"description": "氣血 +15%", "passive": {"stats": {"hp": 0.15}}},
+    {"description": "控制命中 +10%", "passive": {"stats": {"hp": 0.15}, "control": 0.1}},
+    {"description": "氣血提高到 +25%", "passive": {"stats": {"hp": 0.25}, "control": 0.1}, "branches": [
+      {"id": "landslide", "name": "山崩", "description": "氣血 +25%，控制命中 +20%；對方受控或剛脫身時，傷害 +30%", "passive": {"stats": {"hp": 0.25}, "control": 0.2, "preyOn": {"control": 0.3}}},
+      {"id": "unmoved", "name": "不動如山", "description": "氣血 +25%，控制命中 +10%，受到的攻擊傷害 -5%；受擊時把自身防禦的 15% 反震給對方", "passive": {"stats": {"hp": 0.25}, "control": 0.1, "guard": 0.05, "counter": 0.15}}
+    ]}
+  ]},
+  {"id": "taibaiArt", "name": "太白劍經", "sect": "taibai", "tags": ["sword", "righteous"], "layers": [
+    {"description": "攻擊 +15%，防禦 -10%", "passive": {"stats": {"attack": 0.15, "defense": -0.1}}},
+    {"description": "攻擊後有 30% 機率御劍追擊", "passive": {"stats": {"attack": 0.15, "defense": -0.1}, "pursuit": 0.3}},
+    {"description": "攻擊提高到 +25%", "passive": {"stats": {"attack": 0.25, "defense": -0.1}, "pursuit": 0.3}, "branches": [
+      {"id": "armyBreaker", "name": "破軍劍意", "description": "攻擊 +25%，防禦 -10%，攻擊後有 30% 機率御劍追擊；單段的劍屬性技法無視 25% 防禦，追擊必定暴擊", "passive": {"stats": {"attack": 0.25, "defense": -0.1}, "pursuit": 0.3, "singleSword": 0.25, "pursuitCritical": true}},
+      {"id": "swordRain", "name": "劍雨歸流", "description": "攻擊 +25%，防禦只降低 5%；連擊技法的每一段各自有 30% 機率引動御劍追擊", "passive": {"stats": {"attack": 0.25, "defense": -0.05}, "pursuit": 0.3, "pursuitEach": true}}
+    ]}
+  ]},
+  {"id": "wuxiangArt", "name": "無相心法", "sect": "wuxiang", "tags": ["formless", "demonic"], "layers": [
+    {"description": "可使用任何屬性的技法，傷害 -10%", "passive": {"anyElement": true, "damage": -0.1}},
+    {"description": "連續使用不同屬性的技法時傷害 +10%", "passive": {"anyElement": true, "damage": -0.1, "alternate": 0.1}},
+    {"description": "不再損失傷害", "passive": {"anyElement": true, "alternate": 0.1}, "branches": [
+      {"id": "thousandFaces", "name": "千變", "description": "可使用任何屬性的技法；連續使用不同屬性的技法時傷害 +25%，每次切換回復 3% 靈力", "passive": {"anyElement": true, "alternate": 0.25, "alternateQiRestore": 0.03}},
+      {"id": "returnToOne", "name": "歸一", "description": "可使用任何屬性的技法；連續使用同一屬性的技法時傷害 +22%，無視 10% 防禦", "passive": {"anyElement": true, "focus": 0.22, "ignoreDefense": 0.1}}
+    ]}
+  ]},
+  {"id": "jiuxiaoArt", "name": "九霄雷訣", "sect": "jiuxiao", "tags": ["thunder", "righteous"], "layers": [
+    {"description": "速度 +15%", "passive": {"stats": {"speed": 0.15}}},
+    {"description": "該回合先出手時，傷害 +20%", "passive": {"stats": {"speed": 0.15}, "firstStrike": 0.2}},
+    {"description": "速度提高到 +25%", "passive": {"stats": {"speed": 0.25}, "firstStrike": 0.2}, "branches": [
+      {"id": "swiftThunder", "name": "奔雷", "description": "速度 +32%，該回合先出手時，傷害 +25%", "passive": {"stats": {"speed": 0.32}, "firstStrike": 0.25}},
+      {"id": "gatheringStorm", "name": "蓄雷", "description": "速度 +20%，該回合先出手時，傷害 +16%；技法命中後有 20% 機率令對方麻痺 1 回合", "passive": {"stats": {"speed": 0.2}, "firstStrike": 0.16, "paralyze": 0.2}}
+    ]}
+  ]},
+  {"id": "lingshuangArt", "name": "凌霜心經", "sect": "lingshuang", "tags": ["ice", "righteous"], "layers": [
+    {"description": "普通攻擊使對方速度 -10%", "passive": {"attackSlow": {"value": -0.1, "rounds": 2}}},
+    {"description": "減速提高到 20%", "passive": {"attackSlow": {"value": -0.2, "rounds": 2}}},
+    {"description": "受到攻擊時，15% 機率凍結攻擊者", "passive": {"attackSlow": {"value": -0.2, "rounds": 2}, "retaliate": {"status": "freeze", "chance": 0.15}}, "branches": [
+      {"id": "frozenLand", "name": "冰封千里", "description": "普通攻擊使對方速度 -30%；受到攻擊時，25% 機率凍結攻擊者", "passive": {"attackSlow": {"value": -0.3, "rounds": 2}, "retaliate": {"status": "freeze", "chance": 0.25}}},
+      {"id": "coldEdge", "name": "寒鋒", "description": "普通攻擊使對方速度 -20%；受到攻擊時，10% 機率凍結攻擊者；對方速度下降時，傷害 +25%", "passive": {"attackSlow": {"value": -0.2, "rounds": 3}, "retaliate": {"status": "freeze", "chance": 0.1}, "preyOn": {"slow": 0.25}}}
+    ]}
+  ]},
+  {"id": "qianguArt", "name": "千蠱經", "sect": "qiangu", "tags": ["poison", "righteous"], "layers": [
+    {"description": "毒傷害 +10%", "passive": {"poisonDamage": 0.1}},
+    {"description": "每次攻擊額外疊加 1 層毒", "passive": {"poisonDamage": 0.1, "hitPoison": 1}},
+    {"description": "對方每有 5 層毒，防禦降低 5%", "passive": {"poisonDamage": 0.1, "hitPoison": 1, "corrode": 0.05}, "branches": [
+      {"id": "boneRot", "name": "劇毒蝕骨", "description": "毒傷害 +30%，每次攻擊額外疊加 1 層毒，對方每有 5 層毒，防禦降低 5%；你下的毒無法被淨化或轉走", "passive": {"poisonDamage": 0.3, "hitPoison": 1, "corrode": 0.05, "stubbornPoison": true}},
+      {"id": "hostMother", "name": "蠱母寄生", "description": "毒傷害 +10%，每次攻擊額外疊加 1 層毒，對方每有 5 層毒，防禦降低 5%；對方因毒損失的氣血，30% 化為你的回復", "passive": {"poisonDamage": 0.1, "hitPoison": 1, "corrode": 0.05, "poisonLeech": 0.3}}
+    ]}
+  ]},
+  {"id": "jingangArt", "name": "金剛不壞功", "sect": "jingang", "tags": ["body", "righteous"], "layers": [
+    {"description": "氣血 +20%，防禦 +10%", "passive": {"stats": {"hp": 0.2, "defense": 0.1}}},
+    {"description": "受到的攻擊傷害 -10%", "passive": {"stats": {"hp": 0.2, "defense": 0.1}, "guard": 0.1}},
+    {"description": "攻擊加上最大氣血的 5%", "passive": {"stats": {"hp": 0.2, "defense": 0.1}, "guard": 0.1, "bodyAttack": 0.05}, "branches": [
+      {"id": "wrathfulGaze", "name": "怒目", "description": "氣血 +20%，防禦 +10%，受到的攻擊傷害 -5%，攻擊加上最大氣血的 7.5%", "passive": {"stats": {"hp": 0.2, "defense": 0.1}, "guard": 0.05, "bodyAttack": 0.075}},
+      {"id": "indestructible", "name": "不壞", "description": "氣血 +20%，防禦 +10%，受到的攻擊傷害 -10%，攻擊加上最大氣血的 3%；氣血低於一半時再減 25% 傷害，並有 30% 機率抵抗控制", "passive": {"stats": {"hp": 0.2, "defense": 0.1}, "guard": 0.1, "bodyAttack": 0.03, "lastGuard": {"under": 0.5, "guard": 0.25}, "steadfast": 0.3}}
+    ]}
+  ]},
+  {"id": "dandingArt", "name": "丹鼎心法", "sect": "danding", "tags": ["alchemy", "righteous"], "layers": [
+    {"description": "丹靈繼承的屬性由 20% 提高到 30%", "passive": {"minions": {"pillSpirit": {"inherit": 0.1}}}},
+    {"description": "在洞府煉丹的成功率 +25%", "passive": {"minions": {"pillSpirit": {"inherit": 0.1}}, "brewing": 0.25}},
+    {"description": "丹靈繼承的屬性提高到 45%", "passive": {"minions": {"pillSpirit": {"inherit": 0.25}}, "brewing": 0.25}, "branches": [
+      {"id": "spiritAscends", "name": "丹靈化身", "description": "丹靈繼承的屬性提高到 53%，煉丹成功率 +25%", "passive": {"minions": {"pillSpirit": {"inherit": 0.33}}, "brewing": 0.25}},
+      {"id": "refiningFire", "name": "丹火煉敵", "description": "丹靈繼承的屬性提高到 40%，煉丹成功率 +25%；召喚物命中後讓對方灼燒 2 回合，每回合 18% 傷害", "passive": {"minions": {"pillSpirit": {"inherit": 0.2}}, "brewing": 0.25, "minionBurn": {"power": 0.18, "rounds": 2}}}
+    ]}
+  ]},
+  {"id": "taiqingArt", "name": "太清神識經", "sect": "taiqing", "tags": ["mind", "righteous"], "layers": [
+    {"description": "神識 +20%，防禦 -10%", "passive": {"stats": {"spirit": 0.2, "defense": -0.1}}},
+    {"description": "神識技法傷害 +15%", "passive": {"stats": {"spirit": 0.2, "defense": -0.1}, "elementDamage": {"mind": 0.15}}},
+    {"description": "神識提高到 +35%", "passive": {"stats": {"spirit": 0.35, "defense": -0.1}, "elementDamage": {"mind": 0.15}}, "branches": [
+      {"id": "voidWander", "name": "神遊太虛", "description": "神識 +38%，防禦 -10%，神識技法傷害 +18%", "passive": {"stats": {"spirit": 0.38, "defense": -0.1}, "elementDamage": {"mind": 0.18}}},
+      {"id": "primordialGuard", "name": "元神護體", "description": "神識 +35%，神識技法傷害 +15%；神識的 20% 化為防禦，受到的神識傷害 -20%", "passive": {"stats": {"spirit": 0.35}, "elementDamage": {"mind": 0.15}, "spiritDefense": 0.2, "senseGuard": 0.2}}
+    ]}
+  ]},
+  {"id": "canjianArt", "name": "殘劍訣", "sect": "canjian", "tags": ["sword", "demonic"], "layers": [
+    {"description": "攻擊 +15%，攻擊後有 20% 機率御劍追擊", "passive": {"stats": {"attack": 0.15}, "pursuit": 0.2}},
+    {"description": "氣血每低一成，攻擊 +4%", "passive": {"stats": {"attack": 0.15}, "pursuit": 0.2, "fury": 0.04}},
+    {"description": "追擊時吸血 20%", "passive": {"stats": {"attack": 0.15}, "pursuit": 0.2, "fury": 0.04, "pursuitLeech": 0.2}, "branches": [
+      {"id": "brokenEdge", "name": "斷劍求生", "description": "攻擊 +15%，攻擊後有 20% 機率御劍追擊，氣血每低一成攻擊 +7%，追擊時吸血 40%", "passive": {"stats": {"attack": 0.15}, "pursuit": 0.2, "fury": 0.07, "pursuitLeech": 0.4}},
+      {"id": "noReturn", "name": "一去無回", "description": "攻擊 +15%，攻擊後有 30% 機率御劍追擊，氣血每低一成攻擊 +4%，追擊時吸血 15%；每次追擊之後有 45% 機率再追一劍，最多連追三劍", "passive": {"stats": {"attack": 0.15}, "pursuit": 0.3, "fury": 0.04, "pursuitLeech": 0.15, "pursuitChain": 0.45}}
+    ]}
+  ]},
+  {"id": "wanhunArt", "name": "萬魂經", "sect": "wanhun", "tags": ["soul", "demonic"], "layers": [
+    {"description": "神識 +15%", "passive": {"stats": {"spirit": 0.15}}},
+    {"description": "神識攻擊命中後，對方神識 -5%，可累積", "passive": {"stats": {"spirit": 0.15}, "soulDrain": 0.05}},
+    {"description": "神識提高到 +30%", "passive": {"stats": {"spirit": 0.3}, "soulDrain": 0.05}, "branches": [
+      {"id": "soulEater", "name": "噬魂", "description": "神識 +30%，神識攻擊命中後，對方神識 -6%，可累積；神識傷害吸血 5%", "passive": {"stats": {"spirit": 0.3}, "soulDrain": 0.06, "soulLeech": 0.05}},
+      {"id": "hundredGhosts", "name": "百鬼夜行", "description": "神識 +30%，神識攻擊命中後，對方神識 -5%，可累積；怨魂上限提高到 2 縷，召喚物傷害 +15%", "passive": {"stats": {"spirit": 0.3}, "soulDrain": 0.05, "minions": {"wraith": {"cap": 1, "inherit": 0}}, "minionPower": 0.15}}
+    ]}
+  ]},
+  {"id": "xueshaArt", "name": "血煞功", "sect": "xuesha", "tags": ["blood", "demonic"], "layers": [
+    {"description": "攻擊吸血 10%", "passive": {"leech": 0.1}},
+    {"description": "氣血每低一成，攻擊 +5%", "passive": {"leech": 0.1, "fury": 0.05}},
+    {"description": "吸血提高到 20%", "passive": {"leech": 0.2, "fury": 0.05}, "branches": [
+      {"id": "bloodFrenzy", "name": "血怒狂潮", "description": "攻擊吸血 15%，氣血每低一成，攻擊 +8%、吸血 +3%；氣血低於 40% 時免疫控制", "passive": {"leech": 0.15, "fury": 0.08, "leechFury": 0.03, "steadyBelow": {"under": 0.4}}},
+      {"id": "bloodTithe", "name": "血祭換靈", "description": "攻擊吸血 20%，氣血每低一成，攻擊 +5%，技法傷害 +12%；靈力不足時自動以等額比例的氣血補上", "passive": {"leech": 0.2, "fury": 0.05, "skillDamage": 0.12, "castWithHpWhenOom": true}}
+    ]}
+  ]},
+  {"id": "hehuanArt", "name": "合歡心經", "sect": "hehuan", "tags": ["charm", "demonic"], "layers": [
+    {"description": "控制命中 +15%", "passive": {"control": 0.15}},
+    {"description": "受到攻擊時，10% 機率令對方停手", "passive": {"control": 0.15, "retaliate": {"status": "charm", "chance": 0.1}}},
+    {"description": "控制命中提高到 +25%", "passive": {"control": 0.25, "retaliate": {"status": "charm", "chance": 0.1}}, "branches": [
+      {"id": "enchantAll", "name": "顛倒眾生", "description": "控制命中 +40%；受到攻擊時，20% 機率令對方停手", "passive": {"control": 0.4, "retaliate": {"status": "charm", "chance": 0.2}}},
+      {"id": "harvest", "name": "採補", "description": "控制命中 +25%；受到攻擊時，10% 機率令對方停手；對方受控或剛脫身時，傷害 +12%，並吸取所造成傷害的 30% 氣血", "passive": {"control": 0.25, "retaliate": {"status": "charm", "chance": 0.1}, "preyOn": {"control": 0.12}, "harvest": 0.3}}
+    ]}
+  ]},
+  {"id": "shiyinArt", "name": "屍陰訣", "sect": "shiyin", "tags": ["corpse", "demonic"], "layers": [
+    {"description": "屍傀上限由 3 具提高到 4 具", "passive": {"minions": {"corpse": {"cap": 1, "inherit": 0}}}},
+    {"description": "屍傀繼承的屬性由 15% 提高到 20%", "passive": {"minions": {"corpse": {"cap": 1, "inherit": 0.05}}}},
+    {"description": "屍傀上限提高到 5 具", "passive": {"minions": {"corpse": {"cap": 2, "inherit": 0.05}}}, "branches": [
+      {"id": "corpseMountain", "name": "屍山", "description": "屍傀上限提高到 6 具，繼承的屬性提高到 22%", "passive": {"minions": {"corpse": {"cap": 3, "inherit": 0.07}}}},
+      {"id": "corpseKing", "name": "屍王", "description": "屍傀只留 1 具，繼承的屬性提高到 40%；召喚物的傷害有 10% 化為你的回復", "passive": {"minions": {"corpse": {"cap": -2, "inherit": 0.25}}, "minionLeech": 0.1}}
+    ]}
+  ]},
+  {"id": "piledriving", "name": "負山樁", "school": "body", "basic": true, "tags": ["body"], "layers": [
+    {"description": "氣血 +8%", "passive": {"stats": {"hp": 0.08}}},
+    {"description": "氣血提高到 +15%，受到的攻擊傷害 -5%", "passive": {"stats": {"hp": 0.15}, "guard": 0.05}},
+    {"description": "氣血提高到 +20%，防禦 +5%，減傷提高到 8%，攻擊加上最大氣血的 2%", "passive": {"stats": {"hp": 0.2, "defense": 0.05}, "guard": 0.08, "bodyAttack": 0.02}},
+    {"description": "氣血提高到 +30%，防禦提高到 +10%，減傷提高到 10%，攻擊加上最大氣血的 5%", "passive": {"stats": {"hp": 0.3, "defense": 0.1}, "guard": 0.1, "bodyAttack": 0.05}}
+  ]},
+  {"id": "soulKeeping", "name": "守魄訣", "school": "soul", "basic": true, "tags": ["soul"], "layers": [
+    {"description": "神識 +10%，普通攻擊與召喚物改以神識出手", "passive": {"stats": {"spirit": 0.1}, "mindful": 1}},
+    {"description": "神識提高到 +15%，每回合回復 1% 氣血", "passive": {"stats": {"spirit": 0.15}, "regen": 0.01, "mindful": 1}},
+    {"description": "神識提高到 +22%，神識攻擊命中後，對方神識 -3%，可累積", "passive": {"stats": {"spirit": 0.22}, "regen": 0.01, "soulDrain": 0.03, "mindful": 1}},
+    {"description": "神識提高到 +30%，每回合回復提高到 2%，削弱提高到 -5%", "passive": {"stats": {"spirit": 0.3}, "regen": 0.02, "soulDrain": 0.05, "mindful": 1}}
+  ]},
+  {"id": "innerGaze", "name": "內觀訣", "school": "mind", "basic": true, "tags": ["mind"], "layers": [
+    {"description": "神識 +8%", "passive": {"stats": {"spirit": 0.08}}},
+    {"description": "神識提高到 +12%，丹靈繼承的屬性 +5%", "passive": {"stats": {"spirit": 0.12}, "minions": {"pillSpirit": {"inherit": 0.05}}}},
+    {"description": "神識提高到 +18%，神識技法傷害 +10%，丹靈繼承的屬性提高到 +10%", "passive": {"stats": {"spirit": 0.18}, "elementDamage": {"mind": 0.1}, "minions": {"pillSpirit": {"inherit": 0.1}}}},
+    {"description": "神識提高到 +25%，丹靈繼承的屬性提高到 +15%", "passive": {"stats": {"spirit": 0.25}, "elementDamage": {"mind": 0.1}, "minions": {"pillSpirit": {"inherit": 0.15}}}}
+  ]}
 ]

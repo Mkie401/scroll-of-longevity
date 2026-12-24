@@ -106,7 +106,7 @@
     "lowHp": 0.4,
     "overflowShield": 0.3,
     "equalizeGap": 0.15,
-    "diceLuck": 0.08,
+    "diceLuck": 0.08, "maxPursuitChain": 3, "maxPierce": 0.9,
     "bloodReserve": { "attack": 0.12, "support": 0.45 },
     "maxRounds": 30,
     "variance": 0.15,
