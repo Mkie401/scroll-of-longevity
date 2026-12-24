@@ -1,7 +1,7 @@
 import type { Rng } from '../../core/rng';
 import type { Point } from './camera';
 import { tube } from './ink';
-import { TONES, nightTone, type EffectStyle, type ScenePalette, type Tone } from './palette';
+import { FLYING_SWORD, TONES, nightTone, type EffectStyle, type ScenePalette, type Tone } from './palette';
 import { STAGE } from './scene';
 import { BLOTS, ROCKS, SIGIL } from './sprites';
 
@@ -47,6 +47,10 @@ export class Vfx {
 
   tone(style: EffectStyle): Tone {
     return this.palette.night ? nightTone(TONES[style]) : TONES[style];
+  }
+
+  get swordTone(): Tone {
+    return FLYING_SWORD[this.palette.night ? 'night' : 'day'];
   }
 
   /** 中止進行中的特效；地上的痕跡留著自行淡去 */
