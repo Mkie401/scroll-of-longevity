@@ -4,11 +4,11 @@ import { boonSum, describeBoons } from '../core/boons';
 import { homemade, superbNote, whyCannotTake } from '../core/alchemy';
 import { bodyAllowsSkill } from '../core/crippled';
 import {
-  abodeRules, arts, balance, byId, elements, elixirRules, elixirs, gearItems, gearRules, heirlooms, pills, plates, realms, relics, skills, texts, type Art, type Elixir, type GearItem, type Heirloom, type Pill, type Plate, type Relic, type Skill,
+  abodeRules, arts, balance, byId, elements, elixirRules, elixirs, gearItems, gearRules, heirlooms, pills, plates, realms, relics, skillConditions, skills, texts, type Art, type Elixir, type GearItem, type Heirloom, type Pill, type Plate, type Relic, type Skill, type SkillConditionId,
 } from '../core/data';
 import { STAT_NAMES, describePassive, slotName } from '../core/gear';
 import type { Action } from '../core/game';
-import { artLevel, masteryLevel, masteryName, masteryPoints, nextNeed, ownSkill, refineSkill } from '../core/mastery';
+import { activeBranch, artLevel, canAttain, masteredSkill, masteryLevel, masteryName, masteryPoints, nextNeed, ownSkill, refineSkill } from '../core/mastery';
 import { describePill, pillCount } from '../core/pills';
 import { stageName } from '../core/stages';
 import { describeToxicity, toxicityFrom, whyCannotDetox } from '../core/toxicity';
@@ -43,6 +43,8 @@ interface Item {
   icon: () => Element;
   /** 右上角的小字：數量或熟練度 */
   mark?: string;
+  /** 有待玩家決定的事，角標換成醒目的顏色 */
+  pending?: boolean;
   worn: boolean;
 }
 
@@ -55,6 +57,8 @@ interface Slot {
   locked?: string;
   /** 點擊空欄位時篩選出放得進來的東西 */
   type: string;
+  /** 裝著技法時的順位，供設定施放條件 */
+  order?: string;
 }
 
 const RANK_GRADES: Record<Skill['rank'], number> = { outer: 0, inner: 1, true: 2, wander: 3, secret: 3 };
@@ -73,7 +77,7 @@ const relations = elements
   .join('，');
 const NOTES: Record<Tab, string> = {
   gear: '裝備只在戰鬥中生效，這一世結束後不會留下。飾品跨世保留，投胎前選定要帶的幾件。',
-  arts: `輪到你出手時，依格位由上而下施放第一門能用的技法。${relations}，相剋時傷害提高。`,
+  arts: `輪到你出手時，依格位由上而下施放第一門能用的技法，格位下方可設施放條件。${relations}，相剋時傷害提高。`,
 };
 
 const gearEntry = (life: Life, item: GearItem): Item => ({
@@ -111,7 +115,7 @@ const formationEntry = (life: Life, id: string): Item => {
 };
 const skillEntry = (life: Life, skill: Skill): Item => ({
   id: skill.id, name: skill.name, grade: RANK_GRADES[skill.rank], type: 'skill', icon: () => skillIcon(skill),
-  mark: masteryName(masteryLevel(life, skill.id)), worn: life.loadout.skills.includes(skill.id),
+  ...(canAttain(life, skill.id) ? { mark: '可參悟化境', pending: true } : { mark: activeBranch(life, skill.id)?.name ?? masteryName(masteryLevel(life, skill.id)) }), worn: life.loadout.skills.includes(skill.id),
 });
 const artEntry = (life: Life, art: Art): Item => ({
   id: art.id, name: art.name, grade: gradeOfArt(art), type: 'art', icon: () => artIcon(art), worn: [life.loadout.art, life.loadout.second].includes(art.id),
@@ -156,7 +160,7 @@ function slotsOf(life: Life, tab: Tab): Slot[] {
     ...Array.from({ length: most }, (_, i): Slot => {
       const id = equipped[i];
       return {
-        label: `技法${chineseNumber(i + 1)}`, side: 'right', type: 'skill',
+        label: `技法${chineseNumber(i + 1)}`, side: 'right', type: 'skill', order: chineseNumber(i + 1),
         locked: i < open ? undefined : `${realms.find((realm) => realm.skillSlots + extra > i)!.name}\n後開啟`,
         item: id ? skillEntry(life, byId(skills, id)) : undefined,
       };
@@ -199,6 +203,7 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
 
   function select(id: string): void {
     selected = id;
+    pondering = null;
     refresh(`.bag [data-item="${id}"]`);
   }
 
@@ -215,10 +220,25 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
     return h('button', {
       type: 'button', class: item.worn ? 'tile worn' : 'tile', 'data-item': item.id, 'data-grade': item.grade,
       'aria-pressed': String(item.id === selected), 'aria-label': `${label ? `${label}：` : ''}${item.name}，${gradeNames(tab)[item.grade]}${item.worn ? '，使用中' : ''}`, onClick,
-    }, item.icon(), item.mark && h('i', {}, item.mark), h('b', {}, item.name));
+    }, item.icon(), item.mark && h('i', { class: item.pending ? 'pending' : undefined }, item.mark), h('b', {}, item.name));
   }
 
-  function slotView(slot: Slot): HTMLElement {
+  /** 施放條件：平時只是格位下的一行小字，點開才是選單 */
+  function conditionPicker(life: Life, id: string, order: string): HTMLElement {
+    const current = life.loadout.conditions[id] ?? 'always';
+    const { description } = byId(skillConditions, current);
+    const picker = h('select', {
+      'data-condition': id, 'aria-label': `${byId(skills, id).name}的施放條件`, title: description,
+      onChange: () => {
+        const conditions = { ...life.loadout.conditions, [id]: picker.value as SkillConditionId };
+        dispatch({ type: 'equip', loadout: { ...life.loadout, conditions } });
+        refresh(`[data-condition="${id}"]`);
+      },
+    }, ...skillConditions.map(({ id: value, name }) => h('option', { value, selected: value === current }, name)));
+    return h('label', { class: current === 'always' ? 'condition' : 'condition set' }, h('span', { 'aria-hidden': 'true' }, order), picker);
+  }
+
+  function slotView(life: Life, slot: Slot): HTMLElement {
     const cell = slot.item && !slot.locked
       ? tile(slot.item, () => select(slot.item!.id), slot.label)
       : h('button', {
@@ -229,7 +249,7 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
           refresh('.bag .tile[data-item]');
         },
       }, h('span', {}, slot.locked ?? '空'));
-    return h('div', { class: 'slot' }, cell, h('span', {}, slot.label));
+    return h('div', { class: 'slot' }, cell, slot.item && !slot.locked && slot.order ? conditionPicker(life, slot.item.id, slot.order) : h('span', {}, slot.label));
   }
 
   function figure(life: Life): HTMLCanvasElement {
@@ -246,7 +266,7 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
 
   function wardrobe(life: Life): HTMLElement {
     const slots = slotsOf(life, tab);
-    const column = (side: Slot['side']) => h('div', { class: 'slots' }, ...slots.filter((slot) => slot.side === side).map(slotView));
+    const column = (side: Slot['side']) => h('div', { class: 'slots' }, ...slots.filter((slot) => slot.side === side).map((slot) => slotView(life, slot)));
     const stats = boostedStats(playerFighter(life));
     return h('section', { class: 'wardrobe', 'aria-label': '已裝備' },
       h('div', { class: 'dressing' }, column('left'), figure(life), column('right')),
@@ -285,7 +305,7 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
 
   function detail(life: Life, item: Item | undefined): HTMLElement {
     if (!item) return h('div', { class: 'item-detail' }, h('p', { class: 'note' }, tab === 'gear' ? '遊歷、奇遇與宗門差事都可能得到裝備。' : '選一門功法或技法查看效果。'));
-    const { title, lines, controls } = item.type === 'skill' ? skillDetail(life, byId(skills, item.id))
+    const { title, lines, controls, extra } = item.type === 'skill' ? skillDetail(life, byId(skills, item.id))
       : item.type === 'art' ? artDetail(life, byId(arts, item.id))
         : item.id === ANTIDOTE ? antidoteDetail(life)
           : item.type === 'pill' ? (life.medicines.includes(item.id) ? elixirDetail(life, byId(elixirs, item.id)) : pillDetail(life, byId(pills, item.id)))
@@ -296,11 +316,12 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
     return h('div', { class: 'item-detail' },
       h('div', { 'aria-live': 'polite' },
         h('b', { 'data-grade': item.grade }, title), h('span', { class: 'note' }, gradeNames(tab)[item.grade]),
-        ...lines.map((line, i) => h('p', { class: i ? 'note' : undefined }, line))),
+        ...lines.map((line, i) => h('p', { class: i ? 'note' : undefined }, line)),
+        extra),
       h('div', { class: 'controls' }, ...controls));
   }
 
-  interface Detail { title: string; lines: string[]; controls: (Node | false)[] }
+  interface Detail { title: string; lines: string[]; controls: (Node | false)[]; extra?: Node }
 
   function gearDetail(life: Life, item: GearItem): Detail {
     const slot: GearSlot = item.slot;
@@ -363,8 +384,10 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
     const position = equipped.indexOf(id);
     const level = masteryLevel(life, id);
     const need = nextNeed(level);
+    const branch = activeBranch(life, id);
+    const attaining = canAttain(life, id);
     const progress = need === null
-      ? `熟練度${masteryName(level)}，已臻圓熟`
+      ? `熟練度${masteryName(level)}，${branch ? `化境「${branch.name}」：${branch.description}` : attaining ? '可參悟化境，以下二選一，選定後這一世不能更改' : '已臻圓熟'}`
       : `熟練度${masteryName(level)}（${masteryPoints(life, id)} / ${need}，戰鬥中施放可累積）。下一重：${describeSkill(refineSkill(skill, level + 1))}`;
     const controls = position >= 0
       ? [
@@ -377,7 +400,30 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
           ? [button('裝上', () => change(life, { skills: [...equipped, id] }), { primary: true })]
           // 欄位滿了就直接頂替其中一門，順位不變
           : equipped.map((old) => button(`換下${byId(skills, old).name}`, () => change(life, { skills: equipped.map((s) => (s === old ? id : s)) })));
-    return { title: skillLabel(skill), lines: [describeSkill(ownSkill(life, id)), progress], controls };
+    const chosen = skill.branches?.find((b) => b.id === life.masteryBranches[id]);
+    const outlook = need !== null && skill.branches ? [`五重化境：${chosen ? `已選「${chosen.name}」，練回五重後生效` : skill.branches.map(({ name, description }) => `「${name}」${description}`).join('；或')}`] : [];
+    return { title: skillLabel(skill), lines: [describeSkill(ownSkill(life, id)), progress, ...outlook], controls, extra: attaining ? attainment(skill) : undefined };
+  }
+
+  /** 正要參悟、還沒確認的化境 */
+  let pondering: string | null = null;
+
+  /** 化境二選一；選定後不能反悔，所以要再按一次確認 */
+  function attainment(skill: Skill): HTMLElement {
+    return h('div', { class: 'attainment', role: 'group', 'aria-label': '參悟化境' }, ...skill.branches!.map((branch) => {
+      const key = `${skill.id}:${branch.id}`;
+      const sure = pondering === key;
+      return h('section', {},
+        h('b', {}, branch.name), h('span', { class: 'note' }, branch.description),
+        h('p', {}, describeSkill(masteredSkill(skill.id, masteryLevel(lifeNow()!, skill.id), branch.id))),
+        h('button', {
+          type: 'button', class: sure ? 'button primary' : 'button', 'data-branch': key, onClick: () => {
+            pondering = sure ? null : key;
+            if (sure) dispatch({ type: 'chooseMasteryBranch', skillId: skill.id, branchId: branch.id });
+            refresh(sure ? '.item-detail .button:not(:disabled)' : `[data-branch="${key}"]`);
+          },
+        }, sure ? '確定，此世不改' : '參悟'));
+    }));
   }
 
   function artDetail(life: Life, art: Art): Detail {

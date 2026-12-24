@@ -79,11 +79,11 @@
   "mastery": {
     "names": ["一重", "二重", "三重", "四重", "五重"],
     "levels": [
-      { "need": 0, "power": 1, "cost": 1, "cooldown": 1 },
-      { "need": 60, "power": 1.06, "cost": 0.94, "cooldown": 0.9 },
-      { "need": 200, "power": 1.12, "cost": 0.88, "cooldown": 0.8 },
-      { "need": 500, "power": 1.18, "cost": 0.82, "cooldown": 0.7 },
-      { "need": 1000, "power": 1.25, "cost": 0.75, "cooldown": 0.6 }
+      { "need": 0, "power": 1, "support": 1, "cost": 1, "cooldown": 1 },
+      { "need": 60, "power": 1.06, "support": 1.03, "cost": 0.94, "cooldown": 0.9 },
+      { "need": 200, "power": 1.12, "support": 1.06, "cost": 0.88, "cooldown": 0.8 },
+      { "need": 500, "power": 1.18, "support": 1.09, "cost": 0.82, "cooldown": 0.7 },
+      { "need": 1000, "power": 1.25, "support": 1.12, "cost": 0.75, "cooldown": 0.6 }
     ],
     "enemyLevels": [1, 3, 4, 5]
   },
@@ -96,6 +96,10 @@
     "maxCorrode": 0.5,
     "maxSoulDrain": 0.3,
     "detonateStacks": 6,
+    "lowHp": 0.4,
+    "overflowShield": 0.3,
+    "equalizeGap": 0.15,
+    "diceLuck": 0.08,
     "bloodReserve": { "attack": 0.12, "support": 0.45 },
     "maxRounds": 30,
     "variance": 0.15,

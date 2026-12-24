@@ -1,5 +1,5 @@
 import type { BattleLine, Side } from '../../core/battle';
-import { anySkill, innateSkills, type Skill } from '../../core/data';
+import { anySkill, innateSkills, type Skill, type SkillEffect } from '../../core/data';
 import { BEAST_FRONT } from './beasts';
 import type { Point } from './camera';
 import { ailmentStyle, minionStyle, styleOf, type EffectStyle } from './palette';
@@ -253,11 +253,14 @@ async function castAttack(stage: Stage, actor: Actor, target: Actor, { style, hi
   await stage.wait(200);
 }
 
+/** 作用在對方身上的效果，其餘算作自身的增益 */
+const HOSTILE: SkillEffect['type'][] = ['control', 'poison', 'weaken', 'confuse', 'seal', 'dot', 'expose', 'drainQi', 'forbidArts', 'shiftAilment', 'shatterWard', 'mirrorArt'];
+
 /** 不造成傷害的技法：增益與回復作用在自己身上，控制與疊毒作用在對方身上 */
 async function castSupport(stage: Stage, actor: Actor, target: Actor, style: EffectStyle, skill: Skill): Promise<void> {
   const heals = skill.effects.some((effect) => effect.type === 'heal');
   const hostile = skill.effects.some(
-    (e) => ['control', 'poison', 'weaken', 'confuse'].includes(e.type) || e.type === 'seal' || (e.type === 'modifier' && e.target === 'enemy'),
+    (e) => HOSTILE.includes(e.type) || (e.type === 'modifier' && e.target === 'enemy'),
   );
   const { fx } = stage;
   await stage.pose(actor, hostile ? 'raise' : 'meditate', 200);

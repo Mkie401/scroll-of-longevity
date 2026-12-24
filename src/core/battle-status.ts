@@ -56,12 +56,13 @@ function modifierStatuses({ modifiers }: Unit): BattleStatus[] {
 function dotStatuses({ dots }: Unit): BattleStatus[] {
   if (dots.length === 0) return [];
   return (['burn', 'chill'] as const).flatMap((status) => {
-    const active = dots.filter((dot) => dot.status === status);
+    const active = dots.filter((dot) => dot.status === status && dot.roundsLeft > 0);
     if (active.length === 0) return [];
     const total = active.reduce((sum, { amount }) => sum + amount, 0);
     return [{
       id: status, good: false, name: STATUS_NAMES[status],
       detail: `每回合結束損失約 ${Math.max(1, Math.round(total))} 點氣血`, rounds: Math.max(...active.map(({ roundsLeft }) => roundsLeft)),
+      ...(active.length > 1 && { count: active.length }),
     }];
   });
 }
@@ -76,7 +77,7 @@ export const ascendBonus = ({ ascension, passives }: Unit): number =>
 
 /** 此刻身上所有的增益與減益，增益在前 */
 export function statusesOf(unit: Unit): BattleStatus[] {
-  const { control, poison, confused, seals, wards, freeCasts, empowered, guarding, steady, goesFirst, formation, passives, rebirths, skills, shield, sanctity, nullify, ascension, thrifty, hasty, composed, uphill } = unit;
+  const { control, poison, confused, seals, wards, freeCasts, empowered, guarding, steady, goesFirst, formation, passives, rebirths, skills, shield, sanctity, nullify, ascension, thrifty, hasty, composed, uphill, thorns, exposed, renewing, momentum, forbidden, reprisal, history } = unit;
   const list: BattleStatus[] = [...modifierStatuses(unit), ...dotStatuses(unit)];
   // 每一行戰報都要拍一次快照，沒有的狀態不組字
   const add = (active: unknown, status: () => BattleStatus) => {
@@ -98,12 +99,17 @@ export function statusesOf(unit: Unit): BattleStatus[] {
   add(hasty.value, () => ({ id: 'hasty', good: true, name: '催法', detail: `技法冷卻 -${hasty.value} 回合，至少 1 回合`, rounds: hasty.roundsLeft }));
   add(composed, () => ({ id: 'composed', good: true, name: '定念', detail: '免去下一次控制或迷亂' }));
   add(uphill, () => ({ id: 'uphill', good: true, name: `逆壓 x${uphill}`, detail: `對手高出 ${uphill} 個小階段，傷害與減傷都因此提高，也不受境界壓制`, count: uphill }));
-  add(wards, () => ({ id: 'ward', good: true, name: wards > 1 ? `護身 x${wards}` : '護身', detail: `抵擋接下來 ${wards} 次攻擊`, count: wards }));
+  add(wards, () => ({ id: 'ward', good: true, name: wards > 1 ? `護身 x${wards}` : '護身', detail: `抵擋接下來 ${wards} 次攻擊${reprisal ? '，擋下時反擊' : ''}`, count: wards }));
+  add(thorns.value, () => ({ id: 'thorns', good: true, name: '反震', detail: `受擊時反彈自身防禦 ${percent(thorns.value)} 的傷害`, rounds: thorns.roundsLeft }));
+  add(renewing.value, () => ({ id: 'renew', good: true, name: '生機', detail: `每回合結束回復 ${percent(renewing.value)} 氣血`, rounds: renewing.roundsLeft }));
+  add(momentum, () => ({ id: 'momentum', good: true, name: '蓄勢', detail: `下一門造成傷害的技法威力 ${signed(momentum!.power)}、無視 ${percent(momentum!.ignoreDefense)} 防禦、不耗靈力${momentum!.critical ? '，必定暴擊' : ''}` }));
   add(steady, () => ({ id: 'steady', good: true, name: '不受控制', detail: '免疫暈眩、石化、凍結等控制', rounds: steady }));
   add(goesFirst, () => ({ id: 'initiative', good: true, name: '先手', detail: '下回合必定先出手' }));
   add(freeCasts, () => ({ id: 'freeCast', good: true, name: `免靈力 x${freeCasts}`, detail: `接下來 ${freeCasts} 門技法不耗靈力`, count: freeCasts }));
   add(empowered.value, () => ({ id: 'empower', good: true, name: `召喚物 +${percent(empowered.value)}`, detail: '召喚物攻擊提高', rounds: empowered.roundsLeft }));
   add(control, () => ({ id: controlId(control?.name), good: false, name: control?.name ?? '', detail: '輪到自己時無法行動', rounds: control?.turns }));
+  add(exposed.value, () => ({ id: 'expose', good: false, name: '破綻', detail: `承受的攻擊傷害 ${signed(exposed.value)}`, rounds: exposed.roundsLeft }));
+  add(forbidden, () => ({ id: 'forbid', good: false, name: '禁法', detail: '牢中雙方都不能施展技法', rounds: forbidden!.until - Math.max(history.length, forbidden!.from) + 1 }));
   const sha = unit.passives.find((passive) => passive.sha);
   add(sha, () => ({ id: 'sha', good: false, name: '藥煞', detail: `所有傷害 ${signed(sha!.damage ?? 0)}，每回合結束流失 ${percent(sha!.sha!)} 氣血，不會因此倒下` }));
   const bleeding = passives.reduce((sum, { selfBleedPerRound = 0 }) => sum + selfBleedPerRound, 0);

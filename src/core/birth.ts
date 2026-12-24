@@ -33,14 +33,15 @@ const BODY = { art: 'piledriving', skill: 'crushingFist' };
 
 export function startingKit(
   skillId: string,
-): Pick<Life, 'knownArts' | 'knownSkills' | 'mastery' | 'artMonths' | 'stolenTalents' | 'loadout' | 'encounter' | 'overcameRealm'> {
+): Pick<Life, 'knownArts' | 'knownSkills' | 'mastery' | 'masteryBranches' | 'artMonths' | 'stolenTalents' | 'loadout' | 'encounter' | 'overcameRealm'> {
   return {
     knownArts: [],
     knownSkills: [skillId],
     mastery: {},
+    masteryBranches: {},
     artMonths: {},
     stolenTalents: [],
-    loadout: { art: null, second: null, formation: null, skills: [skillId] },
+    loadout: { art: null, second: null, formation: null, skills: [skillId], conditions: {} },
     encounter: null,
     overcameRealm: false,
   };
