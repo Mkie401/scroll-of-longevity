@@ -443,26 +443,82 @@ button:disabled { cursor: not-allowed; }
 .ground-spot.urgent b { outline: 2px solid var(--primary); }
 .ground-spot.urgent span { background: var(--primary); color: var(--on-accent); }
 .passage { position: absolute; right: 196px; top: 126px; }
-:root[data-theme='dark'] .ground-art { --ink: #2a251d; --cinnabar: #a5321f; filter: brightness(0.3) saturate(0.4); }
-/* 太白劍宮：巨劍插山，深淺各一套顏料，不用濾鏡 */
-.sword-peak {
+/* 宗門景色的顏料：各宗深淺各一套，不用濾鏡壓暗。由底色調出的中間色寫在前面 */
+.land {
+  --t-sky: color-mix(in srgb, var(--t-sky-top), var(--t-sky-low) 45%);
+  --t-mid: color-mix(in srgb, var(--t-far), var(--t-near) 30%); --t-close: color-mix(in srgb, var(--t-far), var(--t-near) 58%);
+  --t-rock-light: color-mix(in srgb, var(--t-rock), var(--t-lit) 38%); --t-rock-dark: color-mix(in srgb, var(--t-rock), var(--t-line) 42%);
+  --t-leaf-light: color-mix(in srgb, var(--t-leaf), var(--t-lit) 30%); --t-leaf-dark: color-mix(in srgb, var(--t-leaf), var(--t-line) 45%);
+}
+/* 太白劍宮：巨劍插山 */
+.land.taibai {
   --t-sky-top: #a9c3bc; --t-sky: #cbd8c8; --t-sky-low: #ebe6cd; --t-dawn: #fbf3d6;
   --t-far: #9dbcb1; --t-mid: #7ba294; --t-close: #5f8878; --t-near: #40594d; --t-mist: #e6ecdf; --t-mist-far: #bccfc3;
   --t-rock: #7c8a7e; --t-rock-dark: #536459; --t-rock-light: #b1baa6; --t-line: #26332d;
   --t-leaf-dark: #2f4f40; --t-leaf: #48735a; --t-leaf-light: #7d9f6c;
   --t-blade-edge: #e4e8dc; --t-blade-light: #c6cfc4; --t-blade: #98a69e; --t-blade-dark: #6d7c74;
-  --t-bronze: #7d8f79; --t-bronze-dark: #53665a; --t-grip: #6b4a38; --t-ribbon: #ad4e3b; --t-jade: #d8fbe6;
+  --t-bronze: #7d8f79; --t-bronze-dark: #53665a; --t-grip: #6b4a38; --t-ribbon: #ad4e3b; --t-glow: #d8fbe6;
 }
-:root[data-theme='dark'] .sword-peak {
+:root[data-theme='dark'] .land.taibai {
   --t-sky-top: #0e191b; --t-sky: #172829; --t-sky-low: #2b3f3a; --t-dawn: #47625a;
   --t-far: #2a4240; --t-mid: #1f3432; --t-close: #1a2c2a; --t-near: #101a18; --t-mist: #38504b; --t-mist-far: #2a413e;
   --t-rock: #2e3b37; --t-rock-dark: #1b2623; --t-rock-light: #45554e; --t-line: #080d0c;
   --t-leaf-dark: #0f1f19; --t-leaf: #193026; --t-leaf-light: #2d4a38;
   --t-blade-edge: #7f918a; --t-blade-light: #5d6f69; --t-blade: #42524d; --t-blade-dark: #2c3a36;
-  --t-bronze: #4c6055; --t-bronze-dark: #2d3b34; --t-grip: #3a2a21; --t-ribbon: #7a382b; --t-jade: #86c9a9;
+  --t-bronze: #4c6055; --t-bronze-dark: #2d3b34; --t-grip: #3a2a21; --t-ribbon: #7a382b; --t-glow: #86c9a9;
 }
-:root[data-theme='dark'] .ground-art.sword-peak { filter: none; }
-.sword-peak .ground-path { stroke: var(--t-mist); stroke-width: 4; stroke-dasharray: 1 11; opacity: 0.95; }
+/* 庚金宗：破山金脈 */
+.land.gengjin { --t-sky-top: #cdbf95; --t-sky-low: #f1e4bf; --t-dawn: #fff3cc; --t-far: #c3b27f; --t-near: #6b5a36; --t-mist: #f1e8cd; --t-rock: #96886a; --t-leaf: #8a8a4c; --t-line: #3a2f1c; --t-lit: #fff6d8; --t-main: #d3a545; --t-accent: #fbe48e; --t-glow: #ffe9a0; }
+/* 長青門：抱山古樹 */
+.land.changqing { --t-sky-top: #b3cfae; --t-sky-low: #ecefcf; --t-dawn: #fbfadb; --t-far: #9dc09a; --t-near: #35523a; --t-mist: #e8f0dc; --t-rock: #808a70; --t-leaf: #4f8250; --t-line: #24331f; --t-lit: #f3f6d8; --t-main: #8a6b48; --t-accent: #f1b95c; --t-glow: #dcf59e; }
+/* 滄瀾宗：天門懸瀑 */
+.land.canglan { --t-sky-top: #a5c6d3; --t-sky-low: #e2efec; --t-dawn: #f8fbf0; --t-far: #93bac6; --t-near: #35555e; --t-mist: #e9f4f3; --t-rock: #748b8c; --t-leaf: #4b8070; --t-line: #1f3339; --t-lit: #f2fbfa; --t-main: #8aa09b; --t-accent: #4f97a8; --t-glow: #c9f3f4; --t-water: #5d9aa8; --t-water-light: #d8eff0; }
+/* 烈陽谷：吐火的山 */
+.land.lieyang { --t-sky-top: #c98d6c; --t-sky-low: #f3cfa0; --t-dawn: #ffe3b0; --t-far: #b98468; --t-near: #4a2a22; --t-mist: #f2d6b6; --t-rock: #7a5648; --t-leaf: #8a5a3a; --t-line: #2a1512; --t-lit: #ffe6c0; --t-main: #8a5345; --t-accent: #ea6a2c; --t-glow: #ffd36a; --t-smoke: #8d7770; }
+/* 鎮嶽門：巨印鎮山 */
+.land.zhenyue { --t-sky-top: #c6bfa0; --t-sky-low: #efe6c8; --t-dawn: #fcf5d8; --t-far: #b5ab88; --t-near: #564a34; --t-mist: #eee7d2; --t-rock: #8f8268; --t-leaf: #6d7a4c; --t-line: #332a1c; --t-lit: #faf2da; --t-main: #b39c72; --t-accent: #8a6a3c; --t-glow: #ffeab0; }
+/* 無相魔宗：無面石像 */
+.land.wuxiang { --t-sky-top: #9f96a8; --t-sky-low: #d8d0d2; --t-dawn: #ebe4e0; --t-far: #948aa0; --t-near: #3f3848; --t-mist: #ded8dc; --t-rock: #6f6678; --t-leaf: #5f5668; --t-line: #231d2b; --t-lit: #f4eeea; --t-main: #c9bfb8; --t-accent: #7a5f98; --t-glow: #cdb0f0; }
+/* 九霄雷宮：引雷孤峰 */
+.land.jiuxiao { --t-sky-top: #8f8cad; --t-sky-low: #d3cfdc; --t-dawn: #ece6e4; --t-far: #8a86aa; --t-near: #3b3752; --t-mist: #dcd9e4; --t-rock: #6f6b86; --t-leaf: #56607a; --t-line: #211e33; --t-lit: #f2eefa; --t-main: #5d5684; --t-accent: #f6dc6c; --t-glow: #fdf0a8; --t-smoke: #6b6789; }
+/* 凌霜閣：絕頂冰蓮 */
+.land.lingshuang { --t-sky-top: #b4cedb; --t-sky-low: #eef5f5; --t-dawn: #ffffff; --t-far: #a9c8d4; --t-near: #55727f; --t-mist: #f3f9fa; --t-rock: #8ca5b0; --t-leaf: #7fa3a4; --t-line: #28434f; --t-lit: #ffffff; --t-main: #b5dbe6; --t-accent: #6fb4cb; --t-glow: #ecffff; }
+/* 金剛寺：依山大佛 */
+.land.jingang { --t-sky-top: #dcc393; --t-sky-low: #f8ebc8; --t-dawn: #fff6d6; --t-far: #cfb07c; --t-near: #66502c; --t-mist: #f6ebce; --t-rock: #a28a60; --t-leaf: #8c8a48; --t-line: #3a2a16; --t-lit: #fff4d2; --t-main: #cba465; --t-accent: #c9852c; --t-glow: #ffe08a; }
+/* 丹鼎閣：山頭巨鼎 */
+.land.danding { --t-sky-top: #d0c0a0; --t-sky-low: #f3e6c8; --t-dawn: #fff2d0; --t-far: #bfae88; --t-near: #5b4a34; --t-mist: #f1e8d2; --t-rock: #8f8064; --t-leaf: #7c8a50; --t-line: #33251a; --t-lit: #fbf0d4; --t-main: #a5713f; --t-accent: #ea7a34; --t-glow: #ffdc7c; --t-smoke: #f7efdc; }
+/* 太清神宮：太極懸空 */
+.land.taiqing { --t-sky-top: #aec3d3; --t-sky-low: #e9eff0; --t-dawn: #fbfbf2; --t-far: #a2bacb; --t-near: #43596a; --t-mist: #eef3f4; --t-rock: #8495a0; --t-leaf: #54809a; --t-line: #22323f; --t-lit: #fafcfa; --t-main: #eef0ea; --t-accent: #c3a45c; --t-glow: #cdefff; }
+/* 千蠱門：毒沼巨菇 */
+.land.qiangu { --t-sky-top: #a9b98a; --t-sky-low: #dfe3b4; --t-dawn: #f2f3c8; --t-far: #94aa7a; --t-near: #38482c; --t-mist: #dde5bc; --t-rock: #6f7a58; --t-leaf: #5a7f45; --t-line: #212c18; --t-lit: #f0ecce; --t-main: #7c4f78; --t-accent: #c25a5e; --t-glow: #d6f58a; --t-water: #7d9660; --t-water-light: #c3d594; }
+/* 殘劍谷：折斷的巨刃 */
+.land.canjian { --t-sky-top: #b3a596; --t-sky-low: #e0d3c0; --t-dawn: #f0e4d0; --t-far: #a39484; --t-near: #463a32; --t-mist: #e2d8ca; --t-rock: #7e7064; --t-leaf: #75665a; --t-line: #2a211c; --t-lit: #f4ecdf; --t-main: #a9a8a4; --t-accent: #a2432e; --t-glow: #ffc9a0; }
+/* 萬魂殿：不滅魂燈 */
+.land.wanhun { --t-sky-top: #8ea29c; --t-sky-low: #c9d6ca; --t-dawn: #dde8d4; --t-far: #839a93; --t-near: #31413d; --t-mist: #ced9d0; --t-rock: #62736d; --t-leaf: #566a62; --t-line: #1a2623; --t-lit: #ecf4e6; --t-main: #46605a; --t-accent: #5fae92; --t-glow: #d8ffcf; --t-lamp: #a9c7b4; }
+/* 血煞宗：獸骨血瀑 */
+.land.xuesha { --t-sky-top: #b98578; --t-sky-low: #e6bfae; --t-dawn: #f3d3bd; --t-far: #a87468; --t-near: #45211e; --t-mist: #e3c4b8; --t-rock: #74493f; --t-leaf: #6d3f38; --t-line: #290f0e; --t-lit: #f8e4d4; --t-main: #dccab4; --t-accent: #a3231e; --t-glow: #ff7a5a; --t-water: #8f2a24; --t-water-light: #d4695a; }
+/* 合歡宗：月下桃花 */
+.land.hehuan { --t-sky-top: #d9b3bf; --t-sky-low: #f7e2dc; --t-dawn: #fff1e4; --t-far: #cfa3b0; --t-near: #7a4a5c; --t-mist: #f8e6e4; --t-rock: #a08088; --t-leaf: #e2899f; --t-line: #4a2634; --t-lit: #fff4ee; --t-main: #7d5648; --t-accent: #c93a4c; --t-glow: #fff0d2; --t-water: #c0a0b4; --t-water-light: #f6dfe4; }
+/* 屍陰宗：洞中懸棺 */
+.land.shiyin { --t-sky-top: #a09c84; --t-sky-low: #d0ccb0; --t-dawn: #e2dfbe; --t-far: #918d76; --t-near: #3d3a2c; --t-mist: #d3d0ba; --t-rock: #6f6b57; --t-leaf: #66654e; --t-line: #1f1d14; --t-lit: #f0eccf; --t-main: #6d4a34; --t-accent: #a83426; --t-glow: #c8f0a0; --t-talisman: #e8cf7a; }
+:root[data-theme='dark'] .land.gengjin { --t-sky-top: #1a1712; --t-sky-low: #3a3222; --t-dawn: #5d4c2a; --t-far: #3b3424; --t-near: #17130c; --t-mist: #4a4230; --t-rock: #37311f; --t-leaf: #2b2d18; --t-line: #0b0906; --t-lit: #b39f6a; --t-main: #6f5524; --t-accent: #c99a45; --t-glow: #d8b260; }
+:root[data-theme='dark'] .land.changqing { --t-sky-top: #0f1a13; --t-sky-low: #2a3f2b; --t-dawn: #4a6540; --t-far: #274030; --t-near: #0f1a12; --t-mist: #3b5140; --t-rock: #2f3a2c; --t-leaf: #23422a; --t-line: #070c07; --t-lit: #8fa57c; --t-main: #43331f; --t-accent: #c08a3c; --t-glow: #a8cf7a; }
+:root[data-theme='dark'] .land.canglan { --t-sky-top: #0d191f; --t-sky-low: #223c44; --t-dawn: #3f636a; --t-far: #223d47; --t-near: #0e191d; --t-mist: #38535a; --t-rock: #2b3a3d; --t-leaf: #1b3a34; --t-line: #060c0e; --t-lit: #8fb0b3; --t-main: #35484a; --t-accent: #2f6a78; --t-glow: #7cc3c9; --t-water: #183a45; --t-water-light: #4f8590; }
+:root[data-theme='dark'] .land.lieyang { --t-sky-top: #1a0f0d; --t-sky-low: #43241a; --t-dawn: #7a3a20; --t-far: #3e2320; --t-near: #140a08; --t-mist: #4d3028; --t-rock: #33211d; --t-leaf: #3a2015; --t-line: #080403; --t-lit: #a07058; --t-main: #3d241f; --t-accent: #b8481f; --t-glow: #eda447; --t-smoke: #2f2523; }
+:root[data-theme='dark'] .land.zhenyue { --t-sky-top: #16140f; --t-sky-low: #37301f; --t-dawn: #57492f; --t-far: #352f22; --t-near: #14110b; --t-mist: #453d2d; --t-rock: #342d20; --t-leaf: #272d19; --t-line: #090705; --t-lit: #a3946e; --t-main: #574930; --t-accent: #8a6a3c; --t-glow: #d3b068; }
+:root[data-theme='dark'] .land.wuxiang { --t-sky-top: #121017; --t-sky-low: #2b2633; --t-dawn: #43394f; --t-far: #2a2534; --t-near: #0e0c13; --t-mist: #3b3545; --t-rock: #2b2633; --t-leaf: #241f2c; --t-line: #060509; --t-lit: #a298a8; --t-main: #5c545c; --t-accent: #5c4478; --t-glow: #a98bd0; }
+:root[data-theme='dark'] .land.jiuxiao { --t-sky-top: #0f0f19; --t-sky-low: #26263a; --t-dawn: #3f3d5a; --t-far: #272740; --t-near: #0d0d16; --t-mist: #3a3950; --t-rock: #2a293c; --t-leaf: #1d2334; --t-line: #050509; --t-lit: #9c98b8; --t-main: #35325a; --t-accent: #d9b84a; --t-glow: #e6d288; --t-smoke: #2f2e49; }
+:root[data-theme='dark'] .land.lingshuang { --t-sky-top: #0e171d; --t-sky-low: #263b46; --t-dawn: #456472; --t-far: #263d49; --t-near: #101a20; --t-mist: #425a66; --t-rock: #2f414b; --t-leaf: #27424a; --t-line: #060b0e; --t-lit: #b9d3dc; --t-main: #41636f; --t-accent: #3c7e96; --t-glow: #a9e0ec; }
+:root[data-theme='dark'] .land.jingang { --t-sky-top: #1a140d; --t-sky-low: #40311c; --t-dawn: #6b5128; --t-far: #3c2f1d; --t-near: #161007; --t-mist: #4c3e29; --t-rock: #3a2e1d; --t-leaf: #2e2f17; --t-line: #0a0704; --t-lit: #b39c6c; --t-main: #6a5130; --t-accent: #a06c26; --t-glow: #dcb258; }
+:root[data-theme='dark'] .land.danding { --t-sky-top: #17130f; --t-sky-low: #3a2e20; --t-dawn: #5f4a2e; --t-far: #372e22; --t-near: #14100b; --t-mist: #473c2d; --t-rock: #352c20; --t-leaf: #28301b; --t-line: #090604; --t-lit: #a89470; --t-main: #5a3a20; --t-accent: #bb5422; --t-glow: #eaae52; --t-smoke: #5a5040; }
+:root[data-theme='dark'] .land.taiqing { --t-sky-top: #0d151c; --t-sky-low: #243540; --t-dawn: #41586a; --t-far: #243643; --t-near: #0e161c; --t-mist: #3a4e5b; --t-rock: #2c3a44; --t-leaf: #203e50; --t-line: #060a0e; --t-lit: #9fb2bc; --t-main: #8d979a; --t-accent: #7d6a3c; --t-glow: #8fcbe6; }
+:root[data-theme='dark'] .land.qiangu { --t-sky-top: #10160d; --t-sky-low: #2a3720; --t-dawn: #465a2e; --t-far: #26351f; --t-near: #0d130a; --t-mist: #394a2c; --t-rock: #2a3320; --t-leaf: #20381c; --t-line: #060a04; --t-lit: #8e946e; --t-main: #40274a; --t-accent: #73303c; --t-glow: #a5d65c; --t-water: #223218; --t-water-light: #577238; }
+:root[data-theme='dark'] .land.canjian { --t-sky-top: #141110; --t-sky-low: #312a26; --t-dawn: #4d3f36; --t-far: #302a27; --t-near: #110e0c; --t-mist: #403833; --t-rock: #2f2824; --t-leaf: #2a2421; --t-line: #070505; --t-lit: #9d948a; --t-main: #4b4a4a; --t-accent: #7a2c1e; --t-glow: #d28a62; }
+:root[data-theme='dark'] .land.wanhun { --t-sky-top: #0b1211; --t-sky-low: #1f302d; --t-dawn: #345048; --t-far: #1e302d; --t-near: #0a100f; --t-mist: #2f433f; --t-rock: #22302d; --t-leaf: #1b2a27; --t-line: #040707; --t-lit: #829a92; --t-main: #233a36; --t-accent: #2f7a64; --t-glow: #a4e6ae; --t-lamp: #1a2f2a; }
+:root[data-theme='dark'] .land.xuesha { --t-sky-top: #170b0b; --t-sky-low: #3b1c1a; --t-dawn: #5f2a24; --t-far: #351b1a; --t-near: #120706; --t-mist: #472826; --t-rock: #331d1b; --t-leaf: #2c1615; --t-line: #070202; --t-lit: #a68a7a; --t-main: #6f6254; --t-accent: #7c1814; --t-glow: #d84c36; --t-water: #3d0f0e; --t-water-light: #82302a; }
+:root[data-theme='dark'] .land.hehuan { --t-sky-top: #181016; --t-sky-low: #3b2632; --t-dawn: #5c3a48; --t-far: #36232f; --t-near: #150c12; --t-mist: #4a3440; --t-rock: #35262e; --t-leaf: #6e3649; --t-line: #0a0508; --t-lit: #b89aa2; --t-main: #3c2822; --t-accent: #8e2536; --t-glow: #a88f7c; --t-water: #33232f; --t-water-light: #7d5868; }
+:root[data-theme='dark'] .land.shiyin { --t-sky-top: #10100c; --t-sky-low: #2a2a1f; --t-dawn: #42432f; --t-far: #292920; --t-near: #0d0d09; --t-mist: #3b3b2e; --t-rock: #2a291f; --t-leaf: #25251a; --t-line: #050503; --t-lit: #938f74; --t-main: #38251a; --t-accent: #82271c; --t-glow: #8fc46c; --t-talisman: #a08a48; }
+.land .ground-path { stroke: var(--t-mist); stroke-width: 4; stroke-dasharray: 1 11; opacity: 0.95; }
 .peak-rune { animation: peak-rune 5s ease-in-out infinite alternate; }
 .peak-drift { animation: peak-drift 38s ease-in-out infinite alternate; }
 .peak-drift.late { animation-delay: -19s; animation-direction: alternate-reverse; }
@@ -486,7 +542,6 @@ button:disabled { cursor: not-allowed; }
   --a-bronze: #33413e; --a-inlay: #6d6040; --a-flame: #8a4529; --a-ember: #a98645; --a-jar: #55524a; --a-jar-2: #344650;
   --a-dais: #33322e; --a-rune: #4a6d7b; --a-crystal: #4d7478; --a-mat: #54452f; --a-door: #382a20; --a-frame: #393733; --a-plan: #6b6860; --a-vine: #2f3d2c;
 }
-:root[data-theme='dark'] .abode .ground-art { filter: none; }
 .abode .ground-art :is(path, circle, ellipse) { stroke: var(--a-line); stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
 .abode .wall { fill: var(--a-wall); }
 .abode .sky { fill: var(--a-sky); }

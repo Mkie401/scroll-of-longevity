@@ -3,14 +3,10 @@ import { sectOf } from '../core/sect';
 import type { LivingSave } from '../core/types';
 import { h, svg } from './dom';
 import { sectScenery } from './sect-scenery';
-import { swordPeak } from './sword-peak';
 import { placeNote } from './sect-view';
 
 const WIDTH = 1600;
 const HEIGHT = 720;
-
-/** 左上角色資訊與右上日期、修為的範圍，不放小景，文字才看得清楚 */
-const underHud = (x: number, y: number) => y < 400 && (x < 430 || x > 1150);
 
 /** 各處的小圖示，畫在 48x36 的格子裡 */
 const ICONS: Record<PlaceKind, string> = {
@@ -41,16 +37,12 @@ const FACILITY_ICONS: Record<string, string> = {
 function scene(ground: SectGround): SVGSVGElement {
   const spot = ([x, y]: [number, number]) => ({ x: (x / 100) * WIDTH, y: (y / 100) * HEIGHT });
   const paths = ground.paths.map(([a, b]) => [spot(ground.at[a]!), spot(ground.at[b]!)] as const);
-  const kept = [
-    ...Object.values(ground.at).map(spot),
-    ...paths.flatMap(([from, to]) => [0.25, 0.5, 0.75].map((t) => ({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t }))),
-  ];
-  const peak = ground.sect === 'taibai';
+  // 高處的建築要有浮岩或石柱托著，低處的就在山腳
+  const aloft = Object.values(ground.at).map(spot).filter(({ y }) => y < HEIGHT * 0.6);
   return svg(
     'svg',
-    { viewBox: `0 0 ${WIDTH} ${HEIGHT}`, preserveAspectRatio: 'none', class: `ground-art${peak ? ' sword-peak' : ''}`, 'aria-hidden': 'true' },
-    ...(peak ? swordPeak(Object.values(ground.at).map(spot).filter(({ y }) => y < HEIGHT * 0.6))
-      : sectScenery(ground.sect, (x, y) => underHud(x, y) || kept.some((o) => Math.hypot((o.x - x) * 0.8, o.y - y) < 78))),
+    { viewBox: `0 0 ${WIDTH} ${HEIGHT}`, preserveAspectRatio: 'none', class: `ground-art land ${ground.sect}`, 'aria-hidden': 'true' },
+    ...sectScenery(ground.sect, aloft),
     ...paths.map(([from, to]) => svg('path', {
       d: `M${from.x} ${from.y}Q${(from.x + to.x) / 2} ${(from.y + to.y) / 2 + 18} ${to.x} ${to.y}`, class: 'ground-path',
     })),

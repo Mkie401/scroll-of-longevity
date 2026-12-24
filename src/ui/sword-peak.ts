@@ -1,119 +1,11 @@
 import { Rng } from '../core/rng';
 import { svg } from './dom';
+import { birds, cliffs, fill, grove, HEIGHT, ink, islet, line, mist, n, paints, peak, shape, shards, tone, WIDTH, type Point } from './ink-land';
 
 /** 太白劍宮的景色：雲霧群山之間，一把上古巨劍插在主峰上。顏色都是 style.css 的 --t-*，深淺各一套 */
 
-const WIDTH = 1600;
-const HEIGHT = 720;
 /** 巨劍沒入山石的位置與傾斜的角度 */
 const SWORD = { x: 806, y: 556, tilt: 7 };
-
-type Point = [number, number];
-const n = (value: number) => Number(value.toFixed(1));
-const tone = (name: string) => `var(--t-${name})`;
-const line = (points: Point[]) => points.map(([x, y], i) => `${i ? 'L' : 'M'}${n(x)} ${n(y)}`).join('');
-const shape = (points: Point[]) => `${line(points)}Z`;
-const fill = (d: string, color: string, opacity = 1) => svg('path', { d, fill: tone(color), opacity });
-const ink = (d: string, width: number, opacity = 1, color = 'line') =>
-  svg('path', { d, fill: 'none', stroke: tone(color), 'stroke-width': width, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity });
-
-/** 由上而下淡去的顏料 */
-function wash(id: string, stops: [offset: number, color: string, opacity: number][]): SVGElement {
-  return svg('linearGradient', { id, x1: 0, y1: 0, x2: 0, y2: 1 },
-    ...stops.map(([offset, color, opacity]) => svg('stop', { offset, style: `stop-color:${tone(color)};stop-opacity:${opacity}` })));
-}
-
-/** 一叢樹：深色打底，亮葉疊在受光的上方 */
-function grove(rng: Rng, points: Point[], size: number): SVGElement[] {
-  const layer = (color: string, lift: number, scale: number, share: number) => {
-    let d = '';
-    for (const [x, y] of points) {
-      if (!rng.chance(share)) continue;
-      const r = size * scale * rng.range(0.7, 1.25);
-      const [cx, cy] = [x + rng.range(-0.5, 0.5) * size, y - lift * size + rng.range(-0.3, 0.3) * size];
-      // 邊緣參差的葉團
-      const lobes = Array.from({ length: 9 }, (_, i): Point => {
-        const angle = (i / 9) * Math.PI * 2;
-        const reach = r * (i % 2 ? 0.78 : 1.08) * rng.range(0.88, 1.12);
-        return [cx + Math.cos(angle) * reach, cy + Math.sin(angle) * reach * 0.8];
-      });
-      d += lobes.map(([px, py], i) => {
-        const [qx, qy] = lobes[(i + 1) % 9]!;
-        return `${i ? '' : `M${n(px)} ${n(py)}`}Q${n((px + qx) / 2 + (px - cx) * 0.35)} ${n((py + qy) / 2 + (py - cy) * 0.35)} ${n(qx)} ${n(qy)}`;
-      }).join('') + 'Z';
-    }
-    return fill(d, color);
-  };
-  return [layer('leaf-dark', 0, 1, 1), layer('leaf', 0.34, 0.72, 0.85), layer('leaf-light', 0.66, 0.4, 0.6)];
-}
-
-/** 拔地而起的石峰，山腳沒入霧裡 */
-function peak(rng: Rng, x: number, top: number, half: number, wear: string, strokes: number): SVGElement[] {
-  const foot = HEIGHT + 20;
-  const side = (sign: number): Point[] => {
-    const points: Point[] = [];
-    for (let i = 0; i <= 9; i++) {
-      const t = i / 9;
-      points.push([x + sign * half * (0.34 + 0.66 * t ** 0.55 + rng.range(-0.05, 0.05)), top + (foot - top) * t ** 1.35 + (i ? rng.range(-6, 6) : half * 0.12)]);
-    }
-    return points;
-  };
-  const [left, right] = [side(-1), side(1)];
-  const outline = `${line([...left].reverse())}Q${n(x - half * 0.1)} ${n(top - half * 0.3)} ${n(right[0]![0])} ${n(right[0]![1])}${right.slice(1).map(([px, py]) => `L${n(px)} ${n(py)}`).join('')}Z`;
-  const creases = Array.from({ length: strokes }, () => {
-    const at = rng.range(-0.75, 0.85);
-    const from = top + half * rng.range(0.25, 1.6);
-    const length = half * rng.range(0.5, 1.5);
-    const px = x + at * half * 0.8;
-    return `M${n(px)} ${n(from)}q${n(at * 6 + rng.range(-5, 5))} ${n(length * 0.5)} ${n(at * 14)} ${n(length)}`;
-  }).join('');
-  return [
-    svg('path', { d: outline, fill: `url(#${wear})` }),
-    ink(creases, 1.4, 0.2),
-  ];
-}
-
-/** 懸在半空的山岩：頂上平坦長草，底下收成尖 */
-function islet(rng: Rng, x: number, y: number, half: number): SVGElement[] {
-  const depth = half * rng.range(0.9, 1.15);
-  const under: Point[] = Array.from({ length: 9 }, (_, i) => {
-    const t = (i + 1) / 10;
-    return [x + half - t * half * 2, y + depth * Math.sin(t * Math.PI) ** 1.25 * rng.range(0.9, 1.06)];
-  });
-  const rim: Point[] = [[x - half, y], [x - half * 0.5, y - 9], [x + half * 0.4, y - 7], [x + half, y]];
-  const core = under[4]!;
-  const turf = Array.from({ length: 13 }, (_, i): Point => [x - half * 0.94 + (i / 12) * half * 1.88, y + 3]);
-  return [
-    fill(shape([...rim, ...under]), 'rock'),
-    // 右側背光，左緣受光
-    fill(shape([[x + half * 0.12, y], [x + half, y], ...under.slice(0, 4), core]), 'rock-dark', 0.75),
-    fill(shape([[x - half, y], [x - half * 0.45, y + 4], [x - half * 0.38, y + depth * 0.55], under[7]!, under[8]!]), 'rock-light', 0.6),
-    ink(`M${n(x - half * 0.3)} ${n(y + 8)}l${n(half * 0.1)} ${n(depth * 0.4)}l${n(-half * 0.06)} ${n(depth * 0.25)}M${n(x + half * 0.3)} ${n(y + 6)}l${n(-half * 0.05)} ${n(depth * 0.5)}M${n(x + half * 0.62)} ${n(y + 5)}l${n(-half * 0.1)} ${n(depth * 0.3)}`, 1.4, 0.45),
-    ink(shape([...rim, ...under]), 1.5, 0.5),
-    ...grove(rng, turf, half * 0.13),
-    // 垂下的藤蔓
-    ink([-0.7, -0.52, 0.45, 0.74].map((t) => `M${n(x + t * half)} ${n(y + 4)}q${n(rng.range(-5, 5))} ${n(half * 0.2)} ${n(rng.range(-3, 3))} ${n(half * rng.range(0.25, 0.5))}`).join(''), 2, 0.85, 'leaf-dark'),
-  ];
-}
-
-/** 浮在空中的碎石，愈靠近巨劍愈大 */
-function shards(rng: Rng, spots: [x: number, y: number, size: number][]): SVGElement[] {
-  return spots.flatMap(([x, y, size]) => {
-    const turn = rng.range(-0.5, 0.5);
-    const count = 7;
-    const points = Array.from({ length: count }, (_, i): Point => {
-      const angle = (i / count) * Math.PI * 2 + turn;
-      const reach = size * rng.range(0.65, 1.1);
-      return [x + Math.cos(angle) * reach * 1.35, y + Math.sin(angle) * reach * 0.62];
-    });
-    return [
-      fill(shape(points), 'rock'),
-      fill(shape([[x, y], ...points.slice(0, 4)]), 'rock-dark', 0.8),
-      fill(shape([[x - size * 0.1, y - size * 0.1], ...points.slice(4)]), 'rock-light', 0.55),
-      ink(shape(points), 1.1, 0.5),
-    ];
-  });
-}
 
 /** 劍身上的銘文：仿篆的筆畫，由上而下 */
 const RUNES = [
@@ -141,14 +33,14 @@ function greatSword(rng: Rng): SVGElement {
     ink('M-58 -372L-52 40M58 -372L52 40', 2.2, 0.8),
     ink('M-13 -362L-11 40M13 -362L11 40', 1.3, 0.6),
     ink('M-30 -250L-22 -214L-34 -190L-26 -160M34 -150L24 -124L32 -96L22 -70', 1.8, 0.55),
-    ...RUNES.map((d, i) => svg('g', { transform: `translate(0 ${-340 + i * 39})`, class: 'peak-rune' }, ink(d, 2.3, 1, 'jade'))),
+    ...RUNES.map((d, i) => svg('g', { transform: `translate(0 ${-340 + i * 39})`, class: 'peak-rune' }, ink(d, 2.3, 1, 'glow'))),
     // 護手：兩層飛簷，簷角上翹
     fill('M-70 -366L-60 -398H60L70 -366Q0 -350 -70 -366Z', 'bronze-dark'),
     fill('M-128 -412Q-104 -398 -66 -402L-44 -436H44L66 -402Q104 -398 128 -412L116 -384Q60 -368 0 -370Q-60 -368 -116 -384Z', 'bronze'),
     fill('M0 -436H44L66 -402Q104 -398 128 -412L116 -384Q60 -368 0 -370Z', 'bronze-dark', 0.6),
     ink('M-128 -412Q-104 -398 -66 -402L-44 -436H44L66 -402Q104 -398 128 -412L116 -384Q60 -368 0 -370Q-60 -368 -116 -384Z', 2.2, 0.85),
     ink('M-100 -391Q-50 -384 0 -386Q50 -384 100 -391M-64 -402Q0 -392 64 -402M-28 -432L-38 -403M28 -432L38 -403', 1.5, 0.6),
-    svg('g', { class: 'peak-rune' }, fill('M0 -424L13 -410L0 -394L-13 -410Z', 'jade')),
+    svg('g', { class: 'peak-rune' }, fill('M0 -424L13 -410L0 -394L-13 -410Z', 'glow')),
     ink('M0 -424L13 -410L0 -394L-13 -410Z', 1.6, 0.8),
     // 劍柄與纏繩
     fill('M-15 -436L-13 -512H13L15 -436Z', 'grip'),
@@ -189,7 +81,7 @@ function summit(rng: Rng): SVGElement[] {
     fill('M838 570L862 536L896 530L924 556L968 566L996 606L1046 624L1072 668L1118 690L1150 740H866L858 700L872 660L846 624Z', 'rock-dark', 0.8),
     fill('M718 532L752 540L742 590L714 640L700 700L650 690L664 620L694 558Z', 'rock-light', 0.55),
     fill('M622 604L650 566L640 622L604 680L560 700L572 640Z', 'rock-light', 0.4),
-    svg('g', { class: 'peak-rune' }, ink('M776 568L790 580L806 574L822 584L842 572', 5, 0.75, 'jade')),
+    svg('g', { class: 'peak-rune' }, ink('M776 568L790 580L806 574L822 584L842 572', 5, 0.75, 'glow')),
     ink(cracks, 1.8, 0.55),
     ink(line(crest), 2, 0.6),
     ...grove(rng, tufts, 15),
@@ -202,43 +94,11 @@ function summit(rng: Rng): SVGElement[] {
   ];
 }
 
-/** 兩側的近景山崖，框住畫面 */
-function cliffs(rng: Rng): SVGElement[] {
-  const left: Point[] = [[-20, 470], [40, 486], [96, 520], [150, 530], [214, 566], [290, 582], [352, 622], [420, 640], [470, 690], [500, 740], [-20, 740]];
-  const right: Point[] = [[1620, 474], [1560, 500], [1508, 508], [1450, 556], [1384, 566], [1320, 606], [1250, 622], [1190, 664], [1130, 684], [1096, 740], [1620, 740]];
-  const trees = (edge: Point[], lift: number) => edge.slice(0, -2).flatMap(([x, y], i): Point[] => {
-    const next = edge[i + 1]!;
-    return Array.from({ length: 5 }, (_, k) => [x + ((next[0] - x) * k) / 5, y + ((next[1] - y) * k) / 5 + lift + rng.range(-7, 7)]);
-  });
-  const face = (edge: Point[]) => edge.slice(1, -2).map(([x, y]) => `M${n(x)} ${n(y + 34)}l${n(rng.range(-12, 12))} ${n(rng.range(40, 90))}l${n(rng.range(-14, 14))} ${n(rng.range(30, 70))}`).join('');
-  return [left, right].flatMap((edge) => [
-    fill(shape(edge), 'near'),
-    ink(face(edge), 1.8, 0.4),
-    ...grove(rng, trees(edge, 26), 21),
-    ...grove(rng, trees(edge, 4), 24),
-  ]);
-}
-
-const mist = (id: string, x: number, y: number, rx: number, ry: number, drift = '') =>
-  svg('ellipse', { cx: x, cy: y, rx, ry, fill: `url(#${id})`, ...(drift && { class: drift }) });
-
-/** 遠處的飛鳥 */
-const birds = (x: number, y: number) => ink([[0, 0, 11], [30, -14, 9], [52, 6, 8], [84, -8, 7]]
-  .map(([dx, dy, s]) => `M${x + dx! - s!} ${y + dy! - s! * 0.4}Q${x + dx! - s! * 0.4} ${y + dy! - s! * 0.5} ${x + dx!} ${y + dy!}Q${x + dx! + s! * 0.4} ${y + dy! - s! * 0.5} ${x + dx! + s!} ${y + dy! - s! * 0.4}`).join(''), 1.8, 0.6);
-
 /** at 為各處建築的位置，半空中的底下墊一塊浮岩 */
 export function swordPeak(aloft: { x: number; y: number }[]): SVGElement[] {
   const rng = new Rng(517);
-  const haze = (id: string, color: string, opacity: number) => svg('radialGradient', { id },
-    ...([[0, opacity], [0.55, opacity * 0.6], [1, 0]] as const).map(([offset, alpha]) => svg('stop', { offset, style: `stop-color:${tone(color)};stop-opacity:${alpha}` })));
   return [
-    svg('defs', {},
-      wash('peak-sky', [[0, 'sky-top', 1], [0.55, 'sky', 1], [1, 'sky-low', 1]]),
-      wash('peak-far', [[0, 'far', 1], [0.45, 'far', 0.55], [0.8, 'far', 0]]),
-      wash('peak-mid', [[0, 'mid', 1], [0.5, 'mid', 0.7], [0.9, 'mid', 0]]),
-      wash('peak-close', [[0, 'close', 1], [0.55, 'close', 0.8], [1, 'close', 0.1]]),
-      wash('peak-floor', [[0, 'mist', 0], [1, 'mist', 0.9]]),
-      haze('peak-dawn', 'dawn', 0.95), haze('peak-mist', 'mist', 0.9), haze('peak-aura', 'jade', 0.5)),
+    paints(),
     svg('rect', { width: WIDTH, height: HEIGHT, fill: 'url(#peak-sky)' }),
     mist('peak-dawn', 1000, 250, 620, 380),
     // 遠、中兩層石峰，中間隔著霧
@@ -257,7 +117,7 @@ export function swordPeak(aloft: { x: number; y: number }[]): SVGElement[] {
     ...shards(rng, [[676, 250, 9], [700, 290, 17], [668, 330, 7], [716, 372, 24], [690, 420, 10], [664, 452, 17], [722, 470, 8], [640, 400, 6],
       [938, 236, 8], [956, 290, 20], [990, 326, 8], [930, 356, 13], [972, 400, 26], [936, 440, 9], [1004, 456, 13], [1030, 380, 6], [912, 480, 11]]),
     mist('peak-mist', 640, 700, 460, 60, 'peak-drift late'), mist('peak-mist', 1010, 706, 420, 56, 'peak-drift'),
-    ...cliffs(rng),
+    ...cliffs(rng, grove),
     ...aloft.flatMap(({ x, y }) => islet(rng, x, y + 34, 92)),
     svg('rect', { y: HEIGHT - 110, width: WIDTH, height: 110, fill: 'url(#peak-floor)' }),
   ];
