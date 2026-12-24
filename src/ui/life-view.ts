@@ -478,13 +478,13 @@ function encounterCard(life: Life, encounter: Encounter): Node[] {
     h('h2', {}, foeName(life, encounter, enemy.name)),
     h('p', {}, `${stageName(encounter.stage)}，${byId(elements, enemy.element).name}屬性`),
     h('p', { class: 'odds' }, h('span', {}, '勝算'), h('b', {}, oddsWord(rate)), h('span', {}, `約 ${percent(rate)}`)),
+    ...(encounter.deadly
+      ? [h('p', { class: 'warning' }, '這是一場死鬥，戰敗這一世會直接結束。')]
+      : []),
     ...fieldNotice(life, encounter),
     ...(boonSum(life, 'foresight') ? [foresight(life, encounter)] : []),
     ...(realmIndex(life.stage) >= balance.divineSense.realm ? [divineSense(life, encounter)] : []),
     ...(delve && !encounter.deadly && isFatal(delve) ? [h('p', { class: 'warning' }, '燈火所剩無幾，戰敗會使燈火耗盡，這一世會直接結束。')] : []),
-    ...(encounter.deadly
-      ? [h('p', { class: 'warning' }, '這是一場死鬥，戰敗這一世會直接結束。')]
-      : []),
     ...(encounter.foeHealth ? [h('p', { class: 'note' }, `偷襲得手，對手只剩 ${percent(encounter.foeHealth)} 氣血。`)] : []),
     ...(encounter.ownHealth ? [h('p', { class: 'warning' }, `行蹤被察覺，你以 ${percent(encounter.ownHealth)} 氣血應戰。`)] : []),
     ...(encounter.deadly && !life.delve && life.flags.includes(ALLY)

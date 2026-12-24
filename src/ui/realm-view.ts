@@ -267,13 +267,13 @@ function palaceScene(life: Life, delve: PalaceDelve): Node[] {
         h('p', {}, h('b', {}, floor.name), h('span', {}, state === 'climbed' ? '守關者已敗' : `${floor.title}，${stageName(wardenStage(life, floor))}`)),
         h('p', { class: 'step-text' }, floor.text),
         h('ul', {}, ...rules.map(({ name, kind, brief, description }) => h('li', { title: description }, h('b', {}, `${kind}．${name}`), brief)))),
-      h('em', {}, state === 'climbed' ? '已破' : `燃壽${burnYears}年`));
+      h('em', {}, state === 'climbed' ? '已破' : `燃壽${chineseNumber(burnYears)}年`));
   });
   return [h('div', { class: 'choices' },
     h('h2', {}, `倒懸古宮，${ordinal(delve.floor)} ${floors[delve.floor]!.name}`),
     h('p', { class: canBurn(life) ? 'note' : 'warning dire' }, canBurn(life)
-      ? `天在腳下，階梯朝上倒掛。每上一層須燃去${burnYears}年壽元，抵住此地的倒懸之壓。`
-      : `你的壽元已不足${burnYears}年，抵不住再上一層的倒懸之壓。只能帶著行囊離開。`),
+      ? `天在腳下，階梯朝上倒掛。每上一層須燃去${chineseNumber(burnYears)}年壽元，抵住此地的倒懸之壓。`
+      : `你的壽元已不足${chineseNumber(burnYears)}年，抵不住再上一層的倒懸之壓。只能帶著行囊離開。`),
     h('ol', { class: 'inverted-steps' }, ...steps))];
 }
 
@@ -283,7 +283,7 @@ function lifespanGauge(life: Life, { floor }: PalaceDelve): HTMLElement {
   const cost = (floors.length - floor) * BURN_MONTHS;
   return h('div', { class: canBurn(life) ? 'supply palace' : 'supply palace low' },
     h('p', {}, h('b', {}, `壽元尚餘 ${duration(remainingMonths(life))}`)),
-    h('span', {}, `每上一層燃去${burnYears}年，走到盡頭還要 ${cost / 12} 年`));
+    h('span', {}, `每上一層燃去${chineseNumber(burnYears)}年，走到盡頭還要${chineseNumber(cost / 12)}年`));
 }
 
 /** 氣珠、水滴與燭焰，畫在 16x20 的格子裡 */
@@ -334,7 +334,7 @@ export function realmButtons(life: Life, delve: Exploring, run: Run): RealmButto
   if (delve.kind === 'palace') {
     const { floors, burnYears } = expeditions.palace;
     return [
-      { id: 'delve', label: `燃壽深入${floors[delve.floor]!.name}`, note: canBurn(life) ? `耗壽元${burnYears}年，隨即迎戰守關者` : `壽元不足${burnYears}年`, primary: true, disabled: !canBurn(life), onClick: run({ type: 'explore', index: 0 }) },
+      { id: 'delve', label: `燃壽深入${floors[delve.floor]!.name}`, note: canBurn(life) ? `耗壽元${chineseNumber(burnYears)}年，隨即迎戰守關者` : `壽元不足${chineseNumber(burnYears)}年`, primary: true, disabled: !canBurn(life), onClick: run({ type: 'explore', index: 0 }) },
       leave('離開古宮', '行囊全數保留'),
     ];
   }
@@ -366,7 +366,7 @@ export const isFatal = (delve: Exploring): boolean => delve.kind === 'voyage' &&
 
 const RULES: Record<GreatRealm['kind'] | 'palace', string[]> = {
   palace: [
-    `共${chineseNumber(expeditions.palace.floors.length)}層。每上一層須燃去${expeditions.palace.burnYears}年壽元，壽元不足就無法深入。`,
+    `共${chineseNumber(expeditions.palace.floors.length)}層。每上一層須燃去${chineseNumber(expeditions.palace.burnYears)}年壽元，壽元不足就無法深入。`,
     '每層都有守關的渡劫殘骸，與改不掉的殘界法則。規則事先看得見，可以先整備再上去。',
     '守關戰不會送命，但落敗會受傷墜出，行囊遺落一半。兩層之間離開，行囊全數保留。',
   ],

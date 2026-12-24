@@ -270,7 +270,7 @@ function palace(): Element[] {
     canvas('ground', hangingRock('mid', 690, 330, 80), hangingHall('mid', 690, 108, 1.3, 3)),
     clouds('palace', 'fast', [180, 476, 460, 54], [760, 508, 520, 50], [1240, 470, 420, 52]),
     canvas('ground',
-      hangingRock('near', -10, 170, 210), hangingRock('near', 1366, 180, 240),
+      hangingRock('near', -14, 74, 250), hangingRock('near', 1366, 78, 270),
       // 天在腳下：碎裂的階石浮在下方
       ...[[120, 520, 1.1], [330, 548, 0.8], [1010, 540, 0.9], [1210, 516, 1.2]].map(([x, y, size]) =>
         svg('g', { transform: `translate(${x} ${y}) scale(${size})` }, shape('M-62 -8L-40 -20H46L64 -6L40 8L8 22L-30 10Z', 'near'), shape('M-40 -20H46L64 -6H-62Z', 'shade')))),

@@ -96,7 +96,9 @@ function roaming(save: LivingSave): Action | undefined {
     return go(unexplored.id) ?? { type: 'delve', oil };
   }
   // 有把握就去挑戰道標強敵，道韻留給下一次大境界；沒把握的先記著，修為長進再來
-  const target = life.afflictions.some((a) => a.id === 'meridian') ? undefined : bosses.find(({ id, location, minStage, stage, strength, laws, domain, enemy }) =>
+  // 逐一估勝算很花時間，走到面前或每隔五年才看一次
+  const weigh = bossAt(life, life.location) !== undefined || Math.floor(save.worldMonths / 12) % 5 === 0;
+  const target = !weigh || life.stage < 12 || life.afflictions.some((a) => a.id === 'meridian') ? undefined : bosses.find(({ id, location, minStage, stage, strength, laws, domain, enemy }) =>
     life.stage >= minStage && !life.defeatedBosses.includes(id) && travelMonths(life, location) !== null &&
     estimateWinRate(life, { enemyId: enemy.id, stage, strength, laws, domain, deadly: true, kind: 'boss' }, 12) >= 0.75);
   if (target) return go(target.location) ?? (bossAt(life, life.location) && !whyCannotChallenge(life, target) ? { type: 'challengeBoss', id: target.id } : undefined);
