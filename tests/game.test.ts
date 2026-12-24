@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { previewBreakthrough } from '../src/core/breakthrough';
+import { demonWinRate } from '../src/core/inner-demon';
 import { balance, byId, elements, origins } from '../src/core/data';
 import { act, newSave } from '../src/core/game';
 import { combatStats, monthlyGain, remainingMonths, rootGrade } from '../src/core/life';
@@ -112,14 +113,15 @@ describe('突破', () => {
     expect(() => act(born(1), { type: 'breakthrough' })).toThrow('尚未達到突破條件');
   });
 
-  it('實際成功率與預覽一致', () => {
-    const { rate } = previewBreakthrough(ready(2, 0).life);
+  it('實際成功率與預覽一致，大境界要先勝過心魔', () => {
+    const { life } = ready(2, 0);
+    const expected = previewBreakthrough(life).rate * demonWinRate(life, 1000);
     const total = 4000;
     let wins = 0;
     for (let seed = 0; seed < total; seed++) {
       if (act(ready(2, seed), { type: 'breakthrough' }).outcome?.type === 'success') wins += 1;
     }
-    expect(wins / total).toBeCloseTo(rate, 1);
+    expect(wins / total).toBeCloseTo(expected, 1);
   }, 20_000);
 
   it('修為圓滿後打坐會沉澱，提高成功率並花費壽元，到上限為止', () => {

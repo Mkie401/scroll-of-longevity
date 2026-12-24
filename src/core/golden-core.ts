@@ -34,8 +34,8 @@ export function coreParts(life: Life, pill = false): CorePart[] {
   ];
 }
 
-/** 心魔戰得勝時的評分，剩下的氣血愈多愈高 */
-export const demonScore = (health: number): number => Math.max(rules.demon.least, Math.round(rules.demon.best * health));
+/** 心魔戰得勝時的評分，剩下的氣血愈多愈高，險勝也有底分 */
+export const demonScore = (health: number): number => Math.round(rules.demon.least + (rules.demon.best - rules.demon.least) * health);
 
 export const sumOf = (parts: CorePart[]): number => parts.reduce((sum, { value }) => sum + value, 0);
 

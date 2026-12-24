@@ -341,7 +341,7 @@ export class LifeView {
       h('p', { class: 'rate' }, h('span', {}, '成功率'), h('b', {}, percent(preview.rate))),
       facts([
         ['構成', preview.factors.map((f, i) => `${f.label} ${i && f.value >= 0 ? '+' : ''}${finePercent(f.value)}`).join('，')],
-        ...(preview.major ? [['心魔戰', `勝算約 ${percent(demonWinRate(life))}，落敗即突破失敗`] as [string, string]] : []),
+        ...(preview.major ? [['心魔戰', `勝算約 ${percent(demonWinRate(life))}，心境愈高愈有把握，落敗即突破失敗`] as [string, string]] : []),
         ['閉關', `${duration(minMonths)}至${duration(maxMonths)}`],
         ['失敗', `損失修為 ${percent(preview.loss[0])} 至 ${percent(preview.loss[1])}，心境減一`],
         ['後果', `輕度 ${percent(light)}，中度 ${percent(medium)}，重度 ${percent(severe)}`],

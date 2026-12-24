@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { applyConsequence, previewBreakthrough } from '../src/core/breakthrough';
 import { activeArts, artLayer, canStudy, canUseSkill } from '../src/core/arts';
 import { boostedStats, elementMultiplier, simulateBattle } from '../src/core/battle';
-import { arts, balance, byId, consequences, elements, enemies, realms, sects, skills } from '../src/core/data';
+import { arts, balance, byId, consequences, elements, enemies, realms, sects, skills, talents } from '../src/core/data';
 import { act } from '../src/core/game';
 import { combatStats, monthlyGain, rootMultiplier, stageStats } from '../src/core/life';
 import { masteryLevel } from '../src/core/mastery';
@@ -40,6 +40,15 @@ describe('單靈根與特殊靈根', () => {
     expect(elementMultiplier('fire', ['water'], purity)).toBeCloseTo(0.85);
     expect(playerFighter(born(1, { roots: ['fire', 'wood'] }).life).purity).toBeUndefined();
     expect(playerFighter(single('ice')).purity).toBeUndefined();
+  });
+
+  it('特殊靈根施展本屬性技法另有加成，其他靈根沒有', () => {
+    const extra = (root: string) => {
+      const talent = byId(talents, `${root}Root`).passive.elementDamage?.[root] ?? 0;
+      return playerFighter(single(root, { physique: null })).passives.reduce((sum, { elementDamage }) => sum + (elementDamage?.[root] ?? 0), 0) - talent;
+    };
+    expect(['thunder', 'ice', 'poison', 'sword'].map(extra)).toEqual(Array(4).fill(expect.closeTo(0.1)));
+    expect(extra('fire')).toBeCloseTo(0);
   });
 
   it('單靈根突破大境界多 5%，雷靈根少 5%，小境界不變', () => {
@@ -177,12 +186,13 @@ describe('癱瘓與筋脈俱損', () => {
     }
   });
 
-  it('換了路仍有一戰之力，四條路的勝算都不低於原本的一半', () => {
+  it('換了路仍有一戰之力，四條路的勝算都有原本的一半左右', () => {
     const foes = enemies.filter(({ sect, minRealm }) => !sect && minRealm <= 2);
     const strength = (life: Life) => foes.reduce((sum, { id }) => sum + estimateWinRate(life, { enemyId: id, stage: 6, strength: 0.95, deadly: false }, 40), 0) / foes.length;
     const before = strength({ ...cripple('severed', -1).life, afflictions: [] });
+    // 劍靈根的本屬性加成也隨舊技法一起失去，留一點餘地
     for (const id of ['paralysis', 'severed']) {
-      for (const index of [0, 1]) expect(strength(cripple(id, index).life), `${id}${index}`).toBeGreaterThan(before / 2);
+      for (const index of [0, 1]) expect(strength(cripple(id, index).life), `${id}${index}`).toBeGreaterThan(before * 0.47);
     }
   }, 20_000);
 

@@ -65,7 +65,7 @@
       { "id": "flawless", "name": "無瑕金丹", "minScore": 95, "cultivation": 1.3, "combat": 1.35 }
     ]
   },
-  "innerDemon": { "power": 0.8, "moodPerPoint": 0.04, "crushed": 0.5 },
+  "innerDemon": { "power": 1, "moodPerPoint": 0.013, "crushed": 0.5 },
   "artYears": [0, 10, 25, 45, 70],
   "burnLifespan": { "share": 0.2, "breakthroughBonus": 0.3, "stats": 0.5 },
   "secondArt": { "minStage": 9, "factor": 0.5 },

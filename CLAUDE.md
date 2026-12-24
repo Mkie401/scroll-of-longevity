@@ -26,7 +26,7 @@
 - 熟練度（`balance.mastery`、`mastery.ts`）：技法分五重，記在 `life.mastery`，依實戰施放次數累積，不跨世保留。戰鬥一律使用 `ownSkill`／`refineSkill` 算出的技法；敵人的重數隨大境界提高
 - 宗門出身（`bornInSect`）從練氣期就住在山門；修為還到不了自家山門的弟子由 `map.ferry` 的宗門飛舟接送，見 `map.ts` 的 `ferryHome`
 - 破境丹藥（`pills.json`、`pills.ts`）：收在 `life.pills`，突破時選一枚服用，每次限一枚。來源只有奇遇、秘境與宗門，坊市不賣。成功率上限在 `balance.breakthrough.maxRate`
-- 心魔戰（`inner-demon.ts`、`balance.innerDemon`）：大境界突破在閉關後先打一場，對手是自己的複製體，心境愈穩愈弱；落敗即突破失敗，大敗走火入魔。戰報放在突破結果的 `battle`，畫面先演戰鬥再揭曉
+- 心魔戰（`inner-demon.ts`、`balance.innerDemon`）：大境界突破在閉關後先打一場，對手是自己的複製體，心境 5 時與本人相當，愈穩愈弱（雙方只差一成就幾乎分出勝負，調整時每次只動一兩個百分點）；輪迴樹的心魔強度是整體戰力，攤到六項屬性；打滿回合比剩餘氣血，平手算守住；落敗即突破失敗，大敗走火入魔。戰報放在突破結果的 `battle`，畫面先演戰鬥再揭曉
 - 金丹品級（`golden-core.ts`、`balance.goldenCore`）：百分制評分與五品由使用者寫定，效果到元嬰才生效。功法熟練度（`life.artMonths`、`balance.artYears`）依主修年月累積，目前只影響這項評分。聚靈陣的 10 分等洞府開放再補，在那之前最高 90 分，無瑕只能靠「心魔為師」跳升
 - 內門與真傳技法只由宗門傳授，`rank: "wander"` 的技法只由奇遇與秘境取得
 - 宗門秘傳（`heirlooms.json`、`heirloom.ts`）：每宗一件，取得條件寫在 `requires` 與 `trial`，物品本身依 `kind` 沿用陣法、技法（`rank: "secret"`）、功法或被動。只留這一世（`life.heirlooms`）。目前只有五宗有，其餘等使用者決定，不要自行補
@@ -34,7 +34,7 @@
 - 劇情人物（`characters.json`、`characters.ts`）：每個人有數段 `beats`，條件與選項沿用奇遇的格式並併入 `adventures`（`during: "story"`），抵達或遊歷到 `locations` 且境界、`flags` 符合就必定發生，過了 `maxStage` 就錯過。`asides` 依先前選擇補句子，結果可用 `flags`／`without` 分支；`pages` 是人物留下的文字，讀過記在 `meta.pages`。`echoes` 列出會帶到下一世的重大選擇，只能改台詞，不能影響劇情。新增人物只加資料。手稿原文由使用者撰寫，不要改字
 - 陣法是 `loadout.formation` 的獨立欄位，不佔技法格，出手在主人之後
 - 地圖分州（`regions`），每州對應一個大境界（`realm`），州內的 `foes` 與門檻都落在其中；例外是宗門與寒關城，築基就能去。道路第三項是月數。遊歷的地點用 `foes` 寫敵人境界的上下限，敵人以玩家修為加減後不超出它（`map.ts` 的 `foeStage`），地圖標籤與難易也由此而來；打太弱的對手所得遞減（`balance.travel.gapReward`）。新增地點要有自己的敵人、奇遇，圖示在 `map-view.ts`、州的底圖在 `map-terrain.ts`（深淺顏料都是 `style.css` 的 `--m-*` 變數），且 `foes` 下限的境界至少要有一種敵人出得來
-- 靈根（`roots.json`）：單靈根的 `purity` 只加在自己本屬性的出手，敵人沒有；特殊靈根主修相合的功法才有 `matchedMultiplier`（`life.ts` 的 `rootMultiplier`、`arts.ts` 的 `isAttuned`），代價寫在各元素的 `drawback`。特殊靈根不參與相剋
+- 靈根（`roots.json`）：單靈根的 `purity` 只加在自己本屬性的出手，敵人沒有；特殊靈根主修相合的功法才有 `matchedMultiplier`（`life.ts` 的 `rootMultiplier`、`arts.ts` 的 `isAttuned`），本屬性技法另有 `ownDamage` 加成，代價寫在各元素的 `drawback`。特殊靈根不參與相剋
 - 殘軀（`consequences.json`、`crippled.ts`）：癱瘓與筋脈俱損，一世只會有其中一種，向死而生等增益也寫在後果裡。一落下就強制觸發 `during: "crisis"` 的破局奇遇，選項的 `relearn` 給基礎功法與技法並轉化熟練度（`balance.relearn`）。能不能修習一律用 `canStudy` 判斷。`basic` 功法從練氣就有第一層，只由破局奇遇取得
 - 體質（`physiques.json`、`physique.ts`）：共 12 種，使用者寫定數值，不要自行增減。只管防禦、氣血、壽元與神通；進攻與修練歸靈根（倍率、`talents.json` 天賦，愈駁雜愈淡，看 `talentFactor`），出身只管資源、勢力與劇情。先天劍骨、天生道體、真龍寶體、通明靈體已移入體質，不要再做成出身。抽三選一的待選清單在 `life.physiqueDraw`，選定後寫進 `life.physique`。路線相合時只有基礎戰鬥效果乘 `matchFactor`，壽元、心境、突破、神通與代價不變。依賴未開放系統的效果寫在 `pending`，介面顯示為未開；系統做好後再搬成真正的效果。`legacy` 是舊體質的對照，轉換舊存檔用，不要刪
 - 秘境（`expeditions.json`、`expedition.ts`）：地點的 `realm` 決定玩法，每個一世只能去一次（`life.realmsVisited`）。`cave` 雲夢古洞逐層戰鬥（樓層在 `map.secretRealm`）、`tower.ts` 高塔三選一、`maze.ts` 沙海迷宮、`voyage.ts` 燈火航程；進度在 `life.delve`。途中所得先進行囊 `haul`，離開時才由 `haul.ts` 套用。畫面在 `realm-view.ts`，遠景與動效在 `realm-art.ts`（只畫一次並沿用節點）；四座秘境各有深淺兩套顏色變數，在 `style.css` 的秘境段落。改數值後用 `npm run simulate` 看圓滿率

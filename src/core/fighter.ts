@@ -52,6 +52,8 @@ const usableSkills = (life: Life): string[] =>
 export function playerFighter(life: Life): Fighter {
   const passives = activeTalents(life).map((talent) => talent.passive);
   const born = physiqueOf(life);
+  const { ownDamage } = rootGrade(life.roots);
+  if (ownDamage) passives.push({ elementDamage: Object.fromEntries(life.roots.map((root) => [root, ownDamage])) });
   passives.push(...physiquePassives(life));
   passives.push(...boonPassives(life));
   const crippled = crippledOf(life);
