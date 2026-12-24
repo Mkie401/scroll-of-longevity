@@ -1,13 +1,13 @@
 import type { Rng } from '../../core/rng';
 import type { Point } from './camera';
-import { TONES, type EffectStyle, type ScenePalette, type Tone } from './palette';
+import { tube } from './ink';
+import { TONES, nightTone, type EffectStyle, type ScenePalette, type Tone } from './palette';
 import { STAGE } from './scene';
-import { BLOTS, ROCKS, SIGIL, alpha } from './sprites';
+import { BLOTS, ROCKS, SIGIL } from './sprites';
 
 type Context = CanvasRenderingContext2D;
 
-export type ParticleKind = 'streak' | 'orb' | 'blot' | 'shard' | 'rune' | 'petal' | 'leaf' | 'bubble' | 'drop' | 'flake'
-  | 'smoke' | 'rock' | 'flame';
+export type ParticleKind = 'streak' | 'dot' | 'blot' | 'shard' | 'petal' | 'leaf' | 'drop' | 'flake' | 'smoke' | 'rock' | 'flame';
 
 interface Particle {
   kind: ParticleKind;
@@ -28,22 +28,26 @@ interface Drawing { layer: Layer; age: number; life: number; draw: (ctx: Context
 export type DecalKind = 'scorch' | 'crack' | 'frost' | 'stain' | 'ripple';
 interface Decal { kind: DecalKind; x: number; y: number; size: number; age: number; tone: Tone; lines: Point[][] }
 
-const MAX_PARTICLES = 420;
-const MAX_DECALS = 14;
-const DECAL_LIFE = 7000;
+export const MAX_PARTICLES = 120;
+const MAX_DECALS = 6;
+const DECAL_LIFE = 3600;
 /** 地面透視：圓形在石台上壓扁的比例 */
-export const FLAT = 0.26;
+export const FLAT = 0.24;
 
 export const easeOut = (t: number) => 1 - (1 - t) ** 3;
 const TAU = Math.PI * 2;
 
-/** 特效引擎：粒子、一次性圖形與地面痕跡。各流派的演出在 schools.ts，用這裡的元件組成。 */
+/** 特效引擎：粒子、一次性筆觸與地面痕跡。各流派的演出在 schools.ts，用這裡的元件組成。 */
 export class Vfx {
   private particles: Particle[] = [];
   private drawings: Drawing[] = [];
   private decals: Decal[] = [];
 
   constructor(public palette: ScenePalette, readonly rng: Rng, readonly calm: boolean) {}
+
+  tone(style: EffectStyle): Tone {
+    return this.palette.night ? nightTone(TONES[style]) : TONES[style];
+  }
 
   /** 中止進行中的特效；地上的痕跡留著自行淡去 */
   clear(): void {
@@ -57,37 +61,31 @@ export class Vfx {
     this.drawings.push({ layer, age: -delay, life, draw });
   }
 
-  /** 同一條路徑依序描墨邊、主色與亮芯 */
-  strokes(ctx: Context, path: Path2D, width: number, { deep, main, light }: Tone, opacity = 1): void {
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    const passes: [number, string][] = [[1.9, deep], [1, main], [0.4, light]];
+  /** 一筆：起筆略重、收筆出鋒 */
+  brush(ctx: Context, points: Point[], width: number, color: string, opacity = 1): void {
+    const last = points.length - 1;
     const base = ctx.globalAlpha;
     ctx.globalAlpha = base * opacity;
-    for (const [scale, color] of passes) {
-      ctx.lineWidth = width * scale;
-      ctx.strokeStyle = color;
-      ctx.stroke(path);
-    }
-    ctx.restore();
+    ctx.fillStyle = color;
+    ctx.fill(tube(points, points.map((_, i) => (width / 2) * (i === 0 ? 0.5 : i === last ? 0.08 : 1))));
+    ctx.globalAlpha = base;
   }
 
   emit(kind: ParticleKind, style: EffectStyle, at: Point, change: Partial<Particle> = {}): void {
     if (this.particles.length >= MAX_PARTICLES) return;
     const { rng } = this;
     this.particles.push({
-      kind, x: at.x, y: at.y, vx: 0, vy: 0, gravity: 0, drag: 0, age: 0, life: rng.range(320, 640), size: rng.range(3, 7),
-      angle: rng.range(0, TAU), spin: rng.range(-0.006, 0.006), tone: TONES[style], variant: rng.int(0, 11), ...change,
+      kind, x: at.x, y: at.y, vx: 0, vy: 0, gravity: 0, drag: 0, age: 0, life: rng.range(300, 560), size: rng.range(1.5, 3.5),
+      angle: rng.range(0, TAU), spin: rng.range(-0.004, 0.004), tone: this.tone(style), variant: rng.int(0, 11), ...change,
     });
   }
 
-  /** 向四周噴散；direction 為主要方向，spread 為張角 */
+  /** 向四周飛濺；direction 為主要方向，spread 為張角 */
   spray(kind: ParticleKind, style: EffectStyle, at: Point, count: number, change: {
     speed?: [number, number]; size?: [number, number]; life?: [number, number]; direction?: number; spread?: number; lift?: number;
   } & Partial<Pick<Particle, 'gravity' | 'drag'>> = {}): void {
     const { rng } = this;
-    const { speed = [0.1, 0.45], size = [2, 6], life = [260, 620], direction = 0, spread = TAU, lift = 0, gravity = 0.0007, drag = 0.0015 } = change;
+    const { speed = [0.06, 0.28], size = [1.5, 3.5], life = [220, 460], direction = 0, spread = TAU, lift = 0, gravity = 0.0005, drag = 0.003 } = change;
     for (let i = 0; i < count; i++) {
       const angle = direction + rng.range(-spread / 2, spread / 2);
       const pace = rng.range(...speed);
@@ -98,105 +96,92 @@ export class Vfx {
   }
 
   /** 自一片區域緩緩升起 */
-  lift(kind: ParticleKind, style: EffectStyle, at: Point, count: number, width = 48, height = 110): void {
+  lift(kind: ParticleKind, style: EffectStyle, at: Point, count: number, width = 42, height = 100): void {
     const { rng } = this;
     for (let i = 0; i < count; i++) {
       this.emit(kind, style, { x: at.x + rng.range(-width, width), y: at.y - rng.range(0, height) }, {
-        vx: rng.range(-0.02, 0.02), vy: -rng.range(0.06, 0.2), age: -rng.range(0, 260), life: rng.range(420, 820), size: rng.range(2.5, 6),
+        vx: rng.range(-0.012, 0.012), vy: -rng.range(0.03, 0.09), age: -rng.range(0, 260), life: rng.range(420, 760),
       });
     }
   }
 
-  /** 氣浪：flat 小於 1 時貼著地面擴散 */
-  shockwave(at: Point, style: EffectStyle, radius: number, { life = 380, width = 12, flat = 1, layer = 'front' as Layer, delay = 0 } = {}): void {
-    const { deep, light } = TONES[style];
+  /** 一圈漸漸散開的細線；flat 小於 1 時貼著地面 */
+  ring(at: Point, style: EffectStyle, radius: number, { life = 380, width = 2, flat = 1, layer = 'front' as Layer, delay = 0 } = {}): void {
+    const { deep } = this.tone(style);
     this.add(life, (ctx, t) => {
-      const size = radius * easeOut(t);
-      const fade = (1 - t) ** 1.4;
       ctx.translate(at.x, at.y);
       ctx.scale(1, flat);
-      for (const [scale, color, opacity] of [[1, deep, 0.45], [0.35, light, 1]] as const) {
-        ctx.globalAlpha = fade * opacity;
-        ctx.lineWidth = Math.max(0.5, width * scale * (1 - t * 0.7));
-        ctx.strokeStyle = color;
-        ctx.beginPath();
-        ctx.arc(0, 0, size, 0, TAU);
-        ctx.stroke();
-      }
+      ctx.globalAlpha = (1 - t) * 0.6;
+      ctx.lineWidth = width * (1 - t * 0.6);
+      ctx.strokeStyle = deep;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius * (0.3 + easeOut(t) * 0.7), 0, TAU);
+      ctx.stroke();
     }, layer, delay);
   }
 
-  /** 命中瞬間濺開的一團彩墨 */
-  star(at: Point, style: EffectStyle, size: number): void {
-    const { deep, main, light } = TONES[style];
-    const turn = this.rng.range(0, TAU);
-    const blot = this.rng.pick(BLOTS);
-    this.add(210, (ctx, t) => {
-      const reach = size * (0.3 + easeOut(t) * 0.3);
+  /** 腳下的八卦環 */
+  sigil(at: Point, style: EffectStyle, radius: number, life: number): void {
+    const { main } = this.tone(style);
+    this.add(life, (ctx, t, age) => {
+      const open = easeOut(Math.min(1, age / 260));
       ctx.translate(at.x, at.y);
-      ctx.rotate(turn);
-      ctx.globalAlpha = t < 0.5 ? 1 : (1 - t) / 0.5;
-      for (const [scale, color] of [[1.12, deep], [1, main], [0.5, light]] as const) {
-        ctx.save();
-        ctx.scale(reach * scale, reach * scale);
-        ctx.fillStyle = color;
-        ctx.fill(blot);
-        ctx.restore();
-      }
+      ctx.scale(1, FLAT);
+      ctx.rotate(this.calm ? 0 : t * 0.5);
+      ctx.scale((radius * open) / 100, (radius * open) / 100);
+      ctx.globalAlpha = Math.min(1, age / 160, (life - age) / 260) * 0.75;
+      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = main;
+      ctx.stroke(SIGIL);
+    }, 'ground');
+  }
+
+  /** 細微靈絲，緩緩上升散去 */
+  threads(at: Point, style: EffectStyle, count: number, life: number): void {
+    const { deep, main } = this.tone(style);
+    for (let i = 0; i < count; i++) {
+      const x = at.x + ((i + 0.5) / count - 0.5) * 104 + this.rng.range(-8, 8);
+      const [reach, bend, phase] = [this.rng.range(46, 78), this.rng.range(5, 11), this.rng.range(0, TAU)];
+      this.add(life, (ctx, t, age) => {
+        const rise = 30 + t * 150;
+        ctx.globalAlpha = Math.sin(t * Math.PI) * 0.6;
+        const points = [0, 0.33, 0.66, 1].map((s) => ({ x: x + Math.sin(phase + s * 3 + age / 420) * bend * (0.4 + s), y: at.y - rise - s * reach }));
+        this.brush(ctx, points, 2, i % 2 ? deep : main);
+      }, i % 2 ? 'back' : 'front', i * 60);
+    }
+  }
+
+  /** 命中處濺開的幾筆墨 */
+  splash(at: Point, style: EffectStyle, size: number, count: number): void {
+    const { deep, main } = this.tone(style);
+    const turn = this.rng.range(0, TAU);
+    const strokes = Array.from({ length: count }, (_, i) => {
+      const angle = turn + (i / count) * TAU + this.rng.range(-0.3, 0.3);
+      return { cos: Math.cos(angle), sin: Math.sin(angle), reach: size * this.rng.range(0.6, 1.1), width: this.rng.range(2, 4.5) };
+    });
+    this.add(240, (ctx, t) => {
+      ctx.globalAlpha = 1 - t * t;
+      const go = easeOut(Math.min(1, t * 2));
+      strokes.forEach(({ cos, sin, reach, width }, i) => {
+        const point = (d: number): Point => ({ x: at.x + cos * d, y: at.y + sin * d });
+        const near = reach * (0.18 + t * 0.4);
+        this.brush(ctx, [point(near), point(mixReach(near, reach * go, 0.45)), point(Math.max(near + 1, reach * go))], width * (1 - t * 0.5), i % 3 ? deep : main);
+      });
     });
   }
 
-  /** 腳下的八卦陣 */
-  sigil(at: Point, style: EffectStyle, radius: number, life: number, layer: Layer = 'ground'): void {
-    const { deep, light } = TONES[style];
-    this.add(life, (ctx, t, age) => {
-      const open = easeOut(Math.min(1, age / 220));
-      const fade = Math.min(1, age / 120, (life - age) / 260);
-      ctx.translate(at.x, at.y);
-      ctx.scale(1, FLAT);
-      ctx.rotate((this.calm ? 0 : t * 1.6) + (1 - open) * 1.4);
-      ctx.scale((radius * open) / 100, (radius * open) / 100);
-      for (const [width, color, opacity] of [[5, deep, 1], [1.8, light, 1]] as const) {
-        ctx.globalAlpha = fade * opacity;
-        ctx.lineWidth = width;
-        ctx.strokeStyle = color;
-        ctx.stroke(SIGIL);
-      }
-    }, layer);
-  }
-
-  /** 由地面往上竄的幾道筆觸 */
-  pillar(at: Point, style: EffectStyle, width: number, height: number, life: number): void {
-    const { main, light } = TONES[style];
-    const lines = Array.from({ length: 9 }, (_, i) => ({ x: (i / 8 - 0.5) * width, reach: this.rng.range(0.45, 1), lag: this.rng.range(0, 200) }));
-    this.add(life, (ctx, _t, age) => {
-      ctx.globalAlpha = Math.min(1, age / 140, (life - age) / 280);
-      ctx.lineCap = 'round';
-      lines.forEach(({ x, reach, lag }, i) => {
-        const rise = height * reach * easeOut(Math.min(1, Math.max(0, age - lag) / 320));
-        ctx.lineWidth = i % 2 ? 2 : 3.5;
-        ctx.strokeStyle = i % 2 ? light : main;
-        ctx.beginPath();
-        ctx.moveTo(at.x + x, at.y - rise * 0.45);
-        ctx.lineTo(at.x + x, at.y - rise);
-        ctx.stroke();
-      });
-    }, 'back');
-  }
-
-  /** 由中心向外岔開的裂紋，也用來當霜痕與焦痕上的電弧 */
   decal(kind: DecalKind, at: Point, style: EffectStyle, size: number): void {
     const { rng } = this;
-    const lines = Array.from({ length: kind === 'stain' || kind === 'ripple' ? 0 : 8 }, (_, i) => {
-      const angle = (i / 8) * TAU + rng.range(-0.3, 0.3);
-      const reach = size * rng.range(0.55, 1.15);
+    const lines = Array.from({ length: kind === 'stain' || kind === 'ripple' ? 0 : 6 }, (_, i) => {
+      const angle = (i / 6) * TAU + rng.range(-0.3, 0.3);
+      const reach = size * rng.range(0.5, 1.1);
       return [0.12, 0.4, 0.7, 1].map((part) => ({
         x: Math.cos(angle + rng.range(-0.22, 0.22)) * reach * part, y: Math.sin(angle + rng.range(-0.22, 0.22)) * reach * part,
       }));
     });
-    // 連擊時同一種痕跡只留最新的一道，半透明的色塊疊在一起會糊成漸層
+    // 連擊時同一種痕跡只留最新的一道，疊在一起會糊成一片
     this.decals = this.decals.filter((old) => old.kind !== kind || Math.abs(old.x - at.x) > size * 1.5);
-    this.decals.push({ kind, x: at.x + rng.range(-10, 10), y: STAGE.ground + rng.range(2, 16), size, age: 0, tone: TONES[style], lines });
+    this.decals.push({ kind, x: at.x + rng.range(-8, 8), y: STAGE.ground + rng.range(4, 12), size, age: 0, tone: this.tone(style), lines });
     if (this.decals.length > MAX_DECALS) this.decals.shift();
   }
 
@@ -221,8 +206,7 @@ export class Vfx {
   render(ctx: Context, layer: Layer): void {
     if (layer === 'ground') this.decals.forEach((decal) => this.drawDecal(ctx, decal));
     if (layer === 'front') this.particles.forEach((particle) => particle.age >= 0 && this.drawParticle(ctx, particle));
-    // 繪製途中可能再加入圖形，留到下一格才畫
-    for (const d of [...this.drawings]) {
+    for (const d of this.drawings) {
       if (d.layer !== layer || d.age < 0) continue;
       ctx.save();
       d.draw(ctx, d.age / d.life, d.age);
@@ -231,223 +215,111 @@ export class Vfx {
   }
 
   private drawDecal(ctx: Context, { kind, x, y, size, age, tone, lines }: Decal): void {
-    const fade = Math.min(1, age / 60, (DECAL_LIFE - age) / 3500);
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(1, FLAT);
-    const patch = (color: string, scale: number, opacity: number) => {
-      ctx.globalAlpha = fade * opacity;
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.arc(0, 0, size * scale * 0.55, 0, TAU);
-      ctx.fill();
-    };
-    const trace = (color: string, width: number, opacity: number) => {
-      ctx.globalAlpha = fade * opacity;
-      ctx.strokeStyle = color;
-      ctx.lineWidth = width;
-      ctx.beginPath();
-      for (const line of lines) line.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
-      ctx.stroke();
-    };
-    // 剛留下時還帶著餘熱或寒光
-    const ember = Math.max(0, 1 - age / 1600);
-    if (kind === 'frost') {
-      patch(tone.light, 1.2, 0.6);
-      trace(tone.main, 3, 0.9);
-    } else if (kind === 'ripple') {
-      patch(tone.main, 1.4, 0.7);
-      for (const ring of [0.45, 0.8, 1.15]) {
-        const spread = size * ring * (0.7 + Math.min(1, age / 1500) * 0.5);
-        ctx.globalAlpha = fade * Math.min(1, ember * 3);
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = tone.deep;
+    ctx.globalAlpha = Math.min(1, age / 60, (DECAL_LIFE - age) / 2200) * 0.5;
+    ctx.strokeStyle = tone.deep;
+    if (kind === 'ripple') {
+      ctx.lineWidth = 2;
+      for (const ring of [0.5, 0.95]) {
         ctx.beginPath();
-        ctx.arc(0, 0, spread, 0, TAU);
+        ctx.arc(0, 0, size * ring * (0.7 + Math.min(1, age / 1500) * 0.4), 0, TAU);
         ctx.stroke();
       }
     } else if (kind === 'stain') {
-      ctx.globalAlpha = fade * 0.55;
       ctx.fillStyle = tone.deep;
-      ctx.scale(size * 0.6, size * 0.6);
+      ctx.scale(size * 0.45, size * 0.45);
       ctx.fill(BLOTS[Math.floor(size) % BLOTS.length]!);
     } else {
-      if (kind === 'scorch') patch('#1f1b16', 1.1, 0.5);
-      trace('#120c08', kind === 'crack' ? 5 : 3, 0.8);
-      trace(tone.main, 2.5, ember);
+      ctx.lineWidth = kind === 'crack' ? 2.4 : 1.6;
+      ctx.strokeStyle = kind === 'frost' ? tone.main : tone.deep;
+      ctx.beginPath();
+      for (const line of lines) line.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+      ctx.stroke();
     }
     ctx.restore();
   }
 
   private drawParticle(ctx: Context, p: Particle): void {
     const { deep, main, light } = p.tone;
+    const { size } = p;
     const t = p.age / p.life;
-    const fade = 1 - t;
     ctx.save();
-    ctx.globalAlpha = Math.min(1, fade * 1.6);
-    switch (p.kind) {
-      case 'streak': {
-        const speed = Math.hypot(p.vx, p.vy);
-        const reach = Math.min(70, 6 + speed * 110) / (speed || 1);
-        ctx.lineCap = 'round';
-        for (const [width, color] of [[1, deep], [0.45, light]] as const) {
-          ctx.lineWidth = Math.max(0.4, p.size * width * fade);
-          ctx.strokeStyle = color;
-          ctx.beginPath();
-          ctx.moveTo(p.x, p.y);
-          ctx.lineTo(p.x - p.vx * reach, p.y - p.vy * reach);
-          ctx.stroke();
-        }
-        break;
-      }
-      case 'orb':
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size * 0.9, 0, TAU);
-        ctx.fillStyle = light;
-        ctx.fill();
-        ctx.lineWidth = 1.4;
-        ctx.strokeStyle = deep;
-        ctx.stroke();
-        break;
-      case 'flame': {
-        // 尖端朝上、微微擺動的火舌
-        const size = p.size * (1 - t * 0.5);
-        const sway = Math.sin(p.age / 60 + p.variant) * size * 0.4;
-        ctx.beginPath();
-        ctx.moveTo(p.x + sway, p.y - size * 2);
-        ctx.quadraticCurveTo(p.x + size * 1.3, p.y, p.x, p.y + size * 0.8);
-        ctx.quadraticCurveTo(p.x - size * 1.3, p.y, p.x + sway, p.y - size * 2);
-        ctx.fillStyle = t < 0.3 ? light : t < 0.65 ? main : deep;
-        ctx.fill();
-        break;
-      }
-      case 'smoke': {
-        // 三個圓疊成的雲團
-        const size = p.size * (0.7 + t * 0.9);
-        ctx.globalAlpha = Math.min(1, t * 6, fade * 2) * 0.5;
-        ctx.fillStyle = p.variant % 2 ? main : deep;
-        ctx.beginPath();
-        for (const [x, y, radius] of [[-0.7, 0.1, 0.65], [0, -0.3, 0.85], [0.75, 0.15, 0.6]] as const) {
-          ctx.moveTo(p.x + (x + radius) * size, p.y + y * size);
-          ctx.arc(p.x + x * size, p.y + y * size, radius * size, 0, TAU);
-        }
-        ctx.fill();
-        break;
-      }
-      default:
-        ctx.translate(p.x, p.y);
-        this.drawSolid(ctx, p, t);
+    ctx.globalAlpha = Math.min(1, (1 - t) * 1.6) * 0.85;
+    if (p.kind === 'streak') {
+      const speed = Math.hypot(p.vx, p.vy) || 1;
+      const reach = Math.min(34, 5 + speed * 90) / speed;
+      const tail = { x: p.x - p.vx * reach, y: p.y - p.vy * reach };
+      this.brush(ctx, [{ x: p.x, y: p.y }, { x: (p.x + tail.x) / 2, y: (p.y + tail.y) / 2 }, tail], size * (1 - t * 0.6), p.variant % 3 ? deep : main);
+      ctx.restore();
+      return;
     }
-    ctx.restore();
-  }
-
-  /** 有形狀的粒子，在自身座標系繪製 */
-  private drawSolid(ctx: Context, { kind, size, angle, tone, variant, vx, vy, age }: Particle, t: number): void {
-    const { deep, main, light, core } = tone;
-    ctx.rotate(kind === 'drop' ? Math.atan2(vy, vx) : angle);
-    ctx.lineJoin = 'round';
-    ctx.beginPath();
-    switch (kind) {
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.kind === 'drop' ? Math.atan2(p.vy, p.vx) : p.kind === 'flame' || p.kind === 'smoke' ? 0 : p.angle);
+    const leaf = (long: number, wide: number, fill: string) => {
+      ctx.beginPath();
+      ctx.moveTo(-long, 0);
+      ctx.quadraticCurveTo(0, -wide, long, 0);
+      ctx.quadraticCurveTo(0, wide, -long, 0);
+      ctx.fillStyle = fill;
+      ctx.fill();
+    };
+    switch (p.kind) {
+      case 'dot':
+        ctx.beginPath();
+        ctx.arc(0, 0, size * 0.6, 0, TAU);
+        ctx.fillStyle = main;
+        ctx.fill();
+        break;
       case 'blot':
-        ctx.scale(size * (1 + t * 0.6), size * (1 + t * 0.6));
+        ctx.scale(size, size);
         ctx.fillStyle = deep;
-        ctx.fill(BLOTS[variant % BLOTS.length]!);
+        ctx.fill(BLOTS[p.variant % BLOTS.length]!);
         break;
       case 'rock':
         ctx.scale(size, size);
         ctx.fillStyle = main;
-        ctx.fill(ROCKS[variant % ROCKS.length]!);
-        ctx.lineWidth = 0.28;
+        ctx.fill(ROCKS[p.variant % ROCKS.length]!);
+        ctx.lineWidth = 0.3;
         ctx.strokeStyle = deep;
-        ctx.stroke(ROCKS[variant % ROCKS.length]!);
+        ctx.stroke(ROCKS[p.variant % ROCKS.length]!);
         break;
-      case 'shard':
-        ctx.moveTo(size * 3, 0);
-        ctx.lineTo(0, size * 0.55);
-        ctx.lineTo(-size * 1.6, 0);
-        ctx.lineTo(0, -size * 0.55);
-        ctx.closePath();
-        ctx.fillStyle = light;
-        ctx.fill();
-        ctx.lineWidth = 1;
-        ctx.strokeStyle = deep;
-        ctx.stroke();
-        break;
-      case 'rune':
-        // 卦爻形的符文
-        ctx.rotate(-angle + Math.sin(age / 300 + variant) * 0.3);
-        ctx.fillStyle = deep;
-        for (let row = 0; row < 3; row++) {
-          const y = (row - 1) * size * 0.75;
-          if ((variant >> row) & 1) ctx.fillRect(-size, y, size * 2, size * 0.36);
-          else {
-            ctx.fillRect(-size, y, size * 0.8, size * 0.36);
-            ctx.fillRect(size * 0.2, y, size * 0.8, size * 0.36);
-          }
-        }
-        break;
-      case 'petal':
-        ctx.scale(1, 0.5 + 0.5 * Math.abs(Math.sin(age / 180 + variant)));
-        ctx.moveTo(-size * 1.4, 0);
-        ctx.bezierCurveTo(-size * 0.6, -size * 1.2, size, -size, size * 1.3, -size * 0.2);
-        ctx.lineTo(size * 0.95, 0);
-        ctx.lineTo(size * 1.3, size * 0.2);
-        ctx.bezierCurveTo(size, size, -size * 0.6, size * 1.2, -size * 1.4, 0);
-        ctx.fillStyle = variant % 3 ? light : main;
-        ctx.fill();
-        ctx.lineWidth = 0.8;
-        ctx.strokeStyle = deep;
-        ctx.stroke();
-        break;
-      case 'leaf':
-        ctx.moveTo(-size * 1.8, 0);
-        ctx.quadraticCurveTo(0, -size * 1.2, size * 1.8, 0);
-        ctx.quadraticCurveTo(0, size * 1.2, -size * 1.8, 0);
-        ctx.fillStyle = variant % 2 ? main : light;
-        ctx.fill();
-        ctx.moveTo(-size * 2.2, 0);
-        ctx.lineTo(size, 0);
-        ctx.lineWidth = 0.9;
-        ctx.strokeStyle = deep;
-        ctx.stroke();
-        break;
-      case 'bubble': {
-        // 將滅時脹大破開
-        const swell = t > 0.85 ? 1.5 : 1;
-        ctx.rotate(-angle);
-        ctx.arc(0, 0, size * swell, 0, TAU);
-        ctx.fillStyle = alpha(main, t > 0.85 ? 0 : 0.45);
-        ctx.fill();
-        ctx.lineWidth = 1.4;
-        ctx.strokeStyle = deep;
-        ctx.stroke();
+      case 'flame': {
+        const sway = Math.sin(p.age / 80 + p.variant) * size * 0.5;
         ctx.beginPath();
-        ctx.arc(-size * 0.35, -size * 0.35, size * 0.22, 0, TAU);
-        ctx.fillStyle = core;
+        ctx.moveTo(sway, -size * 2.4);
+        ctx.quadraticCurveTo(size * 0.9, 0, 0, size * 0.8);
+        ctx.quadraticCurveTo(-size * 0.9, 0, sway, -size * 2.4);
+        ctx.fillStyle = t < 0.4 ? light : main;
         ctx.fill();
         break;
       }
-      case 'drop':
-        ctx.moveTo(size, 0);
-        ctx.quadraticCurveTo(size * 0.4, size * 0.8, -size * 2.2, 0);
-        ctx.quadraticCurveTo(size * 0.4, -size * 0.8, size, 0);
-        ctx.fillStyle = main;
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(size * 0.3, -size * 0.1, size * 0.25, 0, TAU);
-        ctx.fillStyle = core;
-        ctx.fill();
+      case 'smoke':
+        // 淡墨一縷，愈散愈寬
+        ctx.globalAlpha = Math.min(1, t * 5, (1 - t) * 1.6) * 0.22;
+        ctx.scale(size * (1 + t), size * (0.7 + t * 0.5));
+        ctx.fillStyle = deep;
+        ctx.fill(BLOTS[p.variant % BLOTS.length]!);
         break;
+      case 'shard': leaf(size * 2, size * 0.6, light); break;
+      case 'petal': leaf(size * 1.4, size * (0.5 + Math.abs(Math.sin(p.age / 200 + p.variant)) * 1.1), p.variant % 3 ? light : main); break;
+      case 'leaf': leaf(size * 1.8, size * 1.1, p.variant % 2 ? main : deep); break;
+      case 'drop': leaf(size * 1.7, size * 0.9, main); break;
       case 'flake':
+        ctx.beginPath();
         for (let arm = 0; arm < 3; arm++) {
           const [x, y] = [Math.cos((arm * Math.PI) / 3) * size, Math.sin((arm * Math.PI) / 3) * size];
           ctx.moveTo(-x, -y);
           ctx.lineTo(x, y);
         }
-        ctx.lineWidth = 1.5;
+        ctx.lineWidth = 0.9;
         ctx.strokeStyle = main;
         ctx.stroke();
         break;
     }
+    ctx.restore();
   }
 }
+
+const mixReach = (near: number, far: number, t: number) => near + (Math.max(near + 1, far) - near) * t;

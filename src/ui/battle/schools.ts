@@ -1,7 +1,8 @@
 import type { Point } from './camera';
-import { TONES, type EffectStyle } from './palette';
+import { between, tube } from './ink';
+import { TONES, type EffectStyle, type Tone } from './palette';
 import { STAGE } from './scene';
-import { FLAT, easeOut, type Vfx } from './vfx';
+import { FLAT, easeOut, type ParticleKind, type Vfx } from './vfx';
 
 type Context = CanvasRenderingContext2D;
 type Facing = 1 | -1;
@@ -9,7 +10,6 @@ type Facing = 1 | -1;
 export interface Body { x: number; chest: Point; facing: Facing }
 
 const TAU = Math.PI * 2;
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const feet = ({ x }: Body): Point => ({ x, y: STAGE.ground + 4 });
 
 /** 每隔一段時間放行一次，拖尾粒子的疏密不隨影格率改變 */
@@ -22,653 +22,201 @@ function every(interval: number): (age: number) => boolean {
   };
 }
 
-// ---- 飛行物 ----
+// ---- 飛行物：一律細長，尾端只拖一筆淡墨 ----
 
 type Path = (t: number) => Point;
-type Flight = (fx: Vfx, path: Path, angle: number) => (ctx: Context, at: Point, t: number, age: number) => void;
+/** 在飛行物自身的座標裡繪製，x 為前進方向 */
+type Head = (ctx: Context, tone: Tone, age: number) => void;
 
 /** 各屬性飛行時偏離直線的方式 */
 function route(style: EffectStyle, from: Point, to: Point, turn: number): Path {
-  const line = (t: number): Point => ({ x: lerp(from.x, to.x, t), y: lerp(from.y, to.y, t) });
   const bend = (offset: (t: number) => number): Path => (t) => {
-    const at = line(t);
+    const at = between(from, to, t);
     return { x: at.x, y: at.y + offset(t) };
   };
   switch (style) {
-    case 'fire': return bend((t) => -Math.sin(t * Math.PI) * 26);
-    case 'poison': return bend((t) => -Math.sin(t * Math.PI) * 74);
-    case 'water': return bend((t) => Math.sin(t * Math.PI * 2 + turn * 2) * 30 * (1 - t * 0.6));
-    case 'soul': return bend((t) => Math.sin(t * Math.PI * 3 + turn * 3) * 34 * (1 - t));
-    case 'charm': return bend((t) => Math.sin(t * Math.PI * 2 + turn * 3) * 24 * (1 - t));
-    default: return line;
+    case 'fire': return bend((t) => -Math.sin(t * Math.PI) * 18);
+    case 'poison': return bend((t) => -Math.sin(t * Math.PI) * 46);
+    case 'water': return bend((t) => Math.sin(t * TAU + turn) * 16 * (1 - t));
+    case 'soul': return bend((t) => Math.sin(t * Math.PI * 3 + turn * 3) * 22 * (1 - t));
+    case 'charm': return bend((t) => Math.sin(t * TAU + turn * 3) * 18 * (1 - t));
+    default: return bend(() => 0);
   }
 }
 
-/** 邊緣翻滾的不規則火團或霧團 */
-function billow(ctx: Context, radius: number, age: number, rough: number, turn: number): void {
-  ctx.beginPath();
-  for (let i = 0; i <= 14; i++) {
-    const angle = (i / 14) * TAU;
-    const wobble = 1 + rough * (Math.sin(angle * 3 + age / 40 + turn) * 0.6 + Math.sin(angle * 5 - age / 27) * 0.4);
-    ctx.lineTo(Math.cos(angle) * radius * wobble, Math.sin(angle) * radius * wobble);
-  }
-  ctx.closePath();
-  ctx.fill();
+function solid(ctx: Context, path: Path2D, fill: string, line: string, width = 1.2): void {
+  ctx.fillStyle = fill;
+  ctx.fill(path);
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = width;
+  ctx.strokeStyle = line;
+  ctx.stroke(path);
 }
 
-/** 沿飛行路徑回溯的飄帶，由尾到頭漸粗 */
-function ribbon(ctx: Context, path: Path, t: number, length: number, width: number, wave: (s: number) => number): void {
-  const count = 12;
-  const points = Array.from({ length: count + 1 }, (_, i) => {
-    const s = i / count;
-    const at = path(Math.max(0, t - length * (1 - s)));
-    return { x: at.x, y: at.y + wave(s), half: width * s ** 0.8 };
-  });
-  ctx.beginPath();
-  points.forEach(({ x, y, half }) => ctx.lineTo(x, y - half));
-  points.reverse().forEach(({ x, y, half }) => ctx.lineTo(x, y + half));
-  ctx.closePath();
-  ctx.fill();
-}
+const pt = (x: number, y: number): Point => ({ x, y });
 
-/** 以原點為心、朝 +x 凸出的彎月 */
-function crescent(ctx: Context, radius: number, thickness: number, sweep = 1.15): void {
-  ctx.beginPath();
-  ctx.arc(-radius * 0.5, 0, radius, -sweep, sweep);
-  ctx.quadraticCurveTo(-radius * 0.5 + (radius - thickness) * 1.15, 0, -radius * 0.5 + Math.cos(sweep) * radius, -Math.sin(sweep) * radius);
-  ctx.closePath();
-  ctx.fill();
-}
+/** 符紙一張，硃砂或墨畫著符膽 */
+const talisman = (paper: string, mark: string): Head => (ctx, { deep }, age) => {
+  ctx.rotate(Math.sin(age / 90) * 0.08);
+  solid(ctx, new Path2D('M-15 -6L15 -6L15 6L-15 6Z'), paper, deep, 1);
+  ctx.strokeStyle = mark;
+  ctx.lineWidth = 1.3;
+  ctx.stroke(new Path2D('M10 -3L10 3M7 0L-3 0M4 -3Q0 -5 0 0T-4 3M-7 -3L-7 3L-11 0Z'));
+};
 
-const FLIGHTS: Partial<Record<EffectStyle, Flight>> = {
-  fire: (fx) => {
-    const { deep, main, light, core } = TONES.fire;
-    const [trail, soot, turn] = [every(9), every(34), fx.rng.range(0, TAU)];
-    return (ctx, at, _t, age) => {
-      if (trail(age)) fx.emit('flame', 'fire', at, { vy: -fx.rng.range(0.02, 0.09), vx: fx.rng.range(-0.05, 0.05), size: fx.rng.range(7, 14), life: 300 });
-      if (soot(age)) fx.emit('smoke', 'fire', at, { vy: -0.05, size: 9, life: 420 });
-      ctx.translate(at.x, at.y);
-      for (const [radius, color, rough] of [[27, deep, 0.2], [22, main, 0.2], [14, light, 0.16], [8, core, 0.08]] as const) {
-        ctx.fillStyle = color;
-        billow(ctx, radius, age, rough, turn);
-      }
-    };
+const HEADS: Partial<Record<EffectStyle, Head>> = {
+  // 飛劍
+  slash: (ctx, { deep, core, main }) => {
+    solid(ctx, new Path2D('M30 0L22 -2.2L-12 -2.4L-12 2.4L22 2.2Z'), core, deep, 1.1);
+    ctx.fillStyle = main;
+    ctx.fillRect(-14, -5, 2.4, 10);
+    ctx.fillRect(-22, -1.2, 9, 2.4);
   },
-  ice: (fx, _path, angle) => {
-    const { deep, main, light, core } = TONES.ice;
-    const [trail, frost] = [every(16), every(40)];
-    const spikes = [[0, 0, 1], [-20, -13, 0.62], [-24, 12, 0.7]] as const;
-    return (ctx, at, _t, age) => {
-      if (trail(age)) fx.emit('flake', 'ice', at, { vx: fx.rng.range(-0.05, 0.05), vy: fx.rng.range(-0.03, 0.08), size: fx.rng.range(3, 6), life: 420 });
-      if (frost(age)) fx.emit('smoke', 'ice', at, { size: 8, life: 460 });
-      ctx.translate(at.x, at.y);
-      ctx.rotate(angle);
-      for (const [x, y, scale] of spikes) {
-        // 上下兩個晶面深淺不同，中央一道稜線
-        for (const [side, color] of [[-1, light], [1, main]] as const) {
-          ctx.globalAlpha = 0.86;
-          ctx.beginPath();
-          ctx.moveTo(x + 44 * scale, y);
-          ctx.lineTo(x + 8 * scale, y + side * 11 * scale);
-          ctx.lineTo(x - 30 * scale, y + side * 5 * scale);
-          ctx.lineTo(x - 22 * scale, y);
-          ctx.closePath();
-          ctx.fillStyle = color;
-          ctx.fill();
-          ctx.lineWidth = 1.2;
-          ctx.strokeStyle = deep;
-          ctx.stroke();
-        }
-        ctx.globalAlpha = 1;
-        ctx.lineWidth = 1.6;
-        ctx.strokeStyle = core;
-        ctx.beginPath();
-        ctx.moveTo(x + 42 * scale, y);
-        ctx.lineTo(x - 22 * scale, y);
-        ctx.stroke();
-      }
-    };
+  // 凝練丹火
+  fire: (ctx, { deep, main, light, core }, age) => {
+    const lick = Math.sin(age / 45) * 2;
+    solid(ctx, tube([pt(-26, lick), pt(-8, -lick * 0.6), pt(6, 0), pt(13, 0)], [0.3, 5, 6.4, 3]), main, deep, 1);
+    ctx.fillStyle = light;
+    ctx.fill(tube([pt(-12, lick * 0.5), pt(3, 0), pt(10, 0)], [0.3, 3.8, 2]));
+    ctx.fillStyle = core;
+    ctx.fill(tube([pt(0, 0), pt(8, 0)], [0.6, 1.8]));
   },
-  water: (fx, path) => {
-    const { deep, main, light, core } = TONES.water;
-    const spill = every(14);
-    return (ctx, at, t, age) => {
-      if (spill(age)) fx.emit('drop', 'water', at, { vx: fx.rng.range(-0.12, 0.12), vy: -fx.rng.range(0.02, 0.18), gravity: 0.0009, size: fx.rng.range(2, 5), life: 480 });
-      const wave = (s: number) => Math.sin(s * 8 - age / 45) * 7 * (1 - s);
-      for (const [width, color, opacity, shift] of [[22, deep, 0.8, 2], [17, main, 0.95, 0], [8, light, 0.95, -5], [3, core, 1, -9]] as const) {
-        ctx.globalAlpha = opacity;
-        ctx.fillStyle = color;
-        ribbon(ctx, path, t, 0.55, width, (s) => wave(s) + shift * s);
-      }
-      // 浪頭捲起
-      ctx.globalAlpha = 1;
-      ctx.lineCap = 'round';
-      ctx.lineWidth = 5;
-      ctx.strokeStyle = light;
-      ctx.beginPath();
-      ctx.arc(at.x, at.y - 5, 12, 0.6, 5);
-      ctx.stroke();
-    };
+  ice: (ctx, { deep, main, light }) => {
+    solid(ctx, new Path2D('M30 0L4 -4L-20 -1.4L-24 0L-18 2L6 4.4Z'), light, deep, 1);
+    ctx.fillStyle = main;
+    ctx.fill(new Path2D('M30 0L-24 0L-18 2L6 4.4Z'));
   },
-  poison: (fx) => {
-    const { deep, main, light } = TONES.poison;
-    const [fume, bubble] = [every(26), every(30)];
-    return (ctx, at, _t, age) => {
-      if (fume(age)) fx.emit('smoke', 'poison', at, { vy: -0.03, size: 13, life: 520 });
-      if (bubble(age)) fx.emit('bubble', 'poison', at, { vx: fx.rng.range(-0.06, 0.06), vy: -fx.rng.range(0.02, 0.1), size: fx.rng.range(3, 7), life: 420 });
-      ctx.translate(at.x, at.y);
-      for (let i = 0; i < 5; i++) {
-        const angle = (i / 5) * TAU + age / 130;
-        ctx.save();
-        ctx.translate(Math.cos(angle) * 13, Math.sin(angle) * 10);
-        ctx.globalAlpha = 0.8;
-        ctx.fillStyle = i % 2 ? deep : main;
-        billow(ctx, 14 + Math.sin(age / 60 + i) * 3, age, 0.12, i);
-        ctx.restore();
-      }
-      ctx.fillStyle = light;
-      ctx.globalAlpha = 0.7;
-      billow(ctx, 9, age, 0.2, 1);
-    };
+  water: (ctx, { deep, main, light }, age) => {
+    const curl = Math.sin(age / 60) * 3;
+    solid(ctx, tube([pt(-44, -curl), pt(-22, curl), pt(0, -curl * 0.5), pt(16, 0)], [0.3, 4.5, 6, 2]), main, deep, 1);
+    ctx.fillStyle = light;
+    ctx.fill(tube([pt(-30, -curl * 0.4), pt(-10, curl * 0.4), pt(12, -1.5)], [0.2, 1.4, 0.8]));
   },
-  slash: (_fx, path, angle) => {
-    const { deep, main, light, core } = TONES.slash;
-    return (ctx, at, t) => {
-      // 劍氣長線在前，飛劍在頭
-      for (const [width, color, opacity] of [[8, main, 0.3], [3.5, light, 0.75], [1.4, core, 1]] as const) {
-        ctx.globalAlpha = opacity;
-        ctx.fillStyle = color;
-        ribbon(ctx, path, t, 0.7, width, () => 0);
-      }
-      ctx.globalAlpha = 1;
-      ctx.translate(at.x, at.y);
-      ctx.rotate(angle);
-      ctx.beginPath();
-      for (const [x, y] of [[34, 0], [22, -4.5], [-14, -4.5], [-14, 4.5], [22, 4.5]] as const) ctx.lineTo(x, y);
-      ctx.closePath();
-      ctx.fillStyle = core;
-      ctx.fill();
-      ctx.lineWidth = 1.6;
-      ctx.strokeStyle = deep;
-      ctx.stroke();
-      ctx.fillStyle = main;
-      ctx.fillRect(-17, -9, 4, 18);
-      ctx.fillRect(-26, -2, 10, 4);
-    };
+  // 三枚毒針
+  poison: (ctx, { deep, main }) => {
+    for (const [x, y] of [[0, 0], [-13, -7], [-16, 7]] as const) solid(ctx, tube([pt(x - 14, y), pt(x, y), pt(x + 15, y)], [0.5, 1.8, 0.2]), main, deep, 0.8);
   },
-  mind: (fx, _path, angle) => {
-    const { deep, light, core } = TONES.mind;
-    const mark = every(46);
-    return (ctx, at, t, age) => {
-      if (mark(age)) fx.emit('rune', 'mind', at, { vy: -0.03, size: 6, life: 420, spin: 0 });
-      ctx.translate(at.x, at.y);
-      ctx.rotate(angle);
-      ctx.lineCap = 'round';
-      for (let i = 0; i < 5; i++) {
-        const pulse = (i + (age / 60) % 1) / 5;
-        ctx.globalAlpha = (1 - pulse) * 0.95;
-        ctx.save();
-        ctx.translate(-pulse * 74, 0);
-        ctx.scale(0.42, 1);
-        for (const [width, color] of [[8, deep], [3, i ? light : core]] as const) {
-          ctx.lineWidth = width;
-          ctx.strokeStyle = color;
-          ctx.beginPath();
-          ctx.arc(0, 0, 18 + t * 26 + i * 3, -1.25, 1.25);
-          ctx.stroke();
-        }
-        ctx.restore();
-      }
-    };
+  mind: talisman('#efe6cd', '#3b4468'),
+  corpse: talisman('#c9bf94', '#8a2f24'),
+  soul: (ctx, { deep, light, main }, age) => {
+    const drift = Math.sin(age / 70) * 5;
+    ctx.globalAlpha *= 0.85;
+    solid(ctx, tube([pt(-46, drift), pt(-24, -drift), pt(-4, 0), pt(9, 0)], [0.2, 3, 7, 5]), light, main, 1);
+    ctx.fillStyle = deep;
+    for (const y of [-2, 2.6]) ctx.fill(new Path2D(`M3 ${y}h4v1.2h-4z`));
   },
-  soul: (fx, path) => {
-    const { deep, main, light, core } = TONES.soul;
-    const wisp = every(22);
-    return (ctx, at, t, age) => {
-      if (wisp(age)) fx.emit('orb', 'soul', at, { vy: -0.05, size: fx.rng.range(2, 5), life: 460 });
-      for (const [width, color, opacity] of [[17, deep, 0.4], [13, main, 0.6], [7, light, 0.7]] as const) {
-        ctx.globalAlpha = opacity;
-        ctx.fillStyle = color;
-        ribbon(ctx, path, t, 0.5, width, (s) => Math.sin(s * 9 - age / 50) * 9 * (1 - s));
-      }
-      ctx.globalAlpha = 0.85;
-      ctx.translate(at.x, at.y);
-      ctx.fillStyle = main;
-      billow(ctx, 17, age, 0.14, 0);
-      ctx.fillStyle = core;
-      billow(ctx, 11, age, 0.14, 2);
-      // 空洞的眼與張開的口
-      ctx.globalAlpha = 0.9;
-      ctx.fillStyle = deep;
-      for (const [x, y, w, h] of [[-4.5, -3, 2.4, 3.4], [4.5, -3, 2.4, 3.4], [0, 5, 2.4, 3.6]] as const) {
-        ctx.beginPath();
-        ctx.ellipse(x, y, w, h, 0, 0, TAU);
-        ctx.fill();
-      }
-    };
+  blood: (ctx, { deep, main, light }) => {
+    const arc = [-1.1, -0.55, 0, 0.55, 1.1].map((a) => pt(Math.cos(a) * 30 - 22, Math.sin(a) * 30));
+    solid(ctx, tube(arc, [0.2, 2.8, 4.2, 2.8, 0.2]), main, deep, 0.9);
+    ctx.fillStyle = light;
+    ctx.fill(tube(arc.map(({ x, y }) => pt(x + 1.8, y)), [0.1, 0.7, 1, 0.7, 0.1]));
   },
-  blood: (fx, _path, angle) => {
-    const { deep, main, light, core } = TONES.blood;
-    const [drip, mist] = [every(15), every(34)];
-    return (ctx, at, t) => {
-      const age = t * 1000;
-      if (drip(age)) fx.emit('blot', 'blood', at, { vx: fx.rng.range(-0.05, 0.05), vy: fx.rng.range(0, 0.1), gravity: 0.0007, size: fx.rng.range(2, 5), life: 460 });
-      if (mist(age)) fx.emit('smoke', 'blood', at, { size: 9, life: 420 });
-      ctx.translate(at.x, at.y);
-      ctx.rotate(angle);
-      // 前後三道血刃，愈後愈淡
-      for (const [back, opacity] of [[34, 0.25], [17, 0.5], [0, 1]] as const) {
-        ctx.save();
-        ctx.translate(-back, 0);
-        for (const [radius, thickness, color] of [[42, 20, deep], [40, 14, main], [38, 6, light], [37, 2.5, core]] as const) {
-          ctx.globalAlpha = opacity;
-          ctx.fillStyle = color;
-          crescent(ctx, radius, thickness);
-        }
-        ctx.restore();
-      }
-    };
-  },
-  charm: (fx) => {
-    const { main, light } = TONES.charm;
-    const petal = every(11);
-    return (ctx, at, _t, age) => {
-      if (petal(age)) fx.emit('petal', 'charm', at, { vx: fx.rng.range(-0.08, 0.08), vy: fx.rng.range(-0.08, 0.06), gravity: 0.0001, size: fx.rng.range(4, 7), life: 620 });
-      ctx.translate(at.x, at.y);
-      ctx.lineCap = 'round';
-      for (let arm = 0; arm < 3; arm++) {
-        ctx.rotate(TAU / 3);
-        ctx.beginPath();
-        for (let i = 0; i <= 10; i++) {
-          const spin = i * 0.24 + age / 90;
-          ctx.lineTo(Math.cos(spin) * (4 + i * 2.6), Math.sin(spin) * (4 + i * 2.6));
-        }
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = arm % 2 ? light : main;
-        ctx.stroke();
-      }
-    };
-  },
-  corpse: (fx, _path, angle) => {
-    const { deep, main, light } = TONES.corpse;
-    const haze = every(18);
-    return (ctx, at, _t, age) => {
-      if (haze(age)) fx.emit('smoke', 'corpse', at, { vy: -0.02, size: fx.rng.range(9, 15), life: 560 });
-      ctx.translate(at.x, at.y);
-      ctx.fillStyle = deep;
-      ctx.globalAlpha = 0.85;
-      billow(ctx, 23, age, 0.24, 1);
-      // 煞氣凝成的鬼爪
-      ctx.rotate(angle);
-      ctx.globalAlpha = 1;
-      for (let i = -1; i <= 2; i++) {
-        ctx.beginPath();
-        ctx.moveTo(-10, i * 8 - 7);
-        ctx.quadraticCurveTo(20, i * 13 - 12, 36, i * 7 - 1);
-        ctx.quadraticCurveTo(16, i * 11 - 6, -10, i * 8);
-        ctx.fillStyle = i % 2 ? main : light;
-        ctx.fill();
-        ctx.lineWidth = 1.2;
-        ctx.strokeStyle = '#14180d';
-        ctx.stroke();
-      }
-    };
+  charm: (ctx, { deep, main, light }, age) => {
+    for (let i = 0; i < 4; i++) {
+      ctx.save();
+      ctx.translate(-i * 13, Math.sin(age / 70 + i * 1.3) * 5);
+      ctx.rotate(age / 160 + i);
+      solid(ctx, tube([pt(-6, 0), pt(1, 0), pt(6, 0)], [0.3, 3 - i * 0.4, 1]), i % 2 ? light : main, deep, 0.7);
+      ctx.restore();
+    }
   },
 };
 
-/** 後備的水墨氣勁：墨色拖尾裹著一團氣 */
-const qiFlight = (style: EffectStyle): Flight => (fx, path) => {
-  const { deep, main, light, core } = TONES[style];
-  const ink = every(20);
-  return (ctx, at, t, age) => {
-    if (ink(age)) fx.emit('blot', style, at, { vx: fx.rng.range(-0.05, 0.05), vy: fx.rng.range(-0.05, 0.05), size: fx.rng.range(2, 6), life: 320 });
-    for (const [width, color, opacity] of [[15, deep, 0.55], [9, main, 0.8], [4, light, 0.9]] as const) {
-      ctx.globalAlpha = opacity;
-      ctx.fillStyle = color;
-      ribbon(ctx, path, t, 0.45, width, (s) => Math.sin(s * 7 - age / 40) * 6 * (1 - s));
-    }
-    ctx.globalAlpha = 1;
-    ctx.translate(at.x, at.y);
-    for (const [radius, color] of [[19, deep], [15, main], [8, light], [3, core]] as const) {
-      ctx.fillStyle = color;
-      billow(ctx, radius, age, 0.16, 0);
-    }
-  };
+/** 水墨氣勁：一道凝實的筆鋒 */
+const qi: Head = (ctx, { deep, main, light }, age) => {
+  const sway = Math.sin(age / 60) * 2;
+  solid(ctx, tube([pt(-34, sway), pt(-12, -sway), pt(6, 0), pt(18, 0)], [0.2, 4, 4.6, 0.6]), main, deep, 1);
+  ctx.fillStyle = light;
+  ctx.fill(tube([pt(-14, -sway), pt(2, 0), pt(13, 0)], [0.2, 1.4, 0.3]));
 };
 
-/** 成團的飛行物放大後才壓得住舞台；飄帶形的長度由路徑決定，不能放大 */
-const FLIGHT_SCALE: Partial<Record<EffectStyle, number>> = { fire: 1.4, ice: 1.45, poison: 1.6, mind: 1.3, blood: 1.45, charm: 1.45, corpse: 1.7 };
+const TRAIL: Partial<Record<EffectStyle, ParticleKind>> = {
+  fire: 'dot', ice: 'flake', water: 'drop', poison: 'smoke', soul: 'dot', blood: 'blot', charm: 'petal', corpse: 'smoke',
+};
 
 /** 放出一枚飛行物；抵達時間由呼叫者掌握 */
 export function launch(fx: Vfx, from: Point, to: Point, style: EffectStyle, duration: number): void {
-  const angle = Math.atan2(to.y - from.y, to.x - from.x);
   const path = route(style, from, to, fx.rng.range(-1, 1));
-  const draw = (FLIGHTS[style] ?? qiFlight(style))(fx, path, angle);
-  const scale = FLIGHT_SCALE[style] ?? 1;
-  fx.add(duration, (ctx, t, age) => {
-    const at = path(t);
+  const tone = fx.tone(style);
+  const head = HEADS[style] ?? qi;
+  const [kind, ready] = [TRAIL[style], every(46)];
+  fx.add(duration, (ctx, t) => {
+    // 一筆淡墨拖尾，由遠而近漸濃
+    const tail = [0.3, 0.2, 0.1, 0.02].map((back) => path(Math.max(0, t - back)));
+    ctx.fillStyle = tone.deep;
+    ctx.globalAlpha = 0.26;
+    ctx.fill(tube(tail, [0.2, 1.6, 3, 3.4]));
+    const [at, before] = [path(t), path(Math.max(0, t - 0.03))];
+    if (kind && ready(t * duration)) fx.emit(kind, style, at, { vx: fx.rng.range(-0.02, 0.02), vy: fx.rng.range(-0.04, 0.03), life: 300, size: kind === 'smoke' ? 6 : fx.rng.range(1.5, 3) });
+    ctx.globalAlpha = Math.min(1, t * 8);
     ctx.translate(at.x, at.y);
-    ctx.scale(scale, scale);
-    ctx.translate(-at.x, -at.y);
-    draw(ctx, at, t, age);
+    ctx.rotate(t < 0.03 ? Math.atan2(to.y - from.y, to.x - from.x) : Math.atan2(at.y - before.y, at.x - before.x));
+    head(ctx, tone, t * duration);
   });
 }
 
-// ---- 命中 ----
+// ---- 斬擊 ----
 
-interface Hit { at: Point; heavy: boolean; facing: Facing; size: number }
-
-const IMPACTS: Record<EffectStyle, (fx: Vfx, hit: Hit) => void> = {
-  slash: (fx, { at, heavy, facing, size }) => {
-    fx.spray('streak', 'slash', at, heavy ? 26 : 13, { speed: [0.25, 0.95], direction: facing > 0 ? 0 : Math.PI, spread: 2.4, size: [2, 5], life: [180, 420] });
-    fx.spray('shard', 'slash', at, heavy ? 9 : 3, { speed: [0.1, 0.4], size: [3, 6] });
-    if (heavy) {
-      crossScar(fx, at, 'slash', size * 1.7);
-      fx.decal('crack', at, 'slash', 52);
-    }
-  },
-  fire: (fx, { at, heavy, size }) => {
-    fx.shockwave(at, 'fire', size * 1.5, { width: 20 });
-    for (let i = 0; i < (heavy ? 24 : 14); i++) {
-      const angle = (i / (heavy ? 24 : 14)) * TAU;
-      fx.emit('flame', 'fire', at, { vx: Math.cos(angle) * 0.24, vy: Math.sin(angle) * 0.2, drag: 0.003, size: fx.rng.range(9, 17), life: 420 });
-    }
-    fx.spray('orb', 'fire', at, heavy ? 16 : 8, { speed: [0.05, 0.25], lift: 0.12, gravity: -0.0002, size: [1.5, 3.5], life: [500, 1000] });
-    fx.lift('smoke', 'fire', { x: at.x, y: at.y }, 4, 26, 30);
-    fx.decal('scorch', at, 'fire', heavy ? 74 : 48);
-  },
-  bolt: (fx, { at, heavy, size }) => {
-    for (let i = 0; i < (heavy ? 7 : 4); i++) {
-      const angle = fx.rng.range(0, TAU);
-      arc(fx, at, { x: at.x + Math.cos(angle) * size * 1.4, y: at.y + Math.sin(angle) * size * 1.2 }, fx.rng.range(140, 320));
-    }
-    fx.spray('streak', 'bolt', at, heavy ? 22 : 12, { speed: [0.3, 0.9], size: [1.5, 4], life: [140, 340] });
-  },
-  ice: (fx, { at, heavy, size }) => {
-    iceFlower(fx, at, size * (heavy ? 1.35 : 1.05));
-    fx.spray('flake', 'ice', at, heavy ? 20 : 11, { speed: [0.08, 0.34], size: [3, 7], gravity: 0.0003, life: [420, 900] });
-    fx.spray('shard', 'ice', at, heavy ? 12 : 6, { speed: [0.2, 0.55], size: [3, 6] });
-    fx.lift('smoke', 'ice', at, 5, 40, 30);
-    fx.decal('frost', at, 'ice', heavy ? 78 : 56);
-  },
-  water: (fx, { at, heavy, size }) => {
-    fx.shockwave(at, 'water', size * 1.3, { width: 14 });
-    fx.spray('drop', 'water', at, heavy ? 28 : 15, { speed: [0.12, 0.5], lift: 0.16, gravity: 0.0013, size: [2.5, 6], life: [420, 760] });
-    fx.shockwave({ x: at.x, y: STAGE.ground + 6 }, 'water', size * 1.6, { flat: FLAT, layer: 'ground', width: 8, life: 620, delay: 90 });
-    fx.decal('ripple', at, 'water', heavy ? 74 : 52);
-  },
-  poison: (fx, { at, heavy, size }) => {
-    fx.spray('smoke', 'poison', at, heavy ? 12 : 7, { speed: [0.03, 0.16], gravity: -0.0001, size: [12, 22], life: [600, 1100] });
-    fx.spray('bubble', 'poison', at, heavy ? 18 : 10, { speed: [0.04, 0.24], gravity: -0.0002, size: [3, 9], life: [360, 820] });
-    fx.shockwave(at, 'poison', size * 1.1, { width: 9 });
-    fx.decal('stain', at, 'poison', heavy ? 66 : 48);
-  },
-  vine: (fx, { at, heavy }) => {
-    fx.spray('leaf', 'vine', at, heavy ? 22 : 12, { speed: [0.08, 0.38], gravity: 0.0002, size: [4, 8], life: [520, 1000] });
-    fx.spray('orb', 'vine', at, heavy ? 14 : 8, { speed: [0.04, 0.2], gravity: -0.0002, size: [1.5, 3.5], life: [460, 880] });
-  },
-  spike: (fx, { at, heavy, size }) => {
-    const floor = { x: at.x, y: STAGE.ground + 4 };
-    fx.spray('rock', 'spike', { x: at.x, y: at.y + 30 }, heavy ? 22 : 12, { speed: [0.15, 0.55], lift: 0.2, gravity: 0.0016, size: [4, heavy ? 13 : 9], life: [480, 860] });
-    fx.shockwave(floor, 'spike', size * (heavy ? 3.4 : 2.4), { flat: FLAT, width: 22, life: 460, layer: 'ground' });
-    fx.lift('smoke', 'spike', floor, heavy ? 12 : 7, 76, 16);
-    fx.decal('crack', at, 'spike', heavy ? 96 : 66);
-  },
-  mind: (fx, { at, heavy, size }) => {
-    for (let i = 0; i < (heavy ? 4 : 3); i++) fx.shockwave(at, 'mind', size * (1 + i * 0.35), { width: 7, delay: i * 80, life: 460 });
-    runeWheel(fx, at, size * 0.95);
-    fx.spray('rune', 'mind', at, heavy ? 10 : 5, { speed: [0.06, 0.2], gravity: 0, size: [5, 8], life: [460, 820] });
-  },
-  soul: (fx, { at, heavy, size }) => {
-    soulChain(fx, at, size);
-    fx.spray('orb', 'soul', at, heavy ? 18 : 10, { speed: [0.05, 0.24], gravity: -0.0003, size: [2, 5], life: [500, 1000] });
-    fx.spray('smoke', 'soul', at, 5, { speed: [0.03, 0.1], gravity: -0.0002, size: [10, 16], life: [500, 900] });
-  },
-  blood: (fx, { at, heavy, facing, size }) => {
-    fx.add(260, (ctx, t) => {
-      ctx.translate(at.x, at.y);
-      ctx.scale(facing, 1);
-      ctx.rotate(-0.5);
-      ctx.globalAlpha = 1 - t;
-      const { deep, main, light } = TONES.blood;
-      for (const [radius, thickness, color] of [[1.35, 0.5, deep], [1.3, 0.32, main], [1.24, 0.1, light]] as const) {
-        ctx.fillStyle = color;
-        crescent(ctx, size * radius * (0.7 + easeOut(t) * 0.5), size * thickness, 1.35);
-      }
-    });
-    fx.spray('blot', 'blood', at, heavy ? 26 : 14, { speed: [0.1, 0.55], direction: facing > 0 ? -0.3 : Math.PI + 0.3, spread: 2.6, gravity: 0.0011, size: [2, 9], life: [420, 800] });
-    fx.spray('smoke', 'blood', at, 6, { speed: [0.02, 0.1], gravity: 0, size: [10, 20], life: [500, 900] });
-    fx.decal('stain', at, 'blood', heavy ? 68 : 46);
-  },
-  charm: (fx, { at, heavy, size }) => {
-    vortex(fx, at, size * 1.25);
-    fx.spray('petal', 'charm', at, heavy ? 28 : 16, { speed: [0.06, 0.32], gravity: 0.0001, size: [4, 8], life: [700, 1300] });
-  },
-  corpse: (fx, { at, heavy, facing, size }) => {
-    clawMarks(fx, at, facing, size * 1.15);
-    fx.spray('smoke', 'corpse', at, heavy ? 12 : 7, { speed: [0.03, 0.14], gravity: -0.0001, size: [13, 24], life: [600, 1100] });
-    fx.spray('blot', 'corpse', at, 8, { speed: [0.1, 0.35], size: [2, 5] });
-    fx.decal('stain', at, 'corpse', 46);
-  },
-  spark: (fx, { at, heavy, facing, size }) => {
-    fx.shockwave(at, 'spark', size * 1.25, { width: 11, life: 300 });
-    fx.spray('streak', 'spark', at, heavy ? 22 : 11, { speed: [0.25, 0.8], direction: facing > 0 ? 0 : Math.PI, spread: 3, size: [2, 5], life: [160, 380] });
-    fx.spray('blot', 'spark', at, heavy ? 14 : 7, { speed: [0.08, 0.4], size: [2, 7] });
-    if (heavy) fx.decal('crack', at, 'spark', 60);
-  },
-  heal: (fx, { at }) => fx.spray('orb', 'heal', at, 12, { speed: [0.04, 0.2], gravity: -0.0002 }),
-};
-
-export function impact(fx: Vfx, at: Point, style: EffectStyle, facing: Facing, heavy: boolean): void {
-  const size = heavy ? 88 : 56;
-  fx.star(at, style, size);
-  IMPACTS[style](fx, { at: { ...at }, heavy, facing, size });
-}
-
-// ---- 專屬圖形 ----
-
-/** 交叉十字斬痕：先拉長再收細 */
-export function crossScar(fx: Vfx, at: Point, style: EffectStyle, reach: number): void {
-  const { deep, light, core } = TONES[style];
-  fx.add(420, (ctx, t) => {
-    ctx.translate(at.x, at.y);
-    ctx.globalAlpha = 1 - t * t;
-    for (const [i, tilt] of [-0.72, 0.62].entries()) {
-      const grow = easeOut(Math.max(0, Math.min(1, t * 5 - i * 0.6)));
-      ctx.save();
-      ctx.rotate(tilt);
-      for (const [width, color] of [[11, deep], [7, light], [3.5, core]] as const) {
-        const half = width * (1 - t * 0.8);
-        ctx.beginPath();
-        ctx.moveTo(-reach * grow, 0);
-        ctx.quadraticCurveTo(0, -half, reach * grow, 0);
-        ctx.quadraticCurveTo(0, half, -reach * grow, 0);
-        ctx.fillStyle = color;
-        ctx.fill();
-      }
-      ctx.restore();
-    }
-  });
-}
-
-/** 新月刀氣：由起手掃向收手，後面跟著幾層漸淡的殘弧 */
+/** 一筆弧形刀光：外側墨色飛白，內藏一線月白鋒芒 */
 export function slash(fx: Vfx, at: Point, facing: Facing, index: number): void {
-  const { deep, main, light, core } = TONES.slash;
-  const tilt = [-0.5, 0.6, 0.05, -0.95, 1][index % 5] ?? 0;
+  const { deep, light, core } = fx.tone('slash');
+  const tilt = [-0.35, 0.5, 0.05, -0.75, 0.8][index % 5]!;
   const flip = index % 2 ? -1 : 1;
+  // 飛白：外緣幾道斷續的渴筆
+  const bristles = Array.from({ length: 5 }, (_, i) => {
+    const start = fx.rng.range(0.05, 0.4);
+    return { offset: 5 + i * 2.6, start, end: start + fx.rng.range(0.25, 0.5), width: fx.rng.range(0.6, 1.3) };
+  });
+  const arc = (radius: number, from: number, to: number): Point[] =>
+    [0, 0.25, 0.5, 0.75, 1].map((s) => {
+      const angle = -1.25 + (from + (to - from) * s) * 2.4;
+      return pt(Math.cos(angle) * radius - 58, Math.sin(angle) * radius);
+    });
+  fx.add(230, (ctx, t) => {
+    const head = easeOut(Math.min(1, t * 3.2));
+    // 筆尾快速跟上筆頭，不留殘影
+    const tail = Math.max(0, t - 0.32) ** 1.3 * 1.5;
+    if (tail >= head - 0.04) return;
+    ctx.translate(at.x, at.y);
+    ctx.scale(facing, flip);
+    ctx.rotate(tilt);
+    ctx.globalAlpha = Math.min(1, (1 - t) * 2.4);
+    ctx.fillStyle = deep;
+    ctx.fill(tube(arc(98, tail, head), [0.2, 3.4, 5.6, 4.2, 0.3]));
+    for (const { offset, start, end, width } of bristles) {
+      const [a, b] = [Math.max(tail, start), Math.min(head, end)];
+      if (b - a < 0.05) continue;
+      ctx.globalAlpha = Math.min(1, (1 - t) * 2) * 0.55;
+      ctx.fill(tube(arc(98 + offset, a, b), [0.1, width, width, width, 0.1]));
+    }
+    ctx.globalAlpha = Math.min(1, (1 - t) * 2.4);
+    ctx.fillStyle = light;
+    ctx.fill(tube(arc(95, tail, head), [0.1, 1.4, 2.2, 1.6, 0.1]));
+    ctx.fillStyle = core;
+    ctx.fill(tube(arc(94.4, tail, head), [0.1, 0.5, 0.9, 0.7, 0.1]));
+  });
+}
+
+/** 收招後留在身上的一道細痕 */
+export function scar(fx: Vfx, at: Point, style: EffectStyle, reach: number, tilt: number): void {
+  const { deep, core } = fx.tone(style);
   fx.add(280, (ctx, t) => {
     ctx.translate(at.x, at.y);
-    ctx.scale(facing, 1);
     ctx.rotate(tilt);
-    ctx.scale(1, flip);
-    const sweep = easeOut(Math.min(1, t * 2.2));
-    for (const [lag, strength] of [[0.34, 0.25], [0.17, 0.5], [0, 1]] as const) {
-      const turn = -0.9 + (sweep - lag) * 1.1;
-      ctx.save();
-      ctx.rotate(turn);
-      ctx.translate(12 + sweep * 26, 0);
-      ctx.globalAlpha = strength * (1 - t) ** 0.8;
-      for (const [radius, thickness, color] of [[100, 40, deep], [98, 30, main], [96, 17, light], [95, 7, core]] as const) {
-        ctx.fillStyle = color;
-        crescent(ctx, radius, thickness, 1.25);
-      }
-      ctx.restore();
-    }
+    ctx.globalAlpha = 1 - t * t;
+    const go = reach * easeOut(Math.min(1, t * 4));
+    const points = [pt(-go, 3), pt(0, -2), pt(go, 2)];
+    fx.brush(ctx, points, 5 * (1 - t * 0.6), deep);
+    fx.brush(ctx, points, 1.8 * (1 - t * 0.6), core);
   });
 }
 
-function iceFlower(fx: Vfx, at: Point, size: number): void {
-  const { deep, main, light, core } = TONES.ice;
-  const turn = fx.rng.range(0, 1);
-  fx.add(560, (ctx, t) => {
-    const grow = easeOut(Math.min(1, t * 4));
-    ctx.translate(at.x, at.y);
-    ctx.rotate(turn);
-    ctx.globalAlpha = t < 0.6 ? 0.92 : (1 - t) / 0.4;
-    for (let arm = 0; arm < 6; arm++) {
-      ctx.rotate(TAU / 6);
-      const reach = size * grow;
-      for (const [side, color] of [[-1, light], [1, main]] as const) {
-        ctx.beginPath();
-        ctx.moveTo(size * 0.12, 0);
-        ctx.lineTo(reach * 0.45, side * reach * 0.13);
-        ctx.lineTo(reach, 0);
-        ctx.closePath();
-        ctx.fillStyle = color;
-        ctx.fill();
-      }
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(reach, 0);
-      for (const branch of [0.5, 0.72]) {
-        for (const side of [-1, 1]) {
-          ctx.moveTo(reach * branch, 0);
-          ctx.lineTo(reach * (branch + 0.17), side * reach * 0.19);
-        }
-      }
-      ctx.lineCap = 'round';
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = deep;
-      ctx.stroke();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = core;
-      ctx.stroke();
-    }
-  });
-}
-
-/** 環繞著卦爻的符文光環 */
-function runeWheel(fx: Vfx, at: Point, radius: number): void {
-  const { deep, main } = TONES.mind;
-  fx.add(620, (ctx, t) => {
-    const color = deep;
-    ctx.translate(at.x, at.y);
-    ctx.globalAlpha = Math.min(1, t * 8, (1 - t) * 2.5);
-    ctx.rotate(t * 1.8);
-    const size = radius * (0.7 + easeOut(t) * 0.4);
-    ctx.lineWidth = 2.5;
-    ctx.strokeStyle = main;
-    for (const ring of [1.14, 0.84]) {
-      ctx.beginPath();
-      ctx.arc(0, 0, size * ring, 0, TAU);
-      ctx.stroke();
-    }
-    ctx.fillStyle = color;
-    for (let i = 0; i < 8; i++) {
-      ctx.rotate(TAU / 8);
-      for (let row = 0; row < 3; row++) {
-        const x = size * (0.91 + row * 0.07);
-        if ((i >> row) & 1) ctx.fillRect(x, -8, 3, 16);
-        else {
-          ctx.fillRect(x, -8, 3, 6.5);
-          ctx.fillRect(x, 1.5, 3, 6.5);
-        }
-      }
-    }
-  });
-}
-
-/** 環環相扣的魂鏈，螺旋纏上身體再收緊 */
-function soulChain(fx: Vfx, at: Point, size: number): void {
-  const { deep, light } = TONES.soul;
-  for (const layer of ['back', 'front'] as const) {
-    fx.add(620, (ctx, t, age) => {
-      ctx.globalAlpha = Math.min(1, (1 - t) * 2.4);
-      const links = 22;
-      const shown = links * easeOut(Math.min(1, t * 2.5));
-      const width = size * (0.95 - t * 0.35);
-      for (let i = 0; i < shown; i++) {
-        const phase = i * 0.62 + age / 170;
-        if (Math.sin(phase) > 0 !== (layer === 'front')) continue;
-        ctx.save();
-        ctx.translate(at.x + Math.cos(phase) * width, at.y + 74 - (i / links) * 160 + Math.sin(phase) * 9);
-        ctx.rotate(Math.cos(phase) * 0.3 + (i % 2 ? 0.5 : -0.2));
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 9, i % 2 ? 5.5 : 2.6, 0, 0, TAU);
-        ctx.lineWidth = 4.5;
-        ctx.strokeStyle = deep;
-        ctx.stroke();
-        ctx.lineWidth = 1.8;
-        ctx.strokeStyle = light;
-        ctx.stroke();
-        ctx.restore();
-      }
-    }, layer);
-  }
-}
-
-/** 粉紫漩渦 */
-function vortex(fx: Vfx, at: Point, size: number): void {
-  const { deep, main, light } = TONES.charm;
-  fx.add(640, (ctx, t, age) => {
-    const fade = Math.min(1, t * 7, (1 - t) * 2);
-    ctx.translate(at.x, at.y);
-    ctx.lineCap = 'round';
-    for (let arm = 0; arm < 4; arm++) {
-      ctx.rotate(TAU / 4);
-      ctx.beginPath();
-      for (let i = 0; i <= 16; i++) {
-        const spin = i * 0.2 - age / 150;
-        const radius = (i / 16) * size * (0.5 + easeOut(t) * 0.6);
-        ctx.lineTo(Math.cos(spin) * radius, Math.sin(spin) * radius * 0.8);
-      }
-      for (const [width, color, opacity] of [[8, deep, 0.35], [2.5, arm % 2 ? light : main, 0.95]] as const) {
-        ctx.globalAlpha = fade * opacity;
-        ctx.lineWidth = width;
-        ctx.strokeStyle = color;
-        ctx.stroke();
-      }
-    }
-  });
-}
-
-function clawMarks(fx: Vfx, at: Point, facing: Facing, size: number): void {
-  const { main, light } = TONES.corpse;
-  fx.add(460, (ctx, t) => {
-    ctx.translate(at.x, at.y);
-    ctx.scale(facing, 1);
-    ctx.rotate(0.55);
-    ctx.globalAlpha = 1 - t ** 3;
-    for (let i = 0; i < 4; i++) {
-      const grow = easeOut(Math.max(0, Math.min(1, t * 6 - i * 0.35)));
-      const x = (i - 1.5) * size * 0.3;
-      const [top, bottom] = [-size, -size + size * 2 * grow];
-      for (const [half, color] of [[9, '#171b0e'], [5, main], [2, light]] as const) {
-        ctx.beginPath();
-        ctx.moveTo(x, top);
-        ctx.quadraticCurveTo(x + 16 + half, (top + bottom) / 2, x, bottom);
-        ctx.quadraticCurveTo(x + 16 - half, (top + bottom) / 2, x, top);
-        ctx.fillStyle = color;
-        ctx.fill();
-      }
-    }
-  });
-}
+// ---- 天雷、地突、靈藤 ----
 
 /** 鋸齒般的電光，取中點反覆偏移 */
-function jagged(fx: Vfx, from: Point, to: Point, rough: number, depth = 5): Point[] {
+function jagged(fx: Vfx, from: Point, to: Point, rough: number, depth: number): Point[] {
   let points = [from, to];
-  for (let level = 0, sway = rough; level < depth; level++, sway *= 0.55) {
+  for (let level = 0, sway = rough; level < depth; level++, sway *= 0.52) {
     points = points.flatMap((p, i) => {
       const next = points[i + 1];
       return next ? [p, { x: (p.x + next.x) / 2 + fx.rng.range(-sway, sway), y: (p.y + next.y) / 2 + fx.rng.range(-sway, sway) * 0.4 }] : [p];
@@ -677,215 +225,256 @@ function jagged(fx: Vfx, from: Point, to: Point, rough: number, depth = 5): Poin
   return points;
 }
 
-const trace = (path: Path2D, points: Point[]) => points.forEach((p, i) => (i ? path.lineTo(p.x, p.y) : path.moveTo(p.x, p.y)));
-
-function arc(fx: Vfx, from: Point, to: Point, life: number): void {
-  const path = new Path2D();
-  trace(path, jagged(fx, from, to, 16, 3));
-  fx.add(life, (ctx, t, age) => {
-    if (Math.floor(age / 34) % 3 === 2) return;
-    fx.strokes(ctx, path, 3, TONES.bolt, 1 - t);
-  });
-}
-
-/** 天雷：主幹帶多條分叉，閃動時換形，地面留下焦痕與殘電 */
-export function lightning(fx: Vfx, { x }: Body, heavy: boolean): void {
-  const shapes = Array.from({ length: 3 }, () => {
-    const trunk = jagged(fx, { x: x + fx.rng.range(-90, 90), y: -20 }, { x, y: STAGE.ground }, 62);
-    const [main, forks] = [new Path2D(), new Path2D()];
-    trace(main, trunk);
-    for (let i = 0; i < (heavy ? 7 : 5); i++) {
-      const root = trunk[fx.rng.int(4, trunk.length - 8)]!;
-      const side = fx.rng.chance(0.5) ? 1 : -1;
-      const tip = { x: root.x + side * fx.rng.range(50, 150), y: root.y + fx.rng.range(40, 130) };
-      const fork = jagged(fx, root, tip, 24, 4);
-      trace(forks, fork);
-      const twig = fork[Math.floor(fork.length / 2)]!;
-      trace(forks, jagged(fx, twig, { x: twig.x + side * fx.rng.range(20, 60), y: twig.y + fx.rng.range(-10, 60) }, 12, 3));
-    }
-    return { main, forks };
-  });
-  fx.add(340, (ctx, t, age) => {
-    const { main, forks } = shapes[Math.min(2, Math.floor(age / 75))]!;
-    const fade = (1 - t) ** 0.45;
-    fx.strokes(ctx, forks, heavy ? 4 : 3, TONES.bolt, fade * 0.85);
-    fx.strokes(ctx, main, heavy ? 10 : 7, TONES.bolt, fade);
-  });
-  fx.decal('scorch', { x, y: 0 }, 'bolt', heavy ? 82 : 60);
-  // 殘電沿著地面竄走
-  for (let i = 0; i < 4; i++) {
-    const path = new Path2D();
-    const y = STAGE.ground + 8;
-    trace(path, jagged(fx, { x, y }, { x: x + fx.rng.range(-110, 110), y: y + fx.rng.range(-10, 22) }, 14, 4));
-    fx.add(180, (ctx, t) => fx.strokes(ctx, path, 2, TONES.bolt, 1 - t), 'ground', 160 + i * 130);
+function electric(fx: Vfx, ctx: Context, path: Path2D, width: number): void {
+  const { deep, core } = fx.tone('bolt');
+  ctx.lineJoin = 'miter';
+  ctx.lineCap = 'round';
+  for (const [scale, color] of [[2.6, deep], [1, core]] as const) {
+    ctx.lineWidth = width * scale;
+    ctx.strokeStyle = color;
+    ctx.stroke(path);
   }
 }
 
-/** 岩柱破土而出，兩面受光不同 */
+function polyline(path: Path2D, points: Point[]): void {
+  points.forEach((p, i) => (i ? path.lineTo(p.x, p.y) : path.moveTo(p.x, p.y)));
+}
+
+function arc(fx: Vfx, from: Point, to: Point, life: number, delay = 0): void {
+  const path = new Path2D();
+  polyline(path, jagged(fx, from, to, 9, 3));
+  fx.add(life, (ctx, t) => {
+    ctx.globalAlpha = 1 - t;
+    electric(fx, ctx, path, 0.9);
+  }, 'front', delay);
+}
+
+/** 天雷：細銳的一道折線，劈落即散 */
+export function lightning(fx: Vfx, { x }: Body, heavy: boolean): void {
+  const trunk = jagged(fx, { x: x + fx.rng.range(-70, 70), y: -20 }, { x, y: STAGE.ground }, 46, 5);
+  const [main, forks] = [new Path2D(), new Path2D()];
+  polyline(main, trunk);
+  for (let i = 0; i < (heavy ? 4 : 2); i++) {
+    const root = trunk[fx.rng.int(5, trunk.length - 10)]!;
+    const side = i % 2 ? 1 : -1;
+    polyline(forks, jagged(fx, root, { x: root.x + side * fx.rng.range(34, 90), y: root.y + fx.rng.range(40, 100) }, 14, 3));
+  }
+  fx.add(230, (ctx, t) => {
+    ctx.globalAlpha = (1 - t) ** 0.8;
+    electric(fx, ctx, forks, 0.9);
+    electric(fx, ctx, main, heavy ? 2.4 : 1.8);
+  });
+  fx.spray('streak', 'bolt', { x, y: STAGE.ground }, 6, { direction: -Math.PI / 2, spread: 2.4, speed: [0.1, 0.35], size: [1.5, 2.6] });
+  fx.decal('scorch', { x, y: 0 }, 'bolt', heavy ? 58 : 44);
+}
+
+/** 皴法岩峰破土而出：一側留白、一側皴擦 */
 export function pillars(fx: Vfx, { x }: Body, heavy: boolean): void {
-  const { deep, main, light } = TONES.spike;
-  const sides = [[-1, light], [1, main]] as const;
-  const count = heavy ? 8 : 6;
+  const { deep } = fx.tone('spike');
+  // 夜裡岩面沉下去，只有輪廓映著月色
+  const [main, light] = fx.palette.night ? [TONES.spike.deep, TONES.spike.main] : [TONES.spike.main, TONES.spike.light];
+  const count = heavy ? 6 : 5;
   const rocks = Array.from({ length: count }, (_, i) => {
     const across = i / (count - 1) - 0.5;
     return {
-      x: x + across * 170, y: STAGE.ground + 12 - Math.abs(across) * 10 + (i % 2) * 8, lean: across * 70 + fx.rng.range(-10, 10),
-      height: (1 - Math.abs(across) * 0.9) * fx.rng.range(130, 185) * (heavy ? 1.15 : 1), half: fx.rng.range(15, 23), delay: Math.abs(across) * 0.12,
+      x: x + across * 146, y: STAGE.ground + 10 - Math.abs(across) * 8 + (i % 2) * 6, lean: across * 44 + fx.rng.range(-8, 8),
+      height: (1 - Math.abs(across) * 0.9) * fx.rng.range(92, 128) * (heavy ? 1.2 : 1), half: fx.rng.range(15, 22), delay: Math.abs(across) * 0.12,
+      notch: fx.rng.range(0.35, 0.6),
     };
   }).sort((a, b) => a.y - b.y);
-  fx.add(620, (ctx, t) => {
-    const sink = t > 0.72 ? (t - 0.72) / 0.28 : 0;
-    ctx.globalAlpha = 1 - sink;
-    for (const { x: base, y, lean, height, half, delay } of rocks) {
-      const top = height * easeOut(Math.max(0, Math.min(1, (t - delay) * 7))) * (1 - sink * 0.5);
-      if (top <= 0) continue;
-      const peak = { x: base + lean, y: y - top };
-      const ridge = { x: base + lean * 0.35 - half * 0.2, y: y - top * 0.5 };
-      for (const [side, color] of sides) {
-        ctx.beginPath();
-        ctx.moveTo(peak.x, peak.y);
-        ctx.lineTo(base + lean * 0.45 + side * half * 0.75, y - top * 0.45);
-        ctx.lineTo(base + side * half, y);
-        ctx.lineTo(base, y + 4);
-        ctx.lineTo(ridge.x, ridge.y);
-        ctx.closePath();
-        ctx.fillStyle = color;
-        ctx.fill();
-        ctx.lineJoin = 'round';
-        ctx.lineWidth = 2.4;
-        ctx.strokeStyle = deep;
-        ctx.stroke();
+  fx.add(560, (ctx, t) => {
+    const fade = t > 0.68 ? (1 - t) / 0.32 : 1;
+    for (const { x: base, y, lean, height, half, delay, notch } of rocks) {
+      const top = height * easeOut(Math.max(0, Math.min(1, (t - delay) * 8)));
+      if (top <= 1) continue;
+      const at = (side: number, up: number): Point => pt(base + lean * up + side * half * (1 - up * 0.92), y - top * up);
+      const face = new Path2D();
+      const outline = [at(-1, 0), at(-1.1, notch * 0.8), at(-0.7, notch), at(-0.5, 0.86), at(0, 1), at(0.6, 0.78), at(0.8, notch), at(1.15, notch * 0.7), at(1, 0), at(0.4, -0.05), at(-0.5, -0.04)];
+      polyline(face, outline);
+      ctx.globalAlpha = fade;
+      ctx.fillStyle = light;
+      ctx.fill(face);
+      ctx.save();
+      ctx.clip(face);
+      // 背光面染赭石，再拖幾筆斧劈皴
+      ctx.globalAlpha = fade * 0.5;
+      ctx.fillStyle = main;
+      ctx.beginPath();
+      for (const p of [at(0, 1), at(0.05, 0.6), at(-0.1, 0), at(2, 0), at(2, 0.9)]) ctx.lineTo(p.x, p.y);
+      ctx.fill();
+      ctx.globalAlpha = fade * 0.8;
+      for (const [side, from, to] of [[0.15, 0.86, 0.5], [0.45, 0.66, 0.24], [0.1, 0.46, 0.1], [-0.35, 0.56, 0.3], [0.7, 0.34, 0.06]] as const) {
+        fx.brush(ctx, [at(side, from), at(side + 0.05, (from + to) / 2), at(side + 0.22, to)], 2.2, deep);
       }
+      ctx.restore();
+      // 輪廓一筆筆接起，留著筆與筆之間的粗細
+      ctx.globalAlpha = fade;
+      fx.brush(ctx, [outline[4]!, outline[3]!, outline[2]!, outline[1]!, outline[0]!], 2.6, deep);
+      fx.brush(ctx, [outline[4]!, outline[5]!, outline[6]!, outline[7]!, outline[8]!], 3.4, deep);
     }
   });
 }
 
-/** 帶刺靈藤螺旋纏住目標，一半在身後、一半在身前 */
+/** 書法枯藤：幾筆自地面盤旋而上，帶著疏落的枝芽 */
 export function vines(fx: Vfx, { x }: Body, heavy: boolean): void {
-  const { deep, main, light } = TONES.vine;
-  const strands = Array.from({ length: heavy ? 4 : 3 }, (_, i) => ({
-    phase: (i / 3) * TAU + fx.rng.range(-0.3, 0.3), height: fx.rng.range(150, 205), width: fx.rng.range(46, 62), turns: fx.rng.range(5, 7),
-  }));
-  const steps = 34;
-  for (const layer of ['back', 'front'] as const) {
-    fx.add(760, (ctx, t) => {
-      const grown = steps * easeOut(Math.min(1, t * 3.2));
-      ctx.globalAlpha = t > 0.75 ? (1 - t) / 0.25 : 1;
-      ctx.lineCap = 'round';
-      for (const { phase, height, width, turns } of strands) {
-        const at = (i: number): Point & { depth: number } => {
-          const s = i / steps;
-          const angle = phase + s * turns;
-          const spread = width * (1.7 - s) * (1 - Math.min(0.35, t * 0.5));
-          return { x: x + Math.cos(angle) * spread, y: STAGE.ground + 10 - s * height + Math.sin(angle) * 8, depth: Math.sin(angle) };
-        };
-        for (const [thickness, color] of [[13, deep], [9, main], [3, light]] as const) {
-          ctx.strokeStyle = color;
-          for (let i = 0; i < grown - 1; i++) {
-            const [a, b] = [at(i), at(i + 1)];
-            if (a.depth > 0 !== (layer === 'front')) continue;
-            ctx.lineWidth = thickness * (1 - (i / steps) * 0.65);
-            ctx.beginPath();
-            ctx.moveTo(a.x, a.y);
-            ctx.lineTo(b.x, b.y);
-            ctx.stroke();
-          }
-        }
-        for (let i = 2; i < grown - 1; i += 3) {
-          const p = at(i);
-          if (p.depth > 0 !== (layer === 'front')) continue;
-          const side = i % 2 ? 1 : -1;
-          ctx.fillStyle = i % 4 ? light : deep;
-          ctx.beginPath();
-          ctx.moveTo(p.x - 3, p.y);
-          ctx.quadraticCurveTo(p.x + side * 4, p.y - 13, p.x + side * 15, p.y - 11);
-          ctx.quadraticCurveTo(p.x + side * 8, p.y - 1, p.x + 3, p.y + 2);
-          ctx.fill();
-        }
-      }
+  const { deep, main } = fx.tone('vine');
+  const strands = Array.from({ length: heavy ? 4 : 3 }, (_, i) => {
+    const side = i % 2 ? 1 : -1;
+    const height = fx.rng.range(118, 168);
+    const wide = fx.rng.range(34, 52);
+    return {
+      layer: i % 2 ? 'back' as const : 'front' as const, thick: fx.rng.range(4.5, 6.5),
+      points: [pt(x + side * wide * 1.7, STAGE.ground + 10), pt(x + side * wide * 0.9, STAGE.ground - height * 0.2), pt(x - side * wide, STAGE.ground - height * 0.44),
+        pt(x + side * wide * 0.8, STAGE.ground - height * 0.7), pt(x - side * wide * 0.3, STAGE.ground - height * 0.94), pt(x - side * wide * 0.75, STAGE.ground - height * 0.86)],
+    };
+  });
+  for (const { layer, thick, points } of strands) {
+    fx.add(700, (ctx, t) => {
+      const grown = 1 + (points.length - 2) * easeOut(Math.min(1, t * 2.8));
+      const whole = Math.floor(grown);
+      const shown = [...points.slice(0, whole + 1), ...(points[whole + 1] ? [between(points[whole]!, points[whole + 1]!, grown - whole)] : [])];
+      ctx.globalAlpha = t > 0.7 ? (1 - t) / 0.3 : 1;
+      ctx.fillStyle = deep;
+      ctx.fill(tube(shown, shown.map((_, i) => (i === shown.length - 1 ? 0.2 : (thick / 2) * (1 - (i / points.length) * 0.6)))));
+      shown.slice(1, -1).forEach((p, i) => {
+        const turn = i % 2 ? 1 : -1;
+        fx.brush(ctx, [p, pt(p.x + turn * 7, p.y - 7), pt(p.x + turn * 16, p.y - 8)], 1.8, deep);
+        ctx.fillStyle = main;
+        ctx.fill(tube([pt(p.x + turn * 10, p.y - 8), pt(p.x + turn * 16, p.y - 12), pt(p.x + turn * 23, p.y - 11)], [0.3, 2.8, 0.2]));
+      });
     }, layer);
   }
-  fx.decal('crack', { x, y: 0 }, 'vine', 50);
 }
 
-/** 拳風壓出的氣錐 */
+/** 掌風：兩道淡墨弧線 */
 export function fistWind(fx: Vfx, at: Point, facing: Facing): void {
-  const { deep, light, core } = TONES.spike;
-  fx.add(300, (ctx, t) => {
+  const { deep } = fx.tone('spike');
+  fx.add(220, (ctx, t) => {
     ctx.translate(at.x, at.y);
     ctx.scale(facing, 1);
-    for (let i = 0; i < 4; i++) {
-      const go = easeOut(Math.min(1, t * 1.6 + i * 0.05));
-      ctx.globalAlpha = (1 - t) * (1 - i * 0.18);
-      ctx.beginPath();
-      ctx.ellipse(-30 + go * (50 + i * 34), 0, (10 + i * 5) * go, (22 + i * 17) * go, 0, -Math.PI / 2, Math.PI / 2);
-      ctx.lineWidth = 9 - i;
-      ctx.strokeStyle = deep;
-      ctx.stroke();
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = i ? light : core;
-      ctx.stroke();
+    for (const i of [0, 1]) {
+      const go = easeOut(Math.min(1, t * 1.8));
+      const size = (16 + i * 12) * go;
+      ctx.globalAlpha = (1 - t) * (0.75 - i * 0.3);
+      fx.brush(ctx, [-1, -0.5, 0, 0.5, 1].map((a) => pt(go * (22 + i * 20) + Math.cos(a) * size * 0.6, Math.sin(a) * size)), 3, deep);
     }
   });
-  fx.spray('streak', 'spike', at, 16, { speed: [0.5, 1.1], direction: facing > 0 ? 0 : Math.PI, spread: 0.9, size: [2, 5], life: [160, 320] });
+}
+
+// ---- 命中 ----
+
+interface Hit { at: Point; heavy: boolean; facing: Facing }
+
+/** 每種屬性命中時的飛沫與一點特徵 */
+const IMPACTS: Partial<Record<EffectStyle, (fx: Vfx, hit: Hit) => void>> = {
+  slash: (fx, { at, heavy }) => heavy && scar(fx, at, 'slash', 88, 0.6),
+  fire: (fx, { at, heavy }) => {
+    fx.spray('flame', 'fire', at, heavy ? 8 : 5, { speed: [0.04, 0.16], lift: 0.05, gravity: -0.0002, size: [2.5, 5] });
+    fx.decal('scorch', at, 'fire', heavy ? 54 : 38);
+  },
+  bolt: (fx, { at, heavy }) => {
+    for (let i = 0; i < (heavy ? 3 : 2); i++) {
+      const angle = fx.rng.range(0, TAU);
+      arc(fx, at, pt(at.x + Math.cos(angle) * 58, at.y + Math.sin(angle) * 50), 180, i * 40);
+    }
+  },
+  ice: (fx, { at, heavy }) => {
+    // 一朵冰花，只勾枝線
+    const { deep } = fx.tone('ice');
+    const size = heavy ? 46 : 34;
+    fx.add(420, (ctx, t) => {
+      ctx.translate(at.x, at.y);
+      ctx.globalAlpha = t < 0.5 ? 0.85 : (1 - t) * 1.7;
+      const reach = size * easeOut(Math.min(1, t * 4));
+      for (let arm = 0; arm < 6; arm++) {
+        ctx.rotate(TAU / 6);
+        fx.brush(ctx, [pt(3, 0), pt(reach * 0.5, 0), pt(reach, 0)], 2.4, deep);
+        for (const side of [-1, 1]) fx.brush(ctx, [pt(reach * 0.5, 0), pt(reach * 0.62, side * reach * 0.12), pt(reach * 0.74, side * reach * 0.24)], 1.6, deep);
+      }
+    });
+    fx.spray('flake', 'ice', at, 5, { gravity: 0.0002, size: [2, 4], life: [360, 640] });
+    fx.decal('frost', at, 'ice', heavy ? 60 : 44);
+  },
+  water: (fx, { at, heavy }) => {
+    fx.spray('drop', 'water', at, heavy ? 10 : 6, { speed: [0.08, 0.28], lift: 0.1, gravity: 0.001, life: [320, 560] });
+    fx.decal('ripple', at, 'water', heavy ? 62 : 46);
+  },
+  poison: (fx, { at }) => {
+    fx.spray('smoke', 'poison', at, 5, { speed: [0.01, 0.07], gravity: -0.0001, size: [7, 13], life: [460, 760] });
+    fx.decal('stain', at, 'poison', 44);
+  },
+  vine: (fx, { at, heavy }) => fx.spray('leaf', 'vine', at, heavy ? 8 : 5, { gravity: 0.0002, size: [2.5, 4.5], life: [420, 760] }),
+  spike: (fx, { at, heavy }) => {
+    const floor = pt(at.x, STAGE.ground);
+    fx.spray('rock', 'spike', floor, heavy ? 7 : 4, { direction: -Math.PI / 2, spread: 1.8, speed: [0.12, 0.34], gravity: 0.0012, size: [2, 4.5], life: [360, 600] });
+    fx.lift('smoke', 'spike', floor, 3, 50, 8);
+    fx.decal('crack', at, 'spike', heavy ? 70 : 50);
+  },
+  mind: (fx, { at, heavy }) => {
+    for (let i = 0; i < (heavy ? 3 : 2); i++) fx.ring(at, 'mind', 44 + i * 16, { delay: i * 80, life: 420, width: 1.8 });
+  },
+  soul: (fx, { at }) => {
+    // 魂絲纏身兩匝
+    const { deep } = fx.tone('soul');
+    for (const [y, layer] of [[-22, 'front'], [14, 'front'], [-22, 'back'], [14, 'back']] as const) {
+      fx.add(480, (ctx, t) => {
+        ctx.translate(at.x, at.y + y);
+        ctx.rotate(-0.16);
+        ctx.globalAlpha = (1 - t) * 0.8;
+        const wide = 54 - t * 20;
+        const sign = layer === 'front' ? 1 : -1;
+        fx.brush(ctx, [-1, -0.6, 0, 0.6, 1].map((s) => pt(s * wide, sign * Math.sqrt(1 - s * s) * 12)), 2.6, deep);
+      }, layer);
+    }
+    fx.spray('dot', 'soul', at, 5, { gravity: -0.0002, life: [420, 760] });
+  },
+  blood: (fx, { at, heavy, facing }) => {
+    fx.spray('blot', 'blood', at, heavy ? 9 : 5, { direction: facing > 0 ? -0.3 : Math.PI + 0.3, spread: 1.8, gravity: 0.0008, size: [1.5, 4.5], life: [320, 560] });
+    fx.decal('stain', at, 'blood', 42);
+  },
+  charm: (fx, { at, heavy }) => fx.spray('petal', 'charm', at, heavy ? 10 : 6, { gravity: 0.0001, size: [2.5, 5], life: [520, 900] }),
+  corpse: (fx, { at, facing }) => {
+    const { deep } = fx.tone('corpse');
+    fx.add(340, (ctx, t) => {
+      ctx.translate(at.x, at.y);
+      ctx.scale(facing, 1);
+      ctx.rotate(0.5);
+      ctx.globalAlpha = 1 - t ** 2;
+      for (const i of [-1, 0, 1]) {
+        const go = 70 * easeOut(Math.max(0, Math.min(1, t * 5 - (i + 1) * 0.25))) + 2;
+        fx.brush(ctx, [pt(i * 15, -36), pt(i * 15 + 7, -36 + go / 2), pt(i * 15, -36 + go)], 5, deep);
+      }
+    });
+    fx.spray('smoke', 'corpse', at, 3, { speed: [0.01, 0.05], gravity: 0, size: [7, 11] });
+  },
+};
+
+export function impact(fx: Vfx, at: Point, style: EffectStyle, facing: Facing, heavy: boolean): void {
+  fx.splash(at, style, heavy ? 62 : 42, heavy ? 9 : 6);
+  fx.spray('streak', style, at, heavy ? 7 : 4, { direction: facing > 0 ? 0 : Math.PI, spread: 2, speed: [0.12, 0.42], size: [1.5, 3] });
+  IMPACTS[style]?.(fx, { at, heavy, facing });
 }
 
 // ---- 身上的氣息 ----
 
-/** 蓄力與異常狀態時，由身邊升起的東西 */
+const RISING: Partial<Record<EffectStyle, ParticleKind>> = {
+  fire: 'flame', ice: 'flake', water: 'drop', poison: 'smoke', spike: 'smoke', vine: 'leaf', slash: 'shard', blood: 'blot', charm: 'petal', corpse: 'smoke',
+};
+
+/** 蓄力與異常狀態時，由身邊升起的幾縷氣 */
 export function aura(fx: Vfx, body: Body, style: EffectStyle, count: number): void {
   const at = feet(body);
-  const rise = (kind: Parameters<Vfx['lift']>[0], share = 1) => fx.lift(kind, style, at, Math.ceil(count * share));
-  switch (style) {
-    case 'fire': rise('flame', 0.8); rise('orb', 0.4); break;
-    case 'ice': rise('flake'); rise('smoke', 0.2); break;
-    case 'water': rise('drop', 0.6); rise('orb', 0.4); break;
-    case 'poison': rise('bubble', 0.7); rise('smoke', 0.4); break;
-    case 'bolt':
-      rise('streak', 0.7);
-      for (let i = 0; i < 4; i++) {
-        const y = body.chest.y + fx.rng.range(-50, 80);
-        arc(fx, { x: body.x - 40, y }, { x: body.x + 40, y: y + fx.rng.range(-40, 40) }, 260);
-      }
-      break;
-    case 'spike': rise('rock', 0.5); rise('smoke', 0.3); break;
-    case 'vine': rise('leaf', 0.6); rise('orb', 0.5); break;
-    case 'slash': rise('shard', 0.6); rise('streak', 0.4); break;
-    case 'mind': rise('rune', 0.5); rise('orb', 0.4); break;
-    case 'soul': rise('orb'); rise('smoke', 0.3); break;
-    case 'blood': rise('blot', 0.7); rise('smoke', 0.3); break;
-    case 'charm': rise('petal'); break;
-    case 'corpse': rise('smoke', 0.6); rise('blot', 0.4); break;
-    case 'spark': rise('orb', 0.6); rise('blot', 0.4); break;
-    case 'heal': rise('orb'); break;
-  }
+  fx.threads(at, style, Math.max(2, Math.round(count / 2)), 620);
+  const kind = RISING[style] ?? 'dot';
+  if (kind === 'smoke') fx.lift(kind, style, at, Math.ceil(count / 2), 36, 80);
+  else fx.lift(kind, style, at, count);
+  if (style === 'bolt') arc(fx, pt(body.x - 34, body.chest.y + 30), pt(body.x + 34, body.chest.y - 10), 220, 60);
 }
 
-/** 腳下展開八卦陣，靈氣盤旋而上 */
+/** 腳下展開八卦細環，數縷靈絲緩緩上升 */
 export function blessing(fx: Vfx, body: Body, style: EffectStyle, life: number): void {
   const at = feet(body);
-  const { main, light } = TONES[style];
-  fx.sigil(at, style, 98, life);
-  fx.pillar(at, style, 128, 250, life);
-  for (const layer of ['back', 'front'] as const) {
-    fx.add(life, (ctx, _t, age) => {
-      const fade = Math.min(1, age / 160, (life - age) / 240);
-      for (let strand = 0; strand < 2; strand++) {
-        for (let i = 0; i < 16; i++) {
-          const s = ((i / 16) + age / 1500) % 1;
-          const angle = s * 9 + strand * Math.PI + age / 260;
-          if (Math.sin(angle) > 0 !== (layer === 'front')) continue;
-          const p = { x: at.x + Math.cos(angle) * 56 * (1 - s * 0.35), y: at.y - s * 210 + Math.sin(angle) * 12 };
-          ctx.globalAlpha = fade * Math.min(1, (1 - s) * 3);
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, 5.5 * (1 - s * 0.6), 0, TAU);
-          ctx.fillStyle = light;
-          ctx.fill();
-          ctx.lineWidth = 1.5;
-          ctx.strokeStyle = main;
-          ctx.stroke();
-        }
-      }
-    }, layer);
-  }
+  fx.sigil(at, style, 92, life);
+  fx.threads(at, style, 5, life);
+  fx.ring(at, style, 118, { flat: FLAT, layer: 'ground', life: life * 0.7, width: 1.4 });
 }
