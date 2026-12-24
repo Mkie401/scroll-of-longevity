@@ -13,6 +13,7 @@ import { isWorldly } from './keepsake';
 import { relicSlots } from './relics';
 import { relearn } from './rewards';
 import type { AttributeId, Life, Meta } from './types';
+import { inheritWild } from './wild';
 
 function rollRoots(rng: Rng, origin: Origin, boons: Boons): string[] {
   const quality = origin.rootQuality ?? 0;
@@ -75,7 +76,7 @@ function bornInSect(life: Life, meta: Meta, rng: Rng): void {
 }
 
 /** 前世留下的功法與技法 */
-function grantLegacy(life: Life, rng: Rng): void {
+function grantLegacy(life: Life, meta: Meta, rng: Rng): void {
   const origin = byId(origins, life.originId);
   life.stones = boonSum(life, 'startingStones') + (origin.stones ?? 0);
   life.flags.push(...(origin.flags ?? []));
@@ -83,6 +84,7 @@ function grantLegacy(life: Life, rng: Rng): void {
     life.knownArts.push(...rng.sample(arts.filter((art) => !art.secret && !art.sect && !art.basic), origin.startingArts).map((art) => art.id));
   }
   if (origin.startingSecret) life.knownArts.push(rng.pick(arts.filter(({ secret, lost }) => secret && !lost)).id);
+  inheritWild(life, meta, rng);
   // 淬體的功法排在最前面，無靈根的人預設主修它
   if (isRootless(life) || boonSum(life, 'bodyManual')) life.knownArts.unshift(BODY.art);
   life.loadout.art = life.knownArts[0] ?? null;
@@ -155,7 +157,7 @@ export function createLife(rng: Rng, meta: Meta): Life {
     chronicle: [],
     log: [],
   };
-  grantLegacy(life, rng);
+  grantLegacy(life, meta, rng);
   addChronicle(life, `生為${byId(origins, origin.id).name}，${isRootless(life) ? '身無靈根，仍' : `身具${rootName(roots)}，`}踏入仙途。`, 'milestone');
   if (origin.bornInSect) bornInSect(life, meta, rng);
   if (boonSum(life, 'startCrippled')) startCrippled(life, rng);

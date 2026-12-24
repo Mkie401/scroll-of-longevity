@@ -1,5 +1,5 @@
 import { arts, balance, byId, elements, resonances, schools, sects, skills, type Art, type ArtBranch, type Passive, type Resonance, type Skill } from './data';
-import { boonSum } from './boons';
+import { boonBest, boonSum } from './boons';
 import { bodyAllowsArt, bodyAllowsSkill } from './crippled';
 import { addChronicle, embracesAll, isRootless, traitsOf } from './life';
 import { scalePassive } from './passive';
@@ -74,13 +74,25 @@ export interface ActiveArt {
 
 /** 從哪個階段起可以輔修；輪迴樹能提前 */
 export function canStudySecond(life: Life): boolean {
-  const realm = boonSum(life, 'secondRealm');
+  const realm = boonBest(life, 'secondRealm');
   return life.stage >= balance.secondArt.minStage || (realm > 0 && realmIndex(life.stage) >= realm - 1);
 }
 
-/** 輔修功法的效果 */
-export const secondFactor = (life: Life, loadout: Loadout = life.loadout): number =>
-  Math.max((life.stage >= balance.secondArt.minStage && boonSum(life, 'secondRatio')) || balance.secondArt.factor, ...activeResonances(life, loadout).map((resonance) => resonance.secondFactor ?? 0));
+/** 合體之後兩門功法融為一體，輔修不再打折 */
+export const isWhole = (life: Pick<Life, 'stage'>): boolean => realmIndex(life.stage) >= balance.secondArt.wholeRealm;
+
+/** 輔修功法的效果。輪迴樹與共鳴各有各的折數，不疊加，取最高的一項 */
+export function secondFactor(life: Life, loadout: Loadout = life.loadout): number {
+  if (isWhole(life)) return 1;
+  const echoes = activeResonances(life, loadout);
+  const mature = life.stage >= balance.secondArt.minStage;
+  return Math.max(
+    balance.secondArt.factor,
+    mature ? boonBest(life, 'secondRatio') : 0,
+    mature && echoes.length > 0 ? boonBest(life, 'resonanceRatio') : 0,
+    ...echoes.map((resonance) => resonance.secondFactor ?? 0),
+  );
+}
 
 export const skillSlots = (life: Life): number => (boonSum(life, 'skillSlots') || realmOf(life.stage).skillSlots) + (traitsOf(life).extraSkillSlots ?? 0);
 

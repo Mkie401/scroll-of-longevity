@@ -76,6 +76,8 @@ export function describePassive(passive: Passive): string {
   }
   if (passive.senseGuard) parts.push(`受到的神識傷害 -${signed(passive.senseGuard).slice(1)}`);
   if (passive.skillDamage) parts.push(`技法傷害 ${signed(passive.skillDamage)}`);
+  if (passive.lawWard) parts.push(`殘界法則的傷害 -${signed(passive.lawWard).slice(1)}`);
+  if (passive.clashSense) parts.push(`領域對撞時神識 ${signed(passive.clashSense)}`);
   if (passive.reversed) parts.push(`五行受制時不減傷；受剋制的技法所傷時，反彈 ${signed(passive.reversed.reflect).slice(1)} 傷害並回復 ${signed(passive.reversed.qi).slice(1)} 靈力`);
   if (passive.steadfast) parts.push(`${signed(passive.steadfast).slice(1)} 機率抵抗控制與迷亂`);
   if (passive.ward) parts.push('開戰時抵擋對方第一次攻擊');
@@ -129,7 +131,8 @@ export function rollGear(life: Life, rng: Rng, slot?: GearSlot, better = false, 
   const { tierWeights, betterChance, mismatchFactor } = gearRules.rules;
   const fresh = gearItems.filter((item) => !life.gear.owned.includes(item.id) && (!slot || item.slot === slot) && (tier === undefined || item.tier === tier));
   if (tier !== undefined) return fresh.length ? rng.weighted(fresh, (item) => (suits(life, item) ? 1 : mismatchFactor)) : null;
-  const realm = realmIndex(life.stage);
+  // 品階到古寶為止，合體與大乘不再往上
+  const realm = Math.min(realmIndex(life.stage), gearRules.tiers.length - 1);
   const higher = fresh.filter((item) => item.tier === realm + 1);
   const pool = better && higher.length && rng.chance(betterChance) ? higher : fresh.filter((item) => item.tier <= realm);
   if (pool.length === 0) return null;

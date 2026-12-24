@@ -46,11 +46,14 @@ export function sectTrialFile(save: LivingSave, lifeKeys: string[] = [], sectKey
   return JSON.stringify(old);
 }
 
+/** 第 27 版才有的跨世欄位 */
+export const LEGACY_KEYS = ['highestStageReached', 'unlockedWildArts', 'unlockedWildSkills', 'tribulationSeen', 'heirArt'];
+
 /** 改寫成第 13 版以前的內容：沒有新輪迴樹、飾品選帶與功法熟練度 */
 export function outdated(save: Save, version: number): any {
   const old = JSON.parse(JSON.stringify(save));
   old.version = version;
-  for (const key of ['upgrades', 'scenarios', 'scenariosOn', 'equipped', 'marked', 'destined', 'lastSkill', 'abode']) delete old.meta[key];
+  for (const key of ['upgrades', 'scenarios', 'scenariosOn', 'equipped', 'marked', 'destined', 'lastSkill', 'abode', 'lastCause', 'keptByPainter', ...LEGACY_KEYS]) delete old.meta[key];
   Object.assign(old.meta, { perks: [], perksOff: [] });
   if (old.life) {
     for (const key of ['upgrades', 'scenarios', 'carried', 'remembered', 'crossSkill', 'artMonths', 'stolenTalents', ...ABODE_KEYS, 'plates', 'fragments', 'infamy', 'feuds']) delete old.life[key];

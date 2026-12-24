@@ -1,6 +1,6 @@
 import { expeditions, type MazeContent } from './data';
 import { meetEnemy } from './foes';
-import { leaveWith, pack } from './haul';
+import { leaveWith, lootFavor, pack } from './haul';
 import { addLog } from './life';
 import { inflict } from './rewards';
 import type { Rng } from './rng';
@@ -131,14 +131,14 @@ export function crossMaze(save: LivingSave, rng: Rng, delve: MazeDelve, target: 
     battle(rules.boss, { loot: rules.boss.loot, boss: true });
   } else if (real && kind === 'camp') {
     text = texts.camp;
-    battle(rules.camp, { loot: [rng.weighted(rules.campLoot, (l) => l.weight).id], boss: false });
+    battle(rules.camp, { loot: [rng.weighted(rules.campLoot, (l) => l.weight * lootFavor(life, [l.id])).id], boss: false });
   } else if (real && kind === 'oasis') {
     text = texts.oasis;
     notes.push(drink(delve, rules.oasis));
     cell.kind = 'sand';
   } else if (real && kind === 'chest') {
     text = texts.chest;
-    notes.push(...pack(delve.haul, [rng.weighted(rules.chestLoot, (l) => l.weight).id]));
+    notes.push(...pack(delve.haul, [rng.weighted(rules.chestLoot, (l) => l.weight * lootFavor(life, [l.id])).id]));
     cell.kind = 'sand';
   } else if (real && kind === 'stele') {
     text = texts.stele;
@@ -147,7 +147,7 @@ export function crossMaze(save: LivingSave, rng: Rng, delve: MazeDelve, target: 
       rng.pick(fakes).exposed = true;
       notes.push('一座沒有影子的宮殿淡了下去');
     }
-    notes.push(...pack(delve.haul, [rng.weighted(rules.steleLoot, (l) => l.weight).id]));
+    notes.push(...pack(delve.haul, [rng.weighted(rules.steleLoot, (l) => l.weight * lootFavor(life, [l.id])).id]));
     cell.kind = 'sand';
   } else if (!real && !exposed) {
     cell.exposed = true;

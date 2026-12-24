@@ -1,4 +1,4 @@
-import { adventures, balance, byId, clueEntries, clues, pages, sects, type Adventure, type Choice, type Occasion, type Outcome } from './data';
+import { adventures, balance, byId, clueEntries, clues, pages, sects, type Adventure, type Choice, type Condition, type Occasion, type Outcome } from './data';
 import { addChronicle, addLog } from './life';
 import { locationOf } from './map';
 import { fitsSect, sectOf, whyCannotJoin } from './sect';
@@ -7,6 +7,7 @@ import { boonFactor, boonSum } from './boons';
 import { isComplete } from './clues';
 import { fillNames } from './circle';
 import { applyEffects, enrich, scaleStones } from './rewards';
+import { isLore } from './lore';
 import type { Rng } from './rng';
 import type { LivingSave, Meta } from './types';
 
@@ -73,10 +74,15 @@ const isWelcome = (life: LivingSave['life'], adventure: Adventure): boolean => {
   return targets.length === 0 || (!boonSum(life, 'hermit') && targets.some((id) => id === 'match' || whyCannotJoin(life, byId(sects, id)) === null));
 };
 
+/** 各州裡可能得到野外失傳之物的奇遇，宗門裡的不算 */
+const LORE = new Set(adventures.filter(({ sect, choices = [], outcomes = [] }) =>
+  !sect && [...outcomes, ...choices.flatMap((choice) => choice.outcomes)].some(({ effects }) => isLore(effects))));
+
 /** 抽出一段奇遇並記入跨世圖鑑，可限定類別。沒有選項的日常小奇遇當場結算。 */
 export function meetAdventure(save: LivingSave, rng: Rng, category?: string, setting?: Setting): Story | undefined {
   const { life } = save;
   const favor = (a: Adventure) => (a.demonic ? boonFactor(life, 'demonicFactor') : 1) *
+    (LORE.has(a) ? boonFactor(life, 'loreFactor') : 1) *
     (ROGUE.includes(a.category) ? boonFactor(life, 'rogueFactor') : 1) * (a.category === 'peril' ? boonFactor(life, 'dangerFactor') : 1);
   const pool = adventures.filter((a) => (!category || a.category === category) && isEligible(save, a, setting) && isWelcome(life, a));
   if (pool.length === 0) return undefined;
@@ -106,10 +112,27 @@ export function begin(save: LivingSave, rng: Rng, adventure: Adventure): Story |
   return undefined;
 }
 
+/** 這一世的線頭與上一世的重大選擇是否都相符 */
+const fits = ({ life, meta }: LivingSave, { flags = [], without = [], echoes = [], withoutEchoes = [] }: Condition): boolean =>
+  flags.every((id) => life.flags.includes(id)) && !without.some((id) => life.flags.includes(id)) &&
+  echoes.every((id) => meta.echoes.includes(id)) && !withoutEchoes.some((id) => meta.echoes.includes(id));
+
+/** 相符的項目；一個都沒有時保留最後一項（慣例上是抽身離開），玩家才不會卡住 */
+function fitting<T extends Condition>(save: LivingSave, items: T[]): T[] {
+  const open = items.filter((item) => fits(save, item));
+  return open.length ? open : items.slice(-1);
+}
+
+/** 眼前看得到的選項，index 是在資料中的次序，用來送出選擇 */
+export const openChoices = (save: LivingSave, { choices = [] }: Adventure): { choice: Choice; index: number }[] =>
+  fitting(save, choices).map((choice) => ({ choice, index: choices.indexOf(choice) }));
+
 /** 奇遇的敘述，依這一世與上一世的選擇補上幾句 */
-export function describeAdventure({ life, meta }: LivingSave, { text = '', asides = [] }: Adventure): string[] {
-  return [text, ...asides.filter(({ flags = [], without = [], echoes = [] }) =>
-    flags.every((id) => life.flags.includes(id)) && !without.some((id) => life.flags.includes(id)) && echoes.every((id) => meta.echoes.includes(id)))
+export function describeAdventure(save: LivingSave, { text = '', asides = [] }: Adventure): string[] {
+  const { life, meta: { lastCause } } = save;
+  const endedBy = (causes: string[]) => lastCause !== null && causes.includes(lastCause);
+  return [text, ...asides.filter((aside) =>
+    fits(save, aside) && (!aside.lastCause || endedBy(aside.lastCause)) && !endedBy(aside.withoutLastCause ?? []))
     .map((aside) => aside.text)].map((line) => fillNames(life, line));
 }
 
@@ -128,7 +151,7 @@ export function chooseOption(save: LivingSave, rng: Rng, index: number): { story
   const { life } = save;
   if (!life.adventure) throw new Error('眼前沒有奇遇');
   const adventure = byId(adventures, life.adventure);
-  const choice = adventure.choices?.[index];
+  const choice = openChoices(save, adventure).find((option) => option.index === index)?.choice;
   if (!choice) throw new Error('沒有這個選項');
   const cost = choiceCost(save, choice);
   if (cost > life.stones) throw new Error('靈石不足');
@@ -143,7 +166,7 @@ function resolve(
 ): { story: Story; died: boolean } {
   const { life } = save;
   // 屬性越高，對應的好結果越容易出現
-  const open = outcomes.filter(({ flags = [], without = [] }) => flags.every((id) => life.flags.includes(id)) && !without.some((id) => life.flags.includes(id)));
+  const open = fitting(save, outcomes);
   const known = [...save.meta.clues];
   const omen = boonFactor(life, 'fortuneFactor') * (locationOf(life).ruin ? boonFactor(life, 'ruinFactor') : 1);
   const outcome = rng.weighted(open, ({ weight = 1, favors }) =>

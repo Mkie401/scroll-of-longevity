@@ -21,6 +21,7 @@ import { clueFromBreakthrough, gainClue } from './clues';
 import { isOpenTo, locationOf } from './map';
 import { pillCount, pillsFor, superbCount, swallow } from './pills';
 import { isGuarded, spendGuard } from './circle';
+import { COMPANION, hasCompanion, spendCompanion } from './companion';
 import { boonFactor, boonSum, treeOnly } from './boons';
 import { rhymeBonus } from './bosses';
 import { physiqueLifespan } from './physique';
@@ -301,9 +302,9 @@ export function attemptBreakthrough(save: LivingSave, rng: Rng, pill?: string, b
 
   // 金丹品級看突破前的累積，先算好再清掉
   const parts = coreParts(life, pill !== undefined);
-  // 沉澱、丹藥與道韻只助這一次突破，不論成敗
+  // 沉澱、丹藥與道韻只助這一次突破，不論成敗；道韻長存的人失敗時留得住道韻
   life.settledMonths = 0;
-  if (preview.major) life.rhymes = [];
+  if (preview.major && !boonSum(life, 'rhymeKept')) life.rhymes = [];
   if (pill) swallow(life, pill);
 
   const months = rng.int(...preview.months);
@@ -329,6 +330,7 @@ export function attemptBreakthrough(save: LivingSave, rng: Rng, pill?: string, b
     life.stage = preview.targetStage;
     life.maxStage = Math.max(life.maxStage, life.stage);
     life.cultivation = 0;
+    if (preview.major) life.rhymes = [];
     life.afflictions = life.afflictions.filter(
       (a) => a.untilStage === undefined || life.stage < a.untilStage,
     );
@@ -382,6 +384,13 @@ function fail({ life, meta }: LivingSave, rng: Rng, preview: BreakthroughPreview
     const guard = `${spendGuard(life)}一掌按在你的背心，把逆行的靈氣盡數引到自己身上。你免去了${consequence.name}，他的頭髮白了大半。`;
     addLog(life, guard, 'good');
     addChronicle(life, `突破失敗，為師父所救，免去${consequence.name}。`, 'milestone');
+    return { type: 'failure', title, text: `${text}${guard}` };
+  }
+  if (consequence && consequence.tier !== 'light' && hasCompanion(life)) {
+    spendCompanion(life);
+    const guard = `${texts.chengyun.guardSeclusion}你免去了${consequence.name}。`;
+    addLog(life, guard, 'good');
+    addChronicle(life, `突破失敗，為${COMPANION}所救，免去${consequence.name}。`, 'milestone');
     return { type: 'failure', title, text: `${text}${guard}` };
   }
   if (consequence) {

@@ -14,6 +14,7 @@ import { whyRefusesElixir } from './toxicity';
 import { locationOf, travelMonths } from './map';
 import { enemyMastery, masteryLevel, practise, refineSkill } from './mastery';
 import { escapeMentor, foeName, isGuarded, spendGuard } from './circle';
+import { COMPANION, hasCompanion, spendCompanion } from './companion';
 import { takeElixir } from './alchemy';
 import { boonFactor, boonSum } from './boons';
 import { applyEffects, gainCultivation, inflict, learnArt, learnSkill, learnableArts, learnableSkills, priceOf, spoilEffects, whyUseless } from './rewards';
@@ -28,14 +29,15 @@ import { realmIndex, stageName } from './stages';
 import { advanceMonth } from './time';
 import { customOf } from './training';
 import { defeatBoss } from './bosses';
-import { canUnfold } from './domains';
+import { passTribulation } from './tribulation';
+import { canUnfold, openDomains } from './domains';
 import { seizeSkill } from './facility';
 import type { Encounter, Life, LivingSave, Loadout } from './types';
 
 /** 救下柳青禾後得到的信符 */
 export const ALLY = 'ally';
 
-export function enemyFighter({ enemyId, stage, strength, foeHealth, domain, laws }: Encounter): Fighter {
+export function enemyFighter({ enemyId, stage, strength, foeHealth, domain, laws, lawCycle, prologue }: Encounter): Fighter {
   const enemy = byId(enemies, enemyId);
   const passives = talents.filter((t) => t.root === enemy.element).map((t) => t.passive);
   let known = enemy.skills;
@@ -60,6 +62,8 @@ export function enemyFighter({ enemyId, stage, strength, foeHealth, domain, laws
     ...(foeHealth && { health: foeHealth }),
     ...(domain && { domain }),
     ...(laws && { laws }),
+    ...(lawCycle && { lawCycle }),
+    ...(prologue && { prologue }),
   };
 }
 
@@ -246,6 +250,7 @@ export function avoidEncounter(save: LivingSave, rng: Rng): boolean {
   const { life } = save;
   const encounter = requireEncounter(life);
   const { deadly, kind } = encounter;
+  if (kind === 'tribulation') throw new Error('天劫當前，退無可退');
   if (isCornered(life)) throw new Error('躲不開眼前的敵人');
   life.encounter = null;
   const cost = life.delve && retreatInRealm(save, rng, true);
@@ -370,6 +375,11 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false, offe
   if (offered) notes.push(`獻去壽元 ${Math.round(offered / 12)} 年`);
   notes.push(...practise(life, report));
   notes.push(...payFate(life, report), ...payStones(life, report));
+  if (encounter.kind === 'tribulation') {
+    // 劫雷之下沒有戰利品，也沒有人攔得住
+    if (!passTribulation(life, report)) result.slainBy = 'tribulation';
+    return result;
+  }
 
   if (report.winner === 'player') {
     const prison = encounter.kind === 'prison';
@@ -429,7 +439,7 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false, offe
   }
 
   const inRealm = life.delve !== null;
-  const helped = !inRealm && (life.flags.includes(ALLY) || isGuarded(life));
+  const helped = !inRealm && (life.flags.includes(ALLY) || isGuarded(life) || hasCompanion(life));
   if (deadly && !helped && canRewind(life)) {
     notes.push(...rewindDeath(life));
     life.encounter = encounter;
@@ -469,6 +479,15 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false, offe
     Object.assign(result, { rescued: true, rescuer });
     addLog(life, `${rescuer}不知何時擋在了你的身前。他沒有回頭，只說：回去吃飯。${notes.join('，')}。`, 'bad');
     addChronicle(life, `死鬥中敗於${foe}，為師父所救。`, 'milestone');
+    return result;
+  }
+  if (deadly && !inRealm && hasCompanion(life)) {
+    spendCompanion(life);
+    notes.push(...applyEffects(save, rng, [{ type: 'loseCultivation', ratio: balance.adventure.rescueCultivationLoss }]).notes);
+    Object.assign(result, { rescued: true, rescuer: COMPANION });
+    addLog(life, `${texts.chengyun.guardDuel}${notes.length ? `${notes.join('，')}。` : ''}`, 'bad');
+    addChronicle(life, `死鬥中敗於${foe}，為${COMPANION}所救。`, 'milestone');
+    notes.push(...leaveMentor(life, encounter));
     return result;
   }
   if (deadly) {
@@ -520,6 +539,7 @@ export function equip(life: Life, loadout: Loadout): void {
   if (loadout.formation !== null && !canLay(life, loadout.formation)) throw new Error('不能佈下這個陣法');
   if (loadout.domain !== life.loadout.domain && !canUnfold(life)) throw new Error('煉虛之後才能展開領域');
   if (loadout.domain !== null) byId(domains, loadout.domain);
+  if (loadout.domain !== null && loadout.domain !== life.loadout.domain && !openDomains(life, loadout).some(({ id }) => id === loadout.domain)) throw new Error('主修功法撐不起這種領域');
   const conditions = Object.entries(loadout.conditions);
   if (conditions.some(([id, condition]) => !life.knownSkills.includes(id) || !skillConditions.some((c) => c.id === condition))) throw new Error('施放條件不合法');
   life.loadout = {
