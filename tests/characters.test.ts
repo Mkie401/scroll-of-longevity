@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { freshStanding } from '../src/core/sect';
 import { describeAdventure, isEligible, readClue } from '../src/core/adventure';
 import { beatAt, isAwaited, nextBeat } from '../src/core/characters';
 import { isComplete } from '../src/core/clues';
@@ -145,7 +146,7 @@ describe('主線線索', () => {
 
   it('每一條都有取得的地方，得到過就不再出現', () => {
     for (const { id, clue, minStage, sect, minRank, origins: born, locations: places } of adventures.filter((a) => a.clue)) {
-      const save = at(places?.[0] ?? 'wuxiang', { stage: minStage ?? 0, ...(born && { originId: born[0]! }), ...(sect && { sect: { id: 'wuxiang', rank: minRank!, merit: 0, totalMerit: 0, joinedAge: 200 } }) });
+      const save = at(places?.[0] ?? 'wuxiang', { stage: minStage ?? 0, ...(born && { originId: born[0]! }), ...(sect && { sect: { id: 'wuxiang', rank: minRank!, merit: 0, totalMerit: 0, joinedAge: 200, ...freshStanding() } }) });
       expect(isEligible(save, byId(adventures, id)), id).toBe(true);
       const { save: after, story } = pick({ ...save, life: { ...save.life, adventure: id } }, 0);
       expect(after.meta.clues).toEqual([clue]);
@@ -158,7 +159,7 @@ describe('主線線索', () => {
   it('突破築基可能想起斷代史籍，結嬰的魔修可能看見魔道殘卷', () => {
     const breaking = (stage: number, sect: string | null, seed: number) => act(at('village', {
       stage, cultivation: requiredCultivation(stage), attributes: { insight: 9, mood: 9, luck: 5 },
-      ...(sect && { sect: { id: sect, rank: 1, merit: 0, totalMerit: 0, joinedAge: 200 } }),
+      ...(sect && { sect: { id: sect, rank: 1, merit: 0, totalMerit: 0, joinedAge: 200, ...freshStanding() } }),
     }, seed), { type: 'breakthrough' });
     const clue = (stage: number, sect: string | null) => new Set(Array.from({ length: 80 }, (_, seed) => breaking(stage, sect, seed).outcome!.clue));
     expect(clue(2, null)).toEqual(new Set([undefined, 'annals']));
@@ -176,7 +177,7 @@ describe('主線線索', () => {
     delete old.meta.pages;
     delete old.meta.echoes;
     const save = living(parseSave(JSON.stringify(old)));
-    expect(save).toMatchObject({ version: 18, meta: { clues: ['taibai', 'danding'], pages: [], echoes: [] }, life: { clues: ['danding'] } });
+    expect(save).toMatchObject({ version: 19, meta: { clues: ['taibai', 'danding'], pages: [], echoes: [] }, life: { clues: ['danding'] } });
     expect(save.meta.clues.map((id) => byId(clueEntries, id).name)).toEqual(['正派秘辛．其一', '正派秘辛．其五']);
     expect(pages.length).toBeGreaterThan(0);
   });

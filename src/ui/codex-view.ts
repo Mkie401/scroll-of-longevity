@@ -1,7 +1,7 @@
 import { type Reading } from '../core/adventure';
 import { nextBeat } from '../core/characters';
 import { isComplete } from '../core/clues';
-import { adventureCategories, adventures, characters, clues, relics, type Character, type Clue } from '../core/data';
+import { adventureCategories, adventures, ancestorPages, characters, clues, relics, type Character, type Clue } from '../core/data';
 import type { LivingSave, Meta } from '../core/types';
 import { openDialog } from './dialog';
 import { h } from './dom';
@@ -53,6 +53,9 @@ export function openCodex(save: LivingSave): void {
       h('h3', {}, '劇情人物'),
       h('p', { class: 'note' }, '輪迴之後，他們不會記得你；讀過的文字會留在這裡。'),
       h('ul', {}, ...characters.map((person) => characterView(save, person))),
+      h('h3', {}, `祖師遺刻（${ancestorPages.filter(({ id }) => meta.pages.includes(id)).length} / ${ancestorPages.length}）`),
+      h('p', { class: 'note' }, '以殘碑為試煉的宗門，把祖師的話留在秘境最深處。每次走到盡頭，或許讀得到一段。'),
+      h('ul', {}, ...ancestorPages.filter(({ id }) => meta.pages.includes(id)).map((page) => h('li', {}, readingView(page)))),
       h('h3', {}, `飾品（${meta.relics.length} / ${relics.length}）`),
       h('p', { class: 'note' }, '秘境最深處的獎勵，每一件只會得到一次。得到後生生世世帶在身上，全部同時生效。'),
       relicList(meta),

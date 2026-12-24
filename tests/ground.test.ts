@@ -5,7 +5,7 @@ import { wornGear } from '../src/core/gear';
 import { act, type Action } from '../src/core/game';
 import { boostedStats } from '../src/core/battle';
 import { parseSave } from '../src/core/save';
-import { canPromote } from '../src/core/sect';
+import { canPromote, freshStanding } from '../src/core/sect';
 import { offersFor } from '../src/core/sect-hall';
 import { playerFighter } from '../src/core/fighter';
 import { demonFighter, demonWinRate } from '../src/core/inner-demon';
@@ -17,7 +17,7 @@ const at = (sect: string, change: Partial<Life> = {}, rank = 1, seed = 1): Livin
   const { element, location } = byId(sects, sect);
   return born(seed, {
     attributes: { insight: 5, mood: 5, luck: 5 }, birthMood: 5, originId: 'martial', flags: [], lifespanMonths: 60000, stage: 4, maxStage: 4, stones: 1000,
-    roots: [element ?? 'fire'], location, sect: { id: sect, rank, merit: 0, totalMerit: 0, joinedAge: 200 }, ...change,
+    roots: [element ?? 'fire'], location, sect: { id: sect, rank, merit: 0, totalMerit: 0, joinedAge: 200, ...freshStanding() }, ...change,
   });
 };
 const option = (id: string) => [...facilities.flatMap((f) => f.options), ...customs.flatMap((c) => c.sacrifices ?? [])].find((o) => o.id === id)!;
@@ -116,6 +116,8 @@ describe('專屬設施', () => {
     expect(save.life.training).toMatchObject({ pursuit: 5 });
     expect(save.life.training.insights).toHaveLength(3);
     expect(playerFighter(save.life).passives.some(({ critical }) => critical === 0.06)).toBe(true);
+    // 修練成果與三人組無關，存成外門再讀
+    save.life.sect!.rank = 0;
     expect(parseSave(JSON.stringify(save))).toEqual(save);
   });
 
@@ -180,7 +182,7 @@ describe('宗風', () => {
   });
 
   it('太白劍宮晉升另看大比勝場，劍訣有折扣', () => {
-    const { life } = at('taibai', { sect: { id: 'taibai', rank: 0, merit: 0, totalMerit: 500, joinedAge: 200 } });
+    const { life } = at('taibai', { sect: { id: 'taibai', rank: 0, merit: 0, totalMerit: 500, joinedAge: 200, ...freshStanding() } });
     expect(canPromote(life)).toBe(false);
     life.training.bouts.taibai = 1;
     expect(canPromote(life)).toBe(true);
@@ -208,7 +210,7 @@ describe('宗風', () => {
 
 describe('第 15 版存檔', () => {
   it('補上空白的修練成果，奪過魁的保留名次，其他進度不變', () => {
-    const save = at('taibai', { flags: ['champion:taibai'], heirlooms: ['zhoutian'].filter((id) => heirlooms.some((h) => h.id === id)) });
+    const save = at('taibai', { flags: ['champion:taibai'], heirlooms: ['zhoutian'].filter((id) => heirlooms.some((h) => h.id === id)) }, 0);
     const old = JSON.parse(JSON.stringify(save));
     old.version = 15;
     delete old.life.training;

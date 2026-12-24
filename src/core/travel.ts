@@ -2,22 +2,25 @@ import { simulateBattle, type Fighter } from './battle';
 import { begin, meetAdventure, meetFate, type Story } from './adventure';
 import { beatAt } from './characters';
 import { canStudy, canStudySecond, canUseSkill, skillSlots } from './arts';
-import { adventures, arts, balance, byId, enemies, gearRules, goods, heirlooms, sects, skills, talents, texts, type Art, type Passive, type Skill } from './data';
+import { adventures, arts, balance, byId, enemies, gearRules, goods, sects, skills, talents, texts, type Art, type Passive, type Skill } from './data';
 import { payFate, playerFighter, profileOf, type BattleResult } from './fighter';
 import { addChronicle, addLog, stageStats } from './life';
-import { passTrial } from './heirloom';
+import { carryWounds } from './sect-trial';
+import { canLay, passTrial } from './heirloom';
 import { retreatInRealm, winInRealm } from './expedition';
 import { meetEnemy } from './foes';
 import { locationOf, travelMonths } from './map';
 import { enemyMastery, practise, refineSkill } from './mastery';
+import { escapeMentor, foeName, isGuarded, spendGuard } from './circle';
 import { takeElixir } from './alchemy';
 import { boonFactor, boonSum } from './boons';
 import { applyEffects, gainCultivation, inflict, learnArt, learnSkill, learnableArts, learnableSkills, priceOf, spoilEffects, whyUseless } from './rewards';
 import { Rng } from './rng';
 import { burnLifespan } from './breakthrough';
+import { addFeud, addInfamy, failWrit, feudText, holdSeat, infamyReward, decideFate, loseSeat, settleFeud, winDuel, winWrit, yieldSeat } from './demonic';
 import { KEEPSAKE, keepsakeStage } from './keepsake';
 import { addMerit, departSect, expose } from './sect';
-import { finishBout, rollSectEnemy } from './sect-hall';
+import { finishBout, finishQuota, rollSectEnemy } from './sect-hall';
 import { realmIndex, stageName } from './stages';
 import { advanceMonth } from './time';
 import { customOf } from './training';
@@ -27,7 +30,7 @@ import type { Encounter, Life, LivingSave, Loadout } from './types';
 /** 救下柳青禾後得到的信符 */
 export const ALLY = 'ally';
 
-export function enemyFighter({ enemyId, stage, strength }: Encounter): Fighter {
+export function enemyFighter({ enemyId, stage, strength, foeHealth }: Encounter): Fighter {
   const enemy = byId(enemies, enemyId);
   const passives = talents.filter((t) => t.root === enemy.element).map((t) => t.passive);
   let known = enemy.skills;
@@ -48,6 +51,7 @@ export function enemyFighter({ enemyId, stage, strength }: Encounter): Fighter {
     realm: realmIndex(stage),
     luck: 5,
     attackName: enemy.attackName,
+    ...(foeHealth && { health: foeHealth }),
   };
 }
 
@@ -56,6 +60,7 @@ export function estimateWinRate(life: Life, encounter: Encounter, trials = 200):
   const rng = new Rng(20261222);
   const player = playerFighter(life);
   const enemy = enemyFighter(encounter);
+  if (encounter.ownHealth) player.health = encounter.ownHealth;
   let wins = 0;
   for (let i = 0; i < trials; i++) {
     if (simulateBattle(player, enemy, rng).winner === 'player') wins += 1;
@@ -95,7 +100,7 @@ export function travel(save: LivingSave, rng: Rng): TravelResult {
   const foe = rollSectEnemy(life, rng);
   if (foe) {
     life.encounter = { ...foe, gearChance: find.win[foe.deadly ? 'deadly' : 'normal'] };
-    addLog(life, foe.kind === 'pursuit' ? texts.pursuers : byId(enemies, foe.enemyId).intro, foe.deadly ? 'bad' : 'normal');
+    addLog(life, foe.kind === 'pursuit' ? texts.pursuers : foe.kind === 'feud' ? feudText(foe) : byId(enemies, foe.enemyId).intro, foe.deadly ? 'bad' : 'normal');
     return { died: false };
   }
   // 運氣越高，機緣越多，也越兇險
@@ -191,10 +196,19 @@ export const escapeLoss = (life: Life): number => (boonSum(life, 'safeEscape') ?
 /** 逃離死鬥後是否心神不寧 */
 export const escapeUnsettles = (life: Life): boolean => customOf(life)?.escapeLoss === undefined;
 
+/** 被師父當成軀殼奪去，可得「軀殼」結局 */
+const VESSEL = 'vessel';
+
+function leaveMentor(life: Life, encounter: Encounter): string[] {
+  const note = escapeMentor(life, encounter);
+  return note ? [note] : [];
+}
+
 /** 避開眼前的敵人；回傳是否因此喪命（海上燈火耗盡） */
 export function avoidEncounter(save: LivingSave, rng: Rng): boolean {
   const { life } = save;
-  const { deadly, kind } = requireEncounter(life);
+  const encounter = requireEncounter(life);
+  const { deadly, kind } = encounter;
   life.encounter = null;
   const cost = life.delve && retreatInRealm(save, rng, true);
   if (cost) {
@@ -205,8 +219,20 @@ export function avoidEncounter(save: LivingSave, rng: Rng): boolean {
     addLog(life, `你向對手抱拳認輸。${finishBout(save, rng, false).join('，')}。`);
     return false;
   }
+  if (kind === 'quota') {
+    addLog(life, `你把名額讓了出去。${finishQuota(save, rng, false).join('，')}。`);
+    return false;
+  }
   if (kind === 'prison') {
     addLog(life, texts.prisonLeave);
+    return false;
+  }
+  if (kind === 'usurper') {
+    yieldSeat(life);
+    return false;
+  }
+  if (kind === 'writClaim') {
+    addLog(life, `你把令牌拋給了他。${failWrit(life, rng, kind).join('，')}。`);
     return false;
   }
   if (!deadly) {
@@ -214,7 +240,8 @@ export function avoidEncounter(save: LivingSave, rng: Rng): boolean {
     return false;
   }
   life.cultivation *= 1 - escapeLoss(life);
-  addLog(life, boonSum(life, 'safeEscape') ? texts.foreseenEscape : texts.travelEscape, 'bad');
+  const seized = leaveMentor(life, encounter).map((note) => `${note}。`).join('');
+  addLog(life, `${boonSum(life, 'safeEscape') ? texts.foreseenEscape : texts.travelEscape}${seized}`, 'bad');
   if (!escapeUnsettles(life)) return false;
   const injury = inflict(save, rng, 'unsettled');
   if (injury) addLog(life, `${injury}。`, 'bad');
@@ -248,6 +275,7 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false): Bat
     burnLifespan(life);
     player.passives.push(burst());
   }
+  if (encounter.ownHealth) player.health = encounter.ownHealth;
   const report = simulateBattle(player, enemyFighter(encounter), rng);
   const result: BattleResult = {
     report, deadly, enemyId: enemy.id, enemyStage: encounter.stage,
@@ -255,8 +283,11 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false): Bat
     ...profileOf(life),
   };
   const { notes } = result;
-  const foe = `${stageName(encounter.stage)}的${enemy.name}`;
+  const enemyName = foeName(life, encounter, enemy.name);
+  if (encounter.who || encounter.name) result.enemyName = enemyName;
+  const foe = `${stageName(encounter.stage)}的${enemyName}`;
   life.encounter = null;
+  carryWounds(life.delve, (report.rounds.at(-1)?.lines.at(-1)?.hp.player ?? report.maxHp.player) / report.maxHp.player);
   if (burning) notes.push('燃去兩成餘壽');
   notes.push(...practise(life, report));
   notes.push(...payFate(life, report));
@@ -270,13 +301,13 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false): Bat
     const gained = gainCultivation(life, reward.gainMonths * worth * boonFactor(life, 'winGainFactor'));
     if (gained >= 0.05) notes.push(`修為增加 ${gained.toFixed(1)}`);
     const [fewest, most] = balance.stones.win[tier];
-    notes.push(...applyEffects(save, rng, [{ type: 'stones', value: rng.int(fewest!, most!) * worth }]).notes);
+    notes.push(...applyEffects(save, rng, [{ type: 'stones', value: rng.int(fewest!, most!) * worth * infamyReward(life) }]).notes);
     if (prison) notes.push(...seizeSkill(life, rng, encounter));
     else if (rng.chance(reward.lootChance * worth * luckFactor(life) * boonFactor(life, 'lootFactor'))) {
       const learned = learnSomething(life, rng, reward.innerWeight);
       if (learned) {
         notes.push(learned);
-        addChronicle(life, `擊敗${enemy.name}，有所領悟。`, 'good');
+        addChronicle(life, `擊敗${enemyName}，有所領悟。`, 'good');
       }
     }
     if (realmIndex(encounter.stage) > realmIndex(life.stage)) {
@@ -299,8 +330,16 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false): Bat
         addChronicle(life, '擊退最後一批追兵，追殺令就此作罷。', 'milestone');
       }
     }
+    if (encounter.infamy) notes.push(...[addInfamy(life, encounter.infamy)].filter((note) => note !== undefined));
+    if (encounter.feudChance && rng.chance(encounter.feudChance)) notes.push(...[addFeud(life, rng, enemy.sect!)].filter((note) => note !== undefined));
+    if (encounter.kind === 'feud') notes.push(settleFeud(life, encounter.name!));
+    if (encounter.kind === 'blood') notes.push(...winDuel(life, rng));
+    if (encounter.kind === 'usurper') notes.push(...holdSeat(life));
+    if (encounter.kind === 'writ') notes.push(...winWrit(save, rng));
+    if (encounter.kind === 'writClaim') decideFate(save, rng);
     if (encounter.kind === 'heirloom') notes.push(...passTrial(save));
     if (encounter.kind === 'tournament') notes.push(...finishBout(save, rng, true));
+    if (encounter.kind === 'quota') notes.push(...finishQuota(save, rng, true));
     notes.push(...winInRealm(save, rng));
     addLog(life, `${rng.pick(texts.travelWin)}${notes.length ? `${notes.join('，')}。` : ''}`, 'good');
     return result;
@@ -317,6 +356,9 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false): Bat
     }
   }
   life.delve = null;
+  // 被人救下也好，僥倖走脫也好，位子與魔令都保不住
+  if (encounter.kind === 'usurper') notes.push(loseSeat(life));
+  if (encounter.kind === 'writ' || encounter.kind === 'writClaim') notes.push(...failWrit(life, rng, encounter.kind));
   if (deadly && !inRealm && life.flags.includes(ALLY)) {
     // 救過的道友趕來相助，人情只能用一次
     const { rescueCultivationLoss: ratio } = balance.adventure;
@@ -326,14 +368,29 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false): Bat
     result.rescued = true;
     addLog(life, texts.rescued, 'bad');
     addChronicle(life, `死鬥中敗於${foe}，為柳青禾所救。`, 'milestone');
+    notes.push(...leaveMentor(life, encounter));
+    return result;
+  }
+  if (deadly && !inRealm && isGuarded(life)) {
+    const rescuer = spendGuard(life);
+    notes.push(...applyEffects(save, rng, [{ type: 'loseCultivation', ratio: balance.adventure.rescueCultivationLoss }]).notes);
+    Object.assign(result, { rescued: true, rescuer });
+    addLog(life, `${rescuer}不知何時擋在了你的身前。他沒有回頭，只說：回去吃飯。${notes.join('，')}。`, 'bad');
+    addChronicle(life, `死鬥中敗於${foe}，為師父所救。`, 'milestone');
     return result;
   }
   if (deadly) {
+    if (encounter.who === 'mentor') life.flags.push(VESSEL);
     addChronicle(life, `${inRealm ? `在${locationOf(life).name}中` : '死鬥中'}敗於${foe}。`, 'bad');
     result.slainBy = inRealm ? 'secretRealm' : encounter.kind === 'war' ? 'sectWar' : enemy.kind;
     return result;
   }
 
+  if (encounter.kind === 'quota') {
+    notes.push(...finishQuota(save, rng, false));
+    addLog(life, `你收起兵刃，向對方拱了拱手。${notes.join('，')}。`);
+    return result;
+  }
   if (encounter.kind === 'tournament') {
     // 同門較技點到為止，落敗不受傷
     notes.push(...finishBout(save, rng, false));
@@ -366,6 +423,6 @@ export function equip(life: Life, loadout: Loadout): void {
   }
   if ([loadout.art, loadout.second].some((id) => id !== null && !canStudy(life, byId(arts, id)))) throw new Error('殘軀修不了這門功法');
   if (loadout.skills.some((id) => !canUseSkill(life, byId(skills, id), loadout))) throw new Error('靈根不合，無法施展這門技法');
-  if (loadout.formation !== null && (!life.heirlooms.includes(loadout.formation) || byId(heirlooms, loadout.formation).kind !== 'formation')) throw new Error('不能佈下這個陣法');
+  if (loadout.formation !== null && !canLay(life, loadout.formation)) throw new Error('不能佈下這個陣法');
   life.loadout = { art: loadout.art, second: loadout.second, formation: loadout.formation, skills: [...loadout.skills] };
 }

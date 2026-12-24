@@ -1,18 +1,22 @@
 import { applyConsequence, settledBonus, settlingMonthsLeft } from './breakthrough';
-import { abodeRules, arts, balance, byId, consequences, elements, elixirs, gearItems, gearRules, origins, pills, relicRules, sects, skills, spoils, type Art, type Effect, type Elixir, type Skill } from './data';
+import { abodeRules, arts, balance, byId, consequences, elements, elixirs, gearItems, gearRules, heirlooms, origins, pills, plates, relicRules, sects, sectTrials, skills, spoils, type Art, type Effect, type Elixir, type Skill } from './data';
 import { canStudy, canUseSkill, needsRoot, skillSlots } from './arts';
+import { addBond, addRenown } from './circle';
 import { gainClue } from './clues';
+import { closeWrit, stealSkill } from './demonic';
+import { atone } from './discipline';
+import { describeTraining, untrained } from './training';
 import { bodyAllowsSkill } from './crippled';
 import { meetEnemy } from './foes';
 import { gainGear, rollGear } from './gear';
 import { clampAttribute, isFull, isRootless, monthlyGain, requirementOf } from './life';
-import { MASTERY_MAX, masteryLevel, masteryName, masteryPoints } from './mastery';
+import { gainMastery, MASTERY_MAX, masteryLevel, masteryName, masteryPoints } from './mastery';
 import { gainPill, rollPill } from './pills';
 import { boonFactor, describeBoons } from './boons';
 import { physiqueOf } from './physique';
 import { claimRelic } from './relics';
 import type { Rng } from './rng';
-import { addMerit, enterSect, matchingSects, rivalsOf, sectOf, whyCannotJoin } from './sect';
+import { addMerit, departSect, enterSect, matchingSects, rivalsOf, sectOf, whyCannotJoin } from './sect';
 import { LAST_STAGE, realmIndex } from './stages';
 import { advanceMonth } from './time';
 import { whyCannotDose } from './toxicity';
@@ -182,9 +186,10 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
         break;
       }
       case 'stones': {
-        const gained = scaleStones(life, effect.value);
-        life.stones += gained;
-        notes.push(`靈石 +${gained}`);
+        // 最多賠到一塊不剩：靈石變成負數的話，連不花錢的選項都付不起
+        const change = Math.max(-life.stones, scaleStones(life, effect.value));
+        life.stones += change;
+        if (change !== 0) notes.push(`靈石 ${change > 0 ? '+' : ''}${change}`);
         break;
       }
       case 'attribute': {
@@ -275,6 +280,81 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
         if (note) notes.push(note);
         break;
       }
+      case 'bond': {
+        const note = addBond(life, effect.who, effect.value);
+        if (note) notes.push(note);
+        break;
+      }
+      case 'renown': {
+        const note = addRenown(life, effect.value);
+        if (note) notes.push(note);
+        break;
+      }
+      case 'mastery': {
+        const improved = life.loadout.skills.flatMap((id) => gainMastery(life, id, effect.points));
+        notes.push(`裝備中的技法熟練度 +${Math.round(effect.points * boonFactor(life, 'masteryFactor'))}`, ...improved);
+        break;
+      }
+      case 'mark': {
+        const heirloom = heirlooms.find(({ sect }) => sect === life.sect?.id);
+        if (life.sect && heirloom && !life.heirlooms.includes(heirloom.id)) {
+          life.sect.marks += 1;
+          notes.push(`祖師印記 ${life.sect.marks} 枚`);
+          break;
+        }
+        const note = addMerit(life, sectTrials.spareMark);
+        if (note) notes.push(note);
+        break;
+      }
+      case 'plate': {
+        const pool = plates.filter(({ id }) => !life.plates.includes(id));
+        if (pool.length) {
+          const plate = rng.pick(pool);
+          life.plates.push(plate.id);
+          life.loadout.formation ??= plate.id;
+          notes.push(`得到陣盤「${plate.name}」，${life.loadout.formation === plate.id ? '已佈下' : '可在整備中更換'}`);
+        } else cultivate(balance.adventure.fallbackMonths);
+        break;
+      }
+      case 'fragment': {
+        const art = byId(arts, sectTrials.fragmentArt);
+        const studied = life.loadout.art;
+        if (life.knownArts.includes(art.id)) {
+          if (studied) {
+            life.artMonths[studied] = (life.artMonths[studied] ?? 0) + sectTrials.spareFragmentMonths;
+            notes.push(`${byId(arts, studied).name}的火候加深，抵得上主修 ${sectTrials.spareFragmentMonths / 12} 年`);
+          } else cultivate(balance.adventure.fallbackMonths);
+          break;
+        }
+        life.fragments += 1;
+        if (life.fragments < sectTrials.fragmentsNeeded) notes.push(`功法殘頁 ${life.fragments} / ${sectTrials.fragmentsNeeded}`);
+        else {
+          life.fragments = 0;
+          notes.push(`殘頁湊齊，${learnArt(life, art)}`);
+        }
+        break;
+      }
+      // 以下三項等煉丹系統合併後，改接丹方、靈材與收著的丹藥
+      case 'writ':
+        notes.push(...closeWrit(life, rng, effect));
+        break;
+      case 'steal':
+        notes.push(...stealSkill(save, rng));
+        break;
+      case 'body': {
+        const { body } = life.training;
+        body.hp += effect.hp;
+        body.defense += effect.defense;
+        notes.push(...describeTraining({ ...life, training: { ...untrained(), body: { hp: effect.hp, defense: effect.defense } } }));
+        break;
+      }
+      case 'atone':
+        notes.push(...atone(life, rng));
+        break;
+      case 'leaveSect':
+        notes.push(`叛出${sectOf(life)!.name}，從此被追殺`);
+        departSect(life, true);
+        break;
       case 'gear': {
         const item = rollGear(life, rng, effect.slot, effect.better);
         if (item) notes.push(gainGear(life, item));
@@ -319,6 +399,7 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
           deadly: effect.deadly,
           ...(effect.spoils && { spoils: effect.spoils }),
           ...(effect.kind && { kind: effect.kind }),
+          ...(effect.who && { who: effect.who }),
         };
         break;
     }

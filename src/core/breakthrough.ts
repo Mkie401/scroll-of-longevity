@@ -18,6 +18,7 @@ import { fightDemon } from './inner-demon';
 import { clueFromBreakthrough, gainClue } from './clues';
 import { isOpenTo, locationOf } from './map';
 import { pillCount, pillsFor, superbCount, swallow } from './pills';
+import { isGuarded, spendGuard } from './circle';
 import { boonFactor, boonSum, treeOnly } from './boons';
 import { physiqueLifespan, physiqueOf } from './physique';
 import type { Rng } from './rng';
@@ -353,6 +354,12 @@ function fail({ life, meta }: LivingSave, rng: Rng, preview: BreakthroughPreview
 
   const madness = crushed && !boonSum(life, 'onlySevere') && eligible(life, 'medium').find(({ id }) => id === 'deviation');
   const consequence = madness || rollConsequence(life, rng, preview.severity);
+  if (consequence && consequence.tier !== 'light' && isGuarded(life)) {
+    const guard = `${spendGuard(life)}一掌按在你的背心，把逆行的靈氣盡數引到自己身上。你免去了${consequence.name}，他的頭髮白了大半。`;
+    addLog(life, guard, 'good');
+    addChronicle(life, `突破失敗，為師父所救，免去${consequence.name}。`, 'milestone');
+    return { type: 'failure', title, text: `${text}${guard}` };
+  }
   if (consequence) {
     applyConsequence(life, meta, rng, consequence);
     addLog(life, `${consequence.name}：${consequence.text}`, 'bad');

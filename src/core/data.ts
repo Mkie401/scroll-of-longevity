@@ -16,6 +16,7 @@ import mapJson from '../data/map.json';
 import minionsJson from '../data/minions.json';
 import names from '../data/names.json';
 import originsJson from '../data/origins.json';
+import platesJson from '../data/plates.json';
 import perksJson from '../data/perks.json';
 import legacyPerksJson from '../data/perks-v13.json';
 import physiquesJson from '../data/physiques.json';
@@ -23,13 +24,15 @@ import pillsJson from '../data/pills.json';
 import realmsJson from '../data/realms.json';
 import relicsJson from '../data/relics.json';
 import rootsJson from '../data/roots.json';
+import trialsJson from '../data/sect-trials.json';
 import groundsJson from '../data/sect-grounds.json';
 import sectsJson from '../data/sects.json';
+import factionsJson from '../data/factions.json';
 import shopJson from '../data/shop.json';
 import skillsJson from '../data/skills.json';
 import talentsJson from '../data/talents.json';
 import texts from '../data/texts.json';
-import type { AbodeFacilityId, AttributeId, CombatId, DeathCause, EncounterKind, EnemyKind, GearSlot, Tier } from './types';
+import type { AbodeFacilityId, AttributeId, CircleRole, CombatId, DeathCause, EncounterKind, EnemyKind, GearSlot, HallId, Tier, TrialKind } from './types';
 
 export interface Realm {
   id: string;
@@ -768,7 +771,29 @@ export type Effect =
   /** match 為靈根相合的宗門 */
   | { type: 'joinSect'; sect: string }
   /** enemyId 可用 @own 或 @rival 指同門或敵宗弟子，@local 指所在地的敵人 */
-  | { type: 'fight'; enemyId: string; offset: number; strength: number; deadly: boolean; spoils?: string; kind?: EncounterKind };
+  | { type: 'fight'; enemyId: string; offset: number; strength: number; deadly: boolean; spoils?: string; kind?: EncounterKind; who?: CircleRole }
+  /** 與三人組某一位的情誼，負數為交惡 */
+  | { type: 'bond'; who: CircleRole; value: number }
+  /** 在門中的聲望 */
+  | { type: 'renown'; value: number }
+  /** 裝備中的每門技法增加熟練度 */
+  | { type: 'mastery'; points: number }
+  /** 祖師印記，求取秘傳時抵一項條件；用不上的宗門換成貢獻 */
+  | { type: 'mark' }
+  /** 一個還沒有的陣盤 */
+  | { type: 'plate' }
+  /** 功法殘頁，湊齊可拼成一部功法 */
+  | { type: 'fragment' }
+  /** 了結魔令並升階；infamy 是惡名的倍率，spared 為放過對方 */
+  | { type: 'writ'; infamy: number; feud: boolean; spared?: boolean }
+  /** 學得一門敵對陣營的技法 */
+  | { type: 'steal' }
+  /** 這一世的氣血與防禦提高的比例 */
+  | { type: 'body'; hp: number; defense: number }
+  /** 在思過崖受過罰，這筆帳就此了結 */
+  | { type: 'atone' }
+  /** 叛出宗門 */
+  | { type: 'leaveSect' };
 
 export interface Outcome {
   weight?: number;
@@ -798,7 +823,9 @@ export interface Aside {
 }
 
 /** kin 為妖獸放行時，delve 為踏入秘境時，fate 為躲不掉的宿命 */
-export type Occasion = 'travel' | 'sit' | 'settle' | 'story' | 'crisis' | 'keepsake' | 'kin' | 'delve' | 'fate';
+export type Occasion =
+  | 'travel' | 'sit' | 'settle' | 'story' | 'crisis' | 'keepsake' | 'kin' | 'delve' | 'fate'
+  | 'circle' | 'court' | 'writ' | 'cliff';
 
 /** 奇遇。日常小奇遇只有 outcomes，其餘由玩家在 choices 中選擇 */
 export interface Adventure {
@@ -806,7 +833,7 @@ export interface Adventure {
   name: string;
   category: string;
   weight: number;
-  /** 在什麼時候遇到：遊歷（預設）、打坐、修為滿後的沉澱、人物劇情，或重度後果的當下 */
+  /** 在什麼時候遇到：遊歷（預設）、打坐、修為滿後的沉澱、人物劇情，重度後果的當下，或在自家山門與三人組相處、在執法堂審案 */
   during?: Occasion;
   /** 同一世可重複出現 */
   repeat?: boolean;
@@ -825,6 +852,10 @@ export interface Adventure {
   /** 只發生在特定宗門的門下 */
   only?: string[];
   minRank?: number;
+  maxRank?: number;
+  minInfamy?: number;
+  /** 與三人組的情誼須落在範圍內 */
+  bonds?: { who: CircleRole; min?: number; max?: number }[];
   minAge?: number;
   /** 至少經歷過幾世 */
   minLives?: number;
@@ -962,6 +993,69 @@ export interface Expeditions {
     boss: Foe & { loot: string[] };
     headings: Heading[];
   };
+}
+
+export interface TrialWay { name: string; text: string }
+
+/** 宗門秘境裡的一類選擇：交手、考驗，或沒有風險 */
+export interface TrialTier {
+  tag: string;
+  fight?: Foe;
+  /** best 為悟性與心境較高的一項 */
+  check?: { attribute: AttributeId | 'best'; base: number };
+  /** 與屬性無關的成功率 */
+  chance?: number;
+  /** 靈脈採掘花去的步數 */
+  cost?: number;
+  /** 殘碑失手扣去的心神 */
+  fail?: number;
+}
+interface TrialPool extends TrialTier {
+  /** 一次抽幾樣 */
+  count: number;
+  loot: WeightedLoot[];
+  ways: TrialWay[];
+}
+
+export interface TrialTemplate {
+  name: string;
+  /** 收尾之前的場數或碑數；採掘則是總步數 */
+  steps: number;
+  /** 演武每場之間恢復的氣血比例，與第幾勝起給祖師印記 */
+  recover?: number;
+  markFrom?: number;
+  /** 殘碑的心神 */
+  mind?: number;
+  tiers: Record<string, TrialPool>;
+  final?: TrialTier & { loot: string[] };
+  texts: Record<'defeat' | 'fled' | 'leave', string> & { silent?: string };
+  /** 尚未生效的部分 */
+  pending?: string;
+}
+
+/** 一宗的秘境：採哪一種試煉，與它自己的文案和掉落 */
+export interface SectTrial {
+  sect: string;
+  kind: TrialKind;
+  name: string;
+  description: string;
+  start: string;
+  end: string;
+  ways: Record<string, TrialWay>;
+  /** 加進後兩類的掉落 */
+  drops: string[];
+  final?: TrialWay;
+  /** 祖師留在碑上的話 */
+  words?: string[];
+}
+
+/** 陣盤：佔陣法欄位，只屬於這一世 */
+export interface Plate {
+  id: string;
+  name: string;
+  look: { color: string; shape: TreasureShape };
+  lore: string;
+  passive: Passive;
 }
 
 export interface RealmFloor {
@@ -1113,7 +1207,7 @@ export interface Sect {
 }
 
 /** 宗門地圖上的一處：共用設施、住處，或該宗專屬的設施 */
-export type PlaceKind = 'gate' | 'hall' | 'missions' | 'library' | 'pills' | 'arena' | 'ancestral' | 'room' | 'facility';
+export type PlaceKind = 'gate' | 'hall' | 'missions' | 'library' | 'pills' | 'arena' | 'ancestral' | 'lecture' | 'mentor' | 'vein' | 'room' | 'facility';
 
 export type FacilityEffect =
   /** 暫時放大一件裝備的效果 */
@@ -1129,6 +1223,11 @@ export type FacilityEffect =
   | { type: 'burden'; sitFactor: number; hp: number; defense: number }
   | { type: 'swordInsight'; base: number; perInsight: number; talentChance: number; pursuit: number; maxPursuit: number; talents: { id: string; name: string; passive: Passive }[] }
   | { type: 'prison'; strength: number }
+  /** 旁聽講道，修為以同樣境界打坐的月數計 */
+  | { type: 'lecture'; gainMonths: number }
+  | { type: 'comprehend'; chance: number }
+  /** 在核心靈脈打坐 */
+  | { type: 'vein'; sitFactor: number }
   | { type: 'sacrifice'; hp?: number; years?: number; merit: number };
 
 export interface FacilityOption {
@@ -1140,8 +1239,14 @@ export interface FacilityOption {
   text: string;
   failText?: string;
   limit?: { count: number; per: 'realm' | 'life' };
+  /** 須付出的貢獻 */
+  merit?: number;
+  minRank?: number;
   effect: FacilityEffect;
 }
+
+/** 十八宗都有的設施 */
+export type CommonOption = FacilityOption & { place: PlaceKind };
 
 /** 一宗一處的專屬設施 */
 export interface Facility {
@@ -1200,10 +1305,127 @@ export interface Mission {
   description: string;
   months: number;
   minRank: number;
+  /** 高於此階就不必再做 */
+  maxRank: number;
   merit: number;
+  stones?: number;
   cultivation?: number;
+  /** 途中改與同期的同門相爭的機率 */
+  rivalChance?: number;
+  /** 只有這個陣營的宗門才有的差事 */
+  faction?: Faction;
+  /** 得勝後增加的惡名，與結下仇家的機率 */
+  infamy?: number;
+  feudChance?: number;
   fight?: { enemy: 'local' | 'rival'; strength: number; deadly: boolean; spoils?: string };
   text: string;
+}
+
+export interface WritTask {
+  id: string;
+  name: string;
+  /** 哪一階的弟子領得到 */
+  rank: number;
+  description: string;
+  strength: number;
+  deadly: boolean;
+  spoils?: string;
+  /** 得手後學會對方一門技法 */
+  steals?: boolean;
+  /** 失手的後果：遭追殺，或結下仇家 */
+  onFail?: 'pursuit' | 'feud';
+  text: string;
+}
+
+/** 完成魔令的手法 */
+export interface Approach {
+  id: string;
+  name: string;
+  description: string;
+  text: string;
+  renown?: number;
+  stones?: number;
+  strength?: number;
+  /** 偷襲得手時對手剩餘的氣血；被察覺的機率與自己剩餘的氣血 */
+  foeHealth?: number;
+  spotted?: number;
+  ownHealth?: number;
+  spottedText?: string;
+  /** 同門來搶功的機率 */
+  claimed?: number;
+}
+
+/** 正派與魔道各自的規矩 */
+export interface FactionRules {
+  infamy: { max: number; tiers: { at: number; name: string }[]; huntPerPoint: number; strengthPerPoint: number; rewardPerPoint: number };
+  feuds: { max: number; chance: number; strength: number; text: string; settledText: string };
+  /** strengths 與 texts 依目前的階級 */
+  bloodDuel: { cooldownMonths: number; strengths: number[]; renown: number; spoils: string; texts: string[]; winText: string };
+  usurpers: { minRank: number; gapMonths: number; monthlyChance: number; offset: number; strength: number; merit: number; renown: number; text: string; yieldText: string; lostText: string };
+  writs: {
+    months: number;
+    dropMerit: number;
+    infamy: number[];
+    tasks: WritTask[];
+    approaches: Approach[];
+    claim: { strength: number; merit: number; text: string; lostText: string };
+    spare: { caught: number; merit: number; renown: number; text: string };
+    takeText: string;
+    dropText: string;
+    failText: string;
+  };
+  stipend: { perMonth: number[]; capMonths: number; medicineEvery: number; medicineMonths: number; text: string };
+  refuge: { merit: number[]; text: string };
+  cliff: { monthlyChance: number; moodChance: number };
+}
+
+/** 十年一度的賽事 */
+export interface Contest {
+  periodMonths: number;
+  openMonths: number;
+  offsetMonths: number;
+  strengths: number[];
+  /** 依勝場數給予的貢獻 */
+  merit: number[];
+}
+
+interface VisitResult {
+  text: string;
+  effects: Effect[];
+}
+
+/** 丹堂份例可換的東西 */
+export interface Share {
+  id: string;
+  label: string;
+  cost: number;
+  effects: Effect[];
+}
+
+export interface Dispatch {
+  id: string;
+  label: string;
+  months: number;
+  stones: number;
+  gearChance: number;
+  /** 弟子傷亡的機率 */
+  lossChance: number;
+}
+
+/** 長老三選一的堂口 */
+export interface Hall {
+  id: HallId;
+  name: string;
+  description: string;
+  /** 份例或案子最多積到多少，沒有的為 0 */
+  cap: number;
+  unit: string;
+  shares?: Share[];
+  judgeMonths?: number;
+  dispatches?: Dispatch[];
+  loss?: { stonesFactor: number; merit: number; renown: number };
+  returnText?: string;
+  lossText?: string;
 }
 
 export { balance, names, texts };
@@ -1217,12 +1439,29 @@ export const sectRules = sectsJson as unknown as {
   prices: Record<'art' | 'inner' | 'true', number>;
   /** only 限這些宗門才有 */
   pills: { good: string; merit: number; minRank: number; only?: string[] }[];
-  tournament: {
-    periodMonths: number; openMonths: number; offsetMonths: number;
-    strengths: number[];
-    /** 依勝場數給予的貢獻 */
-    merit: number[];
-    championEffects: Effect[];
+  tournament: Contest & { championEffects: Effect[] };
+  /** 正派內門升真傳的門路：師父舉薦所需的情誼，或單屆大比勝場 */
+  promotion: { mentorBond: number; bouts: number };
+  circle: {
+    /** 在自家山門每過一個月，三人組有事發生的機率，與兩次之間至少相隔的月數 */
+    monthlyChance: number;
+    gapMonths: number;
+    bondLimit: number;
+    visit: { months: number; everyMonths: number; bond: number } & Record<'hermit' | 'magnate' | 'rival' | 'elder', VisitResult>;
+    rivalStrength: number;
+    rivalText: string;
+    /** 聲望達到多少算是眾望所歸 */
+    renowned: number;
+  };
+  /** 真傳代表宗門爭奪秘境名額 */
+  quota: Contest & { minRank: number; winnerEffects: Effect[] };
+  duties: {
+    seasonMonths: number;
+    /** 接掌一處堂口後，多久才能改換 */
+    termMonths: number;
+    /** 成為左右手或架空長老後，堂口所得的倍率 */
+    influenceFactor: number;
+    halls: Hall[];
   };
   leaving: { stones: number; duelStrength: number };
   pursuit: { chance: number; hunters: number; strength: number };
@@ -1233,9 +1472,11 @@ export const sectRules = sectsJson as unknown as {
   sects: Sect[];
 };
 export const { sects, ranks, missions } = sectRules;
-export const { places: sectPlaces, facilities, customs, grounds } = groundsJson as unknown as {
+export const factionRules = factionsJson as unknown as FactionRules;
+export const { places: sectPlaces, facilities, commons, customs, grounds } = groundsJson as unknown as {
   places: { id: PlaceKind; name: string; text: string }[];
   facilities: Facility[];
+  commons: CommonOption[];
   customs: SectCustom[];
   grounds: SectGround[];
 };
@@ -1269,6 +1510,37 @@ export const clues = cluesJson as Clue[];
 /** 能分別取得的線索，拆開的以碎片計 */
 export const clueEntries: ClueEntry[] = clues.flatMap((clue) => clue.fragments ?? [clue]);
 export const heirlooms = heirloomsJson as unknown as Heirloom[];
+export const plates = platesJson as unknown as Plate[];
+export const sectTrials = trialsJson as unknown as {
+  schedule: { periodMonths: number; openMonths: number; offsetMonths: number };
+  months: number;
+  minRank: number;
+  /** 各階換取名額所需的貢獻 */
+  prices: number[];
+  /** 單屆大比勝幾場可保送 */
+  passBouts: number;
+  /** 抵一項秘傳條件所需的印記，與沒有秘傳可求時改給的貢獻 */
+  marksNeeded: number;
+  spareMark: number;
+  /** 幾張殘頁拼成一部功法；拼成之後，多的殘頁算作主修功法的年月 */
+  fragmentsNeeded: number;
+  fragmentArt: string;
+  spareFragmentMonths: number;
+  templates: Record<TrialKind, TrialTemplate>;
+  perPoint: number;
+  dropWeight: number;
+  dispute: Record<TrialKind, { loot: string[]; text: string }> & {
+    chance: number;
+    rivalChance: number;
+    /** 滅口時奪得對方的幾樣東西 */
+    stolen: number;
+    strength: number;
+    yield: { merit: number; bond: number; renown: number };
+    duel: { bond: number };
+    slay: { caught: number; trusted: number; merit: number; renown: number; bond: number };
+  } & Record<'yieldText' | 'winText' | 'loseText' | 'slayText' | 'chargedText' | 'hatedText', string>;
+  sects: SectTrial[];
+};
 export const pillRules: { minorId: string; pills: Pill[] } = pillsJson;
 export const { pills } = pillRules;
 export const realms: Realm[] = realmsJson;
@@ -1291,7 +1563,11 @@ export const legacyPerks = legacyPerksJson.nodes as unknown as LegacyPerk[];
 export const characters: Character[] = (charactersJson as unknown as Character[]).map((person) => ({
   ...person, beats: person.beats.map((beat) => ({ ...beat, category: 'story', during: 'story', weight: 1 })),
 }));
-export const pages: Page[] = characters.flatMap((person) => person.pages);
+/** 各宗祖師留在碑上的話，讀過也跨世保留 */
+export const ancestorPages: (Page & { sect: string })[] = sectTrials.sects.flatMap(({ sect, name, words = [] }) => words.map((text, i) => ({
+  id: `${sect}Words${i + 1}`, sect, title: `${byId(sects, sect).name}祖師遺刻，其${['一', '二'][i]}`, preface: `刻在${name}最深處的一塊碑上。`, text,
+})));
+export const pages: Page[] = [...characters.flatMap((person) => person.pages), ...ancestorPages];
 /** 人物劇情也是奇遇，共用選項、存檔與圖鑑的規則 */
 export const adventures = [...adventuresJson.adventures as Adventure[], ...characters.flatMap(({ beats }) => beats)];
 export const adventureCategories: { id: string; name: string }[] = adventuresJson.categories;

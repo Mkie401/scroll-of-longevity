@@ -26,7 +26,10 @@ export interface Affliction {
 
 /** 遊歷遇上、尚未決定迎戰或避開的敵人 */
 /** 宗門帶來的戰鬥：戰爭、大比、離宗比試與追殺 */
-export type EncounterKind = 'war' | 'tournament' | 'leaving' | 'pursuit' | 'heirloom' | 'prison';
+export type EncounterKind = 'war' | 'tournament' | 'leaving' | 'pursuit' | 'heirloom' | 'prison' | 'quota' | 'blood' | 'usurper' | 'writ' | 'writClaim' | 'feud';
+
+/** 師門三人組：師父、同期的同門、掌權長老 */
+export type CircleRole = 'mentor' | 'rival' | 'elder';
 
 export interface Encounter {
   enemyId: string;
@@ -42,6 +45,57 @@ export interface Encounter {
   merit?: number;
   /** 得勝後找到裝備的機率 */
   gearChance?: number;
+  /** 對手是三人組的哪一位，顯示他的名字 */
+  who?: CircleRole;
+  /** 對手的名字；三人組以 who 為準 */
+  name?: string;
+  /** 開打時對手與自己剩餘氣血的比例，沒寫就是全滿 */
+  foeHealth?: number;
+  ownHealth?: number;
+  /** 得勝後增加的惡名，與結下仇家的機率 */
+  infamy?: number;
+  feudChance?: number;
+}
+
+/** 魔令：升階前要完成的一件事 */
+export interface Writ {
+  task: string;
+  /** 目標所屬的正派與名字 */
+  sect: string;
+  name: string;
+  /** 已選定的手法，還沒動身為 null */
+  approach: string | null;
+}
+
+/** 記著你的人，日後會來尋仇 */
+export interface Feud {
+  sect: string;
+  name: string;
+}
+
+/** 進內門時定下、這段宗門歲月都圍繞著他們的三個人。關係的走向另記在 life.flags */
+export interface Circle {
+  /** 可拜的兩位師父都先有名字，選定後看 flags */
+  names: { hermit: string; magnate: string; rival: string; elder: string };
+  bond: Record<CircleRole, number>;
+  /** 上次與他們有事發生、以及上次探望各人時的年齡（月） */
+  lastMet: number;
+  visited: Partial<Record<CircleRole, number>>;
+  /** 隱脈師父出過手的大境界，每個境界只有一次 */
+  guarded: number[];
+}
+
+export type HallId = 'elixir' | 'justice' | 'affairs';
+
+/** 長老執掌的堂口 */
+export interface Duty {
+  hall: HallId;
+  /** 接掌與上次結算季數時的年齡（月） */
+  since: number;
+  countedAt: number;
+  /** 丹堂的份例，或執法堂積下的案子 */
+  stock: number;
+  dispatch: { id: string; sentAt: number } | null;
 }
 
 export interface Membership {
@@ -54,6 +108,24 @@ export interface Membership {
   totalMerit: number;
   /** 入門時的年齡（月） */
   joinedAge: number;
+  /** 還是外門時為 null */
+  circle: Circle | null;
+  /** 在門中的聲望 */
+  renown: number;
+  duty: Duty | null;
+  /** 秘境名額之爭進行到第幾場，與最近一次參加的屆數（沒參加過為 -1） */
+  quota: number | null;
+  lastQuota: number;
+  /** 保送進下一次宗門秘境，最近一次進去的屆數（沒去過為 -1），以及集到的祖師印記 */
+  pass: boolean;
+  lastTrial: number;
+  marks: number;
+  /** 魔道：領下的魔令，最近一次發起血鬥與被人挑戰時的年齡（月，沒有過為 -1） */
+  writ: Writ | null;
+  lastDuel: number;
+  lastUsurped: number;
+  /** 正派：最近一次領月俸時的年齡（月，沒領過為 -1，從入門起算） */
+  lastStipend: number;
 }
 
 /** 在宗門的設施裡練出來、這一世有效的東西 */
@@ -139,7 +211,45 @@ export interface VoyageDelve {
   haul: string[];
 }
 
-export type Delve = CaveDelve | TowerDelve | MazeDelve | VoyageDelve;
+/** 宗門秘境的三種試煉 */
+export type TrialKind = 'arena' | 'vein' | 'stele';
+
+export interface TrialOption {
+  /** 屬於哪一類，本宗獨有的收尾為 final */
+  tier: string;
+  /** 用哪一段描述 */
+  way: number;
+  loot: string[];
+}
+
+/** 同門看中同一件東西 */
+export interface Dispute {
+  name: string;
+  /** 就是同期入門的那個人 */
+  rival: boolean;
+  loot: string;
+  /** 對方已經採到的東西 */
+  carried: string[];
+  fighting: boolean;
+}
+
+export interface TrialDelve {
+  kind: TrialKind;
+  sect: string;
+  /** 已勝的場數，或看過的碑數 */
+  step: number;
+  /** 演武為剩餘氣血的比例，採掘為剩餘步數，殘碑為心神 */
+  vigor: number;
+  options: TrialOption[];
+  /** 正在交戰的那條路 */
+  chosen: number | null;
+  dispute: Dispute | null;
+  /** 每趟只會與同門相爭一次 */
+  disputed: boolean;
+  haul: string[];
+}
+
+export type Delve = CaveDelve | TowerDelve | MazeDelve | VoyageDelve | TrialDelve;
 
 export interface Loadout {
   art: string | null;
@@ -227,9 +337,16 @@ export interface Life {
   /** 離宗後，鎮派功法停留在當時的層數 */
   artLimits: Record<string, number>;
   pursuit: Pursuit | null;
+  /** 魔道行事累積的惡名，離宗後仍在 */
+  infamy: number;
+  feuds: Feud[];
   training: Training;
   /** 這一世得到的宗門秘傳 */
   heirlooms: string[];
+  /** 這一世得到的陣盤，佈下一個才生效 */
+  plates: string[];
+  /** 還沒湊齊的功法殘頁 */
+  fragments: number;
   /** 這一世新得到的主線線索，結算時計點 */
   clues: string[];
   /** 宗門大比進行到第幾場，0 起算 */
@@ -320,7 +437,7 @@ export interface Meta {
 }
 
 interface SaveBase {
-  version: 18;
+  version: 19;
   /** 亂數狀態一併存檔，重新整理也無法改變結果 */
   rng: number;
   worldMonths: number;

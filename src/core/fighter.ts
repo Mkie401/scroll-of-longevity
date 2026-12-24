@@ -18,6 +18,8 @@ export interface BattleResult {
   report: BattleReport;
   /** 心魔戰的對手是自己，為 null */
   enemyId: string | null;
+  /** 對手是認識的人時，他的名字 */
+  enemyName?: string;
   enemyStage: number;
   playerName: string;
   playerStage: number;
@@ -39,6 +41,8 @@ export interface BattleResult {
   slainBy?: DeathCause;
   /** 死鬥落敗但被救過的道友救下 */
   rescued?: boolean;
+  /** 出手相救的師父；省略為柳青禾 */
+  rescuer?: string;
 }
 
 export function activeTalents(life: Life): Talent[] {
@@ -54,7 +58,7 @@ const heritage = (passive: Passive, factor: number): Passive => (factor === 1 ? 
 /** 身上裝備與秘傳的效果 */
 const possessions = (life: Life): Passive[] => [
   ...wornGear(life).map(({ slot, passive }) => heritage(passive, slot === 'treasure' ? boonFactor(life, 'treasureFactor') : 1)),
-  ...activeHeirlooms(life).flatMap(({ kind, passive }) => (passive ? [heritage(passive, kind === 'formation' ? boonFactor(life, 'formationFactor') : 1)] : [])),
+  ...activeHeirlooms(life).flatMap(({ id, passive }) => (passive ? [heritage(passive, id === life.loadout.formation ? boonFactor(life, 'formationFactor') : 1)] : [])),
 ];
 
 /** 欄位內且目前功法駕馭得了的技法 */
@@ -73,6 +77,8 @@ export function playerFighter(life: Life): Fighter {
   passives.push(...activeArts(life).map(({ passive }) => passive), ...possessions(life), ...trainingPassives(life), ...toxicPassives(life));
   return {
     name: life.name,
+    // 演武時帶著上一場的傷
+    ...(life.delve?.kind === 'arena' && { health: life.delve.vigor }),
     stats: combatStats(life),
     elements: life.roots,
     purity: rootGrade(life.roots).purity,

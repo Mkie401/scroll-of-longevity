@@ -1,6 +1,6 @@
 import { sectlessStart, startingKit, wanderingStart } from './birth';
 import {
-  abodeRules, adventures, arts, balance, byId, clueEntries, consequences, elements, elixirs, endings, enemies, expeditions, gearItems, gearRules, heirlooms, legacyPerks, legacyPhysiques, locations, map, origins, pages, perks, physiques, pills, ranks, relicRules, relics, scenarios, sectRules, sects, skills, spoils, type BoonEffects, type LegacyPerk,
+  abodeRules, adventures, arts, balance, byId, clueEntries, consequences, elements, elixirs, endings, enemies, expeditions, factionRules, gearItems, gearRules, heirlooms, legacyPerks, legacyPhysiques, locations, map, origins, pages, perks, physiques, pills, plates, ranks, relicRules, relics, scenarios, sectRules, sects, sectTrials, skills, spoils, type BoonEffects, type LegacyPerk,
 } from './data';
 import { bareHands } from './gear';
 import { newSave } from './game';
@@ -10,8 +10,11 @@ import { drawPhysiques } from './physique';
 import { swordInsights, untrained } from './training';
 import { Rng } from './rng';
 import { LAST_STAGE } from './stages';
-import { championFlag } from './sect';
-import type { Entry, Save } from './types';
+import { formCircle } from './circle';
+import { championFlag, freshStanding } from './sect';
+import { canLay } from './heirloom';
+import { wayOf } from './sect-trial';
+import type { Entry, Life, Save, TrialDelve } from './types';
 
 export const SAVE_KEY = 'scroll-of-longevity.save';
 
@@ -286,6 +289,50 @@ function upgradeFromV15(save: Json): void {
   save.version = 16;
 }
 
+function checkFaction(life: Json): void {
+  requireNumbers(life, ['infamy']);
+  requireArrays(life, ['feuds']);
+  for (const entry of life.feuds as unknown[]) {
+    const feud = requireObject(entry, 'feuds');
+    byId(sects, String(feud.sect));
+    if (typeof feud.name !== 'string') throw new Error('存檔欄位有誤：feuds');
+  }
+}
+
+function checkWrit(value: unknown): void {
+  if (value === null) return;
+  const writ = requireObject(value, 'writ');
+  byId(factionRules.writs.tasks, String(writ.task));
+  byId(sects, String(writ.sect));
+  if (writ.approach !== null) byId(factionRules.writs.approaches, String(writ.approach));
+  if (typeof writ.name !== 'string') throw new Error('存檔欄位有誤：writ');
+}
+
+function checkCircle(sect: Json): void {
+  requireNumbers(sect, ['renown', 'lastQuota', 'lastTrial', 'marks', 'lastDuel', 'lastUsurped', 'lastStipend']);
+  checkWrit(sect.writ);
+  if (typeof sect.pass !== 'boolean') throw new Error('存檔欄位有誤：sect');
+  if (sect.quota !== null && sectRules.quota.strengths[sect.quota as number] === undefined) throw new Error('存檔欄位有誤：quota');
+  if (sect.circle !== null) {
+    const circle = requireObject(sect.circle, 'circle');
+    const people = requireObject(circle.names, 'circle');
+    if (!['hermit', 'magnate', 'rival', 'elder'].every((who) => typeof people[who] === 'string')) throw new Error('存檔欄位有誤：circle');
+    requireNumbers(requireObject(circle.bond, 'circle'), ['mentor', 'rival', 'elder']);
+    requireNumbers(circle, ['lastMet']);
+    const visited = requireObject(circle.visited, 'circle');
+    requireNumbers(visited, Object.keys(visited));
+    requireArrays(circle, ['guarded']);
+  } else if (Number(sect.rank) >= 1) throw new Error('存檔欄位有誤：circle');
+  if (sect.duty === null) return;
+  const duty = requireObject(sect.duty, 'duty');
+  const { dispatches = [] } = byId(sectRules.duties.halls, String(duty.hall));
+  requireNumbers(duty, ['since', 'countedAt', 'stock']);
+  if (duty.dispatch === null) return;
+  const dispatch = requireObject(duty.dispatch, 'duty');
+  byId(dispatches, String(dispatch.id));
+  requireNumbers(dispatch, ['sentAt']);
+}
+
 /** 宗門試玩檔的第 16 版沒有經過第 15 版，匯入時補上缺的欄位 */
 function patchTrial(save: Json): void {
   if (save.phase !== 'life' || 'artMonths' in requireObject(save.life, 'life')) return;
@@ -295,9 +342,13 @@ function patchTrial(save: Json): void {
 
 /** 第 17 版加入洞府、煉丹與丹毒 */
 function upgradeFromV16(save: Json): void {
+  addAbode(save);
+  save.version = 17;
+}
+
+function addAbode(save: Json): void {
   requireObject(save.meta, 'meta').abode = null;
   if (save.phase === 'life') Object.assign(requireObject(save.life, 'life'), { medicines: [], toxicity: 0, antidoteAge: 0, superb: [], recipes: [], ingredients: 0, abode: null });
-  save.version = 17;
 }
 
 function checkAbode(value: Json): void {
@@ -311,8 +362,33 @@ function checkAbode(value: Json): void {
 
 /** 第 18 版加入特殊出身，可以輪迴點指定下一世 */
 function upgradeFromV17(save: Json): void {
+  // 宗門試玩檔也叫第 17 版，但沒有洞府
+  if (!('abode' in requireObject(save.meta, 'meta'))) addAbode(save);
   requireObject(save.meta, 'meta').destined = null;
   save.version = 18;
+}
+
+/**
+ * 第 19 版加入師門三人組、長老堂口、宗門秘境與正魔規矩：內門以上補上三個人，下次在山門時可拜師；舊的師徒與結義線頭改由三人組接手。
+ * 宗門試玩檔已有部分新欄位：缺的補上，有的保留；那一版的靈石可能被扣成負數，一併歸零
+ */
+function upgradeFromV18(save: Json): void {
+  if (save.phase === 'life') {
+    const life = requireObject(save.life, 'life');
+    requireArrays(life, ['flags', 'adventures']);
+    Object.assign(life, {
+      plates: [], fragments: 0, infamy: 0, feuds: [], ...life,
+      stones: Math.max(0, Number(life.stones)),
+      flags: (life.flags as string[]).filter((flag) => flag !== 'master' && flag !== 'sworn'),
+    });
+    if (life.sect !== null) {
+      const sect = requireObject(life.sect, 'sect');
+      life.sect = { ...freshStanding(), ...sect };
+      // 另起一組亂數，不影響這一世原本的走向
+      if (Number(sect.rank) >= 1 && !sect.circle) formCircle(life as unknown as Life, new Rng(Number(save.rng) ^ 0x2545f491));
+    }
+  }
+  save.version = 19;
 }
 
 function checkDestined(value: unknown): void {
@@ -345,11 +421,13 @@ function checkClues(value: Json): void {
 }
 
 function checkHeirlooms(life: Json): void {
-  requireArrays(life, ['heirlooms']);
+  requireArrays(life, ['heirlooms', 'plates']);
+  requireNumbers(life, ['fragments']);
+  (life.plates as string[]).forEach((id) => byId(plates, id));
   const held = life.heirlooms as string[];
   held.forEach((id) => byId(heirlooms, id));
   const formation = requireObject(life.loadout, 'loadout').formation;
-  if (formation !== null && (!held.includes(formation as string) || byId(heirlooms, formation as string).kind !== 'formation')) throw new Error('存檔欄位有誤：loadout');
+  if (formation !== null && !canLay(life as unknown as Life, formation as string)) throw new Error('存檔欄位有誤：loadout');
 }
 
 function checkRelics(value: Json): void {
@@ -384,6 +462,7 @@ function checkSect(life: Json): void {
   requireArrays(life, ['formerSects']);
   (life.formerSects as string[]).forEach((id) => byId(sects, id));
   requireNumbers(life, ['lastTournament']);
+  checkFaction(life);
   const limits = requireObject(life.artLimits, 'artLimits');
   requireNumbers(limits, Object.keys(limits));
   if (life.sect !== null) {
@@ -391,6 +470,7 @@ function checkSect(life: Json): void {
     byId(sects, String(sect.id));
     requireNumbers(sect, ['merit', 'totalMerit', 'joinedAge']);
     if (!ranks[sect.rank as number]) throw new Error('存檔欄位有誤：sect');
+    checkCircle(sect);
   }
   if (life.pursuit !== null) {
     const pursuit = requireObject(life.pursuit, 'pursuit');
@@ -414,10 +494,10 @@ function checkWandering(life: Json): void {
   (life.adventures as string[]).forEach((id) => byId(adventures, id));
   (life.pills as string[]).forEach((id) => byId(pills, id));
   if (life.adventure !== null) byId(adventures, String(life.adventure));
-  if (life.delve !== null) checkDelve(requireObject(life.delve, 'delve'));
+  if (life.delve !== null) checkDelve(requireObject(life.delve, 'delve'), life);
 }
 
-function checkDelve(delve: Json): void {
+function checkDelve(delve: Json, life: Json): void {
   const { tower, maze, voyage, loot } = expeditions;
   const wrong = () => new Error('存檔欄位有誤：delve');
   if (delve.kind === 'cave') {
@@ -447,6 +527,16 @@ function checkDelve(delve: Json): void {
     requireNumbers(delve, ['leagues', 'lamp', 'kindled']);
     requireArrays(delve, ['options']);
     (delve.options as string[]).forEach((id) => byId(voyage.headings, id));
+  } else if (String(delve.kind) in sectTrials.templates) {
+    requireNumbers(delve, ['step', 'vigor']);
+    requireArrays(delve, ['options']);
+    const trial = delve as unknown as TrialDelve;
+    if (requireObject(life.sect, 'delve').id !== trial.sect || (trial.chosen !== null && !trial.options[trial.chosen])) throw wrong();
+    for (const option of trial.options) {
+      if (!wayOf(trial, option).way) throw wrong();
+      option.loot.forEach((id) => byId(loot, id));
+    }
+    if (trial.dispute) [trial.dispute.loot, ...trial.dispute.carried].forEach((id) => byId(loot, id));
   } else throw wrong();
 }
 
@@ -497,7 +587,8 @@ export function parseSave(text: string): Save {
     upgradeFromV16(save);
   }
   if (save.version === 17) upgradeFromV17(save);
-  if (save.version !== 18) throw new Error('不支援這個存檔版本');
+  if (save.version === 18) upgradeFromV18(save);
+  if (save.version !== 19) throw new Error('不支援這個存檔版本');
   requireNumbers(save, ['rng', 'worldMonths']);
 
   const meta = requireObject(save.meta, 'meta');

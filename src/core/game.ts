@@ -3,9 +3,11 @@ import { brew, takeMedicine } from './alchemy';
 import { createLife } from './birth';
 import { begin, chooseOption, meetAdventure, meetFate, type Story } from './adventure';
 import { beatAt } from './characters';
+import { circleOf, mentorOf } from './circle';
+import { stirCircle, visit } from './circle-story';
 import { boonFactor, boonSum } from './boons';
 import { attemptBreakthrough, settlingMonthsLeft, type BreakthroughOutcome } from './breakthrough';
-import { balance, texts } from './data';
+import { balance, byId, missions, texts } from './data';
 import { wear } from './gear';
 import { seekHeirloom } from './heirloom';
 import { addChronicle, addLog, clampAttribute, isAtCap, isFull, isRootless } from './life';
@@ -18,14 +20,18 @@ import { enterRealm, explore, kindleLamp, leaveRealm } from './expedition';
 import { Rng } from './rng';
 import { applyFacility } from './facility';
 import { joinSect, promote } from './sect';
-import { doMission, donate, enterTournament, exchange, leaveSect, type LeavingWay } from './sect-hall';
+import { collectDispatch, drawShare, judge, sendDisciples, takeHall } from './duty';
+import { contendQuota, doMission, donate, enterTournament, exchange, leaveSect, type LeavingWay } from './sect-hall';
+import { enterTrial } from './sect-trial';
+import { challenge, dropWrit, pursueWrit, takeWrit } from './demonic';
+import { drawStipend, seekRefuge } from './discipline';
 import { settle } from './settlement';
 import { realmIndex, realmOf } from './stages';
 import type { BattleResult } from './fighter';
 import { avoidEncounter, buy, equip, fightEncounter, luckFactor, moveTo, travel } from './travel';
 import { advanceMonth } from './time';
+import type { AbodeFacilityId, CircleRole, DeathCause, GearSlot, HallId, Keepsake, Life, LivingSave, Loadout, Save } from './types';
 import { takeAntidote } from './toxicity';
-import type { AbodeFacilityId, DeathCause, GearSlot, Keepsake, Life, LivingSave, Loadout, Save } from './types';
 
 export type Action =
   | { type: 'reincarnate' }
@@ -51,6 +57,8 @@ export type Action =
   | { type: 'choose'; index: number }
   /** 進入秘境；出海前可多帶幾罐燈油 */
   | { type: 'delve'; oil?: number }
+  /** 進入本宗的宗門秘境 */
+  | { type: 'trial' }
   | { type: 'explore'; index: number }
   | { type: 'kindle' }
   | { type: 'leaveRealm' }
@@ -65,6 +73,24 @@ export type Action =
   | { type: 'seekHeirloom' }
   /** 使用宗門的專屬設施，或依宗風獻祭 */
   | { type: 'useFacility'; option: string }
+  /** 探望師門三人組的其中一位 */
+  | { type: 'visit'; who: CircleRole }
+  /** 真傳爭奪秘境名額 */
+  | { type: 'quota' }
+  /** 長老執掌堂口，以及各堂口的事務 */
+  | { type: 'takeHall'; hall: HallId }
+  | { type: 'drawShare'; id: string }
+  | { type: 'judge' }
+  | { type: 'dispatch'; id: string }
+  | { type: 'collect' }
+  /** 魔道：血鬥奪位，以及領取、執行與退還魔令 */
+  | { type: 'challenge' }
+  | { type: 'takeWrit'; id: string }
+  | { type: 'pursueWrit'; approach: string }
+  | { type: 'dropWrit' }
+  /** 正派：領月俸，被追殺時退回山門 */
+  | { type: 'stipend' }
+  | { type: 'refuge' }
   | { type: 'openAbode' }
   | { type: 'improveAbode'; facility: AbodeFacilityId }
   /** 在丹房開一爐，可加一份靈材 */
@@ -94,7 +120,7 @@ export const NAME_MAX = 8;
 
 export function newSave(seed: number): Save {
   return {
-    version: 18,
+    version: 19,
     rng: seed | 0,
     worldMonths: 0,
     phase: 'birth',
@@ -159,7 +185,7 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
   if (save.phase !== 'life') throw new Error('目前沒有進行中的一世');
 
   const { life } = save;
-  if (life.encounter && !['fight', 'avoid', ...ANYTIME].includes(action.type)) {
+  if (life.encounter && !['fight', 'avoid', 'refuge', ...ANYTIME].includes(action.type)) {
     throw new Error('敵人當前，須先決定迎戰或避開');
   }
   if (life.adventure && !['choose', ...ANYTIME].includes(action.type)) throw new Error('奇遇當前，須先做出選擇');
@@ -191,6 +217,7 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
       const { died, story } = chooseOption(save, rng, action.index);
       if (died) return { ...end(save, 'lifespan'), story };
       if (!wasFull) announceFull(life);
+      greetMentor(save, rng);
       return { save, story };
     }
     case 'move': {
@@ -198,7 +225,7 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
       if (moveTo(save, rng, action.to)) return end(save, 'lifespan');
       if (!wasFull) announceFull(life);
       const beat = beatAt(save);
-      return { save, story: beat && begin(save, rng, beat) };
+      return { save, story: beat ? begin(save, rng, beat) : stirCircle(save, rng, 1) };
     }
     case 'delve': {
       const { died, story } = enterRealm(save, rng, action.oil);
@@ -206,10 +233,13 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
     }
     case 'explore': {
       const wasFull = isFull(life);
-      if (explore(save, rng, action.index)) return end(save, 'secretRealm');
+      const { died, story } = explore(save, rng, action.index);
+      if (died) return end(save, 'secretRealm');
       if (!wasFull) announceFull(life);
-      return { save };
+      return { save, story };
     }
+    case 'trial':
+      return enterTrial(save, rng) ? end(save, 'lifespan') : { save };
     case 'kindle':
       kindleLamp(save);
       return { save };
@@ -233,7 +263,7 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
       const { died, story } = doMission(save, rng, action.id);
       if (died) return end(save, 'lifespan');
       if (!wasFull) announceFull(life);
-      return { save, story };
+      return { save, story: story ?? stirCircle(save, rng, byId(missions, action.id).months) };
     }
     case 'donate':
       donate(life);
@@ -245,8 +275,8 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
       return { save };
     }
     case 'promote':
-      promote(life);
-      return { save };
+      promote(life, rng);
+      return { save, story: stirCircle(save, rng, 0) };
     case 'tournament':
       enterTournament(save);
       return { save };
@@ -259,10 +289,64 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
     }
     case 'useFacility': {
       const wasFull = isFull(life);
+      const before = life.ageMonths;
       if (applyFacility(save, rng, action.option)) return end(save, 'lifespan');
+      if (!wasFull) announceFull(life);
+      return { save, story: stirCircle(save, rng, life.ageMonths - before) };
+    }
+    case 'visit': {
+      const wasFull = isFull(life);
+      const before = life.ageMonths;
+      if (visit(save, rng, action.who)) return end(save, 'lifespan');
+      if (!wasFull) announceFull(life);
+      return { save, story: stirCircle(save, rng, life.ageMonths - before) };
+    }
+    case 'quota':
+      contendQuota(save);
+      return { save };
+    case 'takeHall':
+      takeHall(life, action.hall);
+      return { save };
+    case 'drawShare': {
+      const wasFull = isFull(life);
+      drawShare(save, rng, action.id);
       if (!wasFull) announceFull(life);
       return { save };
     }
+    case 'judge': {
+      const { died, story } = judge(save, rng);
+      return died ? end(save, 'lifespan') : { save, story };
+    }
+    case 'dispatch':
+      sendDisciples(life, action.id);
+      return { save };
+    case 'collect':
+      collectDispatch(save, rng);
+      return { save };
+    case 'challenge':
+      challenge(life, rng);
+      return { save };
+    case 'takeWrit':
+      takeWrit(life, rng, action.id);
+      return { save };
+    case 'pursueWrit': {
+      const wasFull = isFull(life);
+      if (pursueWrit(save, rng, action.approach)) return end(save, 'lifespan');
+      if (!wasFull) announceFull(life);
+      return { save };
+    }
+    case 'dropWrit':
+      dropWrit(life);
+      return { save };
+    case 'stipend': {
+      const wasFull = isFull(life);
+      drawStipend(save, rng);
+      if (!wasFull) announceFull(life);
+      return { save };
+    }
+    case 'refuge':
+      seekRefuge(life);
+      return { save };
     case 'openAbode':
       openAbode(save);
       return { save };
@@ -294,6 +378,7 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
       const battle = fightEncounter(save, rng, action.burn);
       if (battle.slainBy) return { ...end(save, battle.slainBy), battle };
       if (!wasFull) announceFull(life);
+      greetMentor(save, rng);
       return { save, battle };
     }
     case 'rename': {
@@ -319,7 +404,7 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
       addLog(life, pickFresh(life, rng, texts.rest));
       // 築基後靜養也會自動增長修為，可能在此時圓滿
       if (!wasFull) announceFull(life);
-      return { save };
+      return { save, story: stirCircle(save, rng, balance.rest.months) };
     }
     case 'breakthrough': {
       const outcome = attemptBreakthrough(save, rng, action.pill, action.burn);
@@ -335,6 +420,12 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
     case 'retire':
       return end(save, 'retire');
   }
+}
+
+/** 剛奪得內門之位的人，當場就要拜師 */
+function greetMentor(save: LivingSave, rng: Rng): void {
+  const { life } = save;
+  if (circleOf(life) && !mentorOf(life) && !life.adventure) stirCircle(save, rng, 0);
 }
 
 /** 一口氣坐到瓶頸：築基後人人都會，練氣期要輪迴樹點滿一點靈明；沉澱不受限 */
@@ -357,6 +448,9 @@ function sit(save: LivingSave, rng: Rng, months: number): ActionResult {
     if (advanceMonth(save, rng, 'sit')) return end(save, 'lifespan');
     // 長時間打坐遇到壽元警示時停下，讓玩家決定最後的安排
     if (!warnedBefore && life.lifespanWarned) break;
+    // 三人組的事都要抉擇，會打斷打坐
+    stirCircle(save, rng, 1);
+    if (life.adventure || life.encounter) break;
     if (meetFate(save, rng, balance.fate.perMonth)) break;
     if (!rng.chance(chance)) continue;
     const story = meetAdventure(save, rng, undefined, { during: settling ? 'settle' : 'sit', satMonths: elapsed });

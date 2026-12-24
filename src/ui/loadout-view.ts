@@ -4,7 +4,7 @@ import { boonSum, describeBoons } from '../core/boons';
 import { homemade, superbNote, whyCannotTake } from '../core/alchemy';
 import { bodyAllowsSkill } from '../core/crippled';
 import {
-  abodeRules, arts, balance, byId, elements, elixirRules, elixirs, gearItems, gearRules, heirlooms, pills, realms, relics, skills, texts, type Art, type Elixir, type GearItem, type Heirloom, type Pill, type Relic, type Skill,
+  abodeRules, arts, balance, byId, elements, elixirRules, elixirs, gearItems, gearRules, heirlooms, pills, plates, realms, relics, skills, texts, type Art, type Elixir, type GearItem, type Heirloom, type Pill, type Plate, type Relic, type Skill,
 } from '../core/data';
 import { STAT_NAMES, describePassive, slotName } from '../core/gear';
 import type { Action } from '../core/game';
@@ -17,6 +17,7 @@ import type { CombatId, GearSlot, Life, Loadout } from '../core/types';
 import type { AppContext } from './app';
 import { playerLook } from './battle/look';
 import { POSES, drawFigure } from './battle/rig';
+import { formationOf } from '../core/heirloom';
 import { h } from './dom';
 import { chineseNumber, percent } from './format';
 import { artIcon, gearIcon, pillIcon, relicIcon, skillIcon } from './item-icon';
@@ -100,6 +101,13 @@ const heirloomEntry = (life: Life, item: Heirloom): Item => ({
 });
 /** 功法與技法類的秘傳歸在功法與技法，不另外列出 */
 const standalone = (life: Life): Heirloom[] => heirlooms.filter(({ id, passive }) => passive && life.heirlooms.includes(id));
+const plateEntry = (life: Life, item: Plate): Item => ({
+  id: item.id, name: item.name, grade: 1, type: 'formation', icon: () => relicIcon(item), worn: life.loadout.formation === item.id,
+});
+const formationEntry = (life: Life, id: string): Item => {
+  const item = formationOf(id);
+  return 'kind' in item ? heirloomEntry(life, item) : plateEntry(life, item);
+};
 const skillEntry = (life: Life, skill: Skill): Item => ({
   id: skill.id, name: skill.name, grade: RANK_GRADES[skill.rank], type: 'skill', icon: () => skillIcon(skill),
   mark: masteryName(masteryLevel(life, skill.id)), worn: life.loadout.skills.includes(skill.id),
@@ -121,6 +129,7 @@ function itemsOf(life: Life, tab: Tab): Item[] {
       ...life.knownSkills.map((id) => skillEntry(life, byId(skills, id))),
       ...life.knownArts.map((id) => artEntry(life, byId(arts, id))),
       ...standalone(life).map((item) => heirloomEntry(life, item)),
+      ...life.plates.map((id) => plateEntry(life, byId(plates, id))),
     ];
   items.sort((a, b) => b.grade - a.grade);
   return tab === 'gear' ? [...items, ...relics.filter(({ id }) => life.relics.includes(id)).map(relicEntry)] : items;
@@ -141,7 +150,7 @@ function slotsOf(life: Life, tab: Tab): Slot[] {
   return [
     artSlot('主修', art),
     artSlot('輔修', second, canStudySecond(life) ? undefined : `${stageName(balance.secondArt.minStage).slice(0, 2)}\n後開啟`),
-    { label: '陣法', side: 'left', type: 'formation', item: formation ? heirloomEntry(life, byId(heirlooms, formation)) : undefined },
+    { label: '陣法', side: 'left', type: 'formation', item: formation ? formationEntry(life, formation) : undefined },
     ...Array.from({ length: most }, (_, i): Slot => {
       const id = equipped[i];
       return {
@@ -277,8 +286,9 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
     const { title, lines, controls } = item.type === 'skill' ? skillDetail(life, byId(skills, item.id))
       : item.type === 'art' ? artDetail(life, byId(arts, item.id))
         : item.id === ANTIDOTE ? antidoteDetail(life)
-        : item.type === 'pill' ? (life.medicines.includes(item.id) ? elixirDetail(life, byId(elixirs, item.id)) : pillDetail(life, byId(pills, item.id)))
-          : ['formation', 'heirloom'].includes(item.type) ? heirloomDetail(life, byId(heirlooms, item.id))
+          : item.type === 'pill' ? (life.medicines.includes(item.id) ? elixirDetail(life, byId(elixirs, item.id)) : pillDetail(life, byId(pills, item.id)))
+            : item.type === 'formation' ? formationDetail(life, formationOf(item.id))
+              : item.type === 'heirloom' ? heirloomDetail(byId(heirlooms, item.id))
           : item.type === 'relic' ? relicDetail(byId(relics, item.id))
             : gearDetail(life, byId(gearItems, item.id));
     return h('div', { class: 'item-detail' },
@@ -334,12 +344,14 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
 
   const relicDetail = (relic: Relic): Detail => ({ title: relic.name, lines: [describeBoons(relic.effects), relic.lore], controls: [] });
 
-  function heirloomDetail(life: Life, item: Heirloom): Detail {
+  const heirloomDetail = (item: Heirloom): Detail => ({ title: `${item.name}（一直生效）`, lines: [describePassive(item.passive!), item.lore], controls: [] });
+
+  function formationDetail(life: Life, item: Heirloom | Plate): Detail {
     const laid = life.loadout.formation === item.id;
     return {
-      title: `${item.name}（${item.kind === 'formation' ? '陣法' : '一直生效'}）`,
+      title: `${item.name}（陣法）`,
       lines: [describePassive(item.passive!), item.lore],
-      controls: [item.kind === 'formation' && button(laid ? '收起' : '佈陣', () => change(life, { formation: laid ? null : item.id }), { primary: !laid })],
+      controls: [button(laid ? '收起' : '佈陣', () => change(life, { formation: laid ? null : item.id }), { primary: !laid })],
     };
   }
 

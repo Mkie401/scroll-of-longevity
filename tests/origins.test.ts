@@ -3,7 +3,7 @@ import { begin, chooseOption, isEligible } from '../src/core/adventure';
 import { canUseSkill } from '../src/core/arts';
 import { attemptBreakthrough, previewBreakthrough } from '../src/core/breakthrough';
 import { simulateBattle } from '../src/core/battle';
-import { adventures, arts, balance, byId, clues, consequences, enemies, gearItems, locations, origins, ranks, sects, skills } from '../src/core/data';
+import { adventures, arts, balance, byId, clues, commons, consequences, enemies, gearItems, locations, origins, ranks, sects, skills } from '../src/core/data';
 import { playerFighter } from '../src/core/fighter';
 import { act, newSave } from '../src/core/game';
 import { coreParts } from '../src/core/golden-core';
@@ -13,7 +13,8 @@ import { originPrice, specialChance, specialOrigins } from '../src/core/origins'
 import { inflict, learnableSkills, whyUseless } from '../src/core/rewards';
 import { Rng } from '../src/core/rng';
 import { parseSave } from '../src/core/save';
-import { canPromote, fitsSect, rankMerit, rankStage, whyCannotJoin } from '../src/core/sect';
+import { whyCannotUse } from '../src/core/facility';
+import { canPromote, fitsSect, freshStanding, rankMerit, rankStage, whyCannotJoin } from '../src/core/sect';
 import { avoidEncounter, travel } from '../src/core/travel';
 import type { Life, LivingSave, Save } from '../src/core/types';
 import { born, living, run, search } from './helpers';
@@ -228,7 +229,7 @@ describe('人妖混血', () => {
     expect(whyCannotJoin(life, byId(sects, 'canjian'))).toBeNull();
     expect(whyCannotJoin({ ...life, stage: 4 }, byId(sects, 'jingang'))).toBeNull();
     expect(rankStage(life, byId(sects, 'jingang'), ranks[2]!)).toBe(ranks[2]!.minStage + 1);
-    const inside = (stage: number, totalMerit: number) => canPromote({ ...life, stage, sect: { id: 'jingang', rank: 0, merit: 0, totalMerit, joinedAge: 200 } });
+    const inside = (stage: number, totalMerit: number) => canPromote({ ...life, stage, sect: { id: 'jingang', rank: 0, merit: 0, totalMerit, joinedAge: 200, ...freshStanding() } });
     expect([inside(4, 200), inside(5, 149), inside(5, 150)]).toEqual([false, false, true]);
     // 還進不去時，執事不會來邀人
     const fire = { ...life, roots: ['fire'] };
@@ -286,8 +287,10 @@ describe('無靈根', () => {
   it('修練走固定曲線：哪裡都一樣快，也吃不到宗門靈脈', () => {
     const gain = (location: string, change: Partial<Life> = {}) => monthlyGain(mortal({ stage: 9, location, ...change }).life);
     expect(gain('mirage')).toBe(gain('village'));
-    expect(gain('jingang', { sect: { id: 'jingang', rank: 3, merit: 0, totalMerit: 0, joinedAge: 200 } })).toBe(gain('village'));
+    expect(gain('jingang', { sect: { id: 'jingang', rank: 3, merit: 0, totalMerit: 0, joinedAge: 200, ...freshStanding() } })).toBe(gain('village'));
     expect(auraOf(mortal({ location: 'seaEye', stage: 10 }).life)).toBe(1);
+    const inside = mortal({ stage: 9, location: 'jingang', sect: { id: 'jingang', rank: 3, merit: 900, totalMerit: 900, joinedAge: 200, ...freshStanding() } });
+    expect(whyCannotUse(inside.life, commons.find(({ effect }) => effect.type === 'vein')!)).toContain('沒有靈根');
     expect([0, 3, 6, 9].map((stage) => rootMultiplier(mortal({ stage }).life))).toEqual(balance.tempering);
   });
 

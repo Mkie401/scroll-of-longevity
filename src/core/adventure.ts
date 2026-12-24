@@ -5,6 +5,7 @@ import { fitsSect, sectOf, whyCannotJoin } from './sect';
 import { inAbode } from './abode';
 import { boonFactor, boonSum } from './boons';
 import { isComplete } from './clues';
+import { fillNames } from './circle';
 import { applyEffects, enrich, scaleStones } from './rewards';
 import type { Rng } from './rng';
 import type { LivingSave, Meta } from './types';
@@ -46,6 +47,7 @@ export function isEligible({ life, meta }: LivingSave, adventure: Adventure, { d
     life.stage >= (adventure.minStage ?? 0) &&
     life.stage <= (adventure.maxStage ?? Infinity) &&
     fitsSect(life, adventure) &&
+    life.infamy >= (adventure.minInfamy ?? 0) &&
     (adventure.origins?.includes(life.originId) ?? true) &&
     // 在別人的山門打坐，不會遇到自家宗門的事
     (kind !== 'sect' || !adventure.sect || sectOf(life)?.location === life.location) &&
@@ -104,7 +106,7 @@ export function begin(save: LivingSave, rng: Rng, adventure: Adventure): Story |
 export function describeAdventure({ life, meta }: LivingSave, { text = '', asides = [] }: Adventure): string[] {
   return [text, ...asides.filter(({ flags = [], without = [], echoes = [] }) =>
     flags.every((id) => life.flags.includes(id)) && !without.some((id) => life.flags.includes(id)) && echoes.every((id) => meta.echoes.includes(id)))
-    .map((aside) => aside.text)];
+    .map((aside) => aside.text)].map((line) => fillNames(life, line));
 }
 
 /** 線索的文字；碎片只有殘句，湊齊時改給全文 */
@@ -128,7 +130,7 @@ export function chooseOption(save: LivingSave, rng: Rng, index: number): { story
   if (cost > life.stones) throw new Error('靈石不足');
   life.stones -= cost;
   life.adventure = null;
-  addChronicle(life, `${locationOf(life).name}，${adventure.name}：${choice.label}。`);
+  addChronicle(life, `${locationOf(life).name}，${adventure.name}：${fillNames(life, choice.label)}。`);
   return resolve(save, rng, adventure, choice.outcomes, cost ? [`靈石 -${cost}`] : []);
 }
 
@@ -142,11 +144,13 @@ function resolve(
   const omen = boonFactor(life, 'fortuneFactor') * (locationOf(life).ruin ? boonFactor(life, 'ruinFactor') : 1);
   const outcome = rng.weighted(open, ({ weight = 1, favors }) =>
     weight * (favors ? omen * Math.max(0.1, 1 + (life.attributes[favors] - 5) * balance.adventure.favorPerPoint) : 1));
+  // 效果可能使人離開宗門，名字要先填好
+  const text = fillNames(life, outcome.text);
   const { notes, died } = applyEffects(save, rng, enrich(life, outcome.effects));
   const readings = outcome.effects.flatMap((effect): Reading[] =>
     effect.type === 'page' ? [byId(pages, effect.id)]
       : effect.type === 'clue' && !known.includes(effect.id) ? [readClue(save.meta, effect.id)] : []);
-  const story: Story = { name: adventure.name, text: outcome.text, notes: [...paid, ...notes], ...(readings.length && { readings }) };
-  addLog(life, `${outcome.text}${story.notes.length ? `${story.notes.join('，')}。` : ''}`);
+  const story: Story = { name: adventure.name, text, notes: [...paid, ...notes], ...(readings.length && { readings }) };
+  addLog(life, `${text}${story.notes.length ? `${story.notes.join('，')}。` : ''}`);
   return { story, died };
 }

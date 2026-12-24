@@ -13,6 +13,7 @@ import { swallow, takeOut } from '../src/core/pills';
 import { applyEffects, priceOf } from '../src/core/rewards';
 import { Rng } from '../src/core/rng';
 import { parseSave } from '../src/core/save';
+import { freshStanding } from '../src/core/sect';
 import { offersFor } from '../src/core/sect-hall';
 import { efficacyOf, toxicDeviation } from '../src/core/toxicity';
 import { whyCannotBuy } from '../src/core/travel';
@@ -93,7 +94,7 @@ describe('洞府', () => {
   });
 });
 
-const sect = { id: 'lieyang', rank: 0, merit: 500, totalMerit: 500, joinedAge: 200 };
+const sect = { id: 'lieyang', rank: 0, merit: 500, totalMerit: 500, joinedAge: 200, ...freshStanding() };
 
 describe('煉丹', () => {
   it('丹房等級或丹方決定能煉什麼，宗門丹房依階級開放', () => {

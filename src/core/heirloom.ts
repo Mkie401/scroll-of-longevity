@@ -1,6 +1,6 @@
 import { readClue, type Story } from './adventure';
 import { gainClue } from './clues';
-import { arts, byId, heirlooms, pills, ranks, skills, type Heirloom, type HeirloomRequirement } from './data';
+import { arts, byId, heirlooms, pills, plates, ranks, sectTrials, skills, type Heirloom, type HeirloomRequirement, type Plate } from './data';
 import { addChronicle, addLog } from './life';
 import { masteryLevel, masteryName } from './mastery';
 import { applyEffects, learnArt, learnSkill, scaleStones } from './rewards';
@@ -15,12 +15,21 @@ import type { Encounter, Life, LivingSave } from './types';
 export const heirloomOf = (life: Life): Heirloom | null => heirlooms.find(({ sect }) => sect === life.sect?.id) ?? null;
 
 /** 戰鬥中生效的秘傳：佈下的陣法，以及一直帶著的異火與丹靈 */
-export const activeHeirlooms = (life: Life): Heirloom[] =>
-  life.heirlooms.map((id) => byId(heirlooms, id)).filter(({ id, kind }) => kind === 'flame' || kind === 'spirit' || life.loadout.formation === id);
+export const activeHeirlooms = (life: Life): (Heirloom | Plate)[] => [
+  ...life.heirlooms.map((id) => byId(heirlooms, id)).filter(({ id, kind }) => kind === 'flame' || kind === 'spirit' || life.loadout.formation === id),
+  ...plates.filter(({ id }) => life.loadout.formation === id),
+];
+
+/** 佔陣法欄位的東西：陣法類的秘傳與陣盤 */
+export const formationOf = (id: string): Heirloom | Plate => byId([...heirlooms.filter(({ kind }) => kind === 'formation'), ...plates], id);
+export const canLay = (life: Pick<Life, 'heirlooms' | 'plates'>, id: string): boolean =>
+  life.plates.includes(id) || (life.heirlooms.includes(id) && byId(heirlooms, id).kind === 'formation');
 
 export interface Condition {
   text: string;
   met: boolean;
+  /** 以祖師印記抵過 */
+  waived?: boolean;
 }
 
 function checkRequirement(life: Life, need: HeirloomRequirement): Condition {
@@ -45,7 +54,10 @@ function checkRequirement(life: Life, need: HeirloomRequirement): Condition {
 
 /** 求取秘傳的條件與代價，逐項標出是否已滿足 */
 export function conditionsOf(life: Life, { requires, cost }: Heirloom): Condition[] {
-  const conditions = requires.map((need) => checkRequirement(life, need));
+  const conditions: Condition[] = requires.map((need) => checkRequirement(life, need));
+  // 階級與獻出的東西抵不了
+  const lacking = conditions.find(({ met }, i) => !met && requires[i]!.type !== 'rank');
+  if (lacking && (life.sect?.marks ?? 0) >= sectTrials.marksNeeded) Object.assign(lacking, { met: true, waived: true, text: `${lacking.text}（以 ${sectTrials.marksNeeded} 枚祖師印記抵過）` });
   if (cost.pills) conditions.push({ text: `獻出 ${cost.pills} 枚破境丹藥（現有 ${life.pills.length}）`, met: life.pills.length >= cost.pills });
   if (cost.stones) {
     const price = scaleStones(life, cost.stones);
@@ -81,7 +93,9 @@ export function seekHeirloom(save: LivingSave, rng: Rng): SeekResult {
   if (!sect || life.location !== sect.location) throw new Error('須回到自家山門');
   if (!heirloom) throw new Error('這個宗門沒有秘傳');
   if (life.heirlooms.includes(heirloom.id)) throw new Error('已得到這份秘傳');
-  if (conditionsOf(life, heirloom).some(({ met }) => !met)) throw new Error('條件未足');
+  const conditions = conditionsOf(life, heirloom);
+  if (conditions.some(({ met }) => !met)) throw new Error('條件未足');
+  if (conditions.some(({ waived }) => waived)) life.sect!.marks -= sectTrials.marksNeeded;
   const { cost, trial, name, startText, gainText, failText } = heirloom;
 
   life.stones -= scaleStones(life, cost.stones ?? 0);

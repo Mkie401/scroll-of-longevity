@@ -1,0 +1,6 @@
+[
+  {"id": "guardPlate", "name": "護山殘陣", "look": {"color": "#a08a5a", "shape": "array"}, "lore": "原是守山門的大陣，如今只剩巴掌大的一塊。擺在腳邊，仍記得自己是做什麼的。", "passive": {"guard": 0.08}},
+  {"id": "springPlate", "name": "聚靈小陣", "look": {"color": "#5f9a78", "shape": "array"}, "lore": "刻陣的人手藝平平，心卻很細。每道靈紋都多繞了半圈，怕它跑掉。", "passive": {"regen": 0.015, "thrift": 0.1}},
+  {"id": "bladePlate", "name": "七殺殘陣", "look": {"color": "#b0503c", "shape": "array"}, "lore": "七個陣眼壞了四個。剩下三個，殺氣還很足。", "passive": {"damage": 0.07}},
+  {"id": "calmPlate", "name": "定神陣盤", "look": {"color": "#6b86a8", "shape": "array"}, "lore": "入定時擺在膝前。據說從前的主人，最後連打雷都不抬頭。", "passive": {"steadfast": 0.25, "senseGuard": 0.15}}
+]

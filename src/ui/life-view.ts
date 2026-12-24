@@ -1,10 +1,13 @@
 import { burnCost, canBreakthrough, pillBonus, previewBreakthrough, settledBonus, settlingMonthsLeft } from '../core/breakthrough';
 import { boostedStats } from '../core/battle';
 import { boonSum, describeBoons } from '../core/boons';
-import { inAbode, whyCannotOpen } from '../core/abode';
+import { infamyName } from '../core/demonic';
+import { canSeekRefuge, refugeCost } from '../core/discipline';
+import { fillNames, foeName, isGuarded, nameOf } from '../core/circle';
 import { choiceCost, describeAdventure } from '../core/adventure';
-import { abodeRules, adventures, balance, byId, consequences, elements, elixirs, enemies, map, pills, ranks, relics } from '../core/data';
-import { STAT_NAMES, describePassive, slotName, wornGear } from '../core/gear';
+import { abodeRules, adventures, balance, byId, consequences, elements, elixirs, enemies, map, pills, ranks, relics, sects } from '../core/data';
+import { inAbode, whyCannotOpen } from '../core/abode';
+import { describePassive, slotName, STAT_NAMES, wornGear } from '../core/gear';
 import { superbNote } from '../core/alchemy';
 import { describePill, pillCount, pillFor, pillsFor, superbCount } from '../core/pills';
 import { canSitThrough, type Action } from '../core/game';
@@ -40,8 +43,9 @@ import { openCodex } from './codex-view';
 import { openPlace, openShop, realmStatus } from './place-view';
 import { openPhysique, physiqueFacts } from './physique-view';
 import { rootSpeed, rootTraits } from './root-text';
-import { skillLabel, describeEffects } from './skill-text';
-import { defeatNote, fleeNote, isFatal, openRealmEntry, realmButtons, realmDanger, realmScene, type Exploring } from './realm-view';
+import type { Exploring } from './realm-parts';
+import { defeatNote, fleeNote, isFatal, openRealmEntry, realmButtons, realmDanger, realmScene } from './realm-view';
+import { describeEffects, skillLabel } from './skill-text';
 import { themeButton } from './theme';
 
 interface ActionButton {
@@ -109,7 +113,7 @@ export class LifeView {
     );
 
     const adventure = life.adventure ? byId(adventures, life.adventure) : null;
-    const [speaker, role] = adventure ? [adventure.speaker ?? adventure.name, adventure.during === 'story' ? '故人' : adventure.during === 'crisis' ? '破局' : '奇遇'] : [life.name, standing(life)];
+    const [speaker, role] = adventure ? [fillNames(life, adventure.speaker ?? adventure.name), adventure.during === 'story' ? '故人' : adventure.during === 'crisis' ? '破局' : adventure.during === 'writ' ? '魔令目標' : '奇遇'] : [life.name, standing(life)];
     this.speaker.replaceChildren(h('div', { class: 'portrait', 'aria-hidden': 'true' }, speaker.slice(0, 1)), h('b', {}, speaker), h('span', {}, role));
     this.dialogue.hidden = !adventure;
     this.log.hidden = Boolean(adventure);
@@ -171,13 +175,17 @@ export class LifeView {
   private renderCharacter(save: LivingSave): void {
     const { life } = save;
     const stats = boostedStats(playerFighter(life));
-    const bar = (label: string, value: number, kind: string) =>
-      h('div', { class: `bar ${kind}` }, h('span', {}, label), h('i', {}), h('span', {}, `${value} / ${value}`));
+    const { health = 1 } = playerFighter(life);
+    const bar = (label: string, value: number, kind: string, ratio = 1) => {
+      const fill = h('i', {});
+      if (ratio < 1) fill.style.setProperty('--ratio', String(ratio));
+      return h('div', { class: `bar ${kind}` }, h('span', {}, label), fill, h('span', {}, `${Math.round(value * ratio)} / ${value}`));
+    };
     const quick = (label: string, onClick: () => void) =>
       h('button', { type: 'button', class: 'quick', onClick }, label);
     this.character.replaceChildren(
       h('div', { class: 'identity' }, h('b', {}, life.name), h('span', {}, rootName(life.roots))),
-      bar('氣血', stats.hp, 'hp'),
+      bar('氣血', stats.hp, 'hp', health),
       bar('靈力', stats.qi, 'qi'),
       h('p', { class: 'stones' }, h('span', {}, '靈石'), h('b', {}, String(life.stones))),
       h(
@@ -219,14 +227,14 @@ export class LifeView {
         const cost = choiceCost(save, choice);
         const price = cost ? `${cost} 靈石${cost > life.stones ? '，不足' : ''}` : '';
         return {
-          id: `choice${index}`, label: choice.label, disabled: cost > life.stones,
+          id: `choice${index}`, label: fillNames(life, choice.label), disabled: cost > life.stones,
           note: [price, choice.hint].filter(Boolean).join('，'), onClick: run({ type: 'choose', index }),
         };
       });
     }
     if (life.encounter) {
       const { deadly, kind } = life.encounter;
-      const bout = kind === 'tournament';
+      const bout = kind === 'tournament' || kind === 'quota';
       const loss = escapeLoss(life);
       const flee = [loss ? `損失修為 ${percent(loss)}` : '不損修為', escapeUnsettles(life) && '心神不寧'].filter(Boolean).join('，');
       const delve = expeditionOf(life);
@@ -234,7 +242,10 @@ export class LifeView {
         { id: 'fight', label: '迎戰', note: deadly ? '敗則此世終結' : delve ? defeatNote(delve) : bout ? '點到為止，敗亦無傷' : '敗則受傷損修為', primary: true, onClick: run({ type: 'fight' }) },
         ...(deadly && boonSum(life, 'burnLifespan') ? [{ id: 'burn', label: '燃壽迎戰', note: `耗壽元${duration(burnCost(life))}，全屬性 +${percent(balance.burnLifespan.stats)}`, onClick: run({ type: 'fight', burn: true }) }] : []),
         prepare,
-        { id: 'avoid', label: kind === 'prison' ? '收手' : deadly ? '逃離' : bout ? '認輸' : '避開', note: delve ? fleeNote(delve) : kind === 'prison' ? '沒有損失' : deadly ? flee : bout ? '以目前名次結算' : '沒有損失', onClick: run({ type: 'avoid' }) },
+        ...(canSeekRefuge(life) ? [{ id: 'refuge', label: '退回山門', note: refugeCost(life) > life.sect!.merit ? `須 ${refugeCost(life)} 貢獻，不足` : `耗 ${refugeCost(life)} 貢獻，追殺就此中斷`, disabled: refugeCost(life) > life.sect!.merit, onClick: run({ type: 'refuge' }) }] : []),
+        kind === 'usurper' ? { id: 'avoid', label: '讓位', note: '性命無虞，降一階', onClick: run({ type: 'avoid' }) }
+        : kind === 'writClaim' ? { id: 'avoid', label: '讓給他', note: '魔令作廢，得少許貢獻', onClick: run({ type: 'avoid' }) }
+        : { id: 'avoid', label: kind === 'prison' ? '收手' : deadly ? '逃離' : bout ? '認輸' : '避開', note: delve ? fleeNote(delve) : kind === 'prison' ? '沒有損失' : deadly ? flee : bout ? '以目前名次結算' : '沒有損失', onClick: run({ type: 'avoid' }) },
       ];
     }
     const exploring = expeditionOf(life);
@@ -389,6 +400,8 @@ export class LifeView {
           ['運氣', `${life.attributes.luck}，影響修為起伏、戰鬥發揮與遊歷際遇`],
           ['戰鬥', `攻擊 ${stats.attack}，防禦 ${stats.defense}，速度 ${stats.speed}，神識 ${stats.spirit}`],
           ['身份', standing(life)],
+          ...(life.infamy ? [['惡名', `${life.infamy}，${infamyName(life)}`] as [string, string]] : []),
+          ...(life.feuds.length ? [['仇家', life.feuds.map(({ sect, name }) => `${byId(sects, sect).name}${name}`).join('、')] as [string, string]] : []),
           ...(goldenCoreOf(life) ? [['金丹', `${goldenCoreOf(life)!.name}，元嬰後修為 ${goldenCoreOf(life)!.cultivation} 倍，全屬性 ${goldenCoreOf(life)!.combat} 倍`] as [string, string]] : []),
           ...activeTalents(life).map((t): [string, string] => ['天賦', `${t.name}，${describePassive(t.passive)}`]),
           ...wornGear(life).map((item): [string, string] => {
@@ -441,7 +454,7 @@ function standing(life: Life): string {
   return life.pursuit ? '叛門之人' : '散修';
 }
 
-const ENCOUNTER_TITLES = { war: '宗門戰爭', tournament: '宗門大比', leaving: '離宗比試', pursuit: '宗門追兵', heirloom: '秘傳試煉', prison: '萬法牢獄' } as const;
+const ENCOUNTER_TITLES = { war: '宗門戰爭', tournament: '宗門大比', leaving: '離宗比試', pursuit: '宗門追兵', heirloom: '秘傳試煉', prison: '萬法牢獄', quota: '秘境名額', blood: '血鬥奪位', usurper: '有人奪位', writ: '魔令', writClaim: '同門搶功', feud: '仇家尋仇' } as const;
 
 function encounterCard(life: Life, encounter: Encounter): Node[] {
   const enemy = byId(enemies, encounter.enemyId);
@@ -450,7 +463,7 @@ function encounterCard(life: Life, encounter: Encounter): Node[] {
   return [
     ...(life.delve?.kind === 'cave' ? [h('p', { class: 'note' }, `秘境第${['一', '二', '三'][life.delve.floor]}層，${map.secretRealm.floors[life.delve.floor]?.name}`)] : []),
     ...(encounter.kind ? [h('p', { class: 'note' }, `${ENCOUNTER_TITLES[encounter.kind]}${life.tournament === null ? '' : `，第${['一', '二', '三'][life.tournament]}場`}`)] : []),
-    h('h2', {}, enemy.name),
+    h('h2', {}, foeName(life, encounter, enemy.name)),
     h('p', {}, `${stageName(encounter.stage)}，${byId(elements, enemy.element).name}屬性`),
     h('p', { class: 'odds' }, h('span', {}, '勝算'), h('b', {}, oddsWord(rate)), h('span', {}, `約 ${percent(rate)}`)),
     ...(boonSum(life, 'foresight') ? [foresight(life, encounter)] : []),
@@ -458,9 +471,11 @@ function encounterCard(life: Life, encounter: Encounter): Node[] {
     ...(encounter.deadly
       ? [h('p', { class: 'warning' }, '這是一場死鬥，戰敗這一世會直接結束。')]
       : []),
+    ...(encounter.foeHealth ? [h('p', { class: 'note' }, `偷襲得手，對手只剩 ${percent(encounter.foeHealth)} 氣血。`)] : []),
+    ...(encounter.ownHealth ? [h('p', { class: 'warning' }, `行蹤被察覺，你以 ${percent(encounter.ownHealth)} 氣血應戰。`)] : []),
     ...(encounter.deadly && !life.delve && life.flags.includes(ALLY)
       ? [h('p', { class: 'note' }, '柳青禾的信符還在懷中，落敗時可保住性命一次。')]
-      : []),
+      : encounter.deadly && !life.delve && isGuarded(life) ? [h('p', { class: 'note' }, `落敗時，師父${nameOf(life, 'mentor')}會出手保住你的性命。`)] : []),
   ];
 }
 

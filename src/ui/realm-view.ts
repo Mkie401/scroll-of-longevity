@@ -1,41 +1,18 @@
 import { expeditions, map, type TowerRoom } from '../core/data';
-import type { Action } from '../core/game';
 import { lootName } from '../core/haul';
 import { locationOf } from '../core/map';
 import { reachable, seeThroughChance } from '../core/maze';
 import { isLanding, isSummit, towerRoom, trialChance } from '../core/tower';
-import type { CaveDelve, Delve, Life, LivingSave, MazeCell, MazeDelve, TowerDelve, VoyageDelve } from '../core/types';
+import type { CaveDelve, Delve, Life, LivingSave, MazeCell, MazeDelve, TowerDelve, TrialDelve, VoyageDelve } from '../core/types';
 import { hasArrived, heading, kindleCost, lampRisk, oilPrice, returnCost } from '../core/voyage';
+import { isTrial } from '../core/sect-trial';
 import type { AppContext } from './app';
 import { openDialog } from './dialog';
 import { h, svg } from './dom';
 import { chineseNumber, duration, percent } from './format';
 import { realmArt, realmEmblem } from './realm-art';
-
-/** 有行囊與資源的三種秘境；古洞只有層數，沿用原本的行動與遇敵流程 */
-export type Exploring = TowerDelve | MazeDelve | VoyageDelve;
-type Run = (action: Action) => () => void;
-
-const ATTRIBUTES = { insight: '悟性', mood: '心境', luck: '運氣' } as const;
-
-type Fact = [label: '對手' | '考驗' | '代價' | '收穫', text: string];
-
-/** 三選一的一枚玉簡；tone 沿用地圖上由弱到強的顏色 */
-interface Way {
-  name: string;
-  text: string;
-  tag: string;
-  tone: 'easy' | 'even' | 'hard' | 'deadly';
-  facts: Fact[];
-  /** 秘境盡頭的死鬥 */
-  final?: boolean;
-}
-
-const wayCard = (way: Way, onClick: () => void, index: number): HTMLElement =>
-  h('button', { type: 'button', class: way.final ? 'way final' : 'way', 'data-way': index, 'data-tone': way.tone, onClick },
-    h('span', { class: 'way-tag' }, way.tag),
-    h('b', {}, way.name), h('span', { class: 'way-text' }, way.text),
-    h('span', { class: 'way-facts' }, ...way.facts.map(([label, text]) => h('span', { class: label === '收穫' ? 'gain' : undefined }, h('i', {}, label), h('span', {}, text)))));
+import { ATTRIBUTES, haulList, wayCard, type Exploring, type Fact, type RealmButton, type Run, type Way } from './realm-parts';
+import { trialButtons, trialDefeatNote, trialFleeNote, trialLow, trialScene, trialSupply } from './trial-view';
 
 const rank = (offset: number): string => (offset > 0 ? '比你高一階' : offset < 0 ? '比你低一階' : '與你同階');
 
@@ -276,19 +253,20 @@ function depthGauge({ floor, cleared }: CaveDelve): HTMLElement {
 }
 
 /** 氣珠、水滴與燭焰，畫在 16x20 的格子裡 */
-const BEADS: Record<Exploring['kind'], [body: string, shine: string]> = {
+type GreatRealm = Exclude<Exploring, TrialDelve>;
+const BEADS: Record<GreatRealm['kind'], [body: string, shine: string]> = {
   tower: ['M8 1.5L14.5 10L8 18.5L1.5 10Z', 'M8 5L4.8 9.4'],
   maze: [DROP, 'M5.4 13.4Q5.6 15.6 7.4 16.2'],
   voyage: ['M8 1C9 5.5 14 8 14 13A6 6 0 0 1 2 13C2 10 4.5 9 5 5.5C6.5 6.5 7.5 4 8 1Z', 'M8 17Q5.8 15.4 8 11.6Q10.2 15.4 8 17Z'],
 };
 
-const bead = (kind: Exploring['kind'], on: boolean): SVGSVGElement => {
+const bead = (kind: GreatRealm['kind'], on: boolean): SVGSVGElement => {
   const [body, shine] = BEADS[kind];
   return svg('svg', { viewBox: '0 0 16 20', class: on ? 'on' : undefined }, svg('path', { d: body, class: 'body' }), on && svg('path', { d: shine, class: 'shine' }));
 };
 
 /** 剩餘的氣力、水或燈火 */
-function supply(delve: Exploring): HTMLElement {
+function supply(delve: GreatRealm): HTMLElement {
   const { tower, maze, voyage } = expeditions;
   const [label, value, full, low, loss] = delve.kind === 'tower' ? ['氣力', delve.vigor, tower.vigor, 2, '用盡會跌落，行囊遺落一半']
     : delve.kind === 'maze' ? ['水囊', delve.water, maze.water, 4, '用盡會昏倒，行囊遺落一半']
@@ -298,48 +276,24 @@ function supply(delve: Exploring): HTMLElement {
     h('div', { class: 'beads', 'aria-hidden': 'true' }, ...Array.from({ length: Math.max(full, value) }, (_, i) => bead(delve.kind, i < value))));
 }
 
-/** 戰利品的小圖示，畫在 24 見方的格子裡 */
-const LOOT_ICONS: Record<string, string> = {
-  stones: 'M8 8Q3 13 5 19H19Q21 13 16 8ZM8 8L6 4H18L16 8M10 13H14V16H10Z',
-  hoard: 'M4 10H20V20H4ZM4 10L7 5H17L20 10M10 10V14H14V10',
-  qiStone: 'M12 3L19 9L16 20H8L5 9ZM5 9H19M12 3V20',
-  marrow: 'M12 3C16 9 18 12 18 15A6 6 0 0 1 6 15C6 12 8 9 12 3ZM9 15Q10 18 13 18',
-  pill: 'M9 4H15V8Q19 11 19 15T15 21H9Q5 19 5 15T9 8ZM8 14H16',
-  greatPill: 'M4 8H20V20H4ZM4 8L6 4H18L20 8M12 11A3 3 0 1 0 12 17A3 3 0 1 0 12 11Z',
-  slip: 'M8 3H16V15L13 18L16 21H8ZM11 7V14M13.5 7V12',
-  gear: 'M18 3L21 6L10 17L7 14ZM5 12L12 19M7 17L3 21',
-  peach: 'M12 7C6 4 3 10 5 14Q7 19 12 21Q17 19 19 14C21 10 18 4 12 7ZM12 7Q12 4 16 3',
-};
-
-function haulList({ haul }: Exploring): HTMLElement {
-  const counts = new Map<string, number>();
-  for (const id of haul) counts.set(id, (counts.get(id) ?? 0) + 1);
-  return h('div', { class: 'haul' }, h('b', {}, '行囊'), haul.length
-    ? h('ul', {}, ...[...counts].map(([id, count]) => h('li', {},
-      svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: LOOT_ICONS[id] ?? LOOT_ICONS.stones })),
-      h('span', {}, lootName(id)), count > 1 && h('i', {}, `x${count}`))))
-    : h('span', {}, '還是空的。離開秘境時才真正到手'));
-}
-
 /** 燈火見底，暗角跟著收緊 */
 export const realmDanger = (delve: Delve | null): string =>
-  delve?.kind === 'voyage' && delve.lamp <= expeditions.voyage.low ? 'low' : '';
+  (delve?.kind === 'voyage' && delve.lamp <= expeditions.voyage.low) || (isTrial(delve) && trialLow(delve)) ? 'low' : '';
 
 /** 秘境的整個畫面；遇敵時只留下背景與資源，讓位給遇敵卡 */
 export function realmScene(life: Life, delve: Delve, run: Run): Node[] {
-  const main = life.encounter ? [] : delve.kind === 'cave' ? caveScene(delve) : delve.kind === 'tower' ? towerScene(life, delve, run)
+  const main = life.encounter ? [] : isTrial(delve) ? trialScene(life, delve, run) : delve.kind === 'cave' ? caveScene(delve) : delve.kind === 'tower' ? towerScene(life, delve, run)
     : delve.kind === 'maze' ? mazeScene(life, delve, run) : voyageScene(delve, run);
   return [
     realmArt(delve.kind),
-    h('div', { class: 'realm-side' }, ...(delve.kind === 'cave' ? [depthGauge(delve)] : [supply(delve), haulList(delve)])),
+    h('div', { class: 'realm-side' }, ...(delve.kind === 'cave' ? [depthGauge(delve)] : [isTrial(delve) ? trialSupply(delve) : supply(delve), haulList(delve)])),
     h('div', { class: 'realm-main' }, ...main),
   ];
 }
 
-export interface RealmButton { id: string; label: string; note: string; disabled?: boolean; onClick: () => void }
-
 /** 離開與續燈 */
 export function realmButtons(life: Life, delve: Exploring, run: Run): RealmButton[] {
+  if (isTrial(delve)) return trialButtons(delve, run);
   const leave = (label: string, note: string, disabled = false): RealmButton => ({ id: 'leaveRealm', label, note, disabled, onClick: run({ type: 'leaveRealm' }) });
   if (delve.kind === 'tower') return [isLanding(delve) ? leave('下塔', '行囊全數保留') : leave('躍出塔外', '行囊遺落一半')];
   if (delve.kind === 'maze') return [leave('走出沙海', '行囊全數保留')];
@@ -353,12 +307,13 @@ export function realmButtons(life: Life, delve: Exploring, run: Run): RealmButto
 }
 
 /** 避開眼前敵人的代價 */
-export const fleeNote = (delve: Exploring): string =>
+export const fleeNote = (delve: Exploring): string => isTrial(delve) ? trialFleeNote(delve) :
   delve.kind === 'tower' ? `氣力 -${expeditions.tower.fleeCost}，另尋他路` : delve.kind === 'maze' ? `水 -${expeditions.maze.fleeCost}，退回原處`
     : `燈火 -${expeditions.voyage.fleeCost}${delve.lamp <= expeditions.voyage.fleeCost ? '，燈會熄滅' : ''}`;
 
 export const defeatNote = (delve: Exploring): string => {
   const { tower, maze, voyage } = expeditions;
+  if (isTrial(delve)) return trialDefeatNote(delve);
   if (delve.kind === 'tower') return `敗則氣力 -${tower.fightCost}${delve.vigor <= tower.fightCost ? '，會跌落' : ''}`;
   if (delve.kind === 'maze') return `敗則水 -${maze.defeatCost}${delve.water <= maze.defeatCost ? '，會昏倒' : ''}`;
   return `敗則燈火 -${voyage.defeatCost}${delve.lamp <= voyage.defeatCost ? '，即身死' : ''}`;
@@ -367,7 +322,7 @@ export const defeatNote = (delve: Exploring): string => {
 /** 戰敗會讓燈火耗盡，等同死鬥 */
 export const isFatal = (delve: Exploring): boolean => delve.kind === 'voyage' && delve.lamp <= expeditions.voyage.defeatCost;
 
-const RULES: Record<Exploring['kind'], string[]> = {
+const RULES: Record<GreatRealm['kind'], string[]> = {
   tower: [
     `共${chineseNumber(expeditions.tower.floors)}層，每層三條路選一條，選了就不能回頭。愈往上，路愈險。`,
     `你有 ${expeditions.tower.vigor} 點氣力，戰敗與失手都會消耗。用盡就會跌落塔外，受傷並遺落一半行囊。`,

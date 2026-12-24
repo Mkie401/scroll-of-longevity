@@ -1,6 +1,6 @@
 import type { BattleLine, Side } from '../core/battle';
 import type { BattleStatus } from '../core/battle-status';
-import { byId, elements, enemies, gearItems, heirlooms, origins, physiques, schools, skills } from '../core/data';
+import { byId, elements, enemies, gearItems, heirlooms, origins, physiques, plates, schools, skills } from '../core/data';
 import { describePassive, slotName } from '../core/gear';
 import { masteryName, refineSkill } from '../core/mastery';
 import { stageName } from '../core/stages';
@@ -100,7 +100,7 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
 
   const gauges = {
     player: createGauge('player', result.playerName, stageName(result.playerStage)),
-    enemy: createGauge('enemy', enemy.name, stageName(result.enemyStage)),
+    enemy: createGauge('enemy', result.enemyName ?? enemy.name, stageName(result.enemyStage)),
   };
   const roundNumber = h('b', {}, '一');
   const medal = h('div', { class: 'round' }, h('span', {}, '第'), roundNumber, h('span', {}, '回'));
@@ -135,7 +135,7 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
   }
   const gear = result.gear.map((id) => byId(gearItems, id))
     .map((item) => chip(item.name, `${slotName(item.slot)}，${describePassive(item.passive)}`));
-  const secrets = result.heirlooms.map((id) => byId(heirlooms, id)).map((item) => chip(item.name, describePassive(item.passive!)));
+  const secrets = result.heirlooms.map((id) => byId([...heirlooms, ...plates], id)).map((item) => chip(item.name, describePassive(item.passive!)));
   const dialog = h(
     'dialog',
     { class: 'slip battle', 'aria-label': title },
@@ -267,7 +267,7 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
 
     const won = report.winner === 'player';
     const reason = report.timeout ? '久戰未決，以剩餘氣血論勝負。' : '';
-    const ending = won ? '你勝了。' : result.slainBy ? '你倒在了這裡。' : result.rescued ? '你敗了，千鈞一髮之際，柳青禾趕來救下了你。' : '你敗了。';
+    const ending = won ? '你勝了。' : result.slainBy ? '你倒在了這裡。' : result.rescued ? `你敗了，千鈞一髮之際，${result.rescuer ?? '柳青禾'}趕來救下了你。` : '你敗了。';
     verdict.className = won ? 'verdict good' : 'verdict bad';
     verdict.textContent = `${reason}${ending}${notes.length ? `${notes.join('，')}。` : ''}`;
     main.textContent = result.slainBy ? '回首此生' : '繼續修行';
