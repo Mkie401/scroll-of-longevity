@@ -23,6 +23,9 @@ export const treeOnly = ({ upgrades, scenarios, carried }: Boons): Boons => ({ u
 export const boonSum = (boons: Boons, key: SumKey): number =>
   effectsOf(boons).reduce((sum, effects) => sum + (effects[key] ?? 0), 0);
 
+/** 不能相加的加成取最好的一項，沒有則為 0 */
+export const boonBest = (boons: Boons, key: SumKey): number => Math.max(0, ...effectsOf(boons).map((effects) => effects[key] ?? 0));
+
 export const boonFactor = (boons: Boons, key: FactorKey): number =>
   effectsOf(boons).reduce((product, effects) => product * (effects[key] ?? 1), 1);
 
@@ -82,5 +85,12 @@ export function describeBoons(effects: BoonEffects): string {
   if (effects.batchSit) parts.push('練氣期可坐至瓶頸');
   if (effects.secondRealm) parts.push('金丹起可輔修，效果五折');
   if (effects.secondRatio) parts.push(`元嬰輔修效果 ${share(effects.secondRatio)}`);
+  if (effects.resonanceRatio) parts.push(`元嬰起共鳴時輔修效果 ${share(effects.resonanceRatio)}`);
+  if (effects.loreFactor) parts.push(`野外失傳之物的權重 +${beyond(effects.loreFactor)}`);
+  if (effects.probeEase) parts.push(`神識達對方 ${share(1 - effects.probeEase)} 即可看穿`);
+  if (effects.passive?.clashSense) parts.push(`領域對撞神識 +${share(effects.passive.clashSense)}`);
+  if (effects.passive?.lawWard) parts.push(`殘界法則的傷害 -${share(effects.passive.lawWard)}`);
+  if (effects.rhymePower) parts.push(`每道道韻的加成 +${share(effects.rhymePower)}`);
+  if (effects.rhymeKept) parts.push('突破失敗保留道韻');
   return parts.join('，');
 }

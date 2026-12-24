@@ -16,6 +16,7 @@ import { keepsakesOf } from './keepsake';
 import { addChronicle } from './life';
 import { pointBonus } from './perks';
 import { realmIndex } from './stages';
+import { recordWild } from './wild';
 import type { DeathCause, Life, Meta, PointLine, Settlement } from './types';
 
 /** 可同時符合多個結局，取評價（點數）最高者 */
@@ -79,6 +80,8 @@ export function settle(life: Life, meta: Meta, cause: DeathCause): Settlement {
   addChronicle(life, `${ending.name}。`, 'milestone');
 
   meta.lives += 1;
+  meta.highestStageReached = Math.max(meta.highestStageReached ?? 0, life.maxStage);
+  recordWild(meta, life);
   meta.echoes = characters.flatMap(({ echoes }) => echoes).filter((id) => life.flags.includes(id));
   meta.lastCause = ending.flag ?? cause;
   if (cause === 'beast' || cause === 'human' || cause === 'secretRealm' || cause === 'sectWar') meta.timesSlain += 1;

@@ -1,3 +1,4 @@
+import { boonBest, type Boons } from './boons';
 import { bosses, byId, type Boss } from './data';
 import { addChronicle, addLog } from './life';
 import { applyEffects } from './rewards';
@@ -32,10 +33,13 @@ export function defeatBoss(save: LivingSave, rng: Rng, enemyId: string): string[
   life.defeatedBosses.push(boss.id);
   life.rhymes.push(boss.id);
   addChronicle(life, `擊敗${boss.enemy.name}，得${boss.rhyme.name}。`, 'milestone');
-  return [describeRhyme(boss), ...applyEffects(save, rng, boss.rewards).notes];
+  return [describeRhyme(boss, life), ...applyEffects(save, rng, boss.rewards).notes];
 }
 
-export const describeRhyme = ({ rhyme }: Boss): string => `得到${rhyme.name}，下一次大境界突破成功率 +${Math.round(rhyme.bonus * 100)}%`;
+/** 一道道韻提高的成功率，輪迴樹能讓它更厚 */
+const rhymeWorth = (boons: Boons, { rhyme }: Boss): number => rhyme.bonus + boonBest(boons, 'rhymePower');
+
+export const describeRhyme = (boss: Boss, life: Life): string => `得到${boss.rhyme.name}，下一次大境界突破成功率 +${Math.round(rhymeWorth(life, boss) * 100)}%`;
 
 /** 身上的道韻合計提高多少大境界突破的成功率 */
-export const rhymeBonus = ({ rhymes }: Pick<Life, 'rhymes'>): number => rhymes.reduce((sum, id) => sum + byId(bosses, id).rhyme.bonus, 0);
+export const rhymeBonus = (life: Life): number => life.rhymes.reduce((sum, id) => sum + rhymeWorth(life, byId(bosses, id)), 0);

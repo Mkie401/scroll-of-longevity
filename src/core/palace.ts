@@ -1,3 +1,4 @@
+import { boonBest } from './boons';
 import { byId, enemies, expeditions, type PalaceFloor } from './data';
 import { leaveWith, pack } from './haul';
 import { addLog, remainingMonths } from './life';
@@ -9,8 +10,8 @@ import type { Life, LivingSave, PalaceDelve } from './types';
 
 const rules = expeditions.palace;
 
-/** 每推進一層燃去的壽元（月） */
-export const BURN_MONTHS = rules.burnYears * 12;
+/** 每推進一層燃去幾年壽元 */
+export const burnYears = (life: Life): number => boonBest(life, 'palaceBurnYears') || rules.burnYears;
 
 /** 正要闖的那一層 */
 export const palaceFloor = ({ floor }: PalaceDelve): PalaceFloor => rules.floors[floor]!;
@@ -18,19 +19,20 @@ export const palaceFloor = ({ floor }: PalaceDelve): PalaceFloor => rules.floors
 export const enterPalace = (): PalaceDelve => ({ kind: 'palace', floor: 0, haul: [] });
 
 /** 燃去之後至少還要活著，才上得了下一級臺階 */
-export const canBurn = (life: Life): boolean => remainingMonths(life) > BURN_MONTHS;
+export const canBurn = (life: Life): boolean => remainingMonths(life) > burnYears(life) * 12;
 
 /** 守關者跟著闖入的人走，境界不會超出盡頭 */
 export const wardenStage = (life: Life, { offset }: PalaceFloor): number => Math.min(LAST_STAGE, life.stage + offset);
 
 /** 燃壽破禁：付出壽元往上一層，守關的殘骸隨即現身 */
 export function ascend({ life }: LivingSave, delve: PalaceDelve): void {
-  if (!canBurn(life)) throw new Error(`壽元不足${rules.burnYears}年，抵不住倒懸之壓`);
+  const years = burnYears(life);
+  if (!canBurn(life)) throw new Error(`壽元不足${years}年，抵不住倒懸之壓`);
   const floor = palaceFloor(delve);
-  life.lifespanMonths -= BURN_MONTHS;
+  life.lifespanMonths -= years * 12;
   const { strength, enemyId, title, laws, domain } = floor;
   life.encounter = { enemyId, stage: wardenStage(life, floor), strength, deadly: false, name: title, laws, ...(domain && { domain }) };
-  addLog(life, `你燃去${rules.burnYears}年壽元，抵住倒懸之壓，踏入${floor.name}。${byId(enemies, enemyId).intro}`, 'bad');
+  addLog(life, `你燃去${years}年壽元，抵住倒懸之壓，踏入${floor.name}。${byId(enemies, enemyId).intro}`, 'bad');
 }
 
 export function winInPalace(save: LivingSave, rng: Rng, delve: PalaceDelve): string[] {

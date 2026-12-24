@@ -5,7 +5,15 @@
     { "id": "root_bone", "name": "根骨" },
     { "id": "mindset", "name": "心性" },
     { "id": "physique", "name": "體魄" },
-    { "id": "destiny", "name": "命數" }
+    { "id": "destiny", "name": "命數" },
+    { "id": "craft", "name": "道法", "page": "ascent" },
+    { "id": "lore", "name": "秘聞", "page": "ascent" },
+    { "id": "sense", "name": "神識", "page": "ascent" },
+    { "id": "finale", "name": "歲月", "page": "ascent" }
+  ],
+  "pages": [
+    { "id": "foundation", "name": "強化" },
+    { "id": "ascent", "name": "道途" }
   ],
   "scenarioCategories": [
     { "id": "origin_build", "name": "開局流派" },
@@ -154,6 +162,82 @@
         { "type": "unlock_feature", "feature": "pawnbroker_cross_life_ledger", "minLevel": 1 },
         { "type": "secret_realm_extra_entries_per_life", "valuesByLevel": [0, 1] }
       ]
+    },
+    {
+      "id": "earlyDualArt", "name": "早悟雙修", "branch": "craft", "tier": 1, "prerequisites": ["upg_spark_of_spirit"], "prereqMode": "all", "maxLevel": 1, "costs": [40],
+      "description": "金丹期即可開放輔修功法。",
+      "note": "金丹期的輔修效果為五折。與「道心不移」一級的作用相同，兩者擇一即可。",
+      "effects": [{ "type": "secondary_manual_unlock_realm", "valuesByLevel": [3] }]
+    },
+    {
+      "id": "pastMastery", "name": "宿世手感", "branch": "craft", "tier": 1, "prerequisites": ["upg_spark_of_spirit"], "prereqMode": "all", "maxLevel": 3, "costs": [20, 30, 45],
+      "description": "技法熟練度累積速度每級 +25%。",
+      "effects": [{ "type": "skill_proficiency_gain_pct", "valuesByLevel": [0.25, 0.5, 0.75] }]
+    },
+    {
+      "id": "resonanceBoost", "name": "共鳴相生", "branch": "craft", "tier": 2, "prerequisites": ["earlyDualArt", "upg_unwavering_dao"], "prereqMode": "any", "maxLevel": 2, "costs": [40, 60],
+      "description": "元嬰起主修與輔修共鳴時，輔修效果由五折提高為六折、七折。",
+      "note": "與「道心不移」的八折、「散道歸元」共鳴的六成五不疊加，取其中最高的一項。",
+      "effects": [{ "type": "resonance_secondary_ratio", "valuesByLevel": [0.6, 0.7] }]
+    },
+    {
+      "id": "recastMastery", "name": "化境重參", "branch": "craft", "tier": 2, "prerequisites": ["pastMastery"], "prereqMode": "all", "maxLevel": 1, "costs": [40],
+      "description": "每世可在整備時免費重置一次某門技法的五重化境，或鎮派功法第三層的道統。",
+      "note": "化境與道統合計一次，重置後可重新二選一。",
+      "effects": [{ "type": "mastery_recast_per_life", "valuesByLevel": [1] }]
+    },
+    {
+      "id": "relicEye", "name": "殘卷眼力", "branch": "lore", "tier": 1, "prerequisites": ["upg_spark_of_spirit"], "prereqMode": "all", "maxLevel": 2, "costs": [25, 40],
+      "description": "探索秘境與遭逢奇遇時，野外失傳的技法、功法與殘頁出現的權重每級 +35%。",
+      "effects": [{ "type": "lost_lore_weight_pct", "valuesByLevel": [0.35, 0.7] }]
+    },
+    {
+      "id": "wildArtHeir", "name": "偏門承緒", "branch": "lore", "tier": 2, "prerequisites": ["relicEye"], "prereqMode": "all", "maxLevel": 1, "costs": [50], "requireUnlocked": "wildArts",
+      "description": "投胎時可自選一門歷世得過的野外功法，帶入這一世。",
+      "note": "在投胎畫面挑選，不選則不帶。宗門功法與宗門秘傳不算在內。",
+      "effects": [{ "type": "inherit_wild_art", "valuesByLevel": [1] }]
+    },
+    {
+      "id": "wildSkillCache", "name": "奇招備匣", "branch": "lore", "tier": 2, "prerequisites": ["relicEye"], "prereqMode": "all", "maxLevel": 1, "costs": [45], "requireUnlocked": "wildSkills",
+      "description": "投胎時隨機得到一門歷世學過的野外技法。",
+      "effects": [{ "type": "inherit_wild_skill", "valuesByLevel": [1] }]
+    },
+    {
+      "id": "piercingSense", "name": "洞微神識", "branch": "sense", "tier": 1, "prerequisites": ["upg_spark_of_spirit"], "prereqMode": "all", "maxLevel": 2, "costs": [40, 60], "minStageReached": 12,
+      "description": "神識達到對方的 85%、70%，便能看穿完整配招與法則；領域對撞時，自己的神識多算 10%、20%。",
+      "effects": [
+        { "type": "probe_threshold_reduction", "valuesByLevel": [0.15, 0.3] },
+        { "type": "domain_clash_spirit_pct", "valuesByLevel": [0.1, 0.2] }
+      ]
+    },
+    {
+      "id": "freeDomain", "name": "萬法隨心", "branch": "sense", "tier": 2, "prerequisites": ["piercingSense"], "prereqMode": "all", "maxLevel": 1, "costs": [70], "minStageReached": 12,
+      "description": "煉虛後可在整備時自由選用全部五種領域，不受主修功法限制。",
+      "effects": [{ "type": "free_domain_choice", "valuesByLevel": [1] }]
+    },
+    {
+      "id": "lawResistance", "name": "抗律道心", "branch": "sense", "tier": 2, "prerequisites": ["piercingSense"], "prereqMode": "all", "maxLevel": 2, "costs": [45, 70], "minStageReached": 12,
+      "description": "靈氣斷流的扣血、因果鏡面的反震與雷罰倒數的威力，落在自己身上時每級減輕 15%。",
+      "note": "衰朽界域不在此列。",
+      "effects": [{ "type": "law_damage_reduction", "valuesByLevel": [0.15, 0.3] }]
+    },
+    {
+      "id": "burnLifespanGrace", "name": "燃壽無悔", "branch": "finale", "tier": 1, "prerequisites": ["upg_spark_of_spirit"], "prereqMode": "all", "maxLevel": 1, "costs": [45], "minStageReached": 12,
+      "description": "倒懸古宮每層燃去的壽元由十五年減為八年。",
+      "effects": [{ "type": "palace_burn_years", "valuesByLevel": [8] }]
+    },
+    {
+      "id": "daoEchoKeep", "name": "道韻長存", "branch": "finale", "tier": 1, "prerequisites": ["upg_spark_of_spirit"], "prereqMode": "all", "maxLevel": 2, "costs": [50, 75], "minStageReached": 12,
+      "description": "每一道道韻的突破加成每級 +2%；大境界突破失敗時，身上的道韻不會散去。",
+      "effects": [
+        { "type": "rhyme_bonus_flat", "valuesByLevel": [0.02, 0.04] },
+        { "type": "rhyme_kept_on_failure", "valuesByLevel": [1, 1] }
+      ]
+    },
+    {
+      "id": "tribulationBuffer", "name": "劫前餘裕", "branch": "finale", "tier": 2, "prerequisites": ["burnLifespanGrace", "daoEchoKeep"], "prereqMode": "any", "maxLevel": 1, "costs": [80], "requireTribulationSeen": true,
+      "description": "引動天劫時，第一劫與第二劫之間回復四成氣血與靈力。",
+      "effects": [{ "type": "tribulation_respite", "valuesByLevel": [0.4] }]
     }
   ],
   "scenarios": [

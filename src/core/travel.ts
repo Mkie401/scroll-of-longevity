@@ -29,7 +29,7 @@ import { realmIndex, stageName } from './stages';
 import { advanceMonth } from './time';
 import { customOf } from './training';
 import { defeatBoss } from './bosses';
-import { canUnfold } from './domains';
+import { canUnfold, openDomains } from './domains';
 import { seizeSkill } from './facility';
 import type { Encounter, Life, LivingSave, Loadout } from './types';
 
@@ -530,6 +530,7 @@ export function equip(life: Life, loadout: Loadout): void {
   if (loadout.formation !== null && !canLay(life, loadout.formation)) throw new Error('不能佈下這個陣法');
   if (loadout.domain !== life.loadout.domain && !canUnfold(life)) throw new Error('煉虛之後才能展開領域');
   if (loadout.domain !== null) byId(domains, loadout.domain);
+  if (loadout.domain !== null && loadout.domain !== life.loadout.domain && !openDomains(life, loadout).some(({ id }) => id === loadout.domain)) throw new Error('主修功法撐不起這種領域');
   const conditions = Object.entries(loadout.conditions);
   if (conditions.some(([id, condition]) => !life.knownSkills.includes(id) || !skillConditions.some((c) => c.id === condition))) throw new Error('施放條件不合法');
   life.loadout = {

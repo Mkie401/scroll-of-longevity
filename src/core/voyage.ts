@@ -1,6 +1,6 @@
 import { byId, expeditions, type Heading } from './data';
 import { meetEnemy } from './foes';
-import { leaveWith, pack } from './haul';
+import { leaveWith, lootFavor, pack } from './haul';
 import { addLog, requirementOf } from './life';
 import { priceOf } from './rewards';
 import type { Rng } from './rng';
@@ -67,7 +67,7 @@ export function sail(save: LivingSave, rng: Rng, delve: VoyageDelve, index: numb
   const id = delve.options[index];
   if (!id) throw new Error('沒有這個方向');
   const way = heading(id);
-  const event = rng.weighted(way.events, (e) => e.weight);
+  const event = rng.weighted(way.events, (e) => e.weight * lootFavor(life, e.loot));
   delve.leagues = Math.min(rules.distance, Math.max(0, delve.leagues + way.leagues + (event.leagues ?? 0)));
   const notes = [burn(delve, (event.lamp ?? 0) - way.lamp)];
   delve.options = hasArrived(delve) ? [] : chart(rng);

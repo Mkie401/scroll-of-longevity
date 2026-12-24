@@ -1,7 +1,7 @@
 import { addBond, addRenown, isAround, nameOf, RIVAL_GONE, TRUSTED } from './circle';
 import type { Story } from './adventure';
 import { ancestorPages, byId, names, ranks, sectTrials, type SectTrial, type TrialTier, type TrialWay } from './data';
-import { leaveWith, lootName, pack } from './haul';
+import { leaveWith, lootFavor, lootName, pack } from './haul';
 import { addChronicle, addLog, clampAttribute } from './life';
 import type { Rng } from './rng';
 import { addMerit, sectOf } from './sect';
@@ -49,7 +49,7 @@ export function checkChance(life: Life, { check, chance = 1 }: TrialTier): numbe
   return Math.min(0.95, Math.max(0.05, check.base + (clampAttribute(value) - 5) * sectTrials.perPoint));
 }
 
-function rollOptions(delve: TrialDelve, rng: Rng): TrialOption[] {
+function rollOptions(life: Life, delve: TrialDelve, rng: Rng): TrialOption[] {
   const { tiers, final } = templates[delve.kind];
   if (isTrialFinal(delve)) return [{ tier: 'final', way: 0, loot: final!.loot }];
   const { drops } = byId(sectTrials.sects.map((trial) => ({ ...trial, id: trial.sect })), delve.sect);
@@ -58,7 +58,7 @@ function rollOptions(delve: TrialDelve, rng: Rng): TrialOption[] {
     const pool = [...tier.loot, ...(order ? drops.map((drop) => ({ id: drop, weight: sectTrials.dropWeight })) : [])];
     const loot: string[] = [];
     while (loot.length < tier.count) {
-      const found = rng.weighted(pool.filter((entry) => !loot.includes(entry.id)), ({ weight }) => weight).id;
+      const found = rng.weighted(pool.filter((entry) => !loot.includes(entry.id)), ({ id: entry, weight }) => weight * lootFavor(life, [entry])).id;
       loot.push(found);
     }
     const last = delve.options.find((option) => option.tier === id)?.way;
@@ -83,7 +83,7 @@ export function enterTrial(save: LivingSave, rng: Rng): boolean {
     kind, sect, step: 0, vigor: kind === 'arena' ? 1 : kind === 'vein' ? templates.vein.steps : templates.stele.mind!,
     options: [], chosen: null, dispute: null, disputed: false, haul: [],
   };
-  delve.options = rollOptions(delve, rng);
+  delve.options = rollOptions(save.life, delve, rng);
   life.delve = delve;
   addLog(life, `${name}十年一開。${paid ? `你以 ${paid} 貢獻換得名額。` : '你持著保送的木牌入內。'}${start}`);
   for (let i = 0; i < sectTrials.months; i++) {
@@ -104,7 +104,7 @@ function proceed(save: LivingSave, rng: Rng, delve: TrialDelve, told: boolean): 
   const { steps } = templates[delve.kind];
   const over = delve.kind === 'vein' ? delve.vigor <= 0 : delve.step > steps;
   if (over) return finish(save, rng, trialOf(save.life)!.end, { done: true, told });
-  delve.options = rollOptions(delve, rng);
+  delve.options = rollOptions(save.life, delve, rng);
   if (!delve.disputed && rng.chance(rivalry.chance)) meetRival(save.life, rng, delve);
   return [];
 }

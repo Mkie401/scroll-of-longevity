@@ -25,6 +25,8 @@
   --primary: var(--cinnabar);
   --primary-hover: #8d2818;
   --selected: var(--azurite);
+  --silhouette: #8f8468;
+  --silhouette-ink: #f3e9cf;
   --on-accent: #f8ecd2;
   --malachite-line: var(--malachite);
   --good: #245a42;
@@ -92,6 +94,8 @@
   --primary: #3d3432;
   --primary-hover: #483d3a;
   --selected: #2d3a42;
+  --silhouette: #0f1113;
+  --silhouette-ink: #7b7a75;
   --on-accent: #bdb5ab;
   --malachite-line: #55705f;
   --good: #82a08d;
@@ -1467,6 +1471,8 @@ button:disabled { cursor: not-allowed; }
 .perk.closed { border-style: dotted; background: var(--paper); color: var(--ink-soft); }
 .perk.on span { color: inherit; }
 .perk.locked { border-style: dashed; background: var(--paper); color: var(--ink-soft); }
+.perk.hidden { min-height: 52px; border-color: transparent; background: var(--silhouette); }
+.perk.hidden span { color: var(--silhouette-ink); }
 .perk[aria-pressed='true'] { outline: 2px solid var(--ink); outline-offset: 3px; }
 .perk-detail { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 116px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
 .perk-detail b { margin-right: 12px; font-size: 1.15rem; }

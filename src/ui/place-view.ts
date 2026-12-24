@@ -67,7 +67,7 @@ export function openPlace(location: Location, save: LivingSave, { dispatch }: Ap
       ...(ferryHome(life)?.id === location.id ? [h('p', { class: 'note' }, `你的修為還走不到這裡。築基之前，由宗門飛舟往返${byId(locations, map.ferry.from).name}，單程${duration(map.ferry.months)}。`)] : []),
       ...(boss ? [h('div', { class: 'landmark-foe' },
         h('p', {}, boss.text),
-        h('p', { class: 'note' }, `這是死鬥，動手之前隨時能退。勝者${describeRhyme(boss)}。${refusal && here ? `${refusal}。` : ''}`))] : []),
+        h('p', { class: 'note' }, `這是死鬥，動手之前隨時能退。勝者${describeRhyme(boss, life)}。${refusal && here ? `${refusal}。` : ''}`))] : []),
       ...(blocked ? [h('p', { class: 'note' }, blocked)] : []),
     ],
     choices: blocked || !months

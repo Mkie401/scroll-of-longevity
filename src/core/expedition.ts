@@ -46,7 +46,7 @@ export function enterRealm(save: LivingSave, rng: Rng, oil = 0): { died: boolean
   if (sealed) throw new Error(sealed);
   if (!canEnterRealm(life, id)) throw new Error('這一世已經進去過了');
   if (realm === 'cave') life.delve = { kind: 'cave', floor: 0, cleared: false };
-  else if (realm === 'tower') life.delve = enterTower(rng);
+  else if (realm === 'tower') life.delve = enterTower(life, rng);
   else if (realm === 'maze') life.delve = enterMaze(life, rng);
   else if (realm === 'palace') life.delve = enterPalace();
   else life.delve = embark(life, rng, oil);

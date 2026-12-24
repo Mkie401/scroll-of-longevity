@@ -4,11 +4,11 @@ import { boonSum, describeBoons } from '../core/boons';
 import { homemade, superbNote, whyCannotTake } from '../core/alchemy';
 import { bodyAllowsSkill } from '../core/crippled';
 import {
-  abodeRules, arts, balance, byId, domains, elements, elixirRules, elixirs, gearItems, gearRules, heirlooms, pills, plates, realms, relics, skillConditions, skills, texts, type Art, type Elixir, type GearItem, type Heirloom, type Pill, type Plate, type Relic, type Skill, type SkillConditionId,
+  abodeRules, arts, balance, byId, elements, elixirRules, elixirs, gearItems, gearRules, heirlooms, pills, plates, realms, relics, skillConditions, skills, texts, type Art, type Elixir, type GearItem, type Heirloom, type Pill, type Plate, type Relic, type Skill, type SkillConditionId,
 } from '../core/data';
 import { STAT_NAMES, describePassive, slotName } from '../core/gear';
 import type { Action } from '../core/game';
-import { activeBranch, artLevel, canAttain, masteredSkill, masteryLevel, masteryName, masteryPoints, nextNeed, ownSkill, refineSkill } from '../core/mastery';
+import { activeBranch, artLevel, canAttain, canRecast, masteredSkill, masteryLevel, masteryName, masteryPoints, nextNeed, ownSkill, refineSkill } from '../core/mastery';
 import { describePill, pillCount } from '../core/pills';
 import { stageName } from '../core/stages';
 import { describeToxicity, toxicityFrom, whyCannotDetox } from '../core/toxicity';
@@ -17,7 +17,7 @@ import type { CombatId, GearSlot, Life, Loadout } from '../core/types';
 import type { AppContext } from './app';
 import { playerLook } from './battle/look';
 import { POSES, drawFigure } from './battle/rig';
-import { canUnfold, defaultDomain, domainOf } from '../core/domains';
+import { canUnfold, defaultDomain, domainOf, openDomains } from '../core/domains';
 import { formationOf } from '../core/heirloom';
 import { traitsOf } from '../core/life';
 import { h } from './dom';
@@ -270,9 +270,11 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
     return canvas;
   }
 
-  /** 煉虛後展開的領域；不指定時跟著主修功法走 */
+  /** 煉虛後展開的領域；不指定時跟著主修功法走，只有一種可用時不必選 */
   function domainPicker(life: Life): HTMLElement {
     const current = domainOf(life)!;
+    const open = openDomains(life);
+    if (open.length === 1) return h('div', { class: 'domain-row' }, h('p', {}, h('b', {}, '領域'), `${current.name}（隨主修功法而定）`), h('span', {}, `${current.description}。`));
     const picker = h('select', {
       'data-domain': '', 'aria-label': '戰鬥開場時展開的領域',
       onChange: () => {
@@ -281,7 +283,7 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
       },
     },
     h('option', { value: '', selected: life.loadout.domain === null }, `隨主修（${defaultDomain(life).name}）`),
-    ...domains.map(({ id, name }) => h('option', { value: id, selected: life.loadout.domain === id }, name)));
+    ...open.map(({ id, name }) => h('option', { value: id, selected: life.loadout.domain === id }, name)));
     return h('div', { class: 'domain-row' }, h('label', {}, h('b', {}, '領域'), picker), h('span', {}, `${current.description}。`));
   }
 
@@ -411,7 +413,7 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
     const branch = activeBranch(life, id);
     const attaining = canAttain(life, id);
     const progress = need === null
-      ? `熟練度${masteryName(level)}，${branch ? `化境「${branch.name}」：${branch.description}` : attaining ? '可參悟化境，以下二選一，選定後這一世不能更改' : '已臻圓熟'}`
+      ? `熟練度${masteryName(level)}，${branch ? `化境「${branch.name}」：${branch.description}` : attaining ? `可參悟化境，以下二選一，${finality(life)}` : '已臻圓熟'}`
       : `熟練度${masteryName(level)}（${masteryPoints(life, id)} / ${need}，戰鬥中施放可累積）。下一重：${describeSkill(refineSkill(skill, level + 1))}`;
     const controls = position >= 0
       ? [
@@ -426,7 +428,24 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
           : equipped.map((old) => button(`換下${byId(skills, old).name}`, () => change(life, { skills: equipped.map((s) => (s === old ? id : s)) })));
     const chosen = skill.branches?.find((b) => b.id === life.masteryBranches[id]);
     const outlook = need !== null && skill.branches ? [`五重化境：${chosen ? `已選「${chosen.name}」，練回五重後生效` : skill.branches.map(({ name, description }) => `「${name}」${description}`).join('；或')}`] : [];
-    return { title: skillLabel(skill), lines: [describeSkill(ownSkill(life, id)), progress, ...outlook], controls, extra: attaining ? attainment(skill) : undefined };
+    return { title: skillLabel(skill), lines: [describeSkill(ownSkill(life, id)), progress, ...outlook], controls: [recastButton(life, 'skill', id), ...controls], extra: attaining ? attainment(skill) : undefined };
+  }
+
+  /** 有化境重參的人還有一次反悔的機會 */
+  const finality = (life: Life): string => (canRecast(life) ? '選定後這一世還能重參一次' : '選定後這一世不能更改');
+
+  /** 化境重參：抹去已選的路，再按一次確認 */
+  function recastButton(life: Life, target: 'skill' | 'art', id: string): Node | false {
+    if (!canRecast(life) || !(target === 'skill' ? life.masteryBranches : life.artBranches)[id]) return false;
+    const key = `recast:${id}`;
+    const sure = pondering === key;
+    return h('button', {
+      type: 'button', class: 'button', 'data-branch': key, onClick: () => {
+        pondering = sure ? null : key;
+        if (sure) dispatch({ type: 'recast', target, id });
+        refresh(sure ? '.item-detail .button:not(:disabled)' : `[data-branch="${key}"]`);
+      },
+    }, sure ? '確定，此世僅此一次' : target === 'skill' ? '重參化境' : '重參道統');
   }
 
   /** 正要參悟、還沒確認的化境 */
@@ -456,7 +475,7 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
             if (sure) dispatch(branch.action);
             refresh(sure ? '.item-detail .button:not(:disabled)' : `[data-branch="${key}"]`);
           },
-        }, sure ? '確定，此世不改' : verb));
+        }, sure ? (canRecast(lifeNow()!) ? '確定' : '確定，此世不改') : verb));
     }));
   }
 
@@ -472,11 +491,12 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
       title: `${art.name}${active ? '（主修）' : second ? '（輔修）' : ''}`,
       lines: [
         describeArt(life, art), [artProgress(life, art.id), canStudySecond(life) && `輔修時效果為 ${percent(secondFactor(life, partnered))}`].filter(Boolean).join('。'),
-        ...(settling ? ['已修至第三層，可定下道統，以下二選一，選定後這一世不能更改'] : []),
+        ...(settling ? [`已修至第三層，可定下道統，以下二選一，${finality(life)}`] : []),
         ...(echoes.length && main ? [`可與主修「${main.name}」共鳴：${echoes.map(({ name, description }) => `「${name}」${description}`).join('；')}`] : []),
       ],
       extra: settling ? settlement(art) : undefined,
       controls: !canStudy(life, art) ? [button('殘軀難修', () => {}, { disabled: true })] : [
+        recastButton(life, 'art', art.id),
         canStudySecond(life) && !active && button(second ? '停止輔修' : '輔修', () => change(life, { second: second ? null : art.id })),
         button(active ? '停修' : '主修', () => change(life, { art: active ? null : art.id }), { primary: !active }),
       ],

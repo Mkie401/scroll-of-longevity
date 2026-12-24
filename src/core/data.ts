@@ -289,6 +289,26 @@ export interface BoonEffects {
   inheritSkill?: number;
   /** 結算時能在幾件東西刻上印記 */
   keepsakes?: number;
+  /** 主輔共鳴時，元嬰起輔修的效果 */
+  resonanceRatio?: number;
+  /** 每一世能重參幾次化境或道統 */
+  recasts?: number;
+  /** 野外失傳的技法、功法與殘頁出現的權重倍率 */
+  loreFactor?: number;
+  /** 投胎時帶一門見過的野外功法、技法 */
+  heirArt?: number;
+  heirSkill?: number;
+  /** 神識探查的門檻降低的比例 */
+  probeEase?: number;
+  /** 領域不受主修功法限制 */
+  anyDomain?: number;
+  /** 倒懸古宮每層改為燃去幾年 */
+  palaceBurnYears?: number;
+  /** 每一道道韻多加的成功率，以及突破失敗時留不留得住 */
+  rhymePower?: number;
+  rhymeKept?: number;
+  /** 第一劫之後回復的氣血與靈力 */
+  respite?: number;
   relicSlots?: number;
   /** 每一世能再進幾座去過的秘境 */
   extraRealms?: number;
@@ -360,6 +380,11 @@ export interface Perk {
   description: string;
   /** 補充的規則 */
   note?: string;
+  /** 歷世到過這個小階段、引動過天劫，節點才會顯現 */
+  minStageReached?: number;
+  requireTribulationSeen?: boolean;
+  /** 歷世得過至少一門野外功法、技法才能點亮 */
+  requireUnlocked?: 'wildArts' | 'wildSkills';
   /** 依賴未開放的系統、目前沒有作用的部分 */
   pending?: string;
   /** 整個節點都還沒有作用的原因：不能點，也不擋住後面的節點 */
@@ -576,6 +601,10 @@ export interface Passive extends PhysiquePassive, ArtPassive {
   damage?: number;
   /** 所有技法的傷害加成，普通攻擊不算 */
   skillDamage?: number;
+  /** 殘界法則落在自己身上時減輕的比例 */
+  lawWard?: number;
+  /** 領域對撞時，神識多算的比例 */
+  clashSense?: number;
   /** 五行逆轉：受制時不減傷；受剋制的技法所傷時，反彈傷害並回復靈力 */
   reversed?: { reflect: number; qi: number };
   /** 冷卻長的技法傷害加成 */
@@ -1854,7 +1883,9 @@ export const goods: Good[] = (shopJson as unknown as (Omit<Good, 'elixir'> & { e
   const pill = byId(elixirs, good.id);
   return { ...good, name: pill.name, description: `${pill.description}，丹毒 +${pill.toxicity}`, effects: pill.effects, elixir: pill };
 });
-export const perkBranches: { id: string; name: string }[] = perksJson.branches;
+/** 輪迴樹分成兩頁，沒寫的分支在第一頁 */
+export const perkPages: { id: string; name: string }[] = perksJson.pages;
+export const perkBranches: { id: string; name: string; page?: string }[] = perksJson.branches;
 
 export function byId<T extends { id: string }>(items: readonly T[], id: string): T {
   const item = items.find((candidate) => candidate.id === id);

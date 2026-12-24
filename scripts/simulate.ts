@@ -1,6 +1,6 @@
 /** 以固定策略自動玩大量輪迴，檢查數值平衡：npm run simulate */
 import { choiceCost, openChoices } from '../src/core/adventure';
-import { abodeRules, adventures, arts, balance, bosses, byId, commons, domains, elixirs, expeditions, factionRules, gearItems, heirlooms, locations, missions, origins, perks, physiqueGrades, physiques, rootGrades, routes, scenarios, sects, sectTrials, skills, type Location } from '../src/core/data';
+import { abodeRules, adventures, arts, balance, bosses, byId, commons, elixirs, expeditions, factionRules, gearItems, heirlooms, locations, missions, origins, perks, physiqueGrades, physiques, rootGrades, routes, scenarios, sects, sectTrials, skills, type Location } from '../src/core/data';
 import { wornItem } from '../src/core/gear';
 import { simulateBattle } from '../src/core/battle';
 import { createLife } from '../src/core/birth';
@@ -13,7 +13,7 @@ import { reachable } from '../src/core/maze';
 import { isLanding, towerRoom, trialChance } from '../src/core/tower';
 import { bossAt, whyCannotChallenge } from '../src/core/bosses';
 import { canBurn } from '../src/core/palace';
-import { canUnfold, domainOf } from '../src/core/domains';
+import { canUnfold, domainOf, openDomains } from '../src/core/domains';
 import { hasArrived, heading, kindleCost, lampRisk, oilPrice, returnCost } from '../src/core/voyage';
 import { settlingMonthsLeft } from '../src/core/breakthrough';
 import { canEnterRealm } from '../src/core/expedition';
@@ -258,7 +258,7 @@ function tuneDomain(life: Life): Action | undefined {
   if (!canUnfold(life) || !encounter.laws?.length) return undefined;
   const rate = (domain: Life['loadout']['domain']) => estimateWinRate({ ...life, loadout: { ...life.loadout, domain } }, encounter, 60);
   const now = domainOf(life)!.id;
-  const best = domains.map(({ id }) => ({ id, rate: rate(id) })).reduce((a, b) => (b.rate > a.rate ? b : a));
+  const best = openDomains(life).map(({ id }) => ({ id, rate: rate(id) })).reduce((a, b) => (b.rate > a.rate ? b : a));
   return best.id !== now && best.rate > rate(now) + 0.05 ? { type: 'equip', loadout: { ...life.loadout, domain: best.id } } : undefined;
 }
 

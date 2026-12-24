@@ -1,5 +1,5 @@
 import { burnCost, canBreakthrough, pillBonus, previewBreakthrough, settledBonus, settlingMonthsLeft, settlingRate } from '../core/breakthrough';
-import { boostedStats, clashDomains } from '../core/battle';
+import { boostedStats, clashDomains, clashSpirit } from '../core/battle';
 import { domainOf } from '../core/domains';
 import { boonSum, describeBoons } from '../core/boons';
 import { infamyName } from '../core/demonic';
@@ -513,14 +513,14 @@ function clashNote(life: Life, encounter: Encounter, own: Domain): string {
   const { domain } = encounter;
   if (!domain) return `你將展開${own.name}：${own.description}。`;
   if (domain === own.id) return `你與對方同持${own.name}，開場只算一座。`;
-  const spiritOf = (fighter: Parameters<typeof boostedStats>[0]) => boostedStats(fighter).spirit;
+  const spiritOf = (fighter: Parameters<typeof boostedStats>[0]) => clashSpirit(boostedStats(fighter).spirit, fighter.passives);
   const { crushedBy } = clashDomains({ domain: own.id, spirit: spiritOf(playerFighter(life)) }, { domain, spirit: spiritOf(enemyFighter(encounter)) });
   return crushedBy === 'player' ? `你的神識足以壓碎對方領域，只會展開${own.name}：${own.description}。`
     : crushedBy === 'enemy' ? `對方神識遠勝於你，你的${own.name}會被壓碎。`
       : `雙方神識相近，你的${own.name}將與之並立：${own.description}。`;
 }
 
-/** 化神後的神識探查：神識不輸對方，才看得清他的底細 */
+/** 化神後的神識探查：神識夠強，才看得清他的底細 */
 function divineSense(life: Life, encounter: Encounter): HTMLElement {
   const { clear, skills, passives, element, strongest } = probe(life, encounter);
   if (!clear) {

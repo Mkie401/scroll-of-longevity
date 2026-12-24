@@ -27,6 +27,19 @@ const TRANSLATE: Record<string, (value: number) => BoonEffects> = {
   breakthrough_fail_severity_reduction: (v) => ({ mildFactor: 1 - v }),
   secondary_manual_unlock_realm: (v) => ({ secondRealm: v }),
   secondary_manual_nascent_ratio: (v) => ({ secondRatio: v }),
+  resonance_secondary_ratio: (v) => ({ resonanceRatio: v }),
+  mastery_recast_per_life: (v) => ({ recasts: v }),
+  lost_lore_weight_pct: (v) => ({ loreFactor: 1 + v }),
+  inherit_wild_art: (v) => ({ heirArt: v }),
+  inherit_wild_skill: (v) => ({ heirSkill: v }),
+  probe_threshold_reduction: (v) => ({ probeEase: v }),
+  domain_clash_spirit_pct: (v) => ({ passive: { clashSense: v } }),
+  free_domain_choice: (v) => ({ anyDomain: v }),
+  law_damage_reduction: (v) => ({ passive: { lawWard: v } }),
+  palace_burn_years: (v) => ({ palaceBurnYears: v }),
+  rhyme_bonus_flat: (v) => ({ rhymePower: v }),
+  rhyme_kept_on_failure: (v) => ({ rhymeKept: v }),
+  tribulation_respite: (v) => ({ respite: v }),
   base_hp_pct: (v) => ({ combat: { hp: v } }),
   base_def_pct: (v) => ({ combat: { defense: v } }),
   base_atk_pct: (v) => ({ combat: { attack: v } }),
@@ -100,6 +113,26 @@ export const treeEffects = ({ upgrades = {}, scenarios: active = [] }: Partial<P
   ...active.flatMap((id) => scenarioEffects(byId(scenarios, id))),
 ];
 
+/** 節點已經顯現；還沒走到那一步的人只看得見剪影 */
+export const isRevealed = ({ highestStageReached = 0, tribulationSeen = false }: Meta, { minStageReached = 0, requireTribulationSeen = false }: Perk): boolean =>
+  highestStageReached >= minStageReached && (tribulationSeen || !requireTribulationSeen);
+
+const UNLOCKS = {
+  wildArts: { of: ({ unlockedWildArts = [] }: Meta) => unlockedWildArts, reason: '須先在某一世得到野外功法' },
+  wildSkills: { of: ({ unlockedWildSkills = [] }: Meta) => unlockedWildSkills, reason: '須先在某一世學會野外技法' },
+};
+
+/** 節點現在不能點亮的原因；點數夠不夠另外算 */
+export function whyLocked(meta: Meta, perk: Perk): string | null {
+  if (perk.unavailable) return '這個節點尚未開放';
+  if (!isRevealed(meta, perk)) return HIDDEN;
+  if (!isReachable(meta, perk)) return `須先點亮前一個節點：${perk.prerequisites.map((id) => byId(perks, id).name).join(perk.prereqMode === 'any' ? '或' : '與')}`;
+  const unlock = perk.requireUnlocked && UNLOCKS[perk.requireUnlocked];
+  return unlock && unlock.of(meta).length === 0 ? unlock.reason : null;
+}
+/** 剪影上的字，不透露名稱與效果 */
+export const HIDDEN = '待更高境界印證';
+
 /** 前置節點已點亮；尚未開放的前置節點直接越過，看它自己的前置 */
 export function isReachable(meta: Meta, { prerequisites, prereqMode }: Perk): boolean {
   if (prerequisites.length === 0) return true;
@@ -121,10 +154,10 @@ function pay(meta: Meta, cost: number): void {
 /** 點亮節點，或把已點亮的節點升一級 */
 export function unlockPerk(meta: Meta, id: string): void {
   const perk = byId(perks, id);
-  if (perk.unavailable) throw new Error('這個節點尚未開放');
+  const locked = whyLocked(meta, perk);
+  if (locked) throw new Error(locked);
   const cost = nextCost(meta, perk);
   if (cost === null) throw new Error('這個節點已經滿級');
-  if (!isReachable(meta, perk)) throw new Error('須先點亮前一個節點');
   pay(meta, cost);
   meta.upgrades[id] = perkLevel(meta.upgrades, id) + 1;
 }

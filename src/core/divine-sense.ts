@@ -1,4 +1,5 @@
 import { boostedStats } from './battle';
+import { boonBest } from './boons';
 import { balance, byId, enemies, skillConditions, type Passive, type Skill } from './data';
 import { playerFighter } from './fighter';
 import { enemyMastery } from './mastery';
@@ -7,7 +8,7 @@ import { enemyFighter } from './travel';
 import type { Encounter, Life } from './types';
 
 export interface Probe {
-  /** 神識不輸對方，看得見全部底細 */
+  /** 神識夠強，看得見全部底細；門檻可由輪迴樹放寬 */
   clear: boolean;
   element: string;
   /** 依出手的先後排列 */
@@ -27,7 +28,7 @@ export function probe(life: Life, encounter: Encounter): Probe {
   const level = balance.mastery.names[enemyMastery(realmIndex(encounter.stage)) - 1]!;
   const skills = foe.skills.map((skill) => ({ skill, level, condition: byId(skillConditions, skill.condition ?? 'always').name }));
   return {
-    clear: boostedStats(playerFighter(life)).spirit >= boostedStats(foe).spirit,
+    clear: boostedStats(playerFighter(life)).spirit >= boostedStats(foe).spirit * (1 - boonBest(life, 'probeEase')),
     element: byId(enemies, encounter.enemyId).element,
     skills,
     passives: foe.passives,

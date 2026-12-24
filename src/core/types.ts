@@ -481,10 +481,19 @@ export interface Meta {
   keptByPainter: KeptItem | null;
   /** 開闢過的洞府 */
   abode: Abode | null;
+  /** 歷世到過的最高小階段，結算時更新 */
+  highestStageReached?: number;
+  /** 歷世得過的野外功法與野外技法 */
+  unlockedWildArts?: string[];
+  unlockedWildSkills?: string[];
+  /** 曾引動過天劫 */
+  tribulationSeen?: boolean;
+  /** 偏門承緒選定、投胎時帶上的野外功法 */
+  heirArt: string | null;
 }
 
 interface SaveBase {
-  version: 25;
+  version: 27;
   /** 亂數狀態一併存檔，重新整理也無法改變結果 */
   rng: number;
   worldMonths: number;
