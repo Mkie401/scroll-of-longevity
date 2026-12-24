@@ -639,6 +639,8 @@ if (forced !== undefined) {
   process.exit();
 }
 /** `--only=2` 只跑其中一項，可同時開幾個行程分頭跑 */
+/** 連續輪迴很花時間，可用 --players=12 減少人數 */
+const players = Number(process.argv.find((arg) => arg.startsWith('--players='))?.slice(10)) || undefined;
 const only = process.argv.find((arg) => arg.startsWith('--only='))?.slice(7);
 const runs = [
   () => simulate(false, quick ? 200 : 1500),
@@ -646,6 +648,6 @@ const runs = [
   () => simulate(true, quick ? 80 : 150),
   () => simulate(true, quick ? 40 : 80, fullTree),
   () => simulate(true, quick ? 40 : 80, nothing, [], { array: 5, furnace: 5, chamber: 5 }),
-  ...(quick ? [] : [() => growTree(false, 200, 40), () => growTree(true, 20, 30)]),
+  ...(quick ? [] : [() => growTree(false, players ?? 200, 40), () => growTree(true, players ?? 20, 30)]),
 ];
 runs.forEach((run, index) => { if (!only || only === String(index)) run(); });

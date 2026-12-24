@@ -235,8 +235,8 @@ function leaveMentor(life: Life, encounter: Encounter): string[] {
   return note ? [note] : [];
 }
 
-/** 認輸或讓出也算收場的場合，不必真的跑得掉 */
-const CONCEDABLE: Encounter['kind'][] = ['tournament', 'quota', 'prison', 'usurper', 'writClaim', 'boss'];
+/** 收手或讓出就能了結的場合，不必真的跑得掉；道標強敵動手前也隨時能退；同門比試不算，不能逃的體質得打完 */
+const CONCEDABLE: Encounter['kind'][] = ['prison', 'usurper', 'writClaim', 'boss'];
 
 /** 體質太重，眼前這個敵人避不開 */
 export const isCornered = (life: Life): boolean =>

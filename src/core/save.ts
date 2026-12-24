@@ -440,22 +440,14 @@ function upgradeFromV20(save: Json): void {
   save.version = 21;
 }
 
-/** 第 22 版開放化神與煉虛。從前走到元嬰圓滿便到了盡頭，如今還能往前走 */
-function upgradeFromV21(save: Json): void {
+/** 第 24 版開放化神與煉虛，加入領域、道標強敵與道韻。從前走到元嬰圓滿便到了盡頭，如今還能往前走 */
+function upgradeFromV23(save: Json): void {
   if (save.phase === 'life') {
     const life = requireObject(save.life, 'life');
     if (life.stage === FORMER_LAST_STAGE) {
       requireArrays(life, ['log']);
       (life.log as Entry[]).push({ age: Number(life.ageMonths), text: '元嬰之後的書頁不再空白。化神之道，如今走得通了。', kind: 'milestone' });
     }
-  }
-  save.version = 22;
-}
-
-/** 加入領域、道標強敵與道韻 */
-function upgradeFromV23(save: Json): void {
-  if (save.phase === 'life') {
-    const life = requireObject(save.life, 'life');
     requireObject(life.loadout, 'loadout').domain = null;
     Object.assign(life, { defeatedBosses: [], rhymes: [] });
   }
@@ -689,7 +681,7 @@ export function parseSave(text: string): Save {
   if (save.version === 18) upgradeFromV18(save);
   if (save.version === 19) upgradeFromV19(save);
   if (save.version === 20) upgradeFromV20(save);
-  if (save.version === 21) upgradeFromV21(save);
+  if (save.version === 21) save.version = 22;
   if (save.version === 22) upgradeFromV22(save);
   if (save.version === 23) upgradeFromV23(save);
   if (save.version === 24) upgradeFromV24(save);
