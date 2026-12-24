@@ -37,7 +37,7 @@ import { approachCost, canAscend, duelWait, holderOf, preyOf, whyNoWrit, writTas
 import { canSeekRefuge, refugeCost, stipendOf } from '../src/core/discipline';
 import { checkChance, disputeWays, isTrial, trialOf, wayOf, whyCannotTry } from '../src/core/sect-trial';
 import type { Abode, CircleRole, Delve, Life, LivingSave, Save, TrialDelve } from '../src/core/types';
-import { guardsOf, inTribulation, whyCannotChoose, whyCannotGuard } from '../src/core/tribulation';
+import { guardsOf, inTribulation, tribulationEncounter, whyCannotChoose, whyCannotGuard } from '../src/core/tribulation';
 import { whyCannotDetox } from '../src/core/toxicity';
 import { inAbode } from '../src/core/abode';
 import { furnaceLevel, whyCannotBrew, whyCannotTake } from '../src/core/alchemy';
@@ -254,8 +254,7 @@ function inRealm(life: Life, delve: Exclude<Delve, { kind: 'tribulation' }>): Ac
 }
 
 /** 強敵與守關者有法則要應付時，逐一試過五座領域；差距明顯才換，免得來回改 */
-function tuneDomain(life: Life): Action | undefined {
-  const encounter = life.encounter!;
+function tuneDomain(life: Life, encounter = life.encounter!): Action | undefined {
   if (!canUnfold(life) || !encounter.laws?.length) return undefined;
   const rate = (domain: Life['loadout']['domain']) => estimateWinRate({ ...life, loadout: { ...life.loadout, domain } }, encounter, 60);
   const now = domainOf(life)!.id;
@@ -300,7 +299,10 @@ function choose(save: LivingSave, wander: boolean): Action {
     if (offerCost(life) !== null && life.encounter.deadly && estimateWinRate(life, life.encounter, 10, true) >= Math.max(threshold, 0.75)) return { type: 'fight', offer: true };
     return { type: canSeekRefuge(life) && life.sect!.merit >= refugeCost(life) ? 'refuge' : 'avoid' };
   }
-  if (inTribulation(life)) return life.delve.deciding ? { type: 'chooseFinalEnding', id: whyCannotChoose(save.meta, 'breakBound') === null ? 'breakBound' : 'carveNight' } : { type: 'advanceTribulation' };
+  if (inTribulation(life)) {
+    if (life.delve.deciding) return { type: 'chooseFinalEnding', id: whyCannotChoose(save.meta, 'breakBound') === null ? 'breakBound' : 'carveNight' };
+    return tuneDomain(life, tribulationEncounter(life)) ?? { type: 'advanceTribulation' };
+  }
   if (life.delve) return inRealm(life, life.delve as Exclude<Delve, { kind: 'tribulation' }>);
   // 噬道之體快挨餓時，放下別的事去找對手
   const { hungerMonthsLimit } = traitsOf(life);

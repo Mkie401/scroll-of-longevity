@@ -15,18 +15,18 @@
     ]
   },
   "steps": [
-    { "name": "清道", "enemy": "tribulationSweeper", "strength": 1, "laws": ["thunderCountdown", "qiDrought"],
+    { "name": "清道", "enemy": "tribulationSweeper", "strength": 0.95, "laws": ["thunderCountdown", "qiDrought"],
       "text": "清道的雷先到。它要掃的，是這片天底下所有借過靈氣的東西。",
       "wards": [
         { "flag": "sectGuard", "spent": true, "laws": ["qiDrought"], "text": "千里之外鐘聲齊鳴，護道大陣一層層亮起，把整座宗門的靈脈接到你腳下。斷流被大陣擋在外頭，陣光隨即暗去。" },
         { "flag": "arrayGuard", "spent": true, "laws": ["qiDrought"], "text": "懷中的避雷陣盤自行浮起，迎著雷光轉了一圈，應聲碎裂。它替你擋下斷流，碎片落了一地，還是溫的。" }
       ] },
-    { "name": "斷靈", "enemy": "tribulationSevering", "strength": 1, "domain": "silenceDomain", "laws": ["karmaMirror", "decayingLife"],
+    { "name": "斷靈", "enemy": "tribulationSevering", "strength": 0.8, "domain": "silenceDomain", "laws": ["karmaMirror", "decayingLife"],
       "text": "斷靈的雷沒有聲音。它一落下，便把這一方天地從九州裁了出去。",
       "wards": [
         { "flag": "cyFinalCompanion", "domain": true, "laws": ["decayingLife"], "text": "澄雲展卷，山河落定。她站在你身側，沒有回頭。" }
       ] },
-    { "name": "處決", "enemy": "boundaryExecutor", "strength": 1, "laws": ["thunderCountdown", "karmaMirror", "qiDrought"], "lawCycle": 3,
+    { "name": "處決", "enemy": "boundaryExecutor", "strength": 0.9, "laws": ["thunderCountdown", "karmaMirror", "qiDrought"], "lawCycle": 3,
       "text": "雲後露出了界壁。陣紋逐一亮起，法則每三回合輪轉一次。這是它最後一道工序。",
       "wards": [
         { "flag": "arrayGuard", "spent": true, "laws": ["qiDrought"], "text": "懷中僅剩的陣盤自行碎開，輪轉的斷流就此缺了一環。" }

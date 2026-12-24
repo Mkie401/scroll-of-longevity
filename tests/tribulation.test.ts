@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { activeArts, isWhole, secondFactor, skillSlots } from '../src/core/arts';
 import { simulateBattle } from '../src/core/battle';
-import { arts, balance, byId, endings, gearRules, mainClues } from '../src/core/data';
+import { arts, balance, byId, endings, gearItems, gearRules, mainClues, sects } from '../src/core/data';
 import { playerFighter } from '../src/core/fighter';
 import { act, type Action } from '../src/core/game';
 import { rollGear } from '../src/core/gear';
@@ -22,8 +22,17 @@ const peak = (change: Partial<Life> = {}, seed = 1) => at(LAST_STAGE, { cultivat
 const inSect = (rank: number, merit = 9000): Partial<Life> => ({ location: 'lieyang', sect: { id: 'lieyang', rank, merit, totalMerit: merit, joinedAge: 200, ...freshStanding() } });
 const facing = (step: 1 | 2 | 3, change: Partial<Life> = {}, delve: Partial<TribulationDelve> = {}) =>
   peak({ delve: { kind: 'tribulation', step, health: 1, qi: 1, ...delve }, ...change });
-/** 吃下夠多丹藥的人：每項屬性都高出許多，勝負不必看運氣 */
-const mighty: Partial<Life> = { bodyState: { ...born().life.bodyState, devoured: 400 }, physique: 'ruinsDevourer' };
+/** 某一格的古寶 */
+function relic(slot: string): string {
+  return gearItems.find((item) => item.slot === slot && item.tier === gearRules.tiers.length - 1)!.id;
+}
+/** 殘劍谷的大乘劍修，功法、技法、領域都齊了，三劫都有一搏之力 */
+const VALLEY = byId(sects, 'canjian');
+const mighty: Partial<Life> = {
+  roots: ['metal'], physique: 'innateSword', knownArts: [VALLEY.art, 'breathFragment'], knownSkills: VALLEY.skills, mastery: Object.fromEntries(VALLEY.skills.map((id) => [id, 200])),
+  loadout: { ...born().life.loadout, art: VALLEY.art, second: 'breathFragment', skills: VALLEY.skills.slice(0, 4) },
+  gear: { owned: ['sword', 'robe', 'treasure'].map(relic), worn: { sword: relic('sword'), robe: relic('robe'), treasure: relic('treasure') } },
+};
 const everyClue = mainClues.flatMap(({ id, fragments }) => fragments?.map((part) => part.id) ?? [id]);
 const ending = (save: Save): string => {
   if (save.phase !== 'settlement') throw new Error('還沒有結算');
