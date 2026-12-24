@@ -1,5 +1,5 @@
 import { applyConsequence, settledBonus, settlingMonthsLeft } from './breakthrough';
-import { arts, balance, byId, consequences, elements, gearItems, gearRules, origins, pills, relicRules, sects, skills, spoils, type Art, type Effect, type Skill } from './data';
+import { arts, balance, byId, consequences, elements, elixirs, gearItems, gearRules, origins, pills, relicRules, sects, skills, spoils, type Art, type Effect, type Elixir, type Skill } from './data';
 import { canStudy, canUseSkill, skillSlots } from './arts';
 import { gainClue } from './clues';
 import { bodyAllowsSkill } from './crippled';
@@ -40,6 +40,31 @@ export function gainCultivation(life: Life, sittingMonths: number): number {
 export const MEDICINE = 'healerMedicine';
 /** 丹藥治得好的傷 */
 const CURABLE = ['meridian', 'unsettled'];
+
+/** 收下一枚丹藥，想服用時再服 */
+export function gainMedicine(life: Life, { id, name, description }: Elixir): string {
+  life.medicines.push(id);
+  return `得到${name}，${description}`;
+}
+
+/** 療傷：藥效十足就痊癒，不足時只縮短剩下的時間 */
+function heal(life: Life, power: number): string[] {
+  const notes: string[] = [];
+  life.afflictions = life.afflictions.filter((affliction) => {
+    if (!CURABLE.includes(affliction.id)) return true;
+    const { name, restMonths = 0, durationMonths = 0 } = byId(consequences, affliction.id);
+    const key = affliction.restMonthsLeft === undefined ? 'monthsLeft' : 'restMonthsLeft';
+    const left = Math.ceil((affliction[key] ?? 0) - (restMonths || durationMonths) * power);
+    if (power >= 1 || left <= 0) {
+      notes.push(`${name}痊癒`);
+      return false;
+    }
+    affliction[key] = left;
+    notes.push(`${name}好轉，藥力不足以根治`);
+    return true;
+  });
+  return notes;
+}
 
 export function inflict(save: LivingSave, rng: Rng, id: string): string | undefined {
   const { life } = save;
@@ -204,9 +229,7 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
         break;
       }
       case 'heal': {
-        const healed = life.afflictions.filter((a) => CURABLE.includes(a.id));
-        life.afflictions = life.afflictions.filter((a) => !healed.includes(a));
-        notes.push(...healed.map((a) => `${byId(consequences, a.id).name}痊癒`));
+        notes.push(...heal(life, effect.power ?? 1));
         break;
       }
       case 'lifespan':
@@ -219,6 +242,9 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
         else cultivate(balance.adventure.fallbackMonths);
         break;
       }
+      case 'elixir':
+        notes.push(gainMedicine(life, byId(elixirs, effect.id)));
+        break;
       case 'settle': {
         const before = settledBonus(life);
         life.settledMonths += Math.min(effect.months, settlingMonthsLeft(life));

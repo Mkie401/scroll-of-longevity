@@ -44,9 +44,9 @@ export function startingKit(
 /** 地圖、奇遇與秘境的起始狀態 */
 export function wanderingStart(
   location: string,
-): Pick<Life, 'location' | 'stones' | 'adventure' | 'adventures' | 'flags' | 'pills' | 'delve' | 'realmsVisited'> {
+): Pick<Life, 'location' | 'stones' | 'adventure' | 'adventures' | 'flags' | 'pills' | 'medicines' | 'toxicity' | 'abode' | 'delve' | 'realmsVisited'> {
   return {
-    location, stones: 0, adventure: null, adventures: [], flags: [], pills: [], delve: null, realmsVisited: [],
+    location, stones: 0, adventure: null, adventures: [], flags: [], pills: [], medicines: [], toxicity: 0, abode: null, delve: null, realmsVisited: [],
   };
 }
 
@@ -123,6 +123,7 @@ export function createLife(rng: Rng, meta: Meta): Life {
     settledMonths: 0,
     ...wanderingStart(map.start),
     ...sectlessStart(),
+    abode: meta.abode && { ...meta.abode },
     gear: bareHands(),
     physique: null,
     physiqueDraw: null,

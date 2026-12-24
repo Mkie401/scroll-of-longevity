@@ -6,7 +6,8 @@ import { arts, balance, byId, enemies, gearRules, goods, missions, pills as brea
 import { addLog } from './life';
 import { locationOf } from './map';
 import { applyEffects, gainCultivation, learnArt, learnSkill, scaleStones, whyUseless } from './rewards';
-import { gainPill, isPillUseful, takePill } from './pills';
+import { gainPill, isPillUseful } from './pills';
+import { takeElixir } from './alchemy';
 import type { Rng } from './rng';
 import { addMerit, championFlag, departSect, expose, rankOf, rivalsOf, sectOf } from './sect';
 import { realmIndex } from './stages';
@@ -111,11 +112,10 @@ export function exchange(save: LivingSave, rng: Rng, id: string): void {
   if (!offer) throw new Error('宗門沒有這樣東西');
   if (offer.blocked) throw new Error(offer.blocked);
   life.sect!.merit -= offer.merit;
-  if (offer.kind === 'pill') takePill(life);
   const notes = offer.kind === 'art' ? [learnArt(life, byId(arts, id))]
     : offer.kind === 'skill' ? [learnSkill(life, byId(skills, id))]
     : offer.kind === 'breakPill' ? [gainPill(life, byId(breakPills, id))]
-    : applyEffects(save, rng, byId(goods, id).effects).notes;
+    : takeElixir(save, rng, byId(goods, id).elixir!);
   addLog(life, `你以 ${offer.merit} 貢獻換得${offer.name}。${notes.join('，')}。`, 'good');
 }
 

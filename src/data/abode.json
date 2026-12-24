@@ -1,0 +1,21 @@
+{
+  "site": "qixia",
+  "name": "棲霞洞府",
+  "openStage": 6,
+  "openCost": 1500,
+  "facilities": [
+    { "id": "array", "name": "聚靈陣", "text": "地脈在石室下打了個彎。陣紋刻得愈深，它就愈捨不得走。", "costs": [800, 2000, 4500, 9000, 18000], "values": [0.07, 0.14, 0.21, 0.28, 0.35] },
+    { "id": "furnace", "name": "丹房", "text": "一口三足爐，爐腹燻得漆黑。火候不看天時，只看你肯燒掉多少靈石。", "costs": [800, 2000, 4500, 9000, 18000], "values": [0, 0.05, 0.1, 0.15, 0.2] },
+    { "id": "chamber", "name": "靜室", "text": "門一闔上，連自己的心跳都要等一會兒才聽得見。", "costs": [800, 2000, 4500, 9000, 18000], "values": [0.02, 0.04, 0.06, 0.08, 0.1] }
+  ],
+  "recipes": [
+    { "id": "gather", "level": 1, "kind": "medicine", "batch": 2, "stones": 30, "months": 2, "rate": 0.75 },
+    { "id": "nourish", "level": 1, "kind": "medicine", "batch": 2, "stones": 24, "months": 2, "rate": 0.8 },
+    { "id": "barrier", "level": 2, "kind": "pill", "batch": 1, "stones": 45, "months": 3, "rate": 0.65 },
+    { "id": "essence", "level": 3, "kind": "medicine", "batch": 2, "stones": 60, "months": 3, "rate": 0.65 },
+    { "id": "goldenPill", "level": 3, "kind": "pill", "batch": 1, "stones": 120, "months": 4, "rate": 0.55 },
+    { "id": "nascentPill", "level": 4, "kind": "pill", "batch": 1, "stones": 120, "months": 6, "rate": 0.5 },
+    { "id": "splendor", "level": 5, "kind": "medicine", "batch": 2, "stones": 100, "months": 4, "rate": 0.55 }
+  ],
+  "brewing": { "insightPerPoint": 0.02, "minRate": 0.1, "maxRate": 0.95 }
+}

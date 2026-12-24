@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { isEligible } from '../src/core/adventure';
 import { activeArts, artLayer, canUseSkill } from '../src/core/arts';
 import { simulateBattle, type Fighter } from '../src/core/battle';
-import { adventures, arts, byId, enemies, goods, locations, map, pills, ranks, sectRules, sects, skills } from '../src/core/data';
-import { pillBonus } from '../src/core/breakthrough';
+import { abodeRules, adventures, arts, byId, enemies, goods, locations, map, ranks, sectRules, sects, skills } from '../src/core/data';
+import { brewRate } from '../src/core/alchemy';
 import { act, newSave } from '../src/core/game';
 import { combatStats, monthlyGain } from '../src/core/life';
 import { travelMonths } from '../src/core/map';
@@ -392,11 +392,11 @@ describe('第二批宗門', () => {
     expect(life.knownSkills.map((id) => canUseSkill(life, byId(skills, id)))).toEqual([true, true, true, false]);
   });
 
-  it('丹鼎閣的功法提高破境丹藥的藥效', () => {
+  it('丹鼎閣的功法提高煉丹成功率', () => {
     const change = { stage: 6, knownArts: ['dandingArt'] };
     const plain = at('city', change).life;
     const using = at('city', { ...change, loadout: { art: 'dandingArt', second: null, formation: null, skills: [] } }).life;
-    const pill = byId(pills, 'barrier');
-    expect(pillBonus(using, pill)).toBeGreaterThan(pillBonus(plain, pill));
+    const [recipe] = abodeRules.recipes;
+    expect(brewRate(using, { ...recipe!, rate: 0.5 })).toBeCloseTo(brewRate(plain, { ...recipe!, rate: 0.5 }) + 0.25);
   });
 });

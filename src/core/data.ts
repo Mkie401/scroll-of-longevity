@@ -1,3 +1,4 @@
+import abodeJson from '../data/abode.json';
 import achievementsJson from '../data/achievements.json';
 import adventuresJson from '../data/adventures.json';
 import artsJson from '../data/arts.json';
@@ -5,6 +6,7 @@ import balance from '../data/balance.json';
 import charactersJson from '../data/characters.json';
 import cluesJson from '../data/clues.json';
 import consequencesJson from '../data/consequences.json';
+import elixirsJson from '../data/elixirs.json';
 import enemiesJson from '../data/enemies.json';
 import endingsJson from '../data/endings.json';
 import expeditionsJson from '../data/expeditions.json';
@@ -27,7 +29,7 @@ import shopJson from '../data/shop.json';
 import skillsJson from '../data/skills.json';
 import talentsJson from '../data/talents.json';
 import texts from '../data/texts.json';
-import type { AttributeId, CombatId, DeathCause, EncounterKind, EnemyKind, GearSlot, Tier } from './types';
+import type { AbodeFacilityId, AttributeId, CombatId, DeathCause, EncounterKind, EnemyKind, GearSlot, Tier } from './types';
 
 export interface Realm {
   id: string;
@@ -267,6 +269,10 @@ export interface BoonEffects {
   /** 不入宗門 */
   hermit?: number;
   noSectEnemies?: number;
+  /** 丹毒消退的倍率 */
+  toxicityDecayFactor?: number;
+  /** 丹毒不減藥效，轉為戰鬥中的藥煞 */
+  pillSha?: number;
   /** 奇遇與秘境所得的倍率 */
   bountyFactor?: number;
 }
@@ -468,8 +474,12 @@ export interface Passive {
   soulDrain?: number;
   /** 召喚物的上限與繼承比例加成，以召喚物 id 為鍵 */
   minions?: Record<string, { cap?: number; inherit?: number }>;
-  /** 破境丹藥的藥效加成 */
+  /** 療傷與破境丹藥的藥效加成 */
   pillPotency?: number;
+  /** 煉丹成功率的加成 */
+  brewing?: number;
+  /** 藥煞：每回合流失的氣血比例，不會致命 */
+  sha?: number;
   formation?: Formation;
   /** 每次命中都讓對方灼燒 */
   ember?: { power: number; rounds: number };
@@ -674,10 +684,13 @@ export type Effect =
   /** 殘軀另起爐灶：學會並裝上功法與技法，用不上的舊技法散去，熟練度按比例化入新技法 */
   | { type: 'relearn'; art: string; skill: string; text: string }
   | { type: 'affliction'; id: string }
-  | { type: 'heal' }
+  /** 治癒丹藥治得好的傷；power 不到 1 時只減輕，縮短餘下的時間 */
+  | { type: 'heal'; power?: number }
   | { type: 'lifespan'; years: number }
   /** 破境丹藥；未指定 id 時給往後用得上的，major 限大境界用的 */
   | { type: 'pill'; id?: string; major?: boolean }
+  /** 收著、想服用時再服的丹藥 */
+  | { type: 'elixir'; id: string }
   /** 加深沉澱，等於多坐幾個月 */
   | { type: 'settle'; months: number }
   /** 讀到人物留下的一頁文字 */
@@ -738,8 +751,8 @@ export interface Adventure {
   /** 同一世可重複出現 */
   repeat?: boolean;
   locations?: string[];
-  /** 地點的種類與所在的州 */
-  kinds?: Location['kind'][];
+  /** 地點的種類與所在的州；在洞府裡打坐一律算 abode */
+  kinds?: (Location['kind'] | 'abode')[];
   regions?: string[];
   /** 這一次已經連續坐了幾個月 */
   minSitMonths?: number;
@@ -940,6 +953,8 @@ export interface Physique {
   immune?: string[];
   /** 突破失敗不會有重度後果 */
   noSevere?: boolean;
+  /** 丹毒累積的倍率 */
+  toxicityFactor?: number;
   /** 需要施展的神通 */
   innate?: Innate;
   /** 一直生效的神通；lifespanCost 為替死一次耗去餘下壽元的比例 */
@@ -956,10 +971,46 @@ export interface Pill {
   /** minor 為小階段，其餘為要衝擊的大境界 */
   target: string;
   bonus: number;
+  /** 服下後增加的丹毒 */
+  toxicity: number;
   /** 宗門兌換所需的貢獻與階級 */
   merit: number;
   minRank: number;
   lore: string;
+}
+
+/** 隨時可以服用的丹藥 */
+export interface Elixir {
+  id: string;
+  name: string;
+  color: string;
+  description: string;
+  toxicity: number;
+  lore: string;
+  effects: Effect[];
+}
+
+/** 洞府的一項設施；costs 與 values 依等級排列，values 是該級的總值 */
+export interface AbodeFacility {
+  id: AbodeFacilityId;
+  name: string;
+  text: string;
+  costs: number[];
+  /** 聚靈陣為打坐倍率、丹房為煉丹成功率、靜室為突破成功率 */
+  values: number[];
+}
+
+/** 丹方；id 是煉成的丹藥 */
+export interface Recipe {
+  id: string;
+  /** 丹房須達到的等級 */
+  level: number;
+  kind: 'medicine' | 'pill';
+  /** 一爐幾枚 */
+  batch: number;
+  stones: number;
+  months: number;
+  rate: number;
 }
 
 export interface Good {
@@ -967,7 +1018,8 @@ export interface Good {
   name: string;
   description: string;
   price: number;
-  pill?: boolean;
+  /** 丹藥，買下當場服用 */
+  elixir?: Elixir;
   /** 每世限購一次 */
   once?: boolean;
   effects: Effect[];
@@ -1194,7 +1246,37 @@ export const physiqueRules = physiquesJson.rules;
 /** 神通以技法的形式進入戰鬥 */
 export const innateSkills: Skill[] = physiques.flatMap(({ innate }) =>
   innate ? [{ id: innate.id, name: innate.name, element: 'none', effects: innate.effects, rank: 'wander', cooldown: 0, qiCost: 0 }] : []);
-export const goods = shopJson as Good[];
+export const elixirRules = elixirsJson as unknown as {
+  toxicity: {
+    max: number;
+    /** 不超過這個數時藥效不減 */
+    harmless: number;
+    lossPerPoint: number;
+    leastEfficacy: number;
+    decayPerMonth: number;
+    /** 一份清毒散化去多少 */
+    antidote: number;
+  };
+  /** 丹毒全滿時，藥煞每回合流失的氣血比例與傷害加成 */
+  sha: { bleed: number; damage: number };
+  elixirs: Elixir[];
+};
+export const { elixirs } = elixirRules;
+export const abodeRules = abodeJson as {
+  site: string;
+  name: string;
+  openStage: number;
+  openCost: number;
+  facilities: AbodeFacility[];
+  recipes: Recipe[];
+  brewing: { insightPerPoint: number; minRate: number; maxRate: number };
+};
+/** 坊市的丹藥沿用丹藥資料，只另訂價錢 */
+export const goods: Good[] = (shopJson as unknown as (Omit<Good, 'elixir'> & { elixir?: boolean })[]).map(({ elixir, ...good }) => {
+  if (!elixir) return good;
+  const { name, description, effects, ...rest } = byId(elixirs, good.id);
+  return { ...good, name, description, effects, elixir: { name, description, effects, ...rest } };
+});
 export const perkBranches: { id: string; name: string }[] = perksJson.branches;
 
 export function byId<T extends { id: string }>(items: readonly T[], id: string): T {

@@ -1,5 +1,5 @@
 import { balance, byId, consequences, elements, map, origins, pills, rootGrades, talents, texts, type Consequence, type Pill } from './data';
-import { activeArts } from './arts';
+import { facilityValue } from './abode';
 import { crippledOf } from './crippled';
 import {
   PILL,
@@ -19,7 +19,7 @@ import { clueFromBreakthrough, gainClue } from './clues';
 import { isOpenTo, locationOf } from './map';
 import { pillCount, pillFor, swallow } from './pills';
 import { boonFactor, boonSum, treeOnly } from './boons';
-import { physiqueLifespan, physiqueOf, physiquePassives } from './physique';
+import { physiqueLifespan, physiqueOf } from './physique';
 import type { Rng } from './rng';
 import {
   LAST_STAGE,
@@ -29,6 +29,7 @@ import {
   stageName,
 } from './stages';
 import { advanceMonth } from './time';
+import { efficacyOf, potencyOf } from './toxicity';
 import type { Life, LivingSave, Meta, Tier } from './types';
 
 export interface RateFactor {
@@ -101,9 +102,9 @@ const maxRateFor = (targetStage: number): number => balance.breakthrough.maxRate
 
 const rawRate = (factors: RateFactor[]): number => factors.reduce((sum, factor) => sum + factor.value, 0);
 
-/** 服下丹藥提高的成功率，丹鼎心法另有加成 */
+/** 服下丹藥提高的成功率，看藥效與體內的丹毒 */
 export const pillBonus = (life: Life, pill: Pill): number =>
-  pill.bonus * (1 + [...activeArts(life).map(({ passive }) => passive), ...physiquePassives(life)].reduce((sum, { pillPotency = 0 }) => sum + pillPotency, 0));
+  pill.bonus * potencyOf(life) * efficacyOf(life);
 
 function breakthroughFactors(life: Life, pill?: string, burning = false): RateFactor[] {
   const rules = balance.breakthrough;
@@ -118,6 +119,7 @@ function breakthroughFactors(life: Life, pill?: string, burning = false): RateFa
     { label: '悟性', value: (life.attributes.insight - 5) * rules.insightPerPoint },
     { label: '沉澱', value: settledBonus(life) },
     { label: '丹藥', value: pill ? pillBonus(life, byId(pills, pill)) : 0 },
+    { label: '靜室', value: facilityValue(life, 'chamber') },
     { label: '體質', value: physiqueOf(life)?.breakthroughBonus ?? 0 },
     { label: '輪迴樹', value: boonSum(treeOnly(life), 'breakthroughBonus') + (major ? boonSum(life, 'majorBonus') : 0) },
     { label: '燃壽', value: burning ? balance.burnLifespan.breakthroughBonus : 0 },

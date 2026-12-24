@@ -2,6 +2,7 @@ import { byId, pillRules, pills, realms, type Pill } from './data';
 import { PILL } from './life';
 import type { Rng } from './rng';
 import { LAST_STAGE, isMajorStage, realmIndex } from './stages';
+import { addToxicity } from './toxicity';
 import type { Life } from './types';
 
 /** 進入某個小階段時用得上的丹藥 */
@@ -46,5 +47,6 @@ export function takePill(life: Life): void {
 /** 突破前服下一枚丹藥 */
 export function swallow(life: Life, id: string): void {
   life.pills.splice(life.pills.indexOf(id), 1);
+  addToxicity(life, byId(pills, id).toxicity);
   takePill(life);
 }

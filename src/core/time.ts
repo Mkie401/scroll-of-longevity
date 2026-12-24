@@ -4,6 +4,7 @@ import { customOf, isHome } from './training';
 import { addLog, cultivationMultiplier, isFull, remainingMonths, requirementOf, sittingGain } from './life';
 import type { Rng } from './rng';
 import { realmOf } from './stages';
+import { fadeToxicity } from './toxicity';
 import type { LivingSave } from './types';
 
 export type Activity = 'sit' | 'rest' | 'seclusion' | 'travel' | 'burden';
@@ -29,6 +30,7 @@ export function advanceMonth(save: LivingSave, rng: Rng, activity: Activity, sit
 
   life.ageMonths += 1;
   save.worldMonths += 1;
+  fadeToxicity(life);
 
   life.training.tempered = life.training.tempered.flatMap((item) => (item.monthsLeft > 1 ? [{ ...item, monthsLeft: item.monthsLeft - 1 }] : []));
 
