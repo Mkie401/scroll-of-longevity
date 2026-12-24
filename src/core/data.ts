@@ -1050,7 +1050,7 @@ export type FacilityEffect =
   | { type: 'temper'; slot: 'sword' | 'robe'; factor: number; months: number }
   /** 依大境界增加壽元 */
   | { type: 'herb'; years: number[]; merit: number }
-  /** 清毒散，丹毒開放後才有作用 */
+  /** 清毒散 */
   | { type: 'antidote'; max: number; merit: number }
   /** 裝備中的每門技法增加熟練度 */
   | { type: 'mastery'; points: number }
@@ -1274,8 +1274,8 @@ export const abodeRules = abodeJson as {
 /** 坊市的丹藥沿用丹藥資料，只另訂價錢 */
 export const goods: Good[] = (shopJson as unknown as (Omit<Good, 'elixir'> & { elixir?: boolean })[]).map(({ elixir, ...good }) => {
   if (!elixir) return good;
-  const { name, description, effects, ...rest } = byId(elixirs, good.id);
-  return { ...good, name, description, effects, elixir: { name, description, effects, ...rest } };
+  const pill = byId(elixirs, good.id);
+  return { ...good, name: pill.name, description: `${pill.description}，丹毒 +${pill.toxicity}`, effects: pill.effects, elixir: pill };
 });
 export const perkBranches: { id: string; name: string }[] = perksJson.branches;
 

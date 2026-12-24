@@ -45,10 +45,11 @@ export function takeMedicine(save: LivingSave, rng: Rng, id: string): void {
 }
 
 /** 煉成的丹藥 */
-export const productOf = ({ id, kind }: Recipe) => {
-  const { name, color, lore } = byId<{ id: string; name: string; color: string; lore: string }>(kind === 'pill' ? pills : elixirs, id);
-  return { name, color, lore, description: kind === 'pill' ? describePill(byId(pills, id)) : byId(elixirs, id).description };
-};
+export function productOf({ id, kind }: Recipe): Pick<Elixir, 'name' | 'color' | 'description' | 'toxicity'> {
+  if (kind === 'medicine') return byId(elixirs, id);
+  const pill = byId(pills, id);
+  return { ...pill, description: describePill(pill) };
+}
 
 export function brewRate(life: Life, { rate }: Recipe): number {
   const skill = activeArts(life).reduce((sum, { passive }) => sum + (passive.brewing ?? 0), 0);

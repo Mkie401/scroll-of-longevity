@@ -1,8 +1,9 @@
 import { burnCost, canBreakthrough, pillBonus, previewBreakthrough, settledBonus, settlingMonthsLeft } from '../core/breakthrough';
 import { boostedStats } from '../core/battle';
 import { boonSum, describeBoons } from '../core/boons';
+import { inAbode, whyCannotOpen } from '../core/abode';
 import { choiceCost, describeAdventure } from '../core/adventure';
-import { adventures, balance, byId, consequences, elements, enemies, map, origins, pills, ranks, relics } from '../core/data';
+import { abodeRules, adventures, balance, byId, consequences, elements, elixirs, enemies, map, origins, pills, ranks, relics } from '../core/data';
 import { describePassive, slotName, wornGear } from '../core/gear';
 import { describePill, pillCount, pillFor } from '../core/pills';
 import { canSitThrough, type Action } from '../core/game';
@@ -20,6 +21,8 @@ import type { Affliction, Encounter, Life, LivingSave } from '../core/types';
 import { activeTalents, playerFighter } from '../core/fighter';
 import { ALLY, escapeLoss, estimateWinRate } from '../core/travel';
 import { rankOf, sectAt, sectOf } from '../core/sect';
+import { describeToxicity, efficacyOf, toxicityFrom } from '../core/toxicity';
+import { abodeSummary, createAbode, openAbodeGate, openFacility } from './abode-view';
 import { openGround, openSect, sectNote } from './sect-view';
 import { facilityOf } from '../core/facility';
 import { describeTraining, isHome, swordInsights } from '../core/training';
@@ -58,8 +61,9 @@ export class LifeView {
     if (save.phase === 'life') openPlace(location, save, this.context);
   });
   private readonly ground = createGround((place) => openGround(this.context, place));
+  private readonly abode = createAbode((id) => openFacility(this.context, id));
   private readonly passage = h('button', { type: 'button', class: 'quick passage', onClick: () => this.pass() });
-  /** 身在自家山門時，看的是宗門內部還是各州地圖；換了地方或宗門就重設 */
+  /** 身在自家山門或洞府時，看的是內部還是各州地圖；換了地方或宗門就重設 */
   private inside = false;
   private home = '';
   private readonly character = h('section', { class: 'character', 'aria-label': '角色' });
@@ -76,7 +80,7 @@ export class LifeView {
     this.element = h(
       'main',
       { class: 'handscroll' },
-      h('div', { class: 'painting' }, this.map.element, this.ground.element, this.passage, this.scene, this.character, this.calendar, this.colophon, this.encounter),
+      h('div', { class: 'painting' }, this.map.element, this.ground.element, this.abode.element, this.passage, this.scene, this.character, this.calendar, this.colophon, this.encounter),
       h('div', { class: 'desk' }, this.speaker, this.log, this.dialogue, this.actions),
     );
   }
@@ -85,11 +89,12 @@ export class LifeView {
     const { life } = save;
     const focused = document.activeElement?.getAttribute('data-action');
     const required = requirementOf(life);
-    const home = isHome(life) ? life.sect!.id : '';
+    const home = isHome(life) ? life.sect!.id : inAbode(life) ? ABODE : '';
     if (home !== this.home) this.inside = Boolean(home);
     this.home = home;
     this.map.update(save);
-    if (home) this.ground.update(save);
+    if (home === ABODE) this.abode.update(life);
+    else if (home) this.ground.update(save);
     this.renderScene(life);
     this.renderCharacter(save);
     this.renderCalendar(save);
@@ -132,9 +137,10 @@ export class LifeView {
 
   private showMap(delving: boolean): void {
     this.map.element.hidden = delving || this.inside;
-    this.ground.element.hidden = delving || !this.inside;
+    this.ground.element.hidden = delving || !this.inside || this.home === ABODE;
+    this.abode.element.hidden = delving || !this.inside || this.home !== ABODE;
     this.passage.hidden = delving || !this.home;
-    this.passage.textContent = this.inside ? '下山看地圖' : '回宗門內';
+    this.passage.textContent = this.home === ABODE ? (this.inside ? '出洞看地圖' : '回洞府') : this.inside ? '下山看地圖' : '回宗門內';
   }
 
   private pass(): void {
@@ -182,7 +188,7 @@ export class LifeView {
         themeButton('quick'),
       ),
       ...(life.physiqueDraw ? [h('button', { type: 'button', class: 'quick awaken', onClick: () => openPhysique(this.context) }, '體質待覺醒')] : []),
-      h('div', { class: 'afflictions' }, ...life.afflictions.map((affliction) =>
+      h('div', { class: 'afflictions' }, life.toxicity > 0 && h('span', { title: '服丹愈多丹毒愈重，藥效愈低，會隨時間消退' }, `丹毒 ${describeToxicity(life)}`), ...life.afflictions.map((affliction) =>
         h('span', { title: byId(consequences, affliction.id).effect }, describeAffliction(affliction)))),
     );
   }
@@ -268,6 +274,8 @@ export class LifeView {
       { id: 'rest', label: '靜養', note: '半年，療傷', onClick: run({ type: 'rest' }) },
       explore,
       ...(facility ? [{ id: 'facility', label: facility.name, note: life.sect!.rank < facility.minRank ? `${ranks[facility.minRank]!.name}可用` : '本宗獨有', onClick: () => openGround(this.context, 'facility') }] : []),
+      ...(inAbode(life) ? [{ id: 'furnace', label: '丹房', note: life.abode!.furnace ? '煉丹' : '尚未修建', onClick: () => openFacility(this.context, 'furnace') }]
+        : location.id === abodeRules.site && life.stage >= abodeRules.openStage ? [{ id: 'abode', label: '開闢洞府', note: whyCannotOpen(life) ?? '跨世保留', onClick: () => openAbodeGate(this.context) }] : []),
       ...(location.kind === 'market' ? [{ id: 'shop', label: '坊市', note: '買丹藥殘卷', onClick: () => openShop(this.context) }] : []),
       prepare,
     ];
@@ -297,13 +305,13 @@ export class LifeView {
     };
     const render = () => body.replaceChildren(...this.breakthroughDetails(life, taking ? pill.id : undefined, burning), h('div', { class: 'dose' },
       ...(held === 0
-        ? [h('p', { class: 'note' }, `身上沒有${pill.name}。秘境、奇遇與宗門都有機會得到。`)]
+        ? [h('p', { class: 'note' }, `身上沒有${pill.name}。秘境、奇遇與宗門都有機會得到，洞府的丹房也能煉。`)]
         : [
           h('button', { type: 'button', class: 'button', 'aria-pressed': String(taking), onClick: () => {
             taking = !taking;
             again('.dose button');
           } }, taking ? `已備妥${pill.name}` : `服用${pill.name}`),
-          h('span', { class: 'note' }, `成功率 +${percent(pillBonus(life, pill))}，現有 ${held} 枚，不論成敗都會用掉`),
+          h('span', { class: 'note' }, `成功率 +${finePercent(pillBonus(life, pill))}，丹毒 +${toxicityFrom(life, pill.toxicity)}，現有 ${held} 枚，不論成敗都會用掉`),
         ])), ...(boonSum(life, 'burnLifespan') ? [h('div', { class: 'dose burn' },
       h('button', { type: 'button', class: 'button', 'aria-pressed': String(burning), onClick: () => {
         burning = !burning;
@@ -348,6 +356,8 @@ export class LifeView {
       ]),
       ...(preview.targetStage === GOLDEN_STAGE ? this.corePreview(life, pill) : []),
       h('p', { class: 'note' }, `圓滿後繼續打坐可沉澱根基，提高這一次的成功率，最高 ${percent(balance.breakthrough.maxRate[preview.major ? 'major' : 'minor'])}。`),
+      ...(life.abode && !inAbode(life) ? [h('p', { class: 'note' }, '洞府的靜室與聚靈陣，要人在洞府裡突破才有作用。')] : []),
+      ...(efficacyOf(life) < 1 ? [h('p', { class: 'warning' }, `體內丹毒未清，丹藥只剩 ${percent(efficacyOf(life))} 藥效。`)] : []),
       ...(severe > 0 ? [h('p', { class: 'warning' }, '重度後果不可逆，最壞會身死道消。')] : []),
       ...(preview.lifespanRisk ? [h('p', { class: 'warning' }, '壽元所剩無幾，可能在閉關途中耗盡。')] : []),
     ];
@@ -388,6 +398,9 @@ export class LifeView {
           ...life.training.insights.map((id) => byId(swordInsights, id)).map((t): [string, string] => ['頓悟', `${t.name}，${describePassive(t.passive)}`]),
           ...(describeTraining(life).length ? [['修練', describeTraining(life).join('，')] as [string, string]] : []),
           ...pills.filter((pill) => pillCount(life, pill.id)).map((pill): [string, string] => ['丹藥', `${pill.name} ${pillCount(life, pill.id)} 枚，${describePill(pill)}`]),
+          ...elixirs.filter(({ id }) => life.medicines.includes(id)).map(({ id, name, description }): [string, string] => ['丹藥', `${name} ${life.medicines.filter((held) => held === id).length} 枚，${description}`]),
+          ...(life.toxicity > 0 ? [['丹毒', describeToxicity(life)] as [string, string]] : []),
+          ...(life.abode ? [['洞府', abodeSummary(life.abode)] as [string, string]] : []),
           ...(life.flags.includes(MEDICINE) ? [['丹藥', '醫者的療傷丹，下次在戰鬥或奇遇中受傷時自動服下，免去傷勢'] as [string, string]] : []),
           ...life.relics.map((id) => byId(relics, id)).map((relic): [string, string] => ['飾品', `${relic.name}，${describeBoons(relic.effects)}`]),
           ...treeFacts(life),
@@ -410,6 +423,9 @@ export class LifeView {
     });
   }
 }
+
+/** 洞府內部以這個名字與各宗門區分 */
+const ABODE = 'abode';
 
 /** 十年以上只說整年，按鈕才放得下 */
 const roughly = (months: number): string => `約${duration(months >= 120 ? Math.round(months / 12) * 12 : months)}`;

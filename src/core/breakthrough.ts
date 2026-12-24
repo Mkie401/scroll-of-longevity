@@ -1,5 +1,5 @@
 import { balance, byId, consequences, elements, map, origins, pills, rootGrades, talents, texts, type Consequence, type Pill } from './data';
-import { facilityValue } from './abode';
+import { abodeSite, facilityValue } from './abode';
 import { crippledOf } from './crippled';
 import {
   PILL,
@@ -331,6 +331,7 @@ export function attemptBreakthrough(save: LivingSave, rng: Rng, pill?: string, b
     const text = rng.pick(texts.breakthroughSuccess);
     addLog(life, `${text}你已是${target}。${core && `結成${core}，評分 ${report!.score}。`}${stolen ? `從心魔手中竊得天賦${stolen}。` : ''}`, 'good');
     addChronicle(life, `突破至${target}${core && `，結成${core}`}。`, preview.major ? 'milestone' : 'good');
+    if (forming && !life.abode) addLog(life, `丹成之後，你想有個自己的地方。聽說${abodeSite().name}的地脈適合開闢洞府。`);
     const clue = clueFromBreakthrough(life, meta, rng);
     if (clue) addLog(life, `${gainClue(save, clue)}。`, 'good');
     return { type: 'success', title: target, text: core ? `${text}丹田之中，一枚${core}緩緩成形。` : text, ...(clue && { clue }), ...(demon && { battle: demon.battle }), ...(report && { core: report }), ...(stolen && { stolen }) };
