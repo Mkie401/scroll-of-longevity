@@ -3,6 +3,7 @@ import { sectOf } from '../core/sect';
 import type { LivingSave } from '../core/types';
 import { h, svg } from './dom';
 import { sectScenery } from './sect-scenery';
+import { swordPeak } from './sword-peak';
 import { placeNote } from './sect-view';
 
 const WIDTH = 1600;
@@ -44,10 +45,12 @@ function scene(ground: SectGround): SVGSVGElement {
     ...Object.values(ground.at).map(spot),
     ...paths.flatMap(([from, to]) => [0.25, 0.5, 0.75].map((t) => ({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t }))),
   ];
+  const peak = ground.sect === 'taibai';
   return svg(
     'svg',
-    { viewBox: `0 0 ${WIDTH} ${HEIGHT}`, preserveAspectRatio: 'none', class: 'ground-art', 'aria-hidden': 'true' },
-    ...sectScenery(ground.sect, (x, y) => underHud(x, y) || kept.some((o) => Math.hypot((o.x - x) * 0.8, o.y - y) < 78)),
+    { viewBox: `0 0 ${WIDTH} ${HEIGHT}`, preserveAspectRatio: 'none', class: `ground-art${peak ? ' sword-peak' : ''}`, 'aria-hidden': 'true' },
+    ...(peak ? swordPeak(Object.values(ground.at).map(spot).filter(({ y }) => y < HEIGHT * 0.6))
+      : sectScenery(ground.sect, (x, y) => underHud(x, y) || kept.some((o) => Math.hypot((o.x - x) * 0.8, o.y - y) < 78))),
     ...paths.map(([from, to]) => svg('path', {
       d: `M${from.x} ${from.y}Q${(from.x + to.x) / 2} ${(from.y + to.y) / 2 + 18} ${to.x} ${to.y}`, class: 'ground-path',
     })),

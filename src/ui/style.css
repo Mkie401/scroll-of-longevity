@@ -444,6 +444,30 @@ button:disabled { cursor: not-allowed; }
 .ground-spot.urgent span { background: var(--primary); color: var(--on-accent); }
 .passage { position: absolute; right: 196px; top: 126px; }
 :root[data-theme='dark'] .ground-art { --ink: #2a251d; --cinnabar: #a5321f; filter: brightness(0.3) saturate(0.4); }
+/* 太白劍宮：巨劍插山，深淺各一套顏料，不用濾鏡 */
+.sword-peak {
+  --t-sky-top: #a9c3bc; --t-sky: #cbd8c8; --t-sky-low: #ebe6cd; --t-dawn: #fbf3d6;
+  --t-far: #9dbcb1; --t-mid: #7ba294; --t-close: #5f8878; --t-near: #40594d; --t-mist: #e6ecdf; --t-mist-far: #bccfc3;
+  --t-rock: #7c8a7e; --t-rock-dark: #536459; --t-rock-light: #b1baa6; --t-line: #26332d;
+  --t-leaf-dark: #2f4f40; --t-leaf: #48735a; --t-leaf-light: #7d9f6c;
+  --t-blade-edge: #e4e8dc; --t-blade-light: #c6cfc4; --t-blade: #98a69e; --t-blade-dark: #6d7c74;
+  --t-bronze: #7d8f79; --t-bronze-dark: #53665a; --t-grip: #6b4a38; --t-ribbon: #ad4e3b; --t-jade: #d8fbe6;
+}
+:root[data-theme='dark'] .sword-peak {
+  --t-sky-top: #0e191b; --t-sky: #172829; --t-sky-low: #2b3f3a; --t-dawn: #47625a;
+  --t-far: #2a4240; --t-mid: #1f3432; --t-close: #1a2c2a; --t-near: #101a18; --t-mist: #38504b; --t-mist-far: #2a413e;
+  --t-rock: #2e3b37; --t-rock-dark: #1b2623; --t-rock-light: #45554e; --t-line: #080d0c;
+  --t-leaf-dark: #0f1f19; --t-leaf: #193026; --t-leaf-light: #2d4a38;
+  --t-blade-edge: #7f918a; --t-blade-light: #5d6f69; --t-blade: #42524d; --t-blade-dark: #2c3a36;
+  --t-bronze: #4c6055; --t-bronze-dark: #2d3b34; --t-grip: #3a2a21; --t-ribbon: #7a382b; --t-jade: #86c9a9;
+}
+:root[data-theme='dark'] .ground-art.sword-peak { filter: none; }
+.sword-peak .ground-path { stroke: var(--t-mist); stroke-width: 4; stroke-dasharray: 1 11; opacity: 0.95; }
+.peak-rune { animation: peak-rune 5s ease-in-out infinite alternate; }
+.peak-drift { animation: peak-drift 38s ease-in-out infinite alternate; }
+.peak-drift.late { animation-delay: -19s; animation-direction: alternate-reverse; }
+@keyframes peak-rune { from { opacity: 0.55; } to { opacity: 1; } }
+@keyframes peak-drift { from { transform: translateX(-40px); } to { transform: translateX(40px); } }
 .sect .button:disabled { border-style: dashed; opacity: 0.55; }
 .sect .result { padding: 6px 14px; border-left: 4px solid var(--malachite-line); background: var(--paper-light); }
 .sect .result.bad { border-color: var(--cinnabar); }
