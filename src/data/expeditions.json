@@ -154,7 +154,7 @@
     "floors": [
       {"name": "倒階", "text": "階梯朝天，每一級都刻著一個人的壽數。", "enemyId": "stairRemains", "title": "守階的渡劫殘骸", "offset": 0, "strength": 1.02, "laws": ["karmaMirror"], "loot": ["marrow", "hoard"]},
       {"name": "雷庭", "text": "庭中沒有屋頂，雷從腳下往上劈。", "enemyId": "scorchedRemains", "title": "守庭的渡劫殘骸", "offset": 0, "strength": 1.08, "laws": ["thunderCountdown"], "loot": ["greatPill", "gear"]},
-      {"name": "懸座", "text": "王座倒掛在殿心，座上的人還睜著眼。", "enemyId": "throneRemains", "title": "守座的上古大能", "offset": 1, "strength": 1.04, "laws": ["qiDrought"], "domain": "soulDomain", "loot": ["marrow", "insight"]}
+      {"name": "懸座", "text": "王座倒掛在殿心，座上的人還睜著眼。", "enemyId": "throneRemains", "title": "守座的上古大能", "offset": 0, "strength": 0.98, "laws": ["qiDrought"], "domain": "soulDomain", "loot": ["marrow", "insight"]}
     ],
     "exhausted": [{"type": "gear", "tier": 5}, {"type": "cultivation", "months": 48}]
   }

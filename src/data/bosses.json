@@ -35,7 +35,7 @@
       "intro": "人形凹痕裡站起一個人，半邊肩膀還是焦的。他沒有看你，先抬頭看了一眼天。",
       "look": {"robe": "#5b4a45", "trim": "#cbbfa6", "skin": "#8c7d74", "feature": "human", "scale": 1.08, "bulk": 0.95, "weapon": "sword"}
     },
-    "location": "fallenTerrace", "stage": 16, "minStage": 14, "strength": 1.04, "domain": "swordDomain", "laws": ["thunderCountdown"],
+    "location": "fallenTerrace", "stage": 16, "minStage": 14, "strength": 0.9, "domain": "swordDomain", "laws": ["thunderCountdown"],
     "text": "台心的凹痕裡躺著一具殘骸，手還按在劍上。雲層每隔一陣便亮一下，像在數數。",
     "challenge": "直面強敵",
     "rhyme": {"name": "斷羽道韻", "bonus": 0.06},
@@ -49,7 +49,7 @@
       "intro": "殿柱後走出一道傀影。它問你姓名，等了三息，又說：不必答了，名冊上沒有你。",
       "look": {"robe": "#3c4150", "trim": "#8f97a8", "skin": "#7d8590", "feature": "masked", "scale": 1.2, "bulk": 1.15}
     },
-    "location": "silentHall", "stage": 17, "minStage": 14, "strength": 1.06, "domain": "silenceDomain", "laws": ["decayingLife"],
+    "location": "silentHall", "stage": 17, "minStage": 14, "strength": 1.02, "domain": "silenceDomain", "laws": ["decayingLife"],
     "text": "殿心刻著半座陣，陣眼上立著一道影子。它不攔進來的人，只攔往上走的。",
     "challenge": "登門問道",
     "rhyme": {"name": "界壁道韻", "bonus": 0.06},
