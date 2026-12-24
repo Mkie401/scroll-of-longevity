@@ -150,9 +150,14 @@ describe('體質的效果', () => {
     expect(skillSlots(pure)).toBe(skillSlots(plain) + 1);
   });
 
-  it('鴻蒙不能逃，但可以認輸', () => {
+  it('鴻蒙不能逃，同門比試也不能認輸，但可以收手', () => {
     const foe = { enemyId: 'rogue', stage: 0, strength: 1, deadly: true };
     expect(() => act(born(1, { physique: 'hongmengImmortal', encounter: foe }), { type: 'avoid' })).toThrow('躲不開');
+    for (const kind of ['tournament', 'quota'] as const) {
+      const bout = { ...foe, deadly: false, kind };
+      expect(() => act(born(1, { physique: 'hongmengImmortal', encounter: bout }), { type: 'avoid' })).toThrow('躲不開');
+      expect(isCornered(life(null, { encounter: bout }))).toBe(false);
+    }
     expect(isCornered(life('hongmengImmortal', { encounter: { ...foe, kind: 'prison' } }))).toBe(false);
   });
 
