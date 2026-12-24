@@ -340,7 +340,7 @@ export function attemptBreakthrough(save: LivingSave, rng: Rng, pill?: string, b
     const gifted = demon && boonSum(life, 'demonGift') > 0;
     const forming = life.stage === GOLDEN_STAGE;
     const uplift = Boolean(gifted && forming && rng.chance(0.5));
-    const report = forming ? formCore(life, [...parts, { label: '心魔戰', value: demonScore(demon?.health ?? balance.goldenCore.demon.unfought), max: balance.goldenCore.demon.best }], uplift) : undefined;
+    const report = forming ? formCore(life, [...parts, { label: '心魔戰', value: demon ? demonScore(demon.health) : balance.goldenCore.demon.unfought, max: balance.goldenCore.demon.best }], uplift) : undefined;
     const stolen = gifted && !uplift ? stealTalent(life, rng) : null;
     const core = report?.grade ?? '';
     const text = rng.pick(texts.breakthroughSuccess) + (preview.major && breakthroughOmenText ? breakthroughOmenText : '');

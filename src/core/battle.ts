@@ -1122,8 +1122,9 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
   function affordable(actor: Unit, skill: Skill): boolean {
     const blood = bloodFor(actor, skill);
     if (blood === 0) return true;
-    const { attack, support } = balance.battle.bloodReserve;
-    return has(actor, 'castWithHpWhenOom') && actor.hp - blood >= actor.stats.hp * (isOffensive(skill) ? attack : support);
+    // 拿精血換回復或護身得不償失，只有攻勢值得
+    const offensive = isOffensive(skill) || skill.effects.some(({ type }) => type === 'summon');
+    return has(actor, 'castWithHpWhenOom') && offensive && actor.hp - blood >= actor.stats.hp * balance.battle.bloodReserve.qi;
   }
 
   /** 五行逆轉：受剋制的技法所傷時，反彈傷害並回復靈力 */

@@ -19,7 +19,7 @@ import { innateText } from '../src/ui/physique-view';
 import { hasStatusIcon } from '../src/ui/status-icon';
 import { activeTalents, readyInnate, type BattleResult } from '../src/core/fighter';
 import type { Life } from '../src/core/types';
-import { born, living, outdated, run } from './helpers';
+import { born, living, outdated, run, search } from './helpers';
 
 const offered = (id: string, change = {}) => born(1, { physiqueDraw: { options: [id], redraws: 0 }, ...change });
 const life = (physique: string | null, change: Partial<Life> = {}) => born(1, { originId: 'orphan', roots: ['fire'], physique, attributes: { insight: 5, mood: 5, luck: 5 }, ...change }).life;
@@ -86,7 +86,7 @@ describe('抽選與重抽', () => {
 describe('體質的效果', () => {
   it('壽元倍率只影響餘下的日子，心境在覺醒時提高', () => {
     const dao = living(run(offered('innateDao', { ageMonths: 200, lifespanMonths: 1200, birthMood: 5, attributes: { insight: 5, mood: 5, luck: 5 } }), { type: 'choosePhysique', id: 'innateDao' }));
-    expect(dao.life).toMatchObject({ lifespanMonths: 900, birthMood: 8, attributes: { mood: 8 } });
+    expect(dao.life).toMatchObject({ lifespanMonths: 200 + Math.round(1000 * byId(physiques, 'innateDao').lifespanFactor), birthMood: 8, attributes: { mood: 8 } });
   });
 
   it('路線相合時加成放大，代價不變；不拘路線的不放大', () => {
@@ -107,7 +107,7 @@ describe('體質的效果', () => {
     expect(previewBreakthrough(ready('innateDao')).rate - previewBreakthrough(ready(null)).rate).toBeCloseTo(byId(physiques, 'innateDao').traits.breakthroughBonus!);
     expect(requirementOf(ready('trueDragon'))).toBe(528);
     expect(requirementOf(ready('trueDragon', 4))).toBe(requiredCultivation(4));
-    expect(requirementOf(ready('primordialImmaculate', 4))).toBe(Math.round(requiredCultivation(4) * 1.25));
+    expect(requirementOf(ready('primordialImmaculate', 4))).toBe(Math.round(requiredCultivation(4) * byId(physiques, 'primordialImmaculate').traits.cultivationReqFactor!));
     const dao = born(1, { physique: 'innateDao', stage: 5, cultivation: 9999 });
     expect(inflict(dao, new Rng(1), 'deviation')).toContain('免去走火入魔');
     expect(act(dao, { type: 'breakthrough' }).outcome!.battle).toBeUndefined();
@@ -121,7 +121,8 @@ describe('體質的效果', () => {
   });
 
   it('修練倍率、靈氣與運氣可以被體質鎖定', () => {
-    expect(rootMultiplier(life('primordialImmaculate'))).toBe(1.2);
+    const locked = byId(physiques, 'primordialImmaculate').traits.lockRootMultiplier;
+    expect([['fire'], ['fire', 'wood', 'water']].map((roots) => rootMultiplier(life('primordialImmaculate', { roots })))).toEqual([locked, locked]);
     expect(auraOf(life('heavenScorned', { location: 'qixia' }))).toBe(1);
     const scorned = living(run(offered('heavenScorned'), { type: 'choosePhysique', id: 'heavenScorned' }));
     expect(scorned.life.attributes.luck).toBe(1);
@@ -149,9 +150,14 @@ describe('體質的效果', () => {
     expect(skillSlots(pure)).toBe(skillSlots(plain) + 1);
   });
 
-  it('鴻蒙不能逃，但可以認輸', () => {
+  it('鴻蒙不能逃，同門比試也不能認輸，但可以收手', () => {
     const foe = { enemyId: 'rogue', stage: 0, strength: 1, deadly: true };
     expect(() => act(born(1, { physique: 'hongmengImmortal', encounter: foe }), { type: 'avoid' })).toThrow('躲不開');
+    for (const kind of ['tournament', 'quota'] as const) {
+      const bout = { ...foe, deadly: false, kind };
+      expect(() => act(born(1, { physique: 'hongmengImmortal', encounter: bout }), { type: 'avoid' })).toThrow('躲不開');
+      expect(isCornered(life(null, { encounter: bout }))).toBe(false);
+    }
     expect(isCornered(life('hongmengImmortal', { encounter: { ...foe, kind: 'prison' } }))).toBe(false);
   });
 
@@ -183,10 +189,11 @@ describe('體質的效果', () => {
   });
 
   it('祭命：開戰前獻出壽元換取戰力，不獻就沒有', () => {
+    const vow = byId(physiques, 'lifeOffering').vow!;
     const save = born(1, { physique: 'lifeOffering', ageMonths: 200, lifespanMonths: 1400, encounter: { enemyId: 'rogue', stage: 0, strength: 1, deadly: false } });
     const cast = (battle: BattleResult) => battle.report.rounds[0]!.lines.some(({ action }) => action.type === 'skill' && action.skillId === 'lifeOfferingInnate');
     const offeredFight = act(save, { type: 'fight', offer: true });
-    expect(living(offeredFight.save).life.lifespanMonths).toBe(1400 - 120);
+    expect(living(offeredFight.save).life.lifespanMonths).toBe(1400 - Math.max(vow.minYears * 12, Math.floor(1200 * vow.ratio)));
     expect([cast(offeredFight.battle!), cast(act(save, { type: 'fight' }).battle!)]).toEqual([true, false]);
   });
 });
@@ -250,7 +257,14 @@ describe('體質的神通', () => {
   it('歲月替死：致命傷後回復四成，戰後扣去餘下壽元兩成', () => {
     expect(fight(embody('witherBloomDao'), dummy(strong)).fated).toBe(true);
     const save = born(1, { physique: 'witherBloomDao', roots: ['fire'], stage: 6, maxStage: 6, ageMonths: 1000, lifespanMonths: 6000, encounter: { enemyId: 'rogue', stage: 6, strength: 5, deadly: false } });
-    const { save: after, battle } = act(save, { type: 'fight' });
+    // 點到為止的比試不會發動
+    expect(act(save, { type: 'fight' }).battle!.report.fated).toBe(false);
+    save.life.encounter!.deadly = true;
+    save.life.encounter!.strength = 1.1;
+    const { save: after, battle } = search((seed) => {
+      const result = act({ ...save, rng: seed }, { type: 'fight' });
+      return result.battle!.report.fated && result.save.phase === 'life' ? result : undefined;
+    });
     expect(living(after).life.lifespanMonths).toBe(5000);
     expect(battle!.notes.join()).toContain('歲月替死耗去壽元');
   });
@@ -292,12 +306,13 @@ describe('體質的神通', () => {
   });
 
   it('逆脈：冷卻縮短但至少一回合，靈力耗盡以氣血施法', () => {
-    const skill = { ...byId(skills, 'fireball'), cooldown: 2, qiCost: 0.4 };
+    const skill = { ...byId(skills, 'fireball'), cooldown: 2, qiCost: 0.5 };
     const wall = dummy({ stats: stageStats(6, { hp: 9, attack: 0.01 }) });
     const { rounds, maxHp } = fight(embody('reverseMeridian', { skills: [skill] }), wall);
     const used = rounds.filter((r) => castsOf(r.lines, 'fireball').length).map(({ number }) => number);
-    expect(used.slice(0, 3)).toEqual([1, 3, 5]);
-    expect(rounds[2]!.lines[0]!.hp.player).toBeLessThan(maxHp.player * 0.95);
+    expect(used.slice(0, 2)).toEqual([1, 3]);
+    const paid = rounds.flatMap((r) => castsOf(r.lines, 'fireball')).find(({ qi }) => qi.player === 0)!;
+    expect(paid.hp.player).toBeLessThan(maxHp.player * 0.95);
   });
 
   it('通明靈體減少神識傷害，也較不易受控制', () => {

@@ -161,10 +161,9 @@ const WHEN = { opening: 'opening', hpBelow: 'desperate', onMinionDeathOrEnemyDeb
 export function readPhysique(raw: RawPhysique, desperateRatio: number): Physique {
   const { innate, traits = {}, routes = [], lifespanFactor = 1 } = raw;
   const burden = Object.fromEntries(COMBAT_TRAITS.flatMap((key) => (traits[key] === undefined ? [] : [[key, traits[key]]]))) as Passive;
-  if (traits.furyCap) burden.rageCap = traits.furyCap;
   const physique: Physique = {
     id: raw.id, name: raw.name, grade: raw.grade, routes, lore: raw.lore, lifespanFactor, traits,
-    passive: readPassive(raw.passive), fixed: Object.keys(burden).length ? [burden] : [], ...(raw.pending && { pending: raw.pending }),
+    passive: { ...readPassive(raw.passive), ...(traits.furyCap && { rageCap: traits.furyCap }) }, fixed: Object.keys(burden).length ? [burden] : [], ...(raw.pending && { pending: raw.pending }),
   };
   if (!innate) return physique;
   const { id, name, when, effects = [], cost } = innate;

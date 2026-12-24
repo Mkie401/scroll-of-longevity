@@ -57,8 +57,8 @@ function traitTexts({ traits: t, fixed }: Physique): { gains: string; costs: str
     !!t.noPills && '服用任何丹藥都沒有作用',
     !!t.noHealPills && '療傷的丹藥沒有作用',
     !!t.noGear && '不能裝備劍、衣服與靈寶',
-    !!t.cannotFlee && '遇敵不能避開或逃離',
-    !!t.hungerMonthsLimit && `${t.hungerMonthsLimit} 個月沒有取勝，便每月流失修為 ${percent(t.hungerMonthlyCultivationLoss ?? 0)} 與壽元 ${t.hungerMonthlyLifespanYearsLoss ?? 0} 年，閉關時不計`,
+    !!t.cannotFlee && '遇敵不能避開或逃離，同門比試也不能認輸',
+    !!t.hungerMonthsLimit && `${t.hungerMonthsLimit} 個月沒有取勝，便每月流失修為 ${percent(t.hungerMonthlyCultivationLoss ?? 0)} 與壽元 ${Math.round((t.hungerMonthlyLifespanYearsLoss ?? 0) * 12)} 個月，閉關時不計`,
   );
   const join = (parts: (string | false)[]) => parts.filter(Boolean).join('，');
   const burdens = fixed.filter((passive) => !passive.undying);
@@ -75,7 +75,7 @@ export function innateText({ innate, trait, vow }: Physique): string {
   if (!trait) return '無';
   if (!trait.revives) return `「${trait.name}」${trait.summary ?? ''}`;
   const { revives, stun, lifespanCost } = trait;
-  return `「${trait.name}」每場最多${revives.length}次，氣血耗盡時重生，${revives.length > 1 ? '依序' : ''}回復 ${revives.map(percent).join('、')} 氣血${stun ? `，並令對方暈眩${stun}回合` : ''}${lifespanCost ? `，戰後耗去餘下壽元 ${percent(lifespanCost)}` : ''}`;
+  return `「${trait.name}」每場最多${revives.length}次，氣血耗盡時重生，${revives.length > 1 ? '依序' : ''}回復 ${revives.map(percent).join('、')} 氣血${stun ? `，並令對方暈眩${stun}回合` : ''}${lifespanCost ? `，戰後耗去餘下壽元 ${percent(lifespanCost)}。只在死鬥與心魔戰中發動` : ''}`;
 }
 
 /** 命格裡的說明，加成為目前實際生效的數值 */

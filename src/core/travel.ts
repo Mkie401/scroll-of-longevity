@@ -3,7 +3,7 @@ import { begin, meetAdventure, meetFate, type Story } from './adventure';
 import { beatAt } from './characters';
 import { canStudy, canStudySecond, canUseSkill, skillSlots } from './arts';
 import { adventures, arts, balance, byId, enemies, gearRules, goods, sects, skillConditions, skills, talents, texts, type Art, type Passive, type Skill } from './data';
-import { payFate, payStones, playerFighter, profileOf, readyInnate, type BattleResult } from './fighter';
+import { payFate, payStones, playerFighter, profileOf, readyInnate, spareFate, type BattleResult } from './fighter';
 import { addChronicle, addLog, remainingMonths, stageStats, traitsOf } from './life';
 import { carryWounds } from './sect-trial';
 import { canLay, passTrial } from './heirloom';
@@ -61,7 +61,7 @@ export function enemyFighter({ enemyId, stage, strength, foeHealth }: Encounter)
 /** 以固定種子試打多場估算勝算，不動用存檔的亂數，因此不會洩漏這一戰的結果。 */
 export function estimateWinRate(life: Life, encounter: Encounter, trials = 200, offer = false): number {
   const rng = new Rng(20261222);
-  const player = playerFighter(life);
+  const player = encounter.deadly ? playerFighter(life) : spareFate(playerFighter(life));
   const vow = physiqueOf(life)?.vow;
   if (offer && vow) player.innates!.push(readyInnate(vow.innate));
   const enemy = enemyFighter(encounter);
@@ -209,8 +209,8 @@ function leaveMentor(life: Life, encounter: Encounter): string[] {
   return note ? [note] : [];
 }
 
-/** 認輸或讓出也算收場的場合，不必真的跑得掉 */
-const CONCEDABLE: Encounter['kind'][] = ['tournament', 'quota', 'prison', 'usurper', 'writClaim'];
+/** 收手或讓出就能了結的場合，不必真的跑得掉；同門比試不算，不能逃的體質得打完 */
+const CONCEDABLE: Encounter['kind'][] = ['prison', 'usurper', 'writClaim'];
 
 /** 體質太重，眼前這個敵人避不開 */
 export const isCornered = (life: Life): boolean =>
@@ -315,7 +315,7 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false, offe
   const encounter = requireEncounter(life);
   const enemy = byId(enemies, encounter.enemyId);
   const { deadly } = encounter;
-  const player = playerFighter(life);
+  const player = encounter.deadly ? playerFighter(life) : spareFate(playerFighter(life));
   if (burning) {
     if (!deadly) throw new Error('只有死鬥才能燃壽');
     burnLifespan(life);

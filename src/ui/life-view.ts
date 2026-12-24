@@ -246,7 +246,7 @@ export class LifeView {
         ...(offerCost(life) === null ? [] : [{ id: 'offer', label: '燃命決戰', note: `獻壽元${duration(offerCost(life)!)}，勝算約 ${percent(estimateWinRate(life, life.encounter, undefined, true))}`, onClick: run({ type: 'fight', offer: true }) }]),
         prepare,
         ...(canSeekRefuge(life) ? [{ id: 'refuge', label: '退回山門', note: refugeCost(life) > life.sect!.merit ? `須 ${refugeCost(life)} 貢獻，不足` : `耗 ${refugeCost(life)} 貢獻，追殺就此中斷`, disabled: refugeCost(life) > life.sect!.merit, onClick: run({ type: 'refuge' }) }] : []),
-        isCornered(life) ? { id: 'avoid', label: '逃離', note: '身子太重，躲不開', disabled: true, onClick: () => undefined }
+        isCornered(life) ? { id: 'avoid', label: bout ? '認輸' : '逃離', note: bout ? '身子太重，退不下臺' : '身子太重，躲不開', disabled: true, onClick: () => undefined }
         : kind === 'usurper' ? { id: 'avoid', label: '讓位', note: '性命無虞，降一階', onClick: run({ type: 'avoid' }) }
         : kind === 'writClaim' ? { id: 'avoid', label: '讓給他', note: '魔令作廢，得少許貢獻', onClick: run({ type: 'avoid' }) }
         : { id: 'avoid', label: kind === 'prison' ? '收手' : deadly ? '逃離' : bout ? '認輸' : '避開', note: delve ? fleeNote(delve) : kind === 'prison' ? '沒有損失' : deadly ? flee : bout ? '以目前名次結算' : '沒有損失', onClick: run({ type: 'avoid' }) },
