@@ -1,9 +1,10 @@
 {
   "minorId": "barrier",
   "pills": [
-    { "id": "barrier", "name": "破障丹", "color": "#8f6b4a", "target": "minor", "bonus": 0.1, "merit": 40, "minRank": 0, "lore": "入口極苦。苦過之後，眼前的牆像薄了一層。" },
-    { "id": "foundationPill", "name": "築基丹", "color": "#7fa08c", "target": "foundation", "bonus": 0.15, "merit": 60, "minRank": 0, "lore": "練氣修士為它打破過頭，也為它丟過命。" },
-    { "id": "goldenPill", "name": "凝金丹", "color": "#d8b45c", "target": "golden", "bonus": 0.12, "merit": 140, "minRank": 1, "lore": "丹成之時，爐上會停一隻不知從哪裡來的蜻蜓。" },
-    { "id": "nascentPill", "name": "化嬰丹", "color": "#c98a8a", "target": "nascent", "bonus": 0.1, "merit": 320, "minRank": 2, "lore": "湊近耳邊，聽得見很輕的呼吸聲。" }
+    { "id": "barrier", "name": "破障丹", "color": "#8f6b4a", "target": "minor", "bonus": 0.1, "toxicity": 12, "merit": 40, "minRank": 0, "lore": "入口極苦。苦過之後，眼前的牆像薄了一層。" },
+    { "id": "foundationPill", "name": "築基丹", "color": "#7fa08c", "target": "foundation", "bonus": 0.15, "toxicity": 14, "merit": 60, "minRank": 0, "lore": "練氣修士為它打破過頭，也為它丟過命。" },
+    { "id": "goldenPill", "name": "凝金丹", "color": "#d8b45c", "target": "golden", "bonus": 0.12, "toxicity": 16, "merit": 140, "minRank": 1, "lore": "丹成之時，爐上會停一隻不知從哪裡來的蜻蜓。" },
+    { "id": "nascentPill", "name": "化嬰丹", "color": "#c98a8a", "target": "nascent", "bonus": 0.1, "toxicity": 18, "merit": 320, "minRank": 2, "lore": "湊近耳邊，聽得見很輕的呼吸聲。" },
+    { "id": "bloodPill", "name": "燃血破境丹", "color": "#a53a2c", "target": "major", "bonus": 0.2, "toxicity": 20, "lifespanCost": 0.05, "lore": "丹成時爐火是冷的，熱的是煉丹的人。" }
   ]
 }

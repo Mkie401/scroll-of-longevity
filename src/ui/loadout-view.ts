@@ -1,14 +1,17 @@
 import { canStudy, canStudySecond, canUseSkill, describeArt, secondFactor, skillSlots } from '../core/arts';
 import { boostedStats } from '../core/battle';
 import { boonSum, describeBoons } from '../core/boons';
+import { homemade, superbNote, whyCannotTake } from '../core/alchemy';
 import { bodyAllowsSkill } from '../core/crippled';
 import {
-  arts, balance, byId, elements, gearItems, gearRules, heirlooms, pills, plates, realms, relics, skills, texts, type Art, type GearItem, type Heirloom, type Pill, type Plate, type Relic, type Skill,
+  abodeRules, arts, balance, byId, elements, elixirRules, elixirs, gearItems, gearRules, heirlooms, pills, plates, realms, relics, skills, texts, type Art, type Elixir, type GearItem, type Heirloom, type Pill, type Plate, type Relic, type Skill,
 } from '../core/data';
 import { STAT_NAMES, describePassive, slotName } from '../core/gear';
+import type { Action } from '../core/game';
 import { artLevel, masteryLevel, masteryName, masteryPoints, nextNeed, ownSkill, refineSkill } from '../core/mastery';
 import { describePill, pillCount } from '../core/pills';
 import { stageName } from '../core/stages';
+import { describeToxicity, toxicityFrom, whyCannotDetox } from '../core/toxicity';
 import { playerFighter } from '../core/fighter';
 import type { CombatId, GearSlot, Life, Loadout } from '../core/types';
 import type { AppContext } from './app';
@@ -55,7 +58,7 @@ interface Slot {
 
 const RANK_GRADES: Record<Skill['rank'], number> = { outer: 0, inner: 1, true: 2, wander: 3, secret: 3 };
 const gradeOfArt = (art: Art): number => (art.secret ? 3 : art.sect ? 2 : art.basic ? 1 : 0);
-const gradeOfPill = ({ target }: Pill): number => Math.max(0, realms.findIndex(({ id }) => id === target));
+const gradeOfPill = ({ target }: Pill): number => target === 'major' ? 3 : Math.max(0, realms.findIndex(({ id }) => id === target));
 const gradeNames = (tab: Tab): string[] => (tab === 'gear' ? [...gearRules.tiers, '輪迴'] : texts.grades);
 
 const TYPES: Record<Tab, { id: string; name: string }[]> = {
@@ -77,6 +80,16 @@ const gearEntry = (life: Life, item: GearItem): Item => ({
 });
 const pillEntry = (life: Life, pill: Pill): Item => ({
   id: pill.id, name: pill.name, grade: gradeOfPill(pill), type: 'pill', icon: () => pillIcon(pill), mark: String(pillCount(life, pill.id)), worn: false,
+});
+/** 隨時能服的丹藥，品階依丹方要求的丹房等級 */
+const elixirEntry = (life: Life, elixir: Elixir): Item => ({
+  id: elixir.id, name: elixir.name, grade: Math.min(3, Math.floor((abodeRules.recipes.find(({ id }) => id === elixir.id)?.level ?? 0) / 2)), type: 'pill', icon: () => pillIcon(elixir),
+  mark: String(life.medicines.filter((id) => id === elixir.id).length), worn: false,
+});
+/** 清毒散收在宗門修練的成果裡，物品欄中另給一個 id */
+const ANTIDOTE = 'antidote';
+const antidoteEntry = ({ training }: Life): Item => ({
+  id: ANTIDOTE, name: '清毒散', grade: 1, type: 'pill', icon: () => pillIcon({ color: '#c9cdb4' }), mark: String(training.antidotes), worn: false,
 });
 const relicEntry = (relic: Relic): Item => ({
   id: relic.id, name: relic.name, grade: gearRules.tiers.length, type: 'relic', icon: () => relicIcon(relic), worn: true,
@@ -109,6 +122,8 @@ function itemsOf(life: Life, tab: Tab): Item[] {
     ? [
       ...gearItems.filter(({ id }) => life.gear.owned.includes(id)).map((item) => gearEntry(life, item)),
       ...pills.filter(({ id }) => life.pills.includes(id)).map((pill) => pillEntry(life, pill)),
+      ...elixirs.filter(({ id }) => life.medicines.includes(id)).map((elixir) => elixirEntry(life, elixir)),
+      ...(life.training.antidotes ? [antidoteEntry(life)] : []),
     ]
     : [
       ...life.knownSkills.map((id) => skillEntry(life, byId(skills, id))),
@@ -270,9 +285,10 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
     if (!item) return h('div', { class: 'item-detail' }, h('p', { class: 'note' }, tab === 'gear' ? '遊歷、奇遇與宗門差事都可能得到裝備。' : '選一門功法或技法查看效果。'));
     const { title, lines, controls } = item.type === 'skill' ? skillDetail(life, byId(skills, item.id))
       : item.type === 'art' ? artDetail(life, byId(arts, item.id))
-        : item.type === 'pill' ? pillDetail(byId(pills, item.id))
-          : item.type === 'formation' ? formationDetail(life, formationOf(item.id))
-          : item.type === 'heirloom' ? heirloomDetail(byId(heirlooms, item.id))
+        : item.id === ANTIDOTE ? antidoteDetail(life)
+          : item.type === 'pill' ? (life.medicines.includes(item.id) ? elixirDetail(life, byId(elixirs, item.id)) : pillDetail(life, byId(pills, item.id)))
+            : item.type === 'formation' ? formationDetail(life, formationOf(item.id))
+              : item.type === 'heirloom' ? heirloomDetail(byId(heirlooms, item.id))
           : item.type === 'relic' ? relicDetail(byId(relics, item.id))
             : gearDetail(life, byId(gearItems, item.id));
     return h('div', { class: 'item-detail' },
@@ -297,7 +313,34 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
     };
   }
 
-  const pillDetail = (pill: Pill): Detail => ({ title: pill.name, lines: [describePill(pill), pill.lore], controls: [] });
+  const pillDetail = (life: Life, pill: Pill): Detail => ({ title: pill.name, lines: [`${describePill(pill)}，丹毒 +${toxicityFrom(life, pill.toxicity)}${superbNote(life, pill.id)}`, pill.lore], controls: [] });
+
+  /** 服用丹藥；眼前有事未了時不能服 */
+  const dose = (life: Life, reason: string | null, action: Action): Node => {
+    const busy = life.encounter || life.adventure || life.delve ? '眼前的事還沒了結' : reason;
+    return button(busy ?? '服用', () => {
+      dispatch(action);
+      refresh('.item-detail .button:not(:disabled)');
+    }, { disabled: busy !== null, primary: true });
+  };
+
+  function elixirDetail(life: Life, elixir: Elixir): Detail {
+    return {
+      title: elixir.name,
+      lines: [
+        `${elixir.description}，丹毒 +${toxicityFrom(life, homemade(elixir).toxicity)}${superbNote(life, elixir.id)}`,
+        `目前丹毒 ${describeToxicity(life)}。`,
+        elixir.lore,
+      ],
+      controls: [dose(life, whyCannotTake(life, elixir.id), { type: 'takeMedicine', id: elixir.id })],
+    };
+  }
+
+  const antidoteDetail = (life: Life): Detail => ({
+    title: '清毒散',
+    lines: [`化去 ${elixirRules.toxicity.antidote} 點丹毒，${elixirRules.toxicity.antidoteWait} 個月內只能服一份`, `目前丹毒 ${describeToxicity(life)}。`],
+    controls: [dose(life, whyCannotDetox(life), { type: 'takeAntidote' })],
+  });
 
   const relicDetail = (relic: Relic): Detail => ({ title: relic.name, lines: [describeBoons(relic.effects), relic.lore], controls: [] });
 

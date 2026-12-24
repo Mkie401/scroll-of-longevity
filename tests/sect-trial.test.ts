@@ -11,7 +11,7 @@ import { freshStanding } from '../src/core/sect';
 import { quotaSchedule, tournamentSchedule } from '../src/core/sect-hall';
 import { caughtChance, checkChance, disputeWays, trialPrice, trialSchedule, wayOf, whyCannotTry } from '../src/core/sect-trial';
 import type { Dispute, LivingSave, Membership, TrialDelve } from '../src/core/types';
-import { born, living } from './helpers';
+import { born, living, sectTrialFile } from './helpers';
 
 const { schedule, templates, dispute: rivalry } = sectTrials;
 
@@ -298,10 +298,7 @@ describe('同門爭奪', () => {
 });
 
 it('第二批試玩檔的存檔補上缺的欄位後能讀取', () => {
-  const save = disciple('taibai') as unknown as { life: Record<string, unknown> & { sect: Record<string, unknown> } };
-  for (const key of ['plates', 'fragments']) delete save.life[key];
-  for (const key of ['pass', 'lastTrial', 'marks']) delete save.life.sect[key];
-  const next = living(parseSave(JSON.stringify(save)));
+  const next = living(parseSave(sectTrialFile(disciple('taibai'), ['plates', 'fragments'], ['pass', 'lastTrial', 'marks'])));
   expect(next.life.sect).toMatchObject({ pass: false, lastTrial: -1, marks: 0, merit: 500 });
   expect(next.life.plates).toEqual([]);
 });

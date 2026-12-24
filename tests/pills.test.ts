@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { freshStanding } from '../src/core/sect';
 import { previewBreakthrough, settlingMonthsLeft } from '../src/core/breakthrough';
-import { adventures, goods, map, perks, pills, realms, sectRules, spoils, type Effect } from '../src/core/data';
+import { adventures, byId, goods, map, perks, pills, realms, sectRules, spoils, type Effect } from '../src/core/data';
 import { act } from '../src/core/game';
 import { PILL } from '../src/core/life';
 import { pillFor, rollPill } from '../src/core/pills';
@@ -83,7 +83,7 @@ describe('破境丹藥', () => {
     expect(blocked).toMatchObject({ barrier: null, foundationPill: '目前用不上', goldenPill: null, nascentPill: '須為真傳弟子' });
     const next = living(run(save, { type: 'exchange', id: 'goldenPill' }));
     expect(next.life.pills).toEqual(['goldenPill']);
-    expect(next.life.sect!.merit).toBe(200 - pills.find((p) => p.id === 'goldenPill')!.merit);
+    expect(next.life.sect!.merit).toBe(200 - byId(pills, 'goldenPill').merit!);
   });
 });
 

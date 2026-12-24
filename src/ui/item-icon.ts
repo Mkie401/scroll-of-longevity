@@ -82,7 +82,7 @@ export function gearIcon({ slot, look }: GearItem): Element {
   return canvasIcon(treasure(look.shape!, look.color));
 }
 
-export const pillIcon = ({ color }: Pill): Element => canvasIcon(pill(color));
+export const pillIcon = ({ color }: Pick<Pill, 'color'>): Element => canvasIcon(pill(color));
 
 const glyph = (name: string, y: number) => svg('text', { x: 28, y, 'text-anchor': 'middle', 'font-size': 22 }, name.slice(0, 1));
 

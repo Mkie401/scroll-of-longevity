@@ -1,6 +1,6 @@
 /** 以固定策略自動玩大量輪迴，檢查數值平衡：npm run simulate */
 import { choiceCost } from '../src/core/adventure';
-import { adventures, arts, balance, byId, commons, expeditions, factionRules, gearItems, heirlooms, locations, missions, perks, physiqueGrades, physiques, rootGrades, scenarios, sects, sectTrials, skills, type Location } from '../src/core/data';
+import { abodeRules, adventures, arts, balance, byId, commons, elixirs, expeditions, factionRules, gearItems, heirlooms, locations, missions, perks, physiqueGrades, physiques, rootGrades, scenarios, sects, sectTrials, skills, type Location } from '../src/core/data';
 import { wornItem } from '../src/core/gear';
 import { act, canSitThrough, newSave, type Action } from '../src/core/game';
 import { isAtCap, isFull, rootGrade } from '../src/core/life';
@@ -27,7 +27,10 @@ import { estimateWinRate, whyCannotBuy } from '../src/core/travel';
 import { approachCost, canAscend, duelWait, holderOf, preyOf, whyNoWrit, writTask, writTasks } from '../src/core/demonic';
 import { canSeekRefuge, refugeCost, stipendOf } from '../src/core/discipline';
 import { checkChance, disputeWays, isTrial, trialOf, wayOf, whyCannotTry } from '../src/core/sect-trial';
-import type { CircleRole, Delve, Life, LivingSave, Save, TrialDelve } from '../src/core/types';
+import type { Abode, CircleRole, Delve, Life, LivingSave, Save, TrialDelve } from '../src/core/types';
+import { whyCannotDetox } from '../src/core/toxicity';
+import { inAbode } from '../src/core/abode';
+import { furnaceLevel, whyCannotBrew, whyCannotTake } from '../src/core/alchemy';
 
 
 interface Row {
@@ -50,11 +53,31 @@ function hunt(life: Life): string {
   return closest[life.ageMonths % closest.length]!.id;
 }
 
+/** 有丹爐就煉缺的東西；修為丹藥只在丹毒輕時煉來服 */
+function alchemy(life: Life): Action | undefined {
+  if (life.toxicity >= 40 && whyCannotDetox(life) === null) return { type: 'takeAntidote' };
+  const dose = elixirs.find(({ id, effects }) => effects.some(({ type }) => type === 'cultivation') && whyCannotTake(life, id) === null);
+  if (dose && life.toxicity < 40) return { type: 'takeMedicine', id: dose.id };
+  if (furnaceLevel(life) === null) return undefined;
+  const ready = (id: string) => {
+    const recipe = abodeRules.recipes.find((entry) => entry.id === id);
+    return recipe !== undefined && whyCannotBrew(life, recipe) === null;
+  };
+  if (life.stage < LAST_STAGE) {
+    const { id } = pillFor(life.stage + 1);
+    if (!life.pills.includes(id) && ready(id)) return { type: 'brew', recipe: id, ingredient: life.ingredients > 0 };
+  }
+  const best = life.toxicity < 30 && !isFull(life) ? ['splendor', 'essence', 'gather'].find(ready) : undefined;
+  return best ? { type: 'brew', recipe: best } : undefined;
+}
+
 /** 靈石夠就去坊市補給，築基中期去探秘境，平時待在境界容許的好地方 */
 function roaming(save: LivingSave): Action | undefined {
   const { life } = save;
   const wanted = 'gather';
-  const canBuy = (id: string) => whyCannotBuy(life, id) === null;
+  const canBuy = (id: string) => whyCannotBuy(life, id) === null && (id !== wanted || life.toxicity < 40);
+  const potion = alchemy(life);
+  if (potion) return potion;
   if (locationOf(life).kind === 'market' && canBuy(wanted)) return { type: 'buy', id: wanted };
   const go = (to: string): Action | undefined => (life.location === to || travelMonths(life, to) === null ? undefined : { type: 'move', to });
   // 一世只有一次，等到大境界的中期再去，才打得過高一階的守關者
@@ -252,7 +275,15 @@ function choose(save: LivingSave, wander: boolean): Action {
     return { type: 'equip', loadout: { ...loadout, skills: loadout.skills.filter((id) => canUseSkill(life, byId(skills, id), loadout)) } };
   }
   if (isAtCap(life)) return { type: 'awaitEnd' };
-  if (wander) {
+  // 有洞府的人，衝擊大境界前先回洞府
+  const retreating = life.abode !== null && isFull(life) && life.stage % 3 === 2;
+  if (retreating && !inAbode(life) && travelMonths(life, abodeRules.site) !== null) return { type: 'move', to: abodeRules.site };
+  if ((retreating || !wander) && inAbode(life)) {
+    const potion = alchemy(life);
+    if (potion) return potion;
+  }
+  // 回到洞府就等突破完再出門，否則會在洞府與坊市之間來回
+  if (wander && !(retreating && inAbode(life))) {
     const roam = roaming(save);
     if (roam) return roam;
   }
@@ -269,7 +300,7 @@ function choose(save: LivingSave, wander: boolean): Action {
 const fullTree = Object.fromEntries(perks.flatMap((perk) => (perk.unavailable ? [] : [[perk.id, perk.costs.length]])));
 const nothing: Record<string, number> = {};
 
-function simulate(wander: boolean, total: number, tree = nothing, active: string[] = []): void {
+function simulate(wander: boolean, total: number, tree = nothing, active: string[] = [], abode: Abode | null = null): void {
   const rows = new Map<string, Row>();
   const cores = new Map<string, number>();
   const demons = { player: 0, enemy: 0 };
@@ -281,6 +312,7 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
     start.meta.upgrades = { ...tree };
     start.meta.scenariosOn = active;
     start.meta.scenarios = active;
+    start.meta.abode = abode && { ...abode };
     let save: Save = act(start, { type: 'reincarnate' }).save;
     if (save.phase !== 'life') throw new Error('投胎失敗');
     const grade = rootGrade(save.life.roots).id;
@@ -380,7 +412,7 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
   }
 
   const percent = (n: number, d: number) => (d ? `${((n / d) * 100).toFixed(0)}%` : '-');
-  console.log(`\n${wander ? '遊歷為主' : '只打坐'}${tree === nothing ? '' : '，輪迴樹升滿'}${active.map((id) => `，${byId(scenarios, id).name}`).join('')}`);
+  console.log(`\n${wander ? '遊歷為主' : '只打坐'}${tree === nothing ? '' : '，輪迴樹升滿'}${active.map((id) => `，${byId(scenarios, id).name}`).join('')}${abode ? '，洞府滿級' : ''}`);
   console.table(rootGrades.flatMap(({ id, name }) => {
     const r = rows.get(id);
     return r ? [{
@@ -451,11 +483,17 @@ function growTree(wander: boolean, players: number, lives: number): void {
 }
 
 const quick = process.argv.includes('--quick');
-simulate(false, 1500);
-simulate(false, 500, fullTree);
-simulate(true, quick ? 80 : 150);
-simulate(true, quick ? 40 : 80, fullTree);
-if (!quick) {
+/** `--only=2` 只跑其中一項，可同時開幾個行程分頭跑 */
+const only = process.argv.find((arg) => arg.startsWith('--only='))?.slice(7);
+const runs = [
+  () => simulate(false, 1500),
+  () => simulate(false, 500, fullTree),
+  () => simulate(true, quick ? 80 : 150),
+  () => simulate(true, quick ? 40 : 80, fullTree),
+  () => simulate(true, quick ? 40 : 80, nothing, [], { array: 5, furnace: 5, chamber: 5 }),
+];
+runs.forEach((run, index) => { if (!only || only === String(index)) run(); });
+if (!quick && !only) {
   growTree(false, 200, 40);
   growTree(true, 20, 30);
 }

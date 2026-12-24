@@ -16,10 +16,10 @@
 
 ## 結構
 
-- `src/data/*.json`：所有內容與數值（境界、出身、靈根、後果、技法、功法、靈根天賦、體質、輪迴樹、地圖、奇遇、秘境、坊市、破境丹藥、宗門、宗門秘傳、宗門內部地圖與設施、宗門秘境、陣盤、正魔規矩、主線線索、劇情人物、召喚物、敵人、裝備、飾品、結局、成就、文案）
+- `src/data/*.json`：所有內容與數值（境界、出身、靈根、後果、技法、功法、靈根天賦、體質、輪迴樹、地圖、奇遇、秘境、坊市、破境丹藥、丹藥與丹毒、洞府與丹方、宗門、宗門秘傳、宗門內部地圖與設施、宗門秘境、陣盤、正魔規矩、主線線索、劇情人物、召喚物、敵人、裝備、飾品、結局、成就、文案）
 - `src/core/`：遊戲規則，不碰 DOM。`game.ts` 的 `act(save, action)` 是改變狀態的唯一入口；`battle.ts` 是不碰存檔的戰鬥模擬，`fighter.ts` 把角色整理成戰鬥單位，`travel.ts` 處理移動、遊歷、遇敵與坊市；`expedition.ts` 是秘境的入口；`adventure.ts` 處理奇遇的觸發與選擇；`rewards.ts` 的 `applyEffects` 統一套用奇遇、商品與戰利品的效果
 - 宗門（`sects.json`）：`sect.ts` 是身份、入門、晉升與離開，`sect-hall.ts` 是差事、兌換、大比與敵宗。鎮派功法用 `layers`，每層寫當時的完整效果；`arts.ts` 決定目前生效的功法與能用的技法。十八宗都已開放。新增宗門只加資料：宗門、地點、功法、三門技法、弟子、內部地圖，圖示在 `map-view.ts`，景色在 `sect-scenery.ts`
-- 宗門內部（`sect-grounds.json`）：`places` 是各宗共用的設施，`facilities` 是專屬設施，`customs` 是宗風，`grounds` 是十八宗的內部地圖。設施由 `facility.ts` 的 `applyFacility`（action `useFacility`）使用，宗風用 `training.ts` 的 `customOf` 讀取，成果記在 `life.training`，不跨世保留。目前只有七宗有專屬設施與宗風，其餘十一宗等使用者決定，不要自行補。清毒散（等丹毒）尚未生效，介面要照實標明。畫面在 `ground-view.ts`，各宗景色在 `sect-scenery.ts`，由 `life-view.ts` 與各州地圖切換，對話框在 `sect-view.ts`
+- 宗門內部（`sect-grounds.json`）：`places` 是各宗共用的設施，`facilities` 是專屬設施，`customs` 是宗風，`grounds` 是十八宗的內部地圖。設施由 `facility.ts` 的 `applyFacility`（action `useFacility`）使用，宗風用 `training.ts` 的 `customOf` 讀取，成果記在 `life.training`，不跨世保留。目前只有七宗有專屬設施與宗風，其餘十一宗等使用者決定，不要自行補。畫面在 `ground-view.ts`，各宗景色在 `sect-scenery.ts`，由 `life-view.ts` 與各州地圖切換，對話框在 `sect-view.ts`
 - 師門三人組（`circle.ts`、`circle-story.ts`、`sects.json` 的 `circle`）：升內門時由 `formCircle` 定下兩位可拜的師父、同期同門與掌權長老，記在 `life.sect.circle`（名字、情誼、隱脈師父出手過的大境界），關係走向記在 `life.flags`（`mentor:`、`rival:`、`elder:` 開頭），離宗一併清除。劇情放在 `adventures.json`，`during: "circle"`，只在自家山門度過時間後由 `stirCircle` 觸發，條件可用 `bonds`、`maxRank`；文案用 `{mentor}`、`{rival}`、`{elder}`、`{hermit}`、`{magnate}` 代名字，凡顯示都要經過 `fillNames`（提示文字 `hint` 不代換）。文案要正派魔道都通用。敵人加 `who` 就會顯示那個人的名字
 - 各階日常：差事用 `minRank`、`maxRank` 限定階級；傳功堂、靈脈等十八宗共用的設施寫在 `sect-grounds.json` 的 `commons`；晉升條件一律由 `sect.ts` 的 `promotionNeeds` 產生；真傳爭奪名額是 `sect-hall.ts` 的 `contendQuota`；長老的堂口在 `duty.ts`，案子是 `during: "court"` 的奇遇
 - 宗門秘境（`sect-trials.json`、`sect-trial.ts`、`ui/trial-view.ts`）：十八宗共用三種模板 `arena`、`vein`、`stele`，各宗只寫 `ways`（每類一段專屬文案）、`final`、`drops` 與 `words`；進度也在 `life.delve`，不佔 `realmsVisited`，每十年一次（`life.sect.lastTrial`），保送記在 `life.sect.pass`。演武的剩餘氣血由 `Fighter.health` 帶進下一場。同門爭奪是 `delve.dispute`，滅口只有魔道能選。戰利品與四大秘境共用 `expeditions.json` 的 `loot`。祖師遺刻只埋懸念、不說破主線，讀過記在 `meta.pages`
@@ -30,9 +30,12 @@
 - 裝備（`gear.json`、`gear.ts`）：劍、衣服、靈寶各一格，效果沿用 `Passive`，說明由 `describePassive` 產生。來源只有奇遇的 `gear` 效果、遊歷與宗門差事；戰鬥是否掉落看 `encounter.gearChance`。不跨世保留
 - 熟練度（`balance.mastery`、`mastery.ts`）：技法分五重，記在 `life.mastery`，依實戰施放次數累積，不跨世保留。戰鬥一律使用 `ownSkill`／`refineSkill` 算出的技法；敵人的重數隨大境界提高
 - 宗門出身（`bornInSect`）從練氣期就住在山門；修為還到不了自家山門的弟子由 `map.ferry` 的宗門飛舟接送，見 `map.ts` 的 `ferryHome`
-- 破境丹藥（`pills.json`、`pills.ts`）：收在 `life.pills`，突破時選一枚服用，每次限一枚。來源只有奇遇、秘境與宗門，坊市不賣。成功率上限在 `balance.breakthrough.maxRate`
+- 破境丹藥（`pills.json`、`pills.ts`）：收在 `life.pills`，突破時選一枚服用，每次限一枚。來源只有奇遇、秘境、宗門與煉丹，坊市不賣；`target` 為 `major` 的任何大境界都能用，只由極品成丹附帶得到。成功率上限在 `balance.breakthrough.maxRate`
+- 洞府（`abode.json`、`abode.ts`）：固定在 `site`，結丹後開闢，跨世保留。等級記在 `meta.abode`，並複製一份到 `life.abode` 供規則讀取，兩者只由 `abode.ts` 一起改。設施一律用 `facilityValue`、`facilityLevel` 讀，人不在洞府就是 0。在洞府打坐時，奇遇的 `kinds` 算 `abode`。畫面在 `abode-view.ts`，設施的樣子隨等級改變，顏色是 `style.css` 的 `--a-*`
+- 丹毒（`elixirs.json`、`toxicity.ts`）：使用者寫定的三段（40 濁氣積鬱、80 丹毒攻心），只有打坐與靜養會消退。服丹一律走 `takeElixir` 或 `swallow`，丹毒、極品與「不假外物」才會一致。清毒散收在 `life.training.antidotes`，坊市丹藥買下當場服用
+- 煉丹（`abode.json` 的 `recipes`、`alchemy.ts`）：洞府丹房或自家宗門的丹房（依階級）都能開爐，丹爐等級不夠時要有丹方（`life.recipes`）。煉成的收在 `life.medicines` 與 `life.pills`，其中極品另記在 `life.superb`，取出丹藥一律用 `takeOut`。靈材只有一種，記數量（`life.ingredients`），不做草藥背包。清單畫面 `alchemy-view.ts` 由洞府與宗門共用
 - 心魔戰（`inner-demon.ts`、`balance.innerDemon`）：大境界突破在閉關後先打一場，對手是自己的複製體，心境 5 時與本人相當，愈穩愈弱（雙方只差一成就幾乎分出勝負，調整時每次只動一兩個百分點）；輪迴樹的心魔強度是整體戰力，攤到六項屬性；打滿回合比剩餘氣血，平手算守住；落敗即突破失敗，大敗走火入魔。戰報放在突破結果的 `battle`，畫面先演戰鬥再揭曉
-- 金丹品級（`golden-core.ts`、`balance.goldenCore`）：百分制評分與五品由使用者寫定，效果到元嬰才生效。功法熟練度（`life.artMonths`、`balance.artYears`）依主修年月累積，目前只影響這項評分。聚靈陣的 10 分等洞府開放再補，在那之前最高 90 分，無瑕只能靠「心魔為師」跳升
+- 金丹品級（`golden-core.ts`、`balance.goldenCore`）：百分制評分與五品由使用者寫定，效果到元嬰才生效。功法熟練度（`life.artMonths`、`balance.artYears`）依主修年月累積，目前只影響這項評分。聚靈陣每級 2 分，要在洞府裡結丹才算
 - 內門與真傳技法只由宗門傳授，`rank: "wander"` 的技法只由奇遇與秘境取得
 - 宗門秘傳（`heirlooms.json`、`heirloom.ts`）：每宗一件，取得條件寫在 `requires` 與 `trial`，物品本身依 `kind` 沿用陣法、技法（`rank: "secret"`）、功法或被動。只留這一世（`life.heirlooms`）。目前只有五宗有，其餘等使用者決定，不要自行補
 - 主線線索（`clues.json`、`clues.ts`）：共五條，記在 `meta.clues` 永久保留，每條只給一次輪迴點，一律用 `gainClue` 取得。`fragments` 是拆開分別取得的碎片（五宗秘傳各一片，`meta.clues` 記的是碎片 id），湊齊才顯示全文。文本是使用者寫定的，不要改字；第六到八條等開放化神以上再做

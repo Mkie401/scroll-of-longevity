@@ -32,14 +32,26 @@ export function search<T>(attempt: (seed: number) => T | undefined, tries = 5000
   throw new Error('找不到符合條件的種子');
 }
 
+const ABODE_KEYS = ['medicines', 'toxicity', 'antidoteAge', 'superb', 'recipes', 'ingredients', 'abode'];
+
+/** 改寫成宗門試玩檔的第 17 版：沒有洞府與丹毒，另可去掉當時還沒有的欄位 */
+export function sectTrialFile(save: LivingSave, lifeKeys: string[] = [], sectKeys: string[] = []): string {
+  const old = JSON.parse(JSON.stringify(save));
+  old.version = 17;
+  delete old.meta.abode;
+  for (const key of [...ABODE_KEYS, ...lifeKeys]) delete old.life[key];
+  for (const key of sectKeys) delete old.life.sect[key];
+  return JSON.stringify(old);
+}
+
 /** 改寫成第 13 版以前的內容：沒有新輪迴樹、飾品選帶與功法熟練度 */
 export function outdated(save: Save, version: number): any {
   const old = JSON.parse(JSON.stringify(save));
   old.version = version;
-  for (const key of ['upgrades', 'scenarios', 'scenariosOn', 'equipped', 'marked', 'lastSkill']) delete old.meta[key];
+  for (const key of ['upgrades', 'scenarios', 'scenariosOn', 'equipped', 'marked', 'lastSkill', 'abode']) delete old.meta[key];
   Object.assign(old.meta, { perks: [], perksOff: [] });
   if (old.life) {
-    for (const key of ['upgrades', 'scenarios', 'carried', 'remembered', 'crossSkill', 'artMonths', 'stolenTalents']) delete old.life[key];
+    for (const key of ['upgrades', 'scenarios', 'carried', 'remembered', 'crossSkill', 'artMonths', 'stolenTalents', ...ABODE_KEYS]) delete old.life[key];
     old.life.perks = [];
   }
   return old;

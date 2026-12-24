@@ -1,7 +1,6 @@
 import { sectlessStart, startingKit, wanderingStart } from './birth';
 import {
-  adventures, arts, balance, byId, clueEntries, consequences, elements, endings, enemies, expeditions, gearItems, gearRules, heirlooms, legacyPerks, legacyPhysiques, locations, map, origins, pages, perks, physiques, pills, plates, ranks, relicRules, relics, scenarios, sectRules, sects, sectTrials, skills, spoils, type BoonEffects, type LegacyPerk,
-  factionRules,
+  abodeRules, adventures, arts, balance, byId, clueEntries, consequences, elements, elixirs, endings, enemies, expeditions, factionRules, gearItems, gearRules, heirlooms, legacyPerks, legacyPhysiques, locations, map, origins, pages, perks, physiques, pills, plates, ranks, relicRules, relics, scenarios, sectRules, sects, sectTrials, skills, spoils, type BoonEffects, type LegacyPerk,
 } from './data';
 import { bareHands } from './gear';
 import { newSave } from './game';
@@ -290,32 +289,6 @@ function upgradeFromV15(save: Json): void {
   save.version = 16;
 }
 
-/** 第 17 版加入師門三人組與長老堂口：內門以上補上三個人，下次在山門時可拜師；舊的師徒與結義線頭改由三人組接手 */
-function upgradeFromV16(save: Json): void {
-  if (save.phase === 'life') {
-    const life = requireObject(save.life, 'life');
-    Object.assign(life, { plates: [], fragments: 0, infamy: 0, feuds: [] });
-    requireArrays(life, ['flags', 'adventures']);
-    life.flags = (life.flags as string[]).filter((flag) => flag !== 'master' && flag !== 'sworn');
-    if (life.sect !== null) {
-      const sect = requireObject(life.sect, 'sect');
-      Object.assign(sect, freshStanding());
-      // 另起一組亂數，不影響這一世原本的走向
-      if (Number(sect.rank) >= 1) formCircle(life as unknown as Life, new Rng(Number(save.rng) ^ 0x2545f491));
-    }
-  }
-  save.version = 17;
-}
-
-/** 前兩份試玩檔的第 17 版還沒有宗門秘境，或魔令、月俸與惡名，匯入時補上缺的欄位；那一版的靈石可能被扣成負數，一併歸零 */
-function patchStanding(save: Json): void {
-  if (save.version !== 17 || save.phase !== 'life') return;
-  const life = requireObject(save.life, 'life');
-  life.stones = Math.max(0, Number(life.stones));
-  save.life = { plates: [], fragments: 0, infamy: 0, feuds: [], ...life };
-  if (life.sect !== null) (save.life as Json).sect = { ...freshStanding(), ...requireObject(life.sect, 'sect') };
-}
-
 function checkFaction(life: Json): void {
   requireNumbers(life, ['infamy']);
   requireArrays(life, ['feuds']);
@@ -365,6 +338,50 @@ function patchTrial(save: Json): void {
   if (save.phase !== 'life' || 'artMonths' in requireObject(save.life, 'life')) return;
   upgradeFromV14(save);
   save.version = 16;
+}
+
+/** 第 17 版加入洞府、煉丹與丹毒 */
+function upgradeFromV16(save: Json): void {
+  addAbode(save);
+  save.version = 17;
+}
+
+function addAbode(save: Json): void {
+  requireObject(save.meta, 'meta').abode = null;
+  if (save.phase === 'life') Object.assign(requireObject(save.life, 'life'), { medicines: [], toxicity: 0, antidoteAge: 0, superb: [], recipes: [], ingredients: 0, abode: null });
+}
+
+/**
+ * 第 18 版加入師門三人組、長老堂口、宗門秘境與正魔規矩：內門以上補上三個人，下次在山門時可拜師；舊的師徒與結義線頭改由三人組接手。
+ * 宗門試玩檔也叫第 17 版，但沒有洞府，且已有部分新欄位：缺的補上，有的保留；那一版的靈石可能被扣成負數，一併歸零
+ */
+function upgradeFromV17(save: Json): void {
+  if (!('abode' in requireObject(save.meta, 'meta'))) addAbode(save);
+  if (save.phase === 'life') {
+    const life = requireObject(save.life, 'life');
+    requireArrays(life, ['flags', 'adventures']);
+    Object.assign(life, {
+      plates: [], fragments: 0, infamy: 0, feuds: [], ...life,
+      stones: Math.max(0, Number(life.stones)),
+      flags: (life.flags as string[]).filter((flag) => flag !== 'master' && flag !== 'sworn'),
+    });
+    if (life.sect !== null) {
+      const sect = requireObject(life.sect, 'sect');
+      life.sect = { ...freshStanding(), ...sect };
+      // 另起一組亂數，不影響這一世原本的走向
+      if (Number(sect.rank) >= 1 && !sect.circle) formCircle(life as unknown as Life, new Rng(Number(save.rng) ^ 0x2545f491));
+    }
+  }
+  save.version = 18;
+}
+
+function checkAbode(value: Json): void {
+  if (value.abode === null) return;
+  const levels = requireObject(value.abode, 'abode');
+  for (const { id, costs } of abodeRules.facilities) {
+    const level = levels[id];
+    if (!Number.isInteger(level) || (level as number) < 0 || (level as number) > costs.length) throw new Error('存檔欄位有誤：abode');
+  }
 }
 
 function checkTraining(life: Json): void {
@@ -454,8 +471,11 @@ function checkSect(life: Json): void {
 
 function checkWandering(life: Json): void {
   byId(locations, String(life.location));
-  requireNumbers(life, ['stones']);
-  requireArrays(life, ['adventures', 'flags', 'pills', 'realmsVisited']);
+  requireNumbers(life, ['stones', 'toxicity', 'antidoteAge', 'ingredients']);
+  requireArrays(life, ['adventures', 'flags', 'pills', 'medicines', 'superb', 'recipes', 'realmsVisited']);
+  (life.medicines as string[]).forEach((id) => byId(elixirs, id));
+  (life.superb as string[]).forEach((id) => byId<{ id: string }>([...pills, ...elixirs], id));
+  (life.recipes as string[]).forEach((id) => byId(abodeRules.recipes, id));
   (life.realmsVisited as string[]).forEach((id) => byId(locations, id));
   (life.adventures as string[]).forEach((id) => byId(adventures, id));
   (life.pills as string[]).forEach((id) => byId(pills, id));
@@ -552,8 +572,8 @@ export function parseSave(text: string): Save {
     patchTrial(save);
     upgradeFromV16(save);
   }
-  patchStanding(save);
-  if (save.version !== 17) throw new Error('不支援這個存檔版本');
+  if (save.version === 17) upgradeFromV17(save);
+  if (save.version !== 18) throw new Error('不支援這個存檔版本');
   requireNumbers(save, ['rng', 'worldMonths']);
 
   const meta = requireObject(save.meta, 'meta');
@@ -568,6 +588,7 @@ export function parseSave(text: string): Save {
   if (meta.lastSkill !== null) byId(skills, String(meta.lastSkill));
   if (meta.marked !== null) checkKeepsake(meta.marked);
   checkClues(meta);
+  checkAbode(meta);
   requireArrays(meta, ['pages', 'echoes']);
   (meta.pages as string[]).forEach((id) => byId(pages, id));
   requireArrays(meta, ['adventuresSeen', 'sectsJoined']);
@@ -593,6 +614,7 @@ export function parseSave(text: string): Save {
     checkRelics(life);
     checkClues(life);
     checkHeirlooms(life);
+    checkAbode(life);
     for (const affliction of life.afflictions as unknown[]) {
       byId(consequences, String(requireObject(affliction, 'affliction').id));
     }

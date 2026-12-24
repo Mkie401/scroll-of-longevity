@@ -18,7 +18,7 @@
     {"id": "rareHerb", "name": "極品靈材", "effects": [{"type": "ingredient", "value": 3}]},
     {"id": "recipe", "name": "丹方殘頁", "effects": [{"type": "recipe"}]},
     {"id": "elixir", "name": "聚氣丹", "effects": [{"type": "elixir", "id": "gather"}]},
-    {"id": "antidote", "name": "清毒散", "effects": [{"type": "antidote", "count": 1}]},
+    {"id": "antidote", "name": "清毒散", "effects": [{"type": "antidote"}]},
     {"id": "plate", "name": "殘缺陣盤", "effects": [{"type": "plate"}]},
     {"id": "fragment", "name": "功法殘頁", "effects": [{"type": "fragment"}]},
     {"id": "settle", "name": "碑前靜坐", "effects": [{"type": "settle", "months": 6}, {"type": "cultivation", "months": 4}]}

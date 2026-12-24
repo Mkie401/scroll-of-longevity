@@ -100,6 +100,8 @@ export function statusesOf(unit: Unit): BattleStatus[] {
   add(freeCasts, () => ({ id: 'freeCast', good: true, name: `免靈力 x${freeCasts}`, detail: `接下來 ${freeCasts} 門技法不耗靈力`, count: freeCasts }));
   add(empowered.value, () => ({ id: 'empower', good: true, name: `召喚物 +${percent(empowered.value)}`, detail: '召喚物攻擊提高', rounds: empowered.roundsLeft }));
   add(control, () => ({ id: controlId(control?.name), good: false, name: control?.name ?? '', detail: '輪到自己時無法行動', rounds: control?.turns }));
+  const sha = unit.passives.find((passive) => passive.sha);
+  add(sha, () => ({ id: 'sha', good: false, name: '藥煞', detail: `所有傷害 ${signed(sha!.damage ?? 0)}，每回合結束流失 ${percent(sha!.sha!)} 氣血，不會因此倒下` }));
   add(poison.stacks, () => ({
     id: 'poison', good: false, name: `中毒 x${poison.stacks}`, detail: `每回合結束損失約 ${Math.max(1, Math.round(poison.stacks * poison.amount))} 點氣血，不會自行消退`, count: poison.stacks,
   }));

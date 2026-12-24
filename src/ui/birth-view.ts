@@ -1,7 +1,8 @@
-import { byId, origins } from '../core/data';
+import { abodeRules, byId, origins } from '../core/data';
 import { NAME_MAX } from '../core/game';
 import { rootName } from '../core/life';
 import type { Life, Save } from '../core/types';
+import { abodeSummary } from './abode-view';
 import type { AppContext } from './app';
 import { h } from './dom';
 import { chineseNumber, duration } from './format';
@@ -24,6 +25,7 @@ export function birthView(save: Save, context: AppContext): HTMLElement {
       : `鐘聲又響。這將是你的第${chineseNumber(meta.lives + 1)}世，出身與靈根皆由天定，體質則由你從緣分裡挑一種。`),
     (!firstLife || meta.points > 0) && perkSummary(meta, context),
     relicSummary(meta, context),
+    meta.abode && h('p', { class: 'note' }, `${abodeRules.name}還留著一盞燈：${abodeSummary(meta.abode)}。`),
     h(
       'div',
       { class: 'row' },

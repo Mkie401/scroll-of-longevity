@@ -36,8 +36,8 @@ describe('結丹評分', () => {
     const total = (roots: string[]) => sumOf(coreParts(ready(5, { roots, loadout: { art: null, second: null, formation: null, skills: [] } }).life));
     expect([['fire'], ['sword'], ['fire', 'wood'], ['fire', 'wood', 'water'], ['fire', 'wood', 'water', 'metal'], ['fire', 'wood', 'water', 'metal', 'earth']].map(total)).toEqual([30, 28, 24, 18, 12, 8]);
     const values = (change: Partial<Life>, pill = false) => coreParts(ready(5, change).life, pill).map(({ value }) => value);
-    expect(values({ settledMonths: 17, artMonths: { [art]: 25 * 12 } })).toEqual([30, 6, 6, 0]);
-    expect(values({ settledMonths: 50, artMonths: { [art]: 9999 } }, true)).toEqual([30, 15, 10, 15]);
+    expect(values({ settledMonths: 17, artMonths: { [art]: 25 * 12 } })).toEqual([30, 6, 6, 0, 0]);
+    expect(values({ settledMonths: 50, artMonths: { [art]: 9999 } }, true)).toEqual([30, 15, 10, 15, 0]);
   });
 
   it('門檻與品級照設定，心魔戰依剩餘氣血給分', () => {

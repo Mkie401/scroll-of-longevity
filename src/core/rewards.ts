@@ -1,5 +1,5 @@
 import { applyConsequence, settledBonus, settlingMonthsLeft } from './breakthrough';
-import { arts, balance, byId, consequences, elements, gearItems, gearRules, heirlooms, origins, pills, plates, relicRules, sects, sectTrials, skills, spoils, type Art, type Effect, type Skill } from './data';
+import { abodeRules, arts, balance, byId, consequences, elements, elixirs, gearItems, gearRules, heirlooms, origins, pills, plates, relicRules, sects, sectTrials, skills, spoils, type Art, type Effect, type Elixir, type Skill } from './data';
 import { canStudy, canUseSkill, skillSlots } from './arts';
 import { addBond, addRenown } from './circle';
 import { gainClue } from './clues';
@@ -19,6 +19,7 @@ import type { Rng } from './rng';
 import { addMerit, departSect, enterSect, matchingSects, rivalsOf, sectOf, whyCannotJoin } from './sect';
 import { LAST_STAGE, realmIndex } from './stages';
 import { advanceMonth } from './time';
+import { whyCannotDose } from './toxicity';
 import type { AttributeId, Life, LivingSave } from './types';
 
 const ATTRIBUTE_NAMES: Record<AttributeId, string> = { insight: '悟性', mood: '心境', luck: '運氣' };
@@ -44,6 +45,18 @@ export function gainCultivation(life: Life, sittingMonths: number): number {
 export const MEDICINE = 'healerMedicine';
 /** 丹藥治得好的傷 */
 const CURABLE = ['meridian', 'unsettled'];
+
+/** 收下一枚丹藥，想服用時再服 */
+export function gainMedicine(life: Life, { id, name, description }: Elixir): string {
+  life.medicines.push(id);
+  return `得到${name}，${description}`;
+}
+
+/** 照著丹方，丹房等級不夠也能煉 */
+function learnRecipe(life: Life, id: string): string {
+  life.recipes.push(id);
+  return `得到${byId<{ id: string; name: string }>([...pills, ...elixirs], id).name}的丹方`;
+}
 
 export function inflict(save: LivingSave, rng: Rng, id: string): string | undefined {
   const { life } = save;
@@ -88,7 +101,7 @@ export function whyUseless(life: Life, effects: Effect[]): string | null {
       default: return false;
     }
   });
-  return useless ? '目前用不上' : null;
+  return useless ? '目前用不上' : whyCannotDose(life, effects);
 }
 
 /** 把 @own、@rival 換成同門或敵宗弟子 */
@@ -224,6 +237,23 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
         else cultivate(balance.adventure.fallbackMonths);
         break;
       }
+      case 'antidote':
+        life.training.antidotes += 1;
+        notes.push('得到清毒散一份');
+        break;
+      case 'recipe': {
+        const pool = abodeRules.recipes.filter(({ id }) => (!effect.id || effect.id === id) && !life.recipes.includes(id));
+        if (pool.length) notes.push(learnRecipe(life, rng.pick(pool).id));
+        else cultivate(balance.adventure.fallbackMonths);
+        break;
+      }
+      case 'ingredient':
+        life.ingredients += effect.value;
+        notes.push(`靈材 +${effect.value}`);
+        break;
+      case 'elixir':
+        notes.push(gainMedicine(life, byId(elixirs, effect.id)));
+        break;
       case 'settle': {
         const before = settledBonus(life);
         life.settledMonths += Math.min(effect.months, settlingMonthsLeft(life));
@@ -260,10 +290,6 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
         if (note) notes.push(note);
         break;
       }
-      case 'antidote':
-        life.training.antidotes += effect.count;
-        notes.push(`得到清毒散 ${effect.count} 份`);
-        break;
       case 'mastery': {
         const improved = life.loadout.skills.flatMap((id) => gainMastery(life, id, effect.points));
         notes.push(`裝備中的技法熟練度 +${Math.round(effect.points * boonFactor(life, 'masteryFactor'))}`, ...improved);
@@ -309,13 +335,6 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
         break;
       }
       // 以下三項等煉丹系統合併後，改接丹方、靈材與收著的丹藥
-      case 'recipe':
-      case 'elixir':
-        cultivate(balance.adventure.fallbackMonths);
-        break;
-      case 'ingredient':
-        notes.push(...applyEffects(save, rng, [{ type: 'stones', value: effect.value * balance.adventure.ingredientStones }]).notes);
-        break;
       case 'writ':
         notes.push(...closeWrit(life, rng, effect));
         break;

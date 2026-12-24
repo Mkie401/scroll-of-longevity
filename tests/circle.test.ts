@@ -11,7 +11,7 @@ import { parseSave } from '../src/core/save';
 import { canPromote, freshStanding, promotionNeeds } from '../src/core/sect';
 import { quotaSchedule } from '../src/core/sect-hall';
 import type { Life, LivingSave, Membership } from '../src/core/types';
-import { born, living, run, search } from './helpers';
+import { born, living, run, search, sectTrialFile } from './helpers';
 
 /** 某一階的弟子，內門以上已定下三人組並拜好師父 */
 function disciple(rank: number, { sect = 'lieyang', mentor = 'hermit', seed = 1, member = {}, ...change }: Partial<Omit<Life, 'sect'>> & { sect?: string; mentor?: string; seed?: number; member?: Partial<Membership> } = {}): LivingSave {
@@ -328,7 +328,7 @@ describe('第 16 版存檔', () => {
     expect(save.life.stones).toBe(0);
     expect(applyEffects(save, new Rng(1), [{ type: 'stones', value: -20 }]).notes).toEqual([]);
     save.life.stones = -147;
-    expect(living(parseSave(JSON.stringify(save))).life.stones).toBe(0);
+    expect(living(parseSave(sectTrialFile(save))).life.stones).toBe(0);
   });
 
   it('堂口與三人組的欄位有誤時拒絕', () => {

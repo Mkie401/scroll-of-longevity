@@ -1,6 +1,8 @@
-import { byId, enemies, goods, locations, map, type Location } from '../core/data';
+import { abodeRules, byId, enemies, goods, locations, map, type Location } from '../core/data';
 import { ferryHome, foesMet, isOpenTo, locationOf, threatOf, travelMonths } from '../core/map';
 import { canEnterRealm } from '../core/expedition';
+import { describeToxicity } from '../core/toxicity';
+import { abodeSummary } from './abode-view';
 import { priceOf } from '../core/rewards';
 import { sectAt } from '../core/sect';
 import { stageName, stageRange } from '../core/stages';
@@ -45,6 +47,7 @@ export function openPlace(location: Location, save: LivingSave, { dispatch }: Ap
   if (met && threat) rows.push(['如今', `會遇到${stageRange(...met)}，${THREATS[threat].text}`]);
   if (sect) rows.push(['差事', '對手與你同階']);
   if (!sect) rows.push(['出沒', location.enemies.map((id) => byId(enemies, id).name).join('、')]);
+  if (location.id === abodeRules.site) rows.push(['洞府', save.meta.abode ? abodeSummary(save.meta.abode) : `結成金丹後可在此開闢，需 ${abodeRules.openCost} 靈石`]);
   if (isAwaited(save, location.id)) rows.push(['故人', beatAt(save, location.id)!.name]);
   const blocked = here ? '你正在這裡。'
     : !isOpenTo(life, location) ? `修為達${stageName(location.minStage)}才能前往。`
@@ -84,7 +87,7 @@ export function openShop({ currentSave, dispatch }: AppContext): void {
     if (save.phase !== 'life') return;
     const { life } = save;
     body.replaceChildren(
-      h('p', { class: 'balance' }, '靈石 ', h('strong', {}, String(life.stones))),
+      h('p', { class: 'balance' }, '靈石 ', h('strong', {}, String(life.stones)), `，丹毒 ${describeToxicity(life)}`),
       h('ul', {}, ...goods.map((good) => {
         const reason = whyCannotBuy(life, good.id);
         return h('li', {},

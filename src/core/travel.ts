@@ -11,8 +11,8 @@ import { retreatInRealm, winInRealm } from './expedition';
 import { meetEnemy } from './foes';
 import { locationOf, travelMonths } from './map';
 import { enemyMastery, practise, refineSkill } from './mastery';
-import { takePill } from './pills';
 import { escapeMentor, foeName, isGuarded, spendGuard } from './circle';
+import { takeElixir } from './alchemy';
 import { boonFactor } from './boons';
 import { applyEffects, gainCultivation, inflict, learnArt, learnSkill, learnableArts, learnableSkills, priceOf, spoilEffects, whyUseless } from './rewards';
 import { Rng } from './rng';
@@ -143,9 +143,8 @@ export function buy(save: LivingSave, rng: Rng, id: string): Story | undefined {
   const reason = whyCannotBuy(life, id);
   if (reason) throw new Error(reason);
   life.stones -= priceOf(life, good.price);
-  if (good.pill) takePill(life);
   if (good.once) life.flags.push(boughtFlag(id));
-  const { notes } = applyEffects(save, rng, good.effects);
+  const notes = good.elixir ? takeElixir(save, rng, good.elixir) : applyEffects(save, rng, good.effects).notes;
   addLog(life, `你買下${good.name}。${notes.length ? `${notes.join('，')}。` : ''}`, 'good');
   return rng.chance(customOf(life)?.tradeChance ?? 0) ? meetAdventure(save, rng) : undefined;
 }

@@ -54,7 +54,7 @@ export function describeTraining({ training: { body, pursuit, antidotes } }: Lif
     body.hp && `氣血 ${share(body.hp)}`,
     body.defense && `防禦 ${share(body.defense)}`,
     pursuit && `御劍追擊的機率 ${share(pursuit * tomb.pursuit)}`,
-    antidotes && `清毒散 ${antidotes} 份（丹毒尚未開放，目前沒有作用）`,
+    antidotes && `清毒散 ${antidotes} 份`,
   ].filter((text): text is string => Boolean(text));
 }
 

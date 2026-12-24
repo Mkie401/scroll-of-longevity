@@ -42,8 +42,8 @@
       {
         "id": "elixir", "name": "丹堂", "cap": 12, "unit": "份例", "description": "每一季抽成一份，存滿十二份為止。份例可換清毒散與丹藥",
         "shares": [
-          { "id": "antidote", "label": "清毒散", "cost": 2, "effects": [{ "type": "antidote", "count": 1 }] },
-          { "id": "elixir", "label": "聚氣丹", "cost": 3, "effects": [{ "type": "cultivation", "months": 8 }] },
+          { "id": "antidote", "label": "清毒散", "cost": 2, "effects": [{ "type": "antidote" }] },
+          { "id": "elixir", "label": "聚氣丹", "cost": 3, "effects": [{ "type": "elixir", "id": "gather" }] },
           { "id": "barrier", "label": "破境丹藥", "cost": 4, "effects": [{ "type": "pill" }] },
           { "id": "sell", "label": "折成靈石", "cost": 1, "effects": [{ "type": "stones", "value": 15 }] }
         ]
@@ -68,7 +68,8 @@
   "prices": { "art": 40, "inner": 90, "true": 260 },
   "pills": [
     { "good": "gather", "merit": 20, "minRank": 0 },
-    { "good": "nourish", "merit": 15, "minRank": 0 }
+    { "good": "nourish", "merit": 15, "minRank": 0 },
+    { "good": "antidote", "merit": 25, "minRank": 0, "only": ["changqing", "danding"] }
   ],
   "tournament": { "periodMonths": 120, "openMonths": 24, "offsetMonths": 60, "strengths": [0.9, 1, 1.08], "merit": [10, 30, 70, 150], "championEffects": [{ "type": "pill", "major": true }, { "type": "stones", "value": 40 }] },
   "leaving": { "stones": 120, "duelStrength": 1.08 },

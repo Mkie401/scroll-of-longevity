@@ -1,5 +1,5 @@
 import { boonFactor } from '../core/boons';
-import { arts, balance, byId, clueEntries, commons, elements, factionRules, gearItems, goods, grounds, heirlooms, missions, pills, ranks, sectPlaces, sectRules, skills, type FacilityEffect, type FacilityOption, type Heirloom, type PlaceKind, type Sect } from '../core/data';
+import { arts, balance, byId, clueEntries, commons, elements, elixirRules, elixirs, factionRules, gearItems, goods, grounds, heirlooms, missions, pills, ranks, sectPlaces, sectRules, skills, type FacilityEffect, type FacilityOption, type Heirloom, type PlaceKind, type Sect } from '../core/data';
 import type { Action } from '../core/game';
 import { TRUSTED, USURPED, circleOf, hallOf, isAround, isGuarded, mentorOf, nameOf, stanceOf, visitWait } from '../core/circle';
 import { ELDER, dispatchLeft, dispatchOf, stockOf, termLeft, whyCannotDraw, influence } from '../core/duty';
@@ -19,6 +19,7 @@ import { realmIndex, stageName } from '../core/stages';
 import { estimateWinRate } from '../core/travel';
 import { customOf, describeTraining, isHome, swordInsights } from '../core/training';
 import type { CircleRole, Entry, Life, LivingSave } from '../core/types';
+import { alchemyPanel } from './alchemy-view';
 import type { AppContext } from './app';
 import { openDialog } from './dialog';
 import { h } from './dom';
@@ -200,7 +201,7 @@ export function openGround(context: AppContext, place: PlaceKind): void {
       ...(customOf(save.life)?.libraryDiscount ? [h('p', { class: 'note' }, `宗風所致，劍訣只收${percent(customOf(save.life)!.libraryDiscount!)}的貢獻，下列為折後的數目。`)] : []),
       offers(save, ['art', 'skill']),
     ],
-    pills: (save) => [purse(save), offers(save, ['pill', 'breakPill'])],
+    pills: (save) => [purse(save), offers(save, ['pill', 'breakPill']), ...alchemyPanel(save.life, stayWith, render)],
     arena: (save) => {
       const { life, worldMonths } = save;
       const quota = quotaSchedule(worldMonths);
@@ -409,7 +410,7 @@ function describeEffect(life: Life, option: FacilityOption, effect: FacilityEffe
       return `裝備中的${effect.slot === 'sword' ? '劍' : '衣甲'}${item ? `「${item.name}」` : ''}所有加成變為 ${effect.factor} 倍，維持${duration(effect.months)}，重複開鋒會重新計時`;
     }
     case 'herb': return `壽元 +${effect.years[realmIndex(life.stage)]} 年，貢獻 +${effect.merit}`;
-    case 'antidote': return `得到一份清毒散，貢獻 +${effect.merit}。尚未生效：丹毒還沒開放，清毒散目前沒有作用，可以先收著（現有 ${life.training.antidotes} 份，最多 ${effect.max} 份）`;
+    case 'antidote': return `得到一份清毒散，貢獻 +${effect.merit}。服下可化去 ${elixirRules.toxicity.antidote} 點丹毒，收在整備的物品欄（現有 ${life.training.antidotes} 份，最多 ${effect.max} 份）`;
     case 'mastery': return `裝備中的每門技法熟練度 +${Math.round(effect.points * boonFactor(life, 'masteryFactor'))}`;
     case 'fire': return `修為約增 ${(monthlyGain(life) * effect.gainMonths * balance.travel.gainByRealm[realmIndex(life.stage)]!).toFixed(1)}。有 ${percent(effect.burnChance)} 機率經脈灼傷，等同經脈受損，須靜養一年`;
     case 'burden': return `修為為平常打坐的 ${percent(effect.sitFactor)}，這一世的氣血 +${percent(effect.hp)}、防禦 +${percent(effect.defense)}`;
@@ -441,8 +442,8 @@ export function describeHeirloom({ skill, art, passive }: Heirloom): string {
 
 function describeShare(life: Life, id: string): string {
   switch (id) {
-    case 'antidote': return `化解丹毒用（現有 ${life.training.antidotes} 份）。丹毒尚未開放，可以先收著`;
-    case 'elixir': return '直接服下，增長修為';
+    case 'antidote': return `化去 ${elixirRules.toxicity.antidote} 點丹毒，收在整備的物品欄（現有 ${life.training.antidotes} 份）`;
+    case 'elixir': return `${byId(elixirs, 'gather').description}，收在整備的物品欄`;
     case 'barrier': return '一枚往後突破用得上的丹藥';
     default: return `約 ${scaleStones(life, sectRules.duties.halls[0]!.shares!.find((share) => share.id === id)!.effects.reduce((sum, effect) => sum + (effect.type === 'stones' ? effect.value : 0), 0))} 靈石`;
   }
