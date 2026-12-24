@@ -169,7 +169,7 @@ async function formationAttack(stage: Stage, actor: Actor, target: Actor, blades
   await Promise.all(Array.from({ length: blades }, async (_, i) => {
     await stage.wait(i * (260 / blades));
     const to: Point = { x: target.chest.x, y: target.chest.y + (i % 3 - 1) * 16 };
-    await stage.projectile(stage.bladeAt(actor.side, i, blades), to, 'slash', 190);
+    await stage.loose(actor.side, i, to, 190);
   }));
   schools.scar(stage.fx, target.chest, 'slash', 72, 0.5);
 }

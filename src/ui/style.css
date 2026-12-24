@@ -189,117 +189,25 @@ button:disabled { cursor: not-allowed; }
 
 .painting { position: relative; overflow: hidden; background: var(--silk); border-bottom: 1px solid var(--line); }
 
-/* 地圖：古絹堪輿圖。六州各有一套顏料，深色另配玄青底與描金山脊 */
+/* 六州大地圖：介面的顏色用 --m-*，景色的顏料與宗門一樣用 --t-*，見「宗門景色的顏料」一節 */
 .map {
-  --m-ground: #e9dcb6; --m-edge: #cdb888; --m-glow: #f2b184;
-  --m-far: #7fa89c; --m-mid: #55907f; --m-near: #2f7566; --m-foot: #a9bd8d;
-  --m-ridge: #2c4b40; --m-cun: #24443a; --m-snow: #fdfdf8;
-  --m-water: #b3d2c9; --m-shallow: #d3e0c8; --m-deep: #8fbcb9; --m-shore: #55877f;
-  --m-mist: #f8f0da; --m-plant: #41714c; --m-leaf: #6d9862;
-  --m-road: #75593a; --m-near-road: #b0451f; --m-flow: #ffdf94; --m-casing: #f8eed2;
-  --m-frame: #6e5636; --m-plate: #f7eed4; --m-plaque: #f9f1da; --m-plaque-ink: #2a251d; --m-plaque-line: #8b7146;
+  --m-road: #fbf4dc; --m-near-road: #b0451f; --m-flow: #ffdf94; --m-casing: #f8eed2; --m-edge: #26332d;
+  --m-frame: #5a4a30; --m-plate: #f7eed4; --m-plaque: #f9f1da; --m-plaque-ink: #2a251d; --m-plaque-line: #8b7146;
   --m-sect: #1f5474; --m-sect-line: #1f5474; --m-sect-ink: #f8ecd2; --m-spirit: #1d8a80; --m-jade: #2f8f6d; --m-gold: #b98a2e; --m-seal: #b03a24; --m-seal-ink: #fbf0d8;
   --m-shadow: rgb(60 42 18 / 0.3);
-  background: radial-gradient(ellipse at 50% 46%, transparent 52%, var(--m-edge) 118%), var(--m-ground);
-}
-.map[data-region='central'] {
-  --m-ground: #e5dab8; --m-edge: #bfb286;
-  --m-far: #7ba0b4; --m-mid: #3d7a9a; --m-near: #1c5a80; --m-foot: #7fa894; --m-ridge: #173c54; --m-cun: #14384e;
-  --m-water: #a9ccd1; --m-shallow: #cfdfd2; --m-shore: #3f7486; --m-plant: #35564a; --m-leaf: #3f7a66;
-}
-.map[data-region='south'] {
-  --m-ground: #cdcda6; --m-edge: #8f9870;
-  --m-far: #6f9084; --m-mid: #35614f; --m-near: #1b4238; --m-foot: #64835f; --m-ridge: #12302a; --m-cun: #0f2a24;
-  --m-water: #7fae8e; --m-shallow: #a9c39a; --m-shore: #386652; --m-mist: #cdc2d6; --m-plant: #2f5a3e; --m-leaf: #4a7a4c;
-}
-.map[data-region='north'] {
-  --m-ground: #dfe3dd; --m-edge: #aebbc0;
-  --m-far: #a3b8c4; --m-mid: #7494a8; --m-near: #4d7088; --m-foot: #b3c5cb; --m-ridge: #2f4a5c; --m-cun: #35536a;
-  --m-water: #c3dfea; --m-shallow: #e3eff1; --m-shore: #6d96ab; --m-mist: #fafcfb; --m-plant: #7d9bab; --m-leaf: #7d9bab;
-  --m-road: #5d5f60; --m-casing: #f8faf5;
-}
-.map[data-region='west'] {
-  --m-ground: #ecd2a0; --m-edge: #c4955a;
-  --m-far: #d69d6e; --m-mid: #b96a3b; --m-near: #cf8446; --m-foot: #eabf80; --m-ridge: #7a3c1e; --m-cun: #8a4522;
-  --m-water: #7fbdb0; --m-shallow: #cfd8ac; --m-shore: #4a8a7c; --m-mist: #fbe8c0; --m-plant: #5c7a3c; --m-leaf: #5c7a3c;
-  --m-near-road: #a3301a;
-}
-.map[data-region='east'] {
-  --m-ground: #e6d9b2; --m-edge: #a3b5a2;
-  --m-far: #6f9ba4; --m-mid: #4a8483; --m-near: #2f6c70; --m-foot: #a3bd98; --m-ridge: #234c54; --m-cun: #1f464d;
-  --m-shoal: #e6d9b2; --m-water: #a2c9cb; --m-shallow: #c6ddd2; --m-deep: #6fa6b0; --m-shore: #3d7681; --m-mist: #f2f1e2;
 }
 :root[data-theme='dark'] .map {
-  --m-ground: #171c1e; --m-edge: #0c0f11; --m-glow: #6b4a34;
-  --m-far: #263634; --m-mid: #22382f; --m-near: #1d3029; --m-foot: #1c2523;
-  --m-ridge: #8b7a50; --m-cun: #5d6a58; --m-snow: #8f9ba3;
-  --m-water: #1a3234; --m-shallow: #18272a; --m-deep: #122427; --m-shore: #47756e;
-  --m-mist: #2c3536; --m-plant: #44614c; --m-leaf: #37523f;
-  --m-road: #7d7663; --m-near-road: #c39a52; --m-flow: #ffe6a6; --m-casing: #14181a;
+  --m-road: #b9b4a5; --m-near-road: #c39a52; --m-flow: #ffe6a6; --m-casing: #14181a; --m-edge: #000;
   --m-frame: #8a7647; --m-plate: #1f2628; --m-plaque: #202628; --m-plaque-ink: #b9b4a5; --m-plaque-line: #665b3f;
   --m-sect: #22394a; --m-sect-line: #55809a; --m-sect-ink: #c3c0b2; --m-spirit: #5fa79a; --m-jade: #5d9b80; --m-gold: #b0915a; --m-seal: #8a3a2b; --m-seal-ink: #e2cfb4;
   --m-shadow: rgb(0 0 0 / 0.5);
-}
-:root[data-theme='dark'] .map[data-region='central'] {
-  --m-ground: #151b22; --m-far: #263a4a; --m-mid: #20384b; --m-near: #1a3044; --m-foot: #1a262e; --m-ridge: #9a8450; --m-cun: #4f6b7c;
-  --m-water: #1a3040; --m-shallow: #172530; --m-shore: #4a7488; --m-mist: #2b3640;
-}
-:root[data-theme='dark'] .map[data-region='south'] {
-  --m-ground: #141b18; --m-far: #22342d; --m-mid: #193027; --m-near: #12261f; --m-foot: #17231d; --m-ridge: #6f7a4e; --m-cun: #45604e;
-  --m-water: #1c3a2c; --m-shallow: #182b22; --m-shore: #4b8060; --m-mist: #37323f;
-}
-:root[data-theme='dark'] .map[data-region='north'] {
-  --m-ground: #171b20; --m-far: #2b363f; --m-mid: #26333e; --m-near: #1f2c37; --m-foot: #1d252c; --m-ridge: #8796a1; --m-cun: #566874;
-  --m-water: #22384a; --m-shallow: #1c2a36; --m-shore: #5f8aa2; --m-mist: #323b44; --m-plant: #5b6f7c; --m-leaf: #5b6f7c;
-}
-:root[data-theme='dark'] .map[data-region='west'] {
-  --m-ground: #1f1915; --m-edge: #100c0a; --m-far: #402c20; --m-mid: #43281b; --m-near: #4a3020; --m-foot: #2a2019; --m-ridge: #a37a48; --m-cun: #7a5434;
-  --m-water: #1d3b38; --m-shallow: #2a2a20; --m-shore: #4d8478; --m-mist: #3a2d22; --m-plant: #5a6440; --m-leaf: #5a6440; --m-casing: #1a1410;
-}
-:root[data-theme='dark'] .map[data-region='east'] {
-  --m-ground: #191d1d; --m-far: #223a42; --m-mid: #1e3639; --m-near: #1a2f33; --m-foot: #1c2726; --m-ridge: #8f7d50; --m-cun: #4f6f70;
-  --m-shoal: #2a332f; --m-water: #132a33; --m-shallow: #18313a; --m-deep: #0d1d26; --m-shore: #4f8590; --m-mist: #29373b;
 }
 
 .map, .map-art, .map-nodes, .map-ground, .map-roads, .map-haze { position: absolute; inset: 0; width: 100%; height: 100%; }
 .map-roads, .map-haze, .map-frame, .map-title { pointer-events: none; }
 
-.m-ridge { fill: none; stroke: var(--m-ridge); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; opacity: 0.85; }
-.m-ridge.mid { stroke-width: 1.2; opacity: 0.6; }
-.m-ridge.far { stroke-width: 1; opacity: 0.38; }
-.m-cun { fill: none; stroke: var(--m-cun); stroke-width: 0.9; stroke-linecap: round; opacity: 0.36; }
-.m-moss { fill: none; stroke: var(--m-ridge); stroke-width: 3; stroke-linecap: round; opacity: 0.6; }
-.m-strata { fill: none; stroke: var(--m-ridge); stroke-width: 1.3; opacity: 0.4; }
-.m-snow { fill: var(--m-snow); opacity: 0.95; }
-.m-snow.mid { opacity: 0.8; }
-.m-snow.far { opacity: 0.55; }
-.m-sun { fill: var(--m-seal); opacity: 0.5; }
-.m-bank, .m-shallow, .m-river, .m-coast, .m-flow { fill: none; }
-.m-bank { stroke: var(--m-shore); }
-.m-shallow { stroke: var(--m-shallow); }
-.m-river { stroke: var(--m-water); }
-.m-pool { fill: var(--m-water); stroke: var(--m-shallow); stroke-width: 3; }
-.m-flow { stroke: var(--m-shore); stroke-width: 1.2; stroke-dasharray: 46 30 18 62; opacity: 0.5; }
-.m-coast { stroke: var(--m-shore); stroke-width: 2.6; }
-.m-scales { opacity: 0.28; }
-.map-art pattern path { fill: none; stroke: var(--m-shore); stroke-width: 1; }
-.m-tide { fill: none; stroke: var(--m-shore); stroke-width: 1.4; opacity: 0.5; }
-.m-ripple { fill: none; stroke: var(--m-shore); stroke-width: 1.1; opacity: 0.4; }
-.m-shoal { fill: var(--m-shoal); stroke: var(--m-shore); stroke-width: 1.4; }
-.m-reef { fill: var(--m-mid); stroke: var(--m-ridge); stroke-width: 1; stroke-linejoin: round; }
-.m-islet { opacity: 0.75; }
-.m-boat { fill: var(--m-plate); stroke: var(--m-ridge); stroke-width: 1.2; stroke-linejoin: round; }
-.m-pond { fill: var(--m-water); stroke: var(--m-shore); stroke-width: 1.4; opacity: 0.75; }
-.m-wave { fill: none; stroke: var(--m-shore); stroke-width: 1.2; stroke-linecap: round; opacity: 0.42; }
-[data-region='west'] .m-wave { stroke: var(--m-mid); opacity: 0.3; }
-.m-line, .m-crack { fill: none; stroke: var(--m-ridge); stroke-width: 1.2; stroke-linecap: round; opacity: 0.42; }
-.m-plant { fill: none; stroke: var(--m-plant); stroke-width: 1.5; stroke-linecap: round; opacity: 0.8; }
-.m-leaf { fill: var(--m-leaf); opacity: 0.75; }
-.m-survey { fill: none; stroke: var(--m-frame); stroke-width: 1; opacity: 0.13; }
-.map-art .m-survey pattern path { stroke: var(--m-frame); }
-.m-cloud { fill: var(--m-mist); fill-opacity: 0.72; stroke: var(--m-ridge); stroke-opacity: 0.45; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
-
-.map-haze { opacity: 0.85; animation: haze 70s ease-in-out infinite alternate; }
+.mark-glow { opacity: 0.9; }
+.map-haze { left: -3%; width: 106%; opacity: 0.85; animation: haze 70s ease-in-out infinite alternate; }
 @keyframes haze { from { transform: translateX(-2.2%); } to { transform: translateX(2.2%); } }
 
 /* 飾邊：雙線內框與四角回紋 */
@@ -315,19 +223,19 @@ button:disabled { cursor: not-allowed; }
 .fret.bottom.right { transform: scale(-1); }
 
 /* 州名題字與落款 */
-.map-title { position: absolute; right: 24px; bottom: 26px; display: flex; flex-direction: column; align-items: center; gap: 8px; color: var(--m-plaque-ink); }
+.map-title { position: absolute; right: 24px; bottom: 26px; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 7px 9px; border: 1px solid var(--m-plaque-line); background: var(--m-plaque); color: var(--m-plaque-ink); }
 .map-title b { writing-mode: vertical-rl; font-size: 2.1rem; font-weight: normal; line-height: 1; letter-spacing: 0.1em; opacity: 0.82; animation: inscribe 900ms ease-out both; }
 .map-title i { writing-mode: vertical-rl; padding: 3px 2px; border-radius: 2px; background: var(--m-seal); box-shadow: inset 0 0 0 1px var(--m-seal), inset 0 0 0 2px var(--m-seal-ink); color: var(--m-seal-ink); font-size: 0.72rem; font-style: normal; line-height: 1.25; animation: inscribe 700ms 450ms ease-out both; }
 @keyframes inscribe { from { opacity: 0; transform: translateY(-6px); } }
 
 /* 道路：一步可達的用暖色虛線，其餘淡墨 */
 .road path { fill: none; stroke-linecap: round; }
-.road .casing { stroke: var(--m-casing); stroke-width: 7; opacity: 0; }
-.road .line { stroke: var(--m-road); stroke-width: 2; stroke-dasharray: 1 8; opacity: 0.62; }
+.road .casing { stroke: var(--m-edge); stroke-width: 6; opacity: 0.12; }
+.road .line { stroke: var(--m-road); stroke-width: 4; stroke-dasharray: 1 11; opacity: 0.85; }
 .road .flow { stroke: var(--m-flow); stroke-width: 3.6; stroke-dasharray: 22 118; opacity: 0; }
-.road.near .casing { opacity: 0.6; }
+.road.near .casing { stroke: var(--m-casing); stroke-width: 7; opacity: 0.75; }
 .road.near .line { stroke: var(--m-near-road); stroke-width: 3; stroke-dasharray: 10 8; opacity: 0.95; }
-.road.lit .casing { opacity: 0.85; }
+.road.lit .casing { stroke: var(--m-casing); stroke-width: 7; opacity: 0.9; }
 .road.lit .line { stroke: var(--m-near-road); stroke-width: 3.4; opacity: 1; }
 .road.lit.near .line { stroke-width: 4.2; stroke-dasharray: none; }
 .road.lit.near .flow { opacity: 1; animation: flow 1.6s linear infinite; }
@@ -337,12 +245,24 @@ button:disabled { cursor: not-allowed; }
 /* 地點：徽章在上，名牌壓住下緣 */
 .place { position: absolute; display: flex; flex-direction: column; align-items: center; padding: 0 2px; transform: translate(-50%, -48%); border: 0; background: none; line-height: 1.3; }
 .place:is(:hover, :focus-visible) { z-index: 2; }
-.badge { position: relative; width: 56px; height: 56px; }
+.badge { position: relative; width: 60px; height: 60px; }
 .place-icon { position: relative; display: block; width: 100%; height: 100%; overflow: visible; }
-.plate { fill: var(--m-plate); stroke: var(--m-plaque-line); stroke-width: 1.6; }
-.trim { fill: none; stroke: var(--m-plaque-line); stroke-width: 1; opacity: 0.8; }
-.glyph { fill: none; stroke: var(--m-plaque-ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.place:hover .plate { stroke: var(--m-near-road); stroke-width: 2.6; }
+/* 小景裡器物的顏色，山水的顏色沿用該州的 --t-* */
+.place-icon {
+  --t-lit: #f8f3dd; --t-accent: #3f7f78; --t-water: #6ea3b2; --t-water-light: #dcf0f0;
+  --t-roof: color-mix(in srgb, #41636a 62%, var(--t-near)); --t-thatch: #b08d55; --t-wall: #f3e6c6; --t-wood: #8a5c3a; --t-red: #bc5440; --t-blood: #a63c3a; --t-fire: #e4793c; --t-gold: #cfa04a;
+  --t-bronze: #8d7a4c; --t-iron: #8b9aa3; --t-violet: #8a73a4; --t-rose: #d99a98; --t-bone: #efe5c8; --t-snow: #fafcfb; --t-spirit: #58bfae; --t-sand: #ecd9a8; --t-skin: #f0cfa8; --t-earth: #8a6a48;
+}
+:root[data-theme='dark'] .place-icon {
+  --t-lit: #a2a68e; --t-accent: #2b5953; --t-water: #1d4652; --t-water-light: #6d99a0;
+  --t-roof: color-mix(in srgb, #345259 70%, var(--t-near)); --t-thatch: #66522f; --t-wall: #8f866c; --t-wood: #50351f; --t-red: #7c3427; --t-blood: #74282a; --t-fire: #b6592a; --t-gold: #8f6d30;
+  --t-bronze: #5e5130; --t-iron: #55636b; --t-violet: #55456a; --t-rose: #86595b; --t-bone: #a39c82; --t-snow: #93a7b1; --t-spirit: #3a8a7d; --t-sand: #7d7049; --t-skin: #a58763; --t-earth: #4b3826;
+}
+/* 外圈是紙色的鑲邊，中間一道細線才是分類的顏色 */
+.plate { fill: none; stroke: var(--m-plaque); stroke-width: 5; }
+.trim { fill: none; stroke: var(--m-plaque-line); stroke-width: 1.8; }
+.veil { fill: var(--t-mist); opacity: 0; }
+.place:hover .trim { stroke: var(--m-near-road); stroke-width: 2.8; }
 .plaque { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 64px; margin-top: -9px; border: 1px solid var(--m-plaque-line); border-radius: 2px; background: var(--m-plaque); box-shadow: 0 1px 3px var(--m-shadow); color: var(--m-plaque-ink); white-space: nowrap; }
 .plaque b { padding: 0 9px; font-weight: normal; }
 .plaque .foes { display: flex; align-items: center; gap: 4px; align-self: stretch; justify-content: center; padding: 0 5px 1px; border-top: 1px solid var(--line); font-size: 0.74rem; }
@@ -355,26 +275,26 @@ button:disabled { cursor: not-allowed; }
 .foes[data-threat='deadly'] { --threat: var(--threat-4); }
 .tag { margin-top: 2px; padding: 0 7px; border-radius: 8px; background: var(--m-plaque); color: var(--m-plaque-ink); font-size: 0.74rem; white-space: nowrap; }
 
-.place[data-kind='sect'] :is(.plate, .trim) { stroke: var(--m-sect-line); }
+.place[data-kind='sect'] .trim { stroke: var(--m-sect-line); }
 .place[data-kind='sect'] .plaque { border-color: var(--m-sect); background: var(--m-sect); color: var(--m-sect-ink); }
-.place.mine :is(.plate, .trim) { stroke: var(--m-gold); }
+.place.mine .trim { stroke: var(--m-gold); }
 .place.mine .badge::before { content: ''; position: absolute; inset: -5px; border: 2px solid var(--m-jade); border-radius: 50%; outline: 1px solid var(--m-gold); outline-offset: 2px; }
 .place.mine .plaque { border-color: var(--m-gold); }
 .place.mine .tag { background: var(--m-jade); color: var(--m-plate); }
 
-.place[data-kind='secretRealm'] :is(.plate, .trim) { stroke: var(--m-spirit); }
-.spirit-array { position: absolute; inset: -8px; width: 72px; height: 72px; fill: none; stroke: var(--m-spirit); stroke-width: 1.8; animation: pulse 3.4s ease-in-out infinite; }
+.place[data-kind='secretRealm'] .trim { stroke: var(--m-spirit); }
+.spirit-array { position: absolute; inset: -8px; width: 76px; height: 76px; fill: none; stroke: var(--m-spirit); stroke-width: 1.8; animation: pulse 3.4s ease-in-out infinite; }
 .spirit-array circle { stroke-dasharray: 5 4; }
 .place.awake .tag { background: var(--m-spirit); color: var(--m-plate); }
-.place.spent .badge { opacity: 0.55; }
-.place.spent :is(.plate, .trim) { stroke: var(--ink-soft); }
+.place.spent .veil { opacity: 0.5; }
+.place.spent .trim { stroke: var(--ink-soft); }
 .place.spent :is(.plaque, .tag) { color: var(--ink-soft); }
 @keyframes pulse { 0%, 100% { transform: scale(0.96) rotate(0deg); opacity: 0.45; } 50% { transform: scale(1.06) rotate(12deg); opacity: 1; } }
 
-.place.sealed .plate { fill-opacity: 0.35; stroke: var(--ink-soft); stroke-dasharray: 4 4; }
-.place.sealed .trim { display: none; }
-.place.sealed .badge { opacity: 0.6; }
-.place.sealed .plaque { border: 1px dashed var(--ink-soft); background: color-mix(in srgb, var(--m-plaque) 80%, transparent); box-shadow: none; color: var(--ink-soft); }
+/* 還不能去的地點隱在霧裡 */
+.place.sealed .veil { opacity: 0.5; }
+.place.sealed .trim { stroke: var(--ink-soft); stroke-dasharray: 4 4; }
+.place.sealed .plaque { border: 1px dashed var(--ink-soft); background: color-mix(in srgb, var(--m-plaque) 90%, transparent); box-shadow: none; color: var(--ink-soft); }
 .place.sealed .tag { background: color-mix(in srgb, var(--m-plaque) 70%, transparent); color: var(--ink-soft); }
 .place.sealed .foes i { opacity: 0.7; }
 
@@ -386,7 +306,7 @@ button:disabled { cursor: not-allowed; }
 .months { position: absolute; bottom: calc(100% + 3px); left: 50%; padding: 0 8px; transform: translate(-50%, 4px); border-radius: 2px; background: var(--m-near-road); color: var(--m-casing); font-size: 0.76rem; font-style: normal; white-space: nowrap; opacity: 0; transition: opacity 160ms, transform 160ms; }
 .place:is(:hover, :focus-visible) .months { opacity: 1; transform: translate(-50%, 0); }
 
-.place.here .plate { stroke: var(--m-seal); stroke-width: 2.4; }
+.place.here .trim { stroke: var(--m-seal); stroke-width: 2.8; }
 .place.here .plaque { border-color: var(--m-seal); background: var(--m-seal); color: var(--m-seal-ink); }
 .traveler { position: absolute; top: -25px; left: 50%; width: 27px; height: 35px; margin-left: -13px; fill: var(--m-seal); stroke: var(--m-plate); stroke-width: 1.3; stroke-linejoin: round; }
 .traveler .hat { fill: var(--m-gold); }
@@ -416,8 +336,7 @@ button:disabled { cursor: not-allowed; }
   .region-tab small { font-size: 0.66rem; }
   .region-tab .locus:not(.here) { display: none; }
   .news { flex: 1; gap: 2px; }
-  .map-title { bottom: 18px; gap: 5px; }
-  .map-title b { font-size: 1.25rem; }
+  .map-title { display: none; }
 }
 
 /* 宗門內部：自家山門的專屬地圖與各處的對話框 */
@@ -430,12 +349,12 @@ button:disabled { cursor: not-allowed; }
   flex-direction: column;
   align-items: center;
   padding: 2px 4px;
-  transform: translate(-50%, -60%);
+  transform: translate(-50%, -68%);
   border: 0;
   background: none;
   line-height: 1.3;
 }
-.ground-spot svg { width: 54px; height: 40px; overflow: visible; fill: var(--paper); stroke: var(--ink); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.ground-spot svg { width: 76px; height: 64px; margin-bottom: -4px; }
 .ground-spot b { padding: 1px 10px; background: var(--malachite); color: var(--on-accent); font-weight: normal; white-space: nowrap; }
 .ground-spot span { margin-top: 2px; padding: 0 6px; background: var(--paper-veil); font-size: 0.78rem; white-space: nowrap; }
 .ground-spot:hover b { outline: 2px solid var(--ink); }
@@ -450,6 +369,19 @@ button:disabled { cursor: not-allowed; }
   --t-rock-light: color-mix(in srgb, var(--t-rock), var(--t-lit) 38%); --t-rock-dark: color-mix(in srgb, var(--t-rock), var(--t-line) 42%);
   --t-leaf-light: color-mix(in srgb, var(--t-leaf), var(--t-lit) 30%); --t-leaf-dark: color-mix(in srgb, var(--t-leaf), var(--t-line) 45%);
 }
+/* 六州大地圖，一州一套 */
+.land.home { --t-sky-top: #8fb0ad; --t-sky-low: #f7d9ad; --t-dawn: #ffe9bd; --t-far: #a5b9a2; --t-near: #35524a; --t-mist: #f8ead0; --t-rock: #84876c; --t-leaf: #4f7a55; --t-line: #26332b; --t-lit: #fbf1d6; --t-main: #7a3f2c; --t-accent: #3f6f6b; --t-glow: #ffd88c; --t-sun: #e8744a; --t-water: #8bb0a8; --t-water-light: #fbe7c2; }
+.land.central { --t-sky-top: #8fb6c4; --t-sky-low: #f1ead0; --t-dawn: #fff8dc; --t-far: #97b9bd; --t-near: #2f5058; --t-mist: #eef3e8; --t-rock: #75877f; --t-leaf: #47785f; --t-line: #1e3036; --t-lit: #f8f3dd; --t-main: #6f9494; --t-accent: #b98b3c; --t-glow: #fff0b0; --t-water: #6ea3b2; --t-water-light: #e6f4f2; }
+.land.south { --t-sky-top: #8c9f86; --t-sky-low: #dcd9b0; --t-dawn: #eeeabf; --t-far: #8ea589; --t-near: #243a30; --t-mist: #cfc6d2; --t-rock: #66705a; --t-leaf: #3f6b45; --t-line: #17231c; --t-lit: #f1ecd2; --t-main: #cfc8a8; --t-accent: #8a5f98; --t-glow: #d9f58c; --t-water: #5f8468; --t-water-light: #b4cf98; }
+.land.north { --t-sky-top: #7f9fb6; --t-sky-low: #e9f0ef; --t-dawn: #fbfdf8; --t-far: #a9c2ce; --t-near: #3f5868; --t-mist: #f2f7f7; --t-rock: #8295a0; --t-leaf: #5f8488; --t-line: #213743; --t-lit: #ffffff; --t-main: #7d9cae; --t-accent: #6fb4cb; --t-glow: #c9f5e4; --t-aurora: #8fd6c4; --t-snow: #fbfdfd; --t-water: #a4cddc; --t-water-light: #f0fafb; }
+.land.west { --t-sky-top: #cf9a6c; --t-sky-low: #f8dfae; --t-dawn: #fff0c4; --t-far: #ddae78; --t-mid: #dda566; --t-close: #cf9354; --t-near: #864a2a; --t-mist: #fae6bf; --t-rock: #a9774e; --t-leaf: #8a7a3c; --t-line: #42210f; --t-lit: #fff0cc; --t-main: #c39a68; --t-accent: #a8663a; --t-glow: #ffe39a; --t-sun: #e2703c; --t-bark: #6e4426; --t-palm: #5d7f42; --t-water: #63aaa2; --t-water-light: #dcf3df; }
+.land.east { --t-sky-top: #8db9c4; --t-sky-low: #f0ecd2; --t-dawn: #fff9e0; --t-far: #9fc0c4; --t-near: #2f544f; --t-mist: #eef5ee; --t-rock: #73857c; --t-leaf: #478066; --t-line: #183039; --t-lit: #f8f6e2; --t-main: #4f6a74; --t-accent: #3f9180; --t-glow: #fff0a8; --t-gold: #d0a044; --t-water: #5b9cab; --t-water-light: #dff2ee; }
+:root[data-theme='dark'] .land.home { --t-sky-top: #10181a; --t-sky-low: #41302a; --t-dawn: #6d4430; --t-far: #2f3c38; --t-near: #0f1816; --t-mist: #463b33; --t-rock: #333529; --t-leaf: #1d3527; --t-line: #070b09; --t-lit: #a89a78; --t-main: #55291c; --t-accent: #274945; --t-glow: #d99c4e; --t-sun: #9c4329; --t-water: #263f40; --t-water-light: #9a7550; }
+:root[data-theme='dark'] .land.central { --t-sky-top: #0d161c; --t-sky-low: #26383f; --t-dawn: #46605f; --t-far: #243a43; --t-near: #0c161a; --t-mist: #3a4d50; --t-rock: #2c3835; --t-leaf: #1a3529; --t-line: #05090b; --t-lit: #a2a68e; --t-main: #2c474c; --t-accent: #7c6129; --t-glow: #dcb863; --t-water: #173643; --t-water-light: #6d99a0; }
+:root[data-theme='dark'] .land.south { --t-sky-top: #0e1411; --t-sky-low: #2a3526; --t-dawn: #45532f; --t-far: #24332a; --t-near: #0a110d; --t-mist: #3a3542; --t-rock: #272e24; --t-leaf: #18301d; --t-line: #050806; --t-lit: #98967a; --t-main: #6b6852; --t-accent: #4d3158; --t-glow: #a5d65c; --t-water: #16291e; --t-water-light: #4a6b45; }
+:root[data-theme='dark'] .land.north { --t-sky-top: #0b121a; --t-sky-low: #21323e; --t-dawn: #36505d; --t-far: #223644; --t-near: #0c151b; --t-mist: #394d59; --t-rock: #2b3943; --t-leaf: #1e363c; --t-line: #05090c; --t-lit: #b5c8d0; --t-main: #2c4453; --t-accent: #3c7e96; --t-glow: #7fd6bd; --t-aurora: #2f7f74; --t-snow: #8fa6b2; --t-water: #1f4152; --t-water-light: #7fa8b8; }
+:root[data-theme='dark'] .land.west { --t-sky-top: #17100d; --t-sky-low: #452e1f; --t-dawn: #7a4a28; --t-far: #42301f; --t-mid: #4a331f; --t-close: #402a1a; --t-near: #170d08; --t-mist: #4e3b29; --t-rock: #3c291c; --t-leaf: #2e2a15; --t-line: #080403; --t-lit: #b0926a; --t-main: #5a4329; --t-accent: #4e2d1a; --t-glow: #e2ad54; --t-sun: #9a4422; --t-bark: #2e1c10; --t-palm: #2b3d20; --t-water: #1d4643; --t-water-light: #6f9f8e; }
+:root[data-theme='dark'] .land.east { --t-sky-top: #0b151a; --t-sky-low: #22363a; --t-dawn: #41605c; --t-far: #21383f; --t-near: #0b1615; --t-mist: #35494b; --t-rock: #2b3733; --t-leaf: #193529; --t-line: #04080a; --t-lit: #9ca994; --t-main: #22343c; --t-accent: #235a50; --t-glow: #dcb863; --t-gold: #80622a; --t-water: #143541; --t-water-light: #568894; }
 /* 太白劍宮：巨劍插山 */
 .land.taibai {
   --t-sky-top: #a9c3bc; --t-sky: #cbd8c8; --t-sky-low: #ebe6cd; --t-dawn: #fbf3d6;
@@ -527,7 +459,7 @@ button:disabled { cursor: not-allowed; }
 .sect .button:disabled { border-style: dashed; opacity: 0.55; }
 .sect .result { padding: 6px 14px; border-left: 4px solid var(--malachite-line); background: var(--paper-light); }
 .sect .result.bad { border-color: var(--cinnabar); }
-@media (max-width: 1100px) { .ground-spot { transform: translate(-50%, -60%) scale(0.84); } }
+@media (max-width: 1100px) { .ground-spot { transform: translate(-50%, -66%) scale(0.84); } .ground-spot svg { width: 58px; height: 49px; } }
 
 /* 棲霞洞府：與各宗相同的山水，深淺各一套顏料 */
 .land.abode-land {
