@@ -6,6 +6,7 @@ import { abodeSummary } from './abode-view';
 import type { AppContext } from './app';
 import { h } from './dom';
 import { chineseNumber, duration } from './format';
+import { originFacts, originSummary } from './origin-view';
 import { perkSummary } from './perk-tree-view';
 import { physiquePicker } from './physique-view';
 import { rootSpeed, rootTraits } from './root-text';
@@ -22,8 +23,9 @@ export function birthView(save: Save, context: AppContext): HTMLElement {
     h('h1', { class: 'game-title' }, '長生卷'),
     h('p', { class: 'lead' }, firstLife
       ? '傳說時代之後，再無一人渡過仙劫。你在混沌中聽見一聲鐘響，該去人間走一遭了。'
-      : `鐘聲又響。這將是你的第${chineseNumber(meta.lives + 1)}世，出身與靈根皆由天定，體質則由你從緣分裡挑一種。`),
+      : `鐘聲又響。這將是你的第${chineseNumber(meta.lives + 1)}世，出身與靈根多由天定，體質則由你從緣分裡挑一種。`),
     (!firstLife || meta.points > 0) && perkSummary(meta, context),
+    (!firstLife || meta.points > 0) && originSummary(meta, context),
     relicSummary(meta, context),
     meta.abode && h('p', { class: 'note' }, `${abodeRules.name}還留著一盞燈：${abodeSummary(meta.abode)}。`),
     h(
@@ -58,7 +60,7 @@ export function destinyView(life: Life, context: AppContext, onStart: () => void
     h(
       'dl',
       { class: 'facts' },
-      fact('出身', origin.trait),
+      ...originFacts(life).map(([label, value]) => fact(label, value)),
       fact('靈根', [rootName(life.roots), rootSpeed(life), rootTraits(life)].filter(Boolean).join('，')),
       fact('悟性', String(life.attributes.insight)),
       fact('心境', String(life.attributes.mood)),

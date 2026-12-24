@@ -22,8 +22,8 @@ export interface Fighter {
   realm: number;
   luck: number;
   attackName: string;
-  /** 體質的神通 */
-  innate?: { skill: Skill; when: Innate['when']; below?: number };
+  /** 體質的神通與出身的異變 */
+  innates?: { skill: Skill; when: Innate['when']; below?: number }[];
 }
 
 /** 這一行發生的事，供畫面決定動作與特效 */
@@ -94,7 +94,8 @@ export interface Unit extends Fighter {
   /** 尚能擋下幾次攻擊 */
   wards: number;
   freeCasts: number;
-  innateUsed: boolean;
+  /** 已經發動過的神通 */
+  awakened: Set<string>;
   minions: Summoned[];
   empowered: { value: number; roundsLeft: number };
   guarding: { value: number; roundsLeft: number };
@@ -149,7 +150,8 @@ export function elementMultiplier(attack: string | null, defender: string[], { a
 /** 這名角色以某種屬性攻擊時的相剋倍率 */
 function relationOf({ elements: roots, purity, passives }: Fighter, attack: string | null, defender: string[]): number {
   const relation = elementMultiplier(attack, defender, attack && roots.includes(attack) ? purity : undefined);
-  return passives.some(({ reversed }) => reversed) ? Math.max(1, relation) : relation;
+  // 沒有靈根的人不在五行之中，無從受制
+  return roots.length === 0 || passives.some(({ reversed }) => reversed) ? Math.max(1, relation) : relation;
 }
 
 function luckBias(fighter: Fighter): number {
@@ -178,7 +180,7 @@ function createUnit(side: Side, fighter: Fighter, opponentRealm: number, rng: Rn
     ...fighter, side, stats, hp: Math.max(1, Math.round(stats.hp * (fighter.health ?? 1))), qi: stats.qi,
     cooldowns: new Map(), seals: new Map(), modifiers: [], dots: [],
     poison: { stacks: 0, amount: 0 }, control: null, goesFirst: false,
-    wards: fighter.passives.some((passive) => passive.ward) ? 1 : 0, freeCasts: 0, innateUsed: false, lastElement: null,
+    wards: fighter.passives.some((passive) => passive.ward) ? 1 : 0, freeCasts: 0, awakened: new Set(), lastElement: null,
     minions: [], empowered: { value: 0, roundsLeft: 0 }, guarding: { value: 0, roundsLeft: 0 }, steady: 0, confused: 0, leading: false,
     formation: rule ? { rule, blades: rule.start } : null,
     rebirths: fighter.passives.flatMap(({ undying: ratio, fated = false }) => (ratio ? [{ ratio, fated }] : [])).sort((a, b) => Number(a.fated) - Number(b.fated)),
@@ -217,6 +219,8 @@ const minionCap = (unit: Unit, kind: Minion): number => kind.cap + minionBonus(u
 const countOf = (unit: Unit, id: string): number => unit.minions.filter(({ kind }) => kind.id === id).length;
 /** 能替主人擋下攻擊的召喚物 */
 const covering = (unit: Unit): Summoned[] => unit.minions.filter(({ kind }) => !kind.ethereal);
+
+const isInnate = ({ innates = [] }: Unit, skill: Skill): boolean => innates.some((innate) => innate.skill === skill);
 
 const isAttack = ({ type }: SkillEffect): boolean => type === 'damage' || type === 'detonate' || type === 'burst';
 
@@ -535,7 +539,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
 
   function useSkill(actor: Unit, target: Unit, skill: Skill): void {
     actor.qi -= costOf(actor, skill);
-    if (skill !== actor.innate?.skill) actor.freeCasts = Math.max(0, actor.freeCasts - 1);
+    if (!isInnate(actor, skill)) actor.freeCasts = Math.max(0, actor.freeCasts - 1);
     const cooldown = Math.max(0, skill.cooldown - Math.floor(passiveSum(actor, 'haste')));
     actor.cooldowns.set(skill.id, cooldown + 1);
     const offensive = skill.effects.some(isAttack);
@@ -549,7 +553,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     if (nullified) target.nullify!.wait = target.nullify!.every;
     const element = elementOf(skill, target);
     const extra = ((skill.originalCooldown ?? skill.cooldown) >= balance.battle.heavyCooldown ? passiveSum(actor, 'heavySkill') : 0) +
-      (skill === actor.innate?.skill ? 0 : passiveSum(actor, 'skillDamage')) +
+      (isInnate(actor, skill) ? 0 : passiveSum(actor, 'skillDamage')) +
       (actor.lastElement && actor.lastElement !== element ? passiveSum(actor, 'alternate') : 0);
     if (offensive) actor.lastElement = element;
     let total = 0;
@@ -665,11 +669,12 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
 
   /** 神通不佔出手機會，也不受控制所限；瀕死的神通在氣血跌破的當下發動 */
   function awaken(actor: Unit, when: Innate['when']): void {
-    const { innate } = actor;
-    if (over() || !innate || actor.innateUsed || innate.when !== when) return;
-    if (when === 'desperate' && actor.hp >= actor.stats.hp * (innate.below ?? 0)) return;
-    actor.innateUsed = true;
-    useSkill(actor, opponent(actor), innate.skill);
+    for (const innate of actor.innates ?? []) {
+      if (over() || innate.when !== when || actor.awakened.has(innate.skill.id)) continue;
+      if (when === 'desperate' && actor.hp >= actor.stats.hp * (innate.below ?? 0)) continue;
+      actor.awakened.add(innate.skill.id);
+      useSkill(actor, opponent(actor), innate.skill);
+    }
   }
 
   /** 每次有人行動之後：碎裂的護盾反擊，跌破門檻的神通發動 */

@@ -21,16 +21,21 @@ export function rootGrade(roots: string[]): RootGrade {
   return grade;
 }
 
-/** 特殊靈根的代價；特殊靈根只會單獨出現 */
-export const rootDrawback = ({ roots }: Life) => byId(elements, roots[0]!).drawback;
+/** 生來沒有靈根，走淬體一途 */
+export const isRootless = ({ roots }: Pick<Life, 'roots'>): boolean => roots.length === 0;
 
-/** 靈根的修練倍率；特殊靈根要主修相合的功法才快 */
+/** 特殊靈根的代價；特殊靈根只會單獨出現 */
+export const rootDrawback = ({ roots }: Life) => (roots[0] ? byId(elements, roots[0]).drawback : undefined);
+
+/** 靈根的修練倍率；特殊靈根要主修相合的功法才快，無靈根依淬體的固定曲線 */
 export function rootMultiplier(life: Life): number {
+  if (isRootless(life)) return balance.tempering[realmIndex(life.stage)]!;
   const { multiplier, matchedMultiplier } = rootGrade(life.roots);
   return matchedMultiplier && isAttuned(life) ? matchedMultiplier : multiplier;
 }
 
 export function rootName(roots: string[]): string {
+  if (roots.length === 0) return rootGrade(roots).name;
   const chars = roots.map((id) => byId(elements, id).name).join('');
   return `${chars}．${rootGrade(roots).name}`;
 }
@@ -72,7 +77,7 @@ export function cultivationMultiplier(life: Life): number {
     (potentialOf(life)?.cultivation ?? 1) *
     rootMultiplier(life) *
     (1 + (life.attributes.insight - 5) * balance.cultivation.insightPerPoint) *
-    boonFactor(life, 'cultivationFactor');
+    boonFactor(life, 'cultivationFactor') * (realmIndex(life.stage) === 0 ? boonFactor(life, 'qiRealmFactor') : 1);
   return life.afflictions.reduce(
     (total, affliction) =>
       total * (byId(consequences, affliction.id).cultivationMultiplier ?? 1),
@@ -80,8 +85,9 @@ export function cultivationMultiplier(life: Life): number {
   );
 }
 
-/** 所在地的打坐倍率；洞府的聚靈陣另有加成；在自家山門依階級另有加成，外人只能在山腳打坐 */
+/** 所在地的打坐倍率；洞府的聚靈陣另有加成；在自家山門依階級另有加成，外人只能在山腳打坐。無靈根不吃靈氣，到哪裡都一樣 */
 export function auraOf(life: Life): number {
+  if (isRootless(life)) return 1;
   const { aura, kind, id } = byId(locations, life.location);
   if (kind !== 'sect') return aura + facilityValue(life, 'array');
   if (!life.sect || byId(sects, life.sect.id).location !== id) return 1;

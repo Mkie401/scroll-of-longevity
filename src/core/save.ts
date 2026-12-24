@@ -351,12 +351,28 @@ function addAbode(save: Json): void {
   if (save.phase === 'life') Object.assign(requireObject(save.life, 'life'), { medicines: [], toxicity: 0, antidoteAge: 0, superb: [], recipes: [], ingredients: 0, abode: null });
 }
 
-/**
- * 第 18 版加入師門三人組、長老堂口、宗門秘境與正魔規矩：內門以上補上三個人，下次在山門時可拜師；舊的師徒與結義線頭改由三人組接手。
- * 宗門試玩檔也叫第 17 版，但沒有洞府，且已有部分新欄位：缺的補上，有的保留；那一版的靈石可能被扣成負數，一併歸零
- */
+function checkAbode(value: Json): void {
+  if (value.abode === null) return;
+  const levels = requireObject(value.abode, 'abode');
+  for (const { id, costs } of abodeRules.facilities) {
+    const level = levels[id];
+    if (!Number.isInteger(level) || (level as number) < 0 || (level as number) > costs.length) throw new Error('存檔欄位有誤：abode');
+  }
+}
+
+/** 第 18 版加入特殊出身，可以輪迴點指定下一世 */
 function upgradeFromV17(save: Json): void {
+  // 宗門試玩檔也叫第 17 版，但沒有洞府
   if (!('abode' in requireObject(save.meta, 'meta'))) addAbode(save);
+  requireObject(save.meta, 'meta').destined = null;
+  save.version = 18;
+}
+
+/**
+ * 第 19 版加入師門三人組、長老堂口、宗門秘境與正魔規矩：內門以上補上三個人，下次在山門時可拜師；舊的師徒與結義線頭改由三人組接手。
+ * 宗門試玩檔已有部分新欄位：缺的補上，有的保留；那一版的靈石可能被扣成負數，一併歸零
+ */
+function upgradeFromV18(save: Json): void {
   if (save.phase === 'life') {
     const life = requireObject(save.life, 'life');
     requireArrays(life, ['flags', 'adventures']);
@@ -372,16 +388,14 @@ function upgradeFromV17(save: Json): void {
       if (Number(sect.rank) >= 1 && !sect.circle) formCircle(life as unknown as Life, new Rng(Number(save.rng) ^ 0x2545f491));
     }
   }
-  save.version = 18;
+  save.version = 19;
 }
 
-function checkAbode(value: Json): void {
-  if (value.abode === null) return;
-  const levels = requireObject(value.abode, 'abode');
-  for (const { id, costs } of abodeRules.facilities) {
-    const level = levels[id];
-    if (!Number.isInteger(level) || (level as number) < 0 || (level as number) > costs.length) throw new Error('存檔欄位有誤：abode');
-  }
+function checkDestined(value: unknown): void {
+  if (value === null) return;
+  const destined = requireObject(value, 'destined');
+  requireNumbers(destined, ['paid']);
+  if (!byId(origins, String(destined.id)).special) throw new Error('存檔欄位有誤：destined');
 }
 
 function checkTraining(life: Json): void {
@@ -573,7 +587,8 @@ export function parseSave(text: string): Save {
     upgradeFromV16(save);
   }
   if (save.version === 17) upgradeFromV17(save);
-  if (save.version !== 18) throw new Error('不支援這個存檔版本');
+  if (save.version === 18) upgradeFromV18(save);
+  if (save.version !== 19) throw new Error('不支援這個存檔版本');
   requireNumbers(save, ['rng', 'worldMonths']);
 
   const meta = requireObject(save.meta, 'meta');
@@ -587,6 +602,7 @@ export function parseSave(text: string): Save {
   if (!(meta.scenariosOn as string[]).every((id) => (meta.scenarios as string[]).includes(id))) throw new Error('存檔欄位有誤：scenariosOn');
   if (meta.lastSkill !== null) byId(skills, String(meta.lastSkill));
   if (meta.marked !== null) checkKeepsake(meta.marked);
+  checkDestined(meta.destined);
   checkClues(meta);
   checkAbode(meta);
   requireArrays(meta, ['pages', 'echoes']);

@@ -1,5 +1,5 @@
 import { simulateBattle, type Fighter } from './battle';
-import { begin, meetAdventure, type Story } from './adventure';
+import { begin, meetAdventure, meetFate, type Story } from './adventure';
 import { beatAt } from './characters';
 import { canStudy, canStudySecond, canUseSkill, skillSlots } from './arts';
 import { adventures, arts, balance, byId, enemies, gearRules, goods, sects, skills, talents, texts, type Art, type Passive, type Skill } from './data';
@@ -13,7 +13,7 @@ import { locationOf, travelMonths } from './map';
 import { enemyMastery, practise, refineSkill } from './mastery';
 import { escapeMentor, foeName, isGuarded, spendGuard } from './circle';
 import { takeElixir } from './alchemy';
-import { boonFactor } from './boons';
+import { boonFactor, boonSum } from './boons';
 import { applyEffects, gainCultivation, inflict, learnArt, learnSkill, learnableArts, learnableSkills, priceOf, spoilEffects, whyUseless } from './rewards';
 import { Rng } from './rng';
 import { burnLifespan } from './breakthrough';
@@ -72,6 +72,9 @@ export function luckFactor(life: Life): number {
   return 1 + (life.attributes.luck - 5) * balance.travel.luckPerPoint;
 }
 
+/** 盯上異寶的劫修 */
+const ROBBER = 'bandit';
+
 export interface TravelResult {
   /** 壽元在途中耗盡 */
   died: boolean;
@@ -92,6 +95,7 @@ export function travel(save: LivingSave, rng: Rng): TravelResult {
   const beat = beatAt(save);
   if (beat) return { died: false, story: begin(save, rng, beat) };
   if (meta.marked && life.stage >= keepsakeStage(meta.marked)) return { died: false, story: begin(save, rng, byId(adventures, KEEPSAKE)) };
+  if (meetFate(save, rng, balance.fate.perTravel)) return { died: false };
   expose(life, rng);
   const foe = rollSectEnemy(life, rng);
   if (foe) {
@@ -105,6 +109,12 @@ export function travel(save: LivingSave, rng: Rng): TravelResult {
   if (rng.chance(rules.adventureChance * waters * luckFactor(life) * boonFactor(life, 'adventureFactor'))) {
     return { died: false, story: meetAdventure(save, rng) };
   }
+  if (location.kind !== 'village' && rng.chance(boonSum(life, 'robberChance'))) {
+    meetEnemy(life, rng, rng.pick(rules.stageOffsets.deadly), rng.range(...rules.enemyStrength.deadly as [number, number]), true, ROBBER);
+    life.encounter!.gearChance = find.win.deadly;
+    addLog(life, texts.robbers, 'bad');
+    return { died: false };
+  }
   if (!rng.chance(location.enemyChance)) {
     const gained = gainCultivation(life, rules.calmGainMonths);
     addLog(life, rng.pick(texts.travelCalm) + (gained >= 0.05 ? `修為增加${gained.toFixed(1)}。` : ''));
@@ -117,6 +127,13 @@ export function travel(save: LivingSave, rng: Rng): TravelResult {
   const offset = rng.pick(rules.stageOffsets[deadly ? 'deadly' : 'normal']);
   const [weakest, strongest] = rules.enemyStrength[deadly ? 'deadly' : 'normal'];
   const enemy = meetEnemy(life, rng, offset, rng.range(weakest!, strongest!), deadly);
+  if (enemy.kind === 'beast' && rng.chance(boonSum(life, 'beastKin'))) {
+    // 血脈相認：妖獸不動手，有時還另有一段際遇
+    life.encounter = null;
+    const story = meetAdventure(save, rng, undefined, { during: 'kin' });
+    if (!story && !life.adventure) addLog(life, texts.beastKin.replace('{}', enemy.name), 'good');
+    return { died: false, story };
+  }
   life.encounter!.gearChance = find.win[deadly ? 'deadly' : 'normal'];
   addLog(life, enemy.intro, deadly ? 'bad' : 'normal');
   return { died: false };
@@ -174,7 +191,10 @@ function requireEncounter(life: Life): Encounter {
 }
 
 /** 從死鬥中逃離損失的修為比例 */
-export const escapeLoss = (life: Life): number => customOf(life)?.escapeLoss ?? balance.travel.escapeDeadly.cultivationLoss;
+export const escapeLoss = (life: Life): number => (boonSum(life, 'safeEscape') ? 0 : customOf(life)?.escapeLoss ?? balance.travel.escapeDeadly.cultivationLoss);
+
+/** 逃離死鬥後是否心神不寧 */
+export const escapeUnsettles = (life: Life): boolean => customOf(life)?.escapeLoss === undefined;
 
 /** 被師父當成軀殼奪去，可得「軀殼」結局 */
 const VESSEL = 'vessel';
@@ -220,8 +240,9 @@ export function avoidEncounter(save: LivingSave, rng: Rng): boolean {
     return false;
   }
   life.cultivation *= 1 - escapeLoss(life);
-  addLog(life, `${texts.travelEscape}${leaveMentor(life, encounter).map((note) => `${note}。`).join('')}`, 'bad');
-  if (customOf(life)?.escapeLoss !== undefined) return false;
+  const seized = leaveMentor(life, encounter).map((note) => `${note}。`).join('');
+  addLog(life, `${boonSum(life, 'safeEscape') ? texts.foreseenEscape : texts.travelEscape}${seized}`, 'bad');
+  if (!escapeUnsettles(life)) return false;
   const injury = inflict(save, rng, 'unsettled');
   if (injury) addLog(life, `${injury}。`, 'bad');
   return false;

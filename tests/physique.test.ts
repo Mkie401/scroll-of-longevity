@@ -126,7 +126,7 @@ describe('體質的神通', () => {
     const { innate, trait, passive, fixed } = byId(physiques, id);
     return dummy({
       name: '主角', passives: [passive, fixed, trait?.passive].filter((p) => p !== undefined),
-      ...(innate && { innate: { skill: byId(innateSkills, innate.id), when: innate.when, below: innate.below } }), ...change,
+      ...(innate && { innates: [{ skill: byId(innateSkills, innate.id), when: innate.when, below: innate.below }] }), ...change,
     });
   };
   const fight = (a: Fighter, b: Fighter, seed = 1) => simulateBattle(a, b, new Rng(seed));

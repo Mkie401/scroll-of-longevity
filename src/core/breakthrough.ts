@@ -180,7 +180,7 @@ function eligible(life: Life, tier: Tier): Consequence[] {
     if (consequence.crippled && crippledOf(life)) return false;
     if (consequence.id === 'rootDamage') {
       const grade = rootGrade(life.roots);
-      return !grade.special && rootGrades.some((g) => !g.special && g.count === grade.count + 1);
+      return !grade.special && grade.count > 0 && rootGrades.some((g) => !g.special && g.count === grade.count + 1);
     }
     return true;
   });

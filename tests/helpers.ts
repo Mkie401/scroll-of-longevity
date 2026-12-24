@@ -6,8 +6,8 @@ export function born(seed = 1, change: Partial<Life> = {}): LivingSave {
   const { save } = act(newSave(seed), { type: 'reincarnate' });
   if (save.phase !== 'life') throw new Error('投胎失敗');
   // 自帶宗門、靈石、功法或仇家的出身會干擾其他測試，換一個種子重抽
-  const { bornInSect, startingArts, stones, flags } = byId(origins, save.life.originId);
-  if (bornInSect || startingArts || stones || flags) return born(seed + 100_003, change);
+  const { bornInSect, startingArts, stones, flags, special } = byId(origins, save.life.originId);
+  if (bornInSect || startingArts || stones || flags || special || save.life.roots.length === 0) return born(seed + 100_003, change);
   // 體質的加成也會干擾，需要時由測試自己指定
   save.life.physiqueDraw = null;
   Object.assign(save.life, change);
@@ -39,6 +39,7 @@ export function sectTrialFile(save: LivingSave, lifeKeys: string[] = [], sectKey
   const old = JSON.parse(JSON.stringify(save));
   old.version = 17;
   delete old.meta.abode;
+  delete old.meta.destined;
   for (const key of [...ABODE_KEYS, ...lifeKeys]) delete old.life[key];
   for (const key of sectKeys) delete old.life.sect[key];
   return JSON.stringify(old);
@@ -48,10 +49,10 @@ export function sectTrialFile(save: LivingSave, lifeKeys: string[] = [], sectKey
 export function outdated(save: Save, version: number): any {
   const old = JSON.parse(JSON.stringify(save));
   old.version = version;
-  for (const key of ['upgrades', 'scenarios', 'scenariosOn', 'equipped', 'marked', 'lastSkill', 'abode']) delete old.meta[key];
+  for (const key of ['upgrades', 'scenarios', 'scenariosOn', 'equipped', 'marked', 'destined', 'lastSkill', 'abode']) delete old.meta[key];
   Object.assign(old.meta, { perks: [], perksOff: [] });
   if (old.life) {
-    for (const key of ['upgrades', 'scenarios', 'carried', 'remembered', 'crossSkill', 'artMonths', 'stolenTalents', ...ABODE_KEYS]) delete old.life[key];
+    for (const key of ['upgrades', 'scenarios', 'carried', 'remembered', 'crossSkill', 'artMonths', 'stolenTalents', ...ABODE_KEYS, 'plates', 'fragments', 'infamy', 'feuds']) delete old.life[key];
     old.life.perks = [];
   }
   return old;

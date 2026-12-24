@@ -1,6 +1,8 @@
 import { adventures, arts, balance, byId, consequences, elements, map, names, origins, realms, rootGrades, sectRules, sects, skills, type Origin } from './data';
-import { bareHands } from './gear';
-import { addChronicle, addLog, clampAttribute, rootName } from './life';
+import { gainClue } from './clues';
+import { bareHands, gainGear, rollGear } from './gear';
+import { addChronicle, addLog, clampAttribute, isRootless, rootName } from './life';
+import { rollOrigin } from './origins';
 import { drawPhysiques } from './physique';
 import type { Rng } from './rng';
 import { enterSect } from './sect';
@@ -25,6 +27,9 @@ function rollRoots(rng: Rng, origin: Origin, boons: Boons): string[] {
   const chosen = new Set(rng.sample(pool, grade.count).map((element) => element.id));
   return elements.filter((element) => chosen.has(element.id)).map((element) => element.id);
 }
+
+/** 體修的基礎功法與技法，無靈根的人從這裡起步 */
+const BODY = { art: 'piledriving', skill: 'crushingFist' };
 
 export function startingKit(
   skillId: string,
@@ -73,9 +78,12 @@ function grantLegacy(life: Life, rng: Rng): void {
   life.stones = boonSum(life, 'startingStones') + (origin.stones ?? 0);
   life.flags.push(...(origin.flags ?? []));
   if (origin.startingArts) {
-    life.knownArts = rng.sample(arts.filter((art) => !art.secret && !art.sect && !art.basic), origin.startingArts).map((art) => art.id);
-    life.loadout.art = life.knownArts[0] ?? null;
+    life.knownArts.push(...rng.sample(arts.filter((art) => !art.secret && !art.sect && !art.basic), origin.startingArts).map((art) => art.id));
   }
+  if (origin.startingSecret) life.knownArts.push(rng.pick(arts.filter(({ secret }) => secret)).id);
+  // 淬體的功法排在最前面，無靈根的人預設主修它
+  if (isRootless(life) || boonSum(life, 'bodyManual')) life.knownArts.unshift(BODY.art);
+  life.loadout.art = life.knownArts[0] ?? null;
   const { remembered } = life;
   if (!remembered || life.knownSkills.includes(remembered)) return;
   const skill = byId(skills, remembered);
@@ -96,11 +104,20 @@ function startCrippled(life: Life, rng: Rng): void {
   }
 }
 
+/** 出身帶來的信物與主線線索 */
+function grantHeritage(life: Life, meta: Meta, rng: Rng): void {
+  const { startingGear, clue } = byId(origins, life.originId);
+  const token = startingGear && rollGear(life, rng, startingGear);
+  if (token) addLog(life, `家傳的信物：${gainGear(life, token)}。`, 'good');
+  const note = clue && gainClue({ life, meta }, clue);
+  if (note) addLog(life, `${note}。全文收在圖鑑裡。`, 'good');
+}
+
 export function createLife(rng: Rng, meta: Meta): Life {
   const worn = meta.equipped.slice(0, relicSlots(meta));
-  const boons = { upgrades: { ...meta.upgrades }, scenarios: [...meta.scenariosOn], relics: worn };
-  const recluse = boonSum(boons, 'hermit') > 0;
-  const origin = rng.pick(origins.filter(({ bornInSect: inside }) => !(recluse && inside)));
+  const legacy = { upgrades: { ...meta.upgrades }, scenarios: [...meta.scenariosOn], relics: worn };
+  const origin = rollOrigin(rng, meta, legacy);
+  const boons = { ...legacy, originId: origin.id };
   const roots = rollRoots(rng, origin, boons);
   const { min, max } = balance.attributeRoll;
   const roll = (id: AttributeId) =>
@@ -110,13 +127,12 @@ export function createLife(rng: Rng, meta: Meta): Life {
   if (!firstRealm) throw new Error('缺少境界資料');
 
   const life: Life = {
-    name: rng.pick(names.surnames) + rng.pick(names.given),
-    originId: origin.id,
+    name: rng.pick(origin.surnames ?? names.surnames) + rng.pick(names.given),
     roots,
     attributes,
     birthMood: attributes.mood,
     ageMonths: balance.startAgeYears * 12,
-    lifespanMonths: Math.round((firstRealm.lifespanYears * boonFactor(boons, 'lifespanFactor') + (origin.lifespanYears ?? 0) + boonSum(boons, 'lifespanYears')) * 12),
+    lifespanMonths: Math.round((firstRealm.lifespanYears * boonFactor(boons, 'lifespanFactor') + (origin.lifespanRange ? rng.int(...origin.lifespanRange) : origin.lifespanYears ?? 0) + boonSum(boons, 'lifespanYears')) * 12),
     stage: 0,
     maxStage: 0,
     cultivation: 0,
@@ -129,7 +145,7 @@ export function createLife(rng: Rng, meta: Meta): Life {
     physiqueDraw: null,
     afflictions: [],
     lifespanWarned: false,
-    ...startingKit(rng.pick(skills.filter((s) => s.starter && roots.includes(s.element))).id),
+    ...startingKit(roots.length ? rng.pick(skills.filter((s) => s.starter && roots.includes(s.element))).id : BODY.skill),
     ...boons,
     remembered: boonSum(boons, 'inheritSkill') ? meta.lastSkill : null,
     crossSkill: null,
@@ -137,10 +153,11 @@ export function createLife(rng: Rng, meta: Meta): Life {
     log: [],
   };
   grantLegacy(life, rng);
-  addChronicle(life, `生為${byId(origins, origin.id).name}，身具${rootName(roots)}，踏入仙途。`, 'milestone');
+  addChronicle(life, `生為${byId(origins, origin.id).name}，${isRootless(life) ? '身無靈根，仍' : `身具${rootName(roots)}，`}踏入仙途。`, 'milestone');
   if (origin.bornInSect) bornInSect(life, meta, rng);
   if (boonSum(life, 'startCrippled')) startCrippled(life, rng);
   addLog(life, origin.intro);
+  grantHeritage(life, meta, rng);
   life.physiqueDraw = { options: drawPhysiques(rng, life), redraws: 0 };
   return life;
 }

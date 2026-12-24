@@ -1,7 +1,7 @@
 import { abodeSite, describeFacility, improveCost, inAbode, whyCannotOpen } from '../core/abode';
 import { abodeRules, byId } from '../core/data';
 import type { Action } from '../core/game';
-import { auraOf } from '../core/life';
+import { auraOf, isRootless } from '../core/life';
 import type { Abode, AbodeFacilityId, Entry, Life, LivingSave } from '../core/types';
 import { alchemyPanel } from './alchemy-view';
 import type { AppContext } from './app';
@@ -220,7 +220,7 @@ export function openFacility({ currentSave, dispatch }: AppContext, id: AbodeFac
     body.replaceChildren(
       h('p', { class: 'note' }, text),
       ...(result ? [h('p', { class: `result ${result.kind}`, role: 'status' }, result.text)] : []),
-      h('p', { class: 'balance' }, '靈石 ', h('strong', {}, String(life.stones)), id === 'array' && `，此處打坐倍率 ${+auraOf(life).toFixed(2)}`),
+      h('p', { class: 'balance' }, '靈石 ', h('strong', {}, String(life.stones)), id === 'array' && (isRootless(life) ? '，無靈根打坐不吃靈氣，只算結丹評分' : `，此處打坐倍率 ${+auraOf(life).toFixed(2)}`)),
       h('ul', {}, upgrade(save)),
       ...(id === 'furnace' ? alchemyPanel(life, (action) => act(action, action.type === 'brew' ? action.recipe : ''), () => {
         render();

@@ -1,12 +1,12 @@
 import { arts, byId, map, ranks, sectRules, sects, skills, type Adventure, type Rank, type Sect } from './data';
-import { addChronicle, addLog, rootDrawback } from './life';
+import { addChronicle, addLog, isRootless, rootDrawback } from './life';
 import { artLayer, canUseSkill } from './arts';
-import { boonSum } from './boons';
-import { SEAT, circleOf, dissolveCircle, formCircle, isAround } from './circle';
+import { boonFactor, boonSum } from './boons';
+import { circleOf, dissolveCircle, formCircle, isAround, SEAT } from './circle';
 import { isOpenTo, locationOf } from './map';
 import { customOf } from './training';
 import type { Rng } from './rng';
-import { stageName } from './stages';
+import { LAST_STAGE, stageName } from './stages';
 import type { Life, Membership, Meta } from './types';
 
 /** 叛出魔宗後留下的線頭，活到壽終可得「叛門者」結局 */
@@ -25,12 +25,21 @@ export const sectAt = (location: string): Sect | undefined => sects.find((sect) 
 /** 敵對關係：正派與魔道互為敵手 */
 export const rivalsOf = (sect: Sect): Sect[] => sects.filter((other) => other.faction !== sect.faction);
 
+/** 入門或晉升須有的修為；正派對異類另眼相看 */
+export const rankStage = (life: Life, { faction }: Sect, { minStage }: Rank): number =>
+  Math.min(LAST_STAGE, minStage + (faction === 'righteous' ? boonSum(life, 'righteousStages') : 0));
+
+/** 晉升所需的累計貢獻 */
+export const rankMerit = (life: Life, { faction }: Sect, { merit }: Rank): number =>
+  Math.round(merit * (faction === 'righteous' ? boonFactor(life, 'righteousMeritFactor') : 1));
+
 export function whyCannotJoin(life: Life, sect: Sect): string | null {
   if (boonSum(life, 'hermit')) return '這一世避世清修，不入宗門';
   if (life.sect) return life.sect.id === sect.id ? '你已是門下弟子' : '須先離開原本的宗門';
   if (life.formerSects.includes(sect.id)) return '離開過的宗門不再收留';
   if (life.stage < ranks[0]!.minStage) return '築基後才能拜入宗門';
-  if (sect.element && !life.roots.includes(sect.element)) return '靈根不合';
+  if (sect.element && !life.roots.includes(sect.element)) return isRootless(life) ? '須有靈根' : '靈根不合';
+  if (life.stage < rankStage(life, sect, ranks[0]!)) return `正派對你有所戒備，須達${stageName(rankStage(life, sect, ranks[0]!))}`;
   if (sect.faction === 'righteous' && life.flags.includes(TAINTED)) return '你身帶魔氣，正派不收';
   return null;
 }
@@ -45,7 +54,7 @@ export function fitsSect(life: Life, { sect: need, minRank = 0, maxRank = Infini
   if (!need) return true;
   if (need === 'none') return !life.sect;
   // 練氣時就能被看中，因此只看靈根，不看境界
-  if (need === 'recruitable') return !life.sect && matchingSects({ ...life, stage: Math.max(life.stage, ranks[0]!.minStage) }).length > 0;
+  if (need === 'recruitable') return !life.sect && matchingSects({ ...life, stage: life.stage < ranks[0]!.minStage ? LAST_STAGE : life.stage }).length > 0;
   const own = sectOf(life);
   return own !== null && life.sect!.rank >= minRank && life.sect!.rank <= maxRank && (bonds ?? []).every(({ who, min = -Infinity, max = Infinity }) => {
     const bond = circleOf(life)?.bond[who];
@@ -136,14 +145,16 @@ export function promotionNeeds(life: Life): PromotionNeed[] {
   const next = nextRank(life);
   if (!next) return [];
   const { totalMerit, rank } = life.sect!;
-  if (sectOf(life)!.faction === 'demonic') return [];
+  const sect = sectOf(life)!;
+  if (sect.faction === 'demonic') return [];
+  const [stage, merit] = [rankStage(life, sect, next), rankMerit(life, sect, next)];
   const { mentorBond, bouts } = sectRules.promotion;
   const champion = rank === 0;
   const needs = [
-    { text: `達到${stageName(next.minStage)}`, met: life.stage >= next.minStage },
+    { text: `達到${stageName(stage)}`, met: life.stage >= stage },
     {
-      text: `累計貢獻 ${next.merit}（現有 ${totalMerit}）${champion ? '，或在宗門大比奪魁' : ''}`,
-      met: totalMerit >= next.merit || (champion && life.flags.includes(championFlag(life.sect!.id))),
+      text: `累計貢獻 ${merit}（現有 ${totalMerit}）${champion ? '，或在宗門大比奪魁' : ''}`,
+      met: totalMerit >= merit || (champion && life.flags.includes(championFlag(sect.id))),
     },
   ];
   if (rank === 1) {

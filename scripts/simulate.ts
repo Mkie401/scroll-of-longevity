@@ -1,6 +1,6 @@
 /** 以固定策略自動玩大量輪迴，檢查數值平衡：npm run simulate */
 import { choiceCost } from '../src/core/adventure';
-import { abodeRules, adventures, arts, balance, byId, commons, elixirs, expeditions, factionRules, gearItems, heirlooms, locations, missions, perks, physiqueGrades, physiques, rootGrades, scenarios, sects, sectTrials, skills, type Location } from '../src/core/data';
+import { abodeRules, adventures, arts, balance, byId, commons, elixirs, expeditions, factionRules, gearItems, heirlooms, locations, missions, origins, perks, physiqueGrades, physiques, rootGrades, scenarios, sects, sectTrials, skills, type Location } from '../src/core/data';
 import { wornItem } from '../src/core/gear';
 import { act, canSitThrough, newSave, type Action } from '../src/core/game';
 import { isAtCap, isFull, rootGrade } from '../src/core/life';
@@ -11,6 +11,7 @@ import { hasArrived, heading, kindleCost, lampRisk, oilPrice, returnCost } from 
 import { settlingMonthsLeft } from '../src/core/breakthrough';
 import { canEnterRealm } from '../src/core/expedition';
 import { redrawCost } from '../src/core/physique';
+import { specialOrigins } from '../src/core/origins';
 import { pillFor } from '../src/core/pills';
 import { isReachable, nextCost } from '../src/core/perks';
 import { LAST_STAGE } from '../src/core/stages';
@@ -300,7 +301,7 @@ function choose(save: LivingSave, wander: boolean): Action {
 const fullTree = Object.fromEntries(perks.flatMap((perk) => (perk.unavailable ? [] : [[perk.id, perk.costs.length]])));
 const nothing: Record<string, number> = {};
 
-function simulate(wander: boolean, total: number, tree = nothing, active: string[] = [], abode: Abode | null = null): void {
+function simulate(wander: boolean, total: number, tree = nothing, active: string[] = [], abode: Abode | null = null, origin?: string): void {
   const rows = new Map<string, Row>();
   const cores = new Map<string, number>();
   const demons = { player: 0, enemy: 0 };
@@ -311,6 +312,7 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
     const start = newSave(seed * 7919);
     start.meta.upgrades = { ...tree };
     start.meta.scenariosOn = active;
+    if (origin) start.meta.destined = { id: origin, paid: 0 };
     start.meta.scenarios = active;
     start.meta.abode = abode && { ...abode };
     let save: Save = act(start, { type: 'reincarnate' }).save;
@@ -412,7 +414,7 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
   }
 
   const percent = (n: number, d: number) => (d ? `${((n / d) * 100).toFixed(0)}%` : '-');
-  console.log(`\n${wander ? '遊歷為主' : '只打坐'}${tree === nothing ? '' : '，輪迴樹升滿'}${active.map((id) => `，${byId(scenarios, id).name}`).join('')}${abode ? '，洞府滿級' : ''}`);
+  console.log(`\n${wander ? '遊歷為主' : '只打坐'}${tree === nothing ? '' : '，輪迴樹升滿'}${active.map((id) => `，${byId(scenarios, id).name}`).join('')}${abode ? '，洞府滿級' : ''}${origin ? `，${byId(origins, origin).name}` : ''}`);
   console.table(rootGrades.flatMap(({ id, name }) => {
     const r = rows.get(id);
     return r ? [{
@@ -483,6 +485,12 @@ function growTree(wander: boolean, players: number, lives: number): void {
 }
 
 const quick = process.argv.includes('--quick');
+// 只看特殊出身與無靈根：npm run simulate -- --origins
+if (process.argv.includes('--origins')) {
+  simulate(true, 160, nothing, ['scn_mortal_body']);
+  for (const { id } of specialOrigins) simulate(true, 160, nothing, [], null, id);
+  process.exit();
+}
 /** `--only=2` 只跑其中一項，可同時開幾個行程分頭跑 */
 const only = process.argv.find((arg) => arg.startsWith('--only='))?.slice(7);
 const runs = [

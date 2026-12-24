@@ -48,6 +48,9 @@ function isAchieved({ condition }: Achievement, life: Life, meta: Meta): boolean
   }
 }
 
+/** 無靈根自成一類 */
+const ROOTLESS = 'none';
+
 /** 靈根以種類分別計算，多靈根的每一種都各自領取。以投胎後曾持有的現有靈根為準。 */
 function rootRewards(life: Life, meta: Meta): PointLine[] {
   const rewards: Record<string, number> = balance.points.firstRealmByRoot;
@@ -55,14 +58,14 @@ function rootRewards(life: Life, meta: Meta): PointLine[] {
   for (const realm of realms.slice(0, realmIndex(life.maxStage) + 1)) {
     const base = rewards[realm.id];
     if (base === undefined) continue;
-    for (const id of life.roots) {
+    for (const id of life.roots.length ? life.roots : [ROOTLESS]) {
       const key = `${id}:${realm.id}`;
       if (meta.rootRealms.includes(key)) continue;
       meta.rootRealms.push(key);
-      const element = byId(elements, id);
-      const factor = element.special ? balance.points.specialRootMultiplier : 1;
+      const element = elements.find((e) => e.id === id);
+      const factor = !element || element.special ? balance.points.specialRootMultiplier : 1;
       lines.push({
-        label: `${element.name}靈根首次${realm.name}`,
+        label: `${element?.name ?? '無'}靈根首次${realm.name}`,
         points: Math.ceil(base * factor),
       });
     }

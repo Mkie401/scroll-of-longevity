@@ -1,7 +1,7 @@
 import { improveAbode, openAbode } from './abode';
 import { brew, takeMedicine } from './alchemy';
 import { createLife } from './birth';
-import { begin, chooseOption, meetAdventure, type Story } from './adventure';
+import { begin, chooseOption, meetAdventure, meetFate, type Story } from './adventure';
 import { beatAt } from './characters';
 import { circleOf, mentorOf } from './circle';
 import { stirCircle, visit } from './circle-story';
@@ -10,8 +10,9 @@ import { attemptBreakthrough, settlingMonthsLeft, type BreakthroughOutcome } fro
 import { balance, byId, missions, texts } from './data';
 import { wear } from './gear';
 import { seekHeirloom } from './heirloom';
-import { addChronicle, addLog, clampAttribute, isAtCap, isFull } from './life';
+import { addChronicle, addLog, clampAttribute, isAtCap, isFull, isRootless } from './life';
 import { mark } from './keepsake';
+import { destineOrigin } from './origins';
 import { toggleScenario, unlockPerk, unlockScenario } from './perks';
 import { choosePhysique, redrawPhysiques } from './physique';
 import { toggleRelic } from './relics';
@@ -42,6 +43,8 @@ export type Action =
   | { type: 'toggleScenario'; id: string }
   /** 下一世要不要帶上這件飾品 */
   | { type: 'toggleRelic'; id: string }
+  /** 以輪迴點指定下一世的特殊出身，再選一次則取消 */
+  | { type: 'destineOrigin'; id: string }
   /** 結算時在一件東西上刻印記 */
   | { type: 'mark'; keepsake: Keepsake }
   | { type: 'rename'; name: string }
@@ -117,7 +120,7 @@ export const NAME_MAX = 8;
 
 export function newSave(seed: number): Save {
   return {
-    version: 18,
+    version: 19,
     rng: seed | 0,
     worldMonths: 0,
     phase: 'birth',
@@ -138,6 +141,7 @@ export function newSave(seed: number): Save {
       relics: [],
       equipped: [],
       marked: null,
+      destined: null,
       lastSkill: null,
       clues: [],
       pages: [],
@@ -161,8 +165,8 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
   const base = { version, rng: save.rng, worldMonths, meta };
 
   // 輪迴樹跨世保留，任何階段都能調整，下次投胎時生效
-  if (action.type === 'unlockPerk' || action.type === 'unlockScenario' || action.type === 'toggleScenario' || action.type === 'toggleRelic') {
-    ({ unlockPerk, unlockScenario, toggleScenario, toggleRelic })[action.type](meta, action.id);
+  if (action.type === 'unlockPerk' || action.type === 'unlockScenario' || action.type === 'toggleScenario' || action.type === 'toggleRelic' || action.type === 'destineOrigin') {
+    ({ unlockPerk, unlockScenario, toggleScenario, toggleRelic, destineOrigin })[action.type](meta, action.id);
     return { save };
   }
   if (action.type === 'mark') {
@@ -223,8 +227,10 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
       const beat = beatAt(save);
       return { save, story: beat ? begin(save, rng, beat) : stirCircle(save, rng, 1) };
     }
-    case 'delve':
-      return enterRealm(save, rng, action.oil) ? end(save, 'lifespan') : { save };
+    case 'delve': {
+      const { died, story } = enterRealm(save, rng, action.oil);
+      return died ? end(save, 'lifespan') : { save, story };
+    }
     case 'explore': {
       const wasFull = isFull(life);
       const { died, story } = explore(save, rng, action.index);
@@ -437,7 +443,7 @@ function sit(save: LivingSave, rng: Rng, months: number): ActionResult {
   const chance = (settling ? settleChance : eventChance[realmIndex(life.stage)]!) * luckFactor(life) * boonFactor(life, 'adventureFactor');
   const stories: Story[] = [];
   let elapsed = 0;
-  while (elapsed < limit && (settling || !isFull(life))) {
+  while (elapsed < limit && (settling ? settlingMonthsLeft(life) > 0 : !isFull(life))) {
     elapsed += 1;
     if (advanceMonth(save, rng, 'sit')) return end(save, 'lifespan');
     // 長時間打坐遇到壽元警示時停下，讓玩家決定最後的安排
@@ -445,6 +451,7 @@ function sit(save: LivingSave, rng: Rng, months: number): ActionResult {
     // 三人組的事都要抉擇，會打斷打坐
     stirCircle(save, rng, 1);
     if (life.adventure || life.encounter) break;
+    if (meetFate(save, rng, balance.fate.perMonth)) break;
     if (!rng.chance(chance)) continue;
     const story = meetAdventure(save, rng, undefined, { during: settling ? 'settle' : 'sit', satMonths: elapsed });
     if (story) stories.push(story);
@@ -455,7 +462,8 @@ function sit(save: LivingSave, rng: Rng, months: number): ActionResult {
     addLog(life, pickFresh(life, rng, texts.settle));
     return { save, story: gather(stories) };
   }
-  addLog(life, pickFresh(life, rng, elapsed >= 12 ? texts.sitLong : texts.sit));
+  const lines = isRootless(life) ? texts.temper : texts;
+  addLog(life, pickFresh(life, rng, elapsed >= 12 ? lines.sitLong : lines.sit));
   announceFull(life);
   return { save, story: gather(stories) };
 }

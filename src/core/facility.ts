@@ -1,8 +1,9 @@
+import { needsRoot } from './arts';
 import { boonFactor } from './boons';
 import { bodyAllowsSkill } from './crippled';
 import { byId, commons, enemies, facilities, ranks, sects, skills, type Facility, type FacilityOption, type Skill } from './data';
 import { wornItem } from './gear';
-import { addChronicle, addLog, clampAttribute, isFull, monthlyGain, remainingMonths, requirementOf } from './life';
+import { addChronicle, addLog, clampAttribute, isFull, isRootless, monthlyGain, remainingMonths, requirementOf } from './life';
 import { MASTERY_MAX, gainMastery, masteryLevel } from './mastery';
 import { gainCultivation, inflict, learnSkill, scaleStones } from './rewards';
 import type { Rng } from './rng';
@@ -26,6 +27,7 @@ export const usesLeft = (life: Life, option: FacilityOption): number | null =>
 /** 這名對手使得出、而自己可以奪來的異屬性技法 */
 function seizable(life: Life, sectId: string): Skill[] {
   return byId(sects, sectId).skills.slice(0, Math.max(1, realmIndex(life.stage))).map((id) => byId(skills, id))
+    .filter((skill) => !(isRootless(life) && needsRoot(skill)))
     .filter(({ id, element }) => !life.roots.includes(element) && !life.knownSkills.includes(id) && bodyAllowsSkill(life, byId(skills, id)));
 }
 
@@ -52,9 +54,11 @@ export function whyCannotUse(life: Life, option: FacilityOption): string | null 
     case 'fire':
       if (isFull(life)) return '修為已滿';
       return life.afflictions.some(({ id }) => id === 'meridian') ? '經脈未癒' : null;
+    case 'vein':
+      if (isRootless(life)) return '沒有靈根，引不動靈脈';
+      return isFull(life) ? '修為已滿' : null;
     case 'burden':
-    case 'lecture':
-    case 'vein': return isFull(life) ? '修為已滿' : null;
+    case 'lecture': return isFull(life) ? '修為已滿' : null;
     case 'comprehend': return clampAttribute(life.attributes.insight + 1) === life.attributes.insight ? '悟性已至極致' : null;
     case 'swordInsight':
       return training.insights.length === effect.talents.length && training.pursuit >= effect.maxPursuit ? '殘劍已盡數悟透' : null;
