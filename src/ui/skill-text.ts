@@ -49,7 +49,7 @@ function describeEffect(effect: SkillEffect): string {
     case 'poison':
       return `疊加${effect.stacks}層毒${effect.potency ? `，毒性 +${percent(effect.potency - 1)}` : ''}`;
     case 'modifier':
-      return `${effect.target === 'self' ? '自身' : '對方'}${STAT_NAMES[effect.stat]} ${effect.value > 0 ? '+' : '-'}${percent(Math.abs(effect.value))}，持續${effect.rounds}回合`;
+      return `${effect.target === 'self' ? '自身' : '對方'}${STAT_NAMES[effect.stat]} ${effect.value > 0 ? '+' : '-'}${percent(Math.abs(effect.value))}，${effect.rounds > balance.battle.maxRounds ? '整場有效' : `持續${effect.rounds}回合`}`;
     case 'control':
       return `${effect.chance < 1 ? `${percent(effect.chance)} 機率` : ''}${STATUS_NAMES[effect.status]}${effect.rounds}回合${effect.contest ? '，神識高於對方時必中' : ''}`;
     case 'seal':

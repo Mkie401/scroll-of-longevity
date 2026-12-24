@@ -96,7 +96,7 @@
     "maxCorrode": 0.5,
     "maxSoulDrain": 0.3,
     "detonateStacks": 6,
-    "bloodReserve": { "attack": 0.12, "support": 0.45 },
+    "bloodReserve": { "attack": 0.12, "support": 0.45, "qi": 0.12 },
     "maxRounds": 30,
     "variance": 0.15,
     "formVariance": 0.12,

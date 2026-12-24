@@ -1,16 +1,20 @@
 /** 以固定策略自動玩大量輪迴，檢查數值平衡：npm run simulate */
 import { choiceCost } from '../src/core/adventure';
-import { abodeRules, adventures, arts, balance, byId, commons, elixirs, expeditions, factionRules, gearItems, heirlooms, locations, missions, origins, perks, physiqueGrades, physiques, rootGrades, scenarios, sects, sectTrials, skills, type Location } from '../src/core/data';
+import { abodeRules, adventures, arts, balance, byId, commons, elixirs, expeditions, factionRules, gearItems, heirlooms, locations, missions, origins, perks, physiqueGrades, physiques, rootGrades, routes, scenarios, sects, sectTrials, skills, type Location } from '../src/core/data';
 import { wornItem } from '../src/core/gear';
+import { simulateBattle } from '../src/core/battle';
+import { createLife } from '../src/core/birth';
+import { playerFighter, readyInnate } from '../src/core/fighter';
+import { Rng } from '../src/core/rng';
 import { act, canSitThrough, newSave, type Action } from '../src/core/game';
-import { isAtCap, isFull, rootGrade } from '../src/core/life';
+import { isAtCap, isFull, rootGrade, traitsOf } from '../src/core/life';
 import { locationOf, threatOf, travelMonths } from '../src/core/map';
 import { reachable } from '../src/core/maze';
 import { isLanding, towerRoom, trialChance } from '../src/core/tower';
 import { hasArrived, heading, kindleCost, lampRisk, oilPrice, returnCost } from '../src/core/voyage';
 import { settlingMonthsLeft } from '../src/core/breakthrough';
 import { canEnterRealm } from '../src/core/expedition';
-import { redrawCost } from '../src/core/physique';
+import { choosePhysique, offerCost, redrawCost } from '../src/core/physique';
 import { specialOrigins } from '../src/core/origins';
 import { pillFor } from '../src/core/pills';
 import { isReachable, nextCost } from '../src/core/perks';
@@ -24,7 +28,7 @@ import { whyCannotVisit } from '../src/core/circle-story';
 import { dispatchLeft, stockOf, whyCannotDraw } from '../src/core/duty';
 import { hallOf } from '../src/core/circle';
 import { offersFor, tournamentSchedule, whyCannotContend } from '../src/core/sect-hall';
-import { estimateWinRate, whyCannotBuy } from '../src/core/travel';
+import { estimateWinRate, isCornered, whyCannotBuy } from '../src/core/travel';
 import { approachCost, canAscend, duelWait, holderOf, preyOf, whyNoWrit, writTask, writTasks } from '../src/core/demonic';
 import { canSeekRefuge, refugeCost, stipendOf } from '../src/core/discipline';
 import { checkChance, disputeWays, isTrial, trialOf, wayOf, whyCannotTry } from '../src/core/sect-trial';
@@ -32,6 +36,9 @@ import type { Abode, CircleRole, Delve, Life, LivingSave, Save, TrialDelve } fro
 import { whyCannotDetox } from '../src/core/toxicity';
 import { inAbode } from '../src/core/abode';
 import { furnaceLevel, whyCannotBrew, whyCannotTake } from '../src/core/alchemy';
+
+/** 固定這一種體質；空字串為沒有體質，沒寫則照常抽 */
+const forced = process.argv.find((arg) => arg.startsWith('--physique='))?.slice(11);
 
 
 interface Row {
@@ -178,7 +185,7 @@ function elderDuty(life: Life): Action | undefined {
 /** 有合用的丹藥就服下再突破 */
 function advance(life: Life): Action {
   const { id } = pillFor(life.stage + 1);
-  return life.pills.includes(id) ? { type: 'breakthrough', pill: id } : { type: 'breakthrough' };
+  return life.pills.includes(id) && !traitsOf(life).noPills ? { type: 'breakthrough', pill: id } : { type: 'breakthrough' };
 }
 
 /** 宗門秘境：演武與採掘看勝算挑對手，殘碑挑最有把握的；魔道每三次有一次滅口 */
@@ -234,6 +241,7 @@ function inRealm(life: Life, delve: Delve): Action {
 function choose(save: LivingSave, wander: boolean): Action {
   const { life } = save;
   if (life.physiqueDraw) {
+    if (forced !== undefined) return { type: 'choosePhysique', id: life.physiqueDraw.options[0]! };
     // 挑品階最高的；都是靈體時用掉免費的重抽
     const gradeOf = (id: string) => physiqueGrades.findIndex((g) => g.id === byId(physiques, id).grade);
     const best = life.physiqueDraw.options.reduce((a, b) => (gradeOf(b) > gradeOf(a) ? b : a));
@@ -247,13 +255,14 @@ function choose(save: LivingSave, wander: boolean): Action {
   if (life.encounter) {
     // 提審俘虜隨時可以重來，勝算不高就換一個
     const threshold = life.encounter.kind === 'prison' ? 0.92 : life.encounter.deadly ? 0.75 : 0.5;
-    if (estimateWinRate(life, life.encounter, 10) >= threshold) return { type: 'fight' };
+    if (estimateWinRate(life, life.encounter, 10) >= threshold || isCornered(life)) return { type: 'fight' };
+    if (offerCost(life) !== null && life.encounter.stage >= life.stage && estimateWinRate(life, life.encounter, 10, true) >= Math.max(threshold, 0.75)) return { type: 'fight', offer: true };
     return { type: canSeekRefuge(life) && life.sect!.merit >= refugeCost(life) ? 'refuge' : 'avoid' };
   }
   if (life.delve) return inRealm(life, life.delve);
   if (locationOf(life).kind === 'sect' && isFull(life) && wander && life.stage % 3 !== 2) return advance(life);
   // 每個欄位都換上階級最高的一件
-  for (const id of life.gear.owned) {
+  for (const id of traitsOf(life).noGear ? [] : life.gear.owned) {
     const item = byId(gearItems, id);
     if (item.tier > (wornItem(life, item.slot)?.tier ?? -1)) return { type: 'wear', slot: item.slot, id };
   }
@@ -317,6 +326,8 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
     start.meta.abode = abode && { ...abode };
     let save: Save = act(start, { type: 'reincarnate' }).save;
     if (save.phase !== 'life') throw new Error('投胎失敗');
+    if (forced) save.life.physiqueDraw!.options = [forced];
+    if (forced === '') save.life.physiqueDraw = null;
     const grade = rootGrade(save.life.roots).id;
     const row = rows.get(grade) ?? {
       lives: 0, foundation: 0, golden: 0, nascent: 0, cap: 0, actions: 0, rank: 0, daoDeath: 0, slain: 0,
@@ -413,6 +424,12 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
     if (save.settlement.endingId.endsWith('Slain')) row.slain += 1;
   }
 
+  if (forced !== undefined) {
+    const all = [...rows.values()];
+    const sum = (key: keyof Row) => all.reduce((acc, row) => acc + row[key], 0);
+    console.log(JSON.stringify({ id: forced, lives: total, golden: sum('golden'), nascent: sum('nascent'), cap: sum('cap'), slain: sum('slain'), fights: sum('fights'), wins: sum('wins'), points: Math.round(sum('points') / total), demon: demons, cores: Object.fromEntries(cores) }));
+    return;
+  }
   const percent = (n: number, d: number) => (d ? `${((n / d) * 100).toFixed(0)}%` : '-');
   console.log(`\n${wander ? '遊歷為主' : '只打坐'}${tree === nothing ? '' : '，輪迴樹升滿'}${active.map((id) => `，${byId(scenarios, id).name}`).join('')}${abode ? '，洞府滿級' : ''}${origin ? `，${byId(origins, origin).name}` : ''}`);
   console.table(rootGrades.flatMap(({ id, name }) => {
@@ -484,11 +501,73 @@ function growTree(wander: boolean, players: number, lives: number): void {
   }]] : []))));
 }
 
+/** 只有體質不同的兩個人對打：同樣的靈根、功法、技法與裝備，看體質值多少勝率；「相當戰力」是對手全屬性要乘上多少才打成平手 */
+function duelPhysiques(ids: string[]): void {
+  const meta = newSave(1).meta;
+  const table = physiques.filter(({ id }) => ids.length === 0 || ids.includes(id)).map((physique) => {
+    const { id, name, routes: suited } = physique;
+    const fits = sects.filter((sect) => !suited.length || suited.some((route) => byId(routes, route).sects.includes(sect.id)));
+    const rate = (stage: number, offset: number, offer: boolean, devoured: number, strength = 1) => {
+      let wins = 0;
+      const trials = Math.ceil(360 / fits.length);
+      for (const sect of fits) {
+        const life = createLife(new Rng(stage * 31 + 7), meta);
+        const realm = Math.floor(stage / 3);
+        const known = sect.skills.slice(0, 1 + realm);
+        Object.assign(life, {
+          originId: 'orphan', roots: sect.element ? [sect.element] : ['fire'], stage, maxStage: stage, physiqueDraw: null, attributes: { insight: 5, mood: 5, luck: 5 },
+          knownArts: [sect.art], knownSkills: known, mastery: Object.fromEntries(known.map((skill) => [skill, 200])), lifespanMonths: 6000,
+          loadout: { art: sect.art, second: null, formation: null, skills: known },
+        });
+        const worn = Object.fromEntries((['sword', 'robe', 'treasure'] as const).map((slot) => [slot, gearItems.find((item) => item.slot === slot && item.tier === Math.min(realm, 2) && !item.passive.elementDamage)?.id ?? null]));
+        life.gear = { owned: Object.values(worn).filter((item) => item !== null), worn: worn as Life['gear']['worn'] };
+        const rival = structuredClone(life);
+        Object.assign(rival, { stage: stage + offset, name: '對手' });
+        choosePhysique(Object.assign(life, { physiqueDraw: { options: [id], redraws: 0 } }), id, meta);
+        life.bodyState.devoured = devoured;
+        const [own, foe] = [playerFighter(life), playerFighter(rival)];
+        if (offer) own.innates!.push(readyInnate(physique.vow!.innate));
+        for (const key of Object.keys(foe.stats) as (keyof typeof foe.stats)[]) foe.stats[key] *= strength;
+        const rng = new Rng(77);
+        for (let i = 0; i < trials; i++) if (simulateBattle(own, foe, rng).winner === 'player') wins += 1;
+      }
+      return wins / trials / fits.length;
+    };
+    const share = (value: number) => `${Math.round(value * 100)}%`;
+    /** 戰力相差多少才打成平手，二分逼近 */
+    const worth = (offer: boolean, devoured: number) => {
+      let [low, high] = [0.8, 1.8];
+      for (let i = 0; i < 6; i++) {
+        const middle = (low + high) / 2;
+        if (rate(7, 0, offer, devoured, middle) > 0.5) low = middle;
+        else high = middle;
+      }
+      return ((low + high) / 2).toFixed(2);
+    };
+    const row = (label: string, offer = false, devoured = 0) => ({
+      體質: label, 品階: byId(physiqueGrades, physique.grade).name, 築基: share(rate(4, 0, offer, devoured)), 金丹: share(rate(7, 0, offer, devoured)), 元嬰: share(rate(9, 0, offer, devoured)), 金丹越一階: share(rate(7, 1, offer, devoured)), 相當戰力: worth(offer, devoured),
+    });
+    return [row(name), ...(physique.vow ? [row(`${name}（燃命）`, true)] : []), ...(physique.traits.deadlyWinPermanentAllStats ? [row(`${name}（噬五人）`, false, 5)] : [])];
+  });
+  console.table(table.flat());
+}
+
 const quick = process.argv.includes('--quick');
 // 只看特殊出身與無靈根：npm run simulate -- --origins
 if (process.argv.includes('--origins')) {
   simulate(true, 160, nothing, ['scn_mortal_body']);
   for (const { id } of specialOrigins) simulate(true, 160, nothing, [], null, id);
+  process.exit();
+}
+// 逐一比較體質：npm run simulate -- --physiques 看對戰（可加 =stoneBone,evergreen 只看幾種），--physique=stoneBone 固定體質過完整世，留空為沒有體質
+const compared = process.argv.find((arg) => arg.startsWith('--physiques'));
+if (compared) {
+  duelPhysiques(compared.split('=')[1]?.split(',') ?? []);
+  process.exit();
+}
+if (forced !== undefined) {
+  const total = Number(process.argv.find((arg) => arg.startsWith('--lives='))?.slice(8) ?? 80);
+  simulate(true, total);
   process.exit();
 }
 /** `--only=2` 只跑其中一項，可同時開幾個行程分頭跑 */

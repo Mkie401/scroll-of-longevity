@@ -12,7 +12,7 @@
 - `npm test`：測試；單檔用 `npx vitest run tests/game.test.ts`
 - `npm run typecheck`：型別檢查
 - `npm run build`：產生單一檔案 `dist/index.html`，雙擊即可玩
-- `npm run simulate`：自動玩數千世，改數值後用它檢查平衡；加 `-- --origins` 只跑無靈根與六個特殊出身
+- `npm run simulate`：自動玩數千世，改數值後用它檢查平衡；加 `-- --origins` 只跑無靈根與六個特殊出身，加 `-- --physiques` 比較各體質的戰力
 
 ## 結構
 
@@ -26,7 +26,7 @@
 - 正派與魔道（`factions.json`、`demonic.ts`、`discipline.ts`）：魔道不能用貢獻直接晉升，只能血鬥（`challenge`，只看境界，死鬥）或魔令（`writ`，貢獻達標，記在 `life.sect.writ`），兩者最後都走 `sect.ts` 的 `raise`。目標倒下後由 `during: "writ"` 的奇遇決定下場，六個魔宗各一則（id 為 `writ_宗門`），第二個選項是該宗特色；文案用 `{target}`、`{prey}` 代目標與其宗門。惡名 `life.infamy`、仇家 `life.feuds` 離宗後仍在，奇遇可用 `minInfamy`。真傳以上由 `stirUsurper` 引來挑戰，讓位或落敗降一階。正派有月俸、`refuge` 退回山門，犯門規（`offenseOf`）者在山門會遇上 `during: "cliff"` 的思過崖。差事用 `faction` 分正魔
 - 陣盤（`plates.json`）：通用陣法系統完成前的暫行做法，只留這一世（`life.plates`），與陣法類秘傳共用 `loadout.formation`，能不能佈下一律用 `canLay`
 - 流派（`roots.json` 的 `schools`：體、丹、神識、魂、血、魅、屍、無相）：借用技法的 `element` 欄位但不是靈根，不參與相剋；流派技法學會就能用，只由宗門傳授。`anyRoot` 的技法不看靈根
-- 召喚物（`minions.json`）：丹靈、屍傀、怨魂，跟在主人之後出手；沒有 `ethereal` 的會替主人擋招。新增戰鬥效果要同時改 `battle.ts`、`mastery.ts` 的 `strengthen`、`skill-text.ts` 與 `choreography.ts`；會持續的效果還要在 `battle-status.ts` 的 `statusesOf` 加一項，並在 `status-icon.ts` 畫圖示，血條下方的狀態框才看得到
+- 召喚物（`minions.json`）：丹靈、屍傀、怨魂，跟在主人之後出手；沒有 `ethereal` 的會替主人擋招。回復氣血一律經過 `battle.ts` 的 `mend` 或 `absorb`，新的負面狀態要讓承受者的 `afflictions` 加一。新增戰鬥效果要同時改 `battle.ts`、`mastery.ts` 的 `strengthen`、`skill-text.ts` 與 `choreography.ts`；會持續的效果還要在 `battle-status.ts` 的 `statusesOf` 加一項，並在 `status-icon.ts` 畫圖示，血條下方的狀態框才看得到
 - 裝備（`gear.json`、`gear.ts`）：劍、衣服、靈寶各一格，效果沿用 `Passive`，說明由 `describePassive` 產生。來源只有奇遇的 `gear` 效果、遊歷與宗門差事；戰鬥是否掉落看 `encounter.gearChance`。不跨世保留
 - 熟練度（`balance.mastery`、`mastery.ts`）：技法分五重，記在 `life.mastery`，依實戰施放次數累積，不跨世保留。戰鬥一律使用 `ownSkill`／`refineSkill` 算出的技法；敵人的重數隨大境界提高
 - 宗門出身（`bornInSect`）從練氣期就住在山門；修為還到不了自家山門的弟子由 `map.ferry` 的宗門飛舟接送，見 `map.ts` 的 `ferryHome`
@@ -47,7 +47,7 @@
 - 地圖分州（`regions`），每州對應一個大境界（`realm`），州內的 `foes` 與門檻都落在其中；例外是宗門與寒關城，築基就能去。道路第三項是月數。遊歷的地點用 `foes` 寫敵人境界的上下限，敵人以玩家修為加減後不超出它（`map.ts` 的 `foeStage`），地圖標籤與難易也由此而來；打太弱的對手所得遞減（`balance.travel.gapReward`）。新增地點要有自己的敵人、奇遇，圖示在 `map-view.ts`、州的底圖在 `map-terrain.ts`（深淺顏料都是 `style.css` 的 `--m-*` 變數），且 `foes` 下限的境界至少要有一種敵人出得來
 - 靈根（`roots.json`）：單靈根的 `purity` 只加在自己本屬性的出手，敵人沒有；特殊靈根主修相合的功法才有 `matchedMultiplier`（`life.ts` 的 `rootMultiplier`、`arts.ts` 的 `isAttuned`），本屬性技法另有 `ownDamage` 加成，代價寫在各元素的 `drawback`。特殊靈根不參與相剋
 - 殘軀（`consequences.json`、`crippled.ts`）：癱瘓與筋脈俱損，一世只會有其中一種，向死而生等增益也寫在後果裡。一落下就強制觸發 `during: "crisis"` 的破局奇遇，選項的 `relearn` 給基礎功法與技法並轉化熟練度（`balance.relearn`）。能不能修習一律用 `canStudy` 判斷。`basic` 功法從練氣就有第一層，只由破局奇遇取得
-- 體質（`physiques.json`、`physique.ts`）：共 12 種，使用者寫定數值，不要自行增減。只管防禦、氣血、壽元與神通；進攻與修練歸靈根（倍率、`talents.json` 天賦，愈駁雜愈淡，看 `talentFactor`），出身只管資源、勢力與劇情。先天劍骨、天生道體、真龍寶體、通明靈體已移入體質，不要再做成出身。抽三選一的待選清單在 `life.physiqueDraw`，選定後寫進 `life.physique`。路線相合時只有基礎戰鬥效果乘 `matchFactor`，壽元、心境、突破、神通與代價不變。依賴未開放系統的效果寫在 `pending`，介面顯示為未開；系統做好後再搬成真正的效果。`legacy` 是舊體質的對照，轉換舊存檔用，不要刪
+- 體質（`physiques.json`、`physique-rules.ts`、`physique.ts`）：共 26 種，清單、敘述與玩法由使用者寫定，不要自行增減；數值依模擬調過，再改要跑 `npm run simulate -- --physiques`（只有體質不同的對打）與 `--physique=<id> --lives=48`（固定體質過完整世，留空為沒有體質）。資料的欄位名稱照使用者的原稿，由 `readPhysique` 翻譯：`passive` 路線相合時乘 `matchFactor`，代價與常駐神通放 `fixed` 不放大，修行規則放 `traits`，一律用 `life.ts` 的 `traitsOf` 讀。沒有寫 `routes` 的不拘路線，也不放大。先天劍骨、天生道體、真龍寶體、通明靈體已移入體質，不要再做成出身。抽三選一的待選清單在 `life.physiqueDraw`，選定後寫進 `life.physique`，這一世累積的變化（饑渴、吞噬、回溯、越階、承襲的技法）在 `life.bodyState`。神通的時機除了開戰與瀕死，還有每隔幾回合（`cycle`）、召喚物倒下或對手陷入負面狀態（`feast`）、開戰前獻出壽元（`vow`，由 `fight` 的 `offer` 發動）。沒有作用的效果寫在 `pending`。`legacy` 與 `renamed` 是舊體質的對照，轉換舊存檔用，不要刪
 - 秘境（`expeditions.json`、`expedition.ts`）：地點的 `realm` 決定玩法，每個一世只能去一次（`life.realmsVisited`）。`cave` 雲夢古洞逐層戰鬥（樓層在 `map.secretRealm`）、`tower.ts` 高塔三選一、`maze.ts` 沙海迷宮、`voyage.ts` 燈火航程；進度在 `life.delve`。途中所得先進行囊 `haul`，離開時才由 `haul.ts` 套用。畫面在 `realm-view.ts`，遠景與動效在 `realm-art.ts`（只畫一次並沿用節點）；四座秘境各有深淺兩套顏色變數，在 `style.css` 的秘境段落。改數值後用 `npm run simulate` 看圓滿率
 - 飾品（`relics.json`、`relics.ts`）：秘境最深處的獎勵，每件只會得到一次，收藏在 `meta.relics`；每世選帶幾件（`meta.equipped`，格數 `relicSlots`），投胎時鎖定到 `life.relics`
 - 跨世加成（`boons.ts`）：輪迴樹的節點與情境、飾品共用 `BoonEffects`，規則一律用 `boonSum`、`boonFactor` 讀取，不要分開算
