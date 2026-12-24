@@ -25,6 +25,12 @@ export const TONES: Record<EffectStyle, Tone> = {
   corpse: tone('#33362a', '#6a6f52', '#a6a987', '#e2e1cb'),
 };
 
+/** 飛劍：青綠劍身、金邊金鐔；夜裡改用月白勾邊 */
+export const FLYING_SWORD: Record<'day' | 'night', Tone> = {
+  day: tone('#23403a', '#4c7f72', '#9dbfb0', '#cfa850'),
+  night: tone('#a3bdb2', '#3f7468', '#86b3a3', '#c9a552'),
+};
+
 /** 夜色中墨色會沒入背景，整組往亮處挪一階 */
 export const nightTone = ({ main, light, core }: Tone): Tone => ({ deep: main, main: light, light: core, core });
 

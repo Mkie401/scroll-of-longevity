@@ -2,7 +2,7 @@ import type { Point } from './camera';
 import { between, tube } from './ink';
 import { TONES, type EffectStyle, type Tone } from './palette';
 import { STAGE } from './scene';
-import { FLAT, easeOut, type ParticleKind, type Vfx } from './vfx';
+import { FLAT, easeOut, type Layer, type ParticleKind, type Vfx } from './vfx';
 
 type Context = CanvasRenderingContext2D;
 type Facing = 1 | -1;
@@ -64,14 +64,28 @@ const talisman = (paper: string, mark: string): Head => (ctx, { deep }, age) => 
   ctx.stroke(new Path2D('M10 -3L10 3M7 0L-3 0M4 -3Q0 -5 0 0T-4 3M-7 -3L-7 3L-11 0Z'));
 };
 
+/** 一柄飛劍，劍尖朝 x 正向；柄後拖一縷淡墨劍氣 */
+export const flyingSword: Head = (ctx, { deep, main, light, core }, age) => {
+  const sway = Math.sin(age / 260) * 3;
+  const faded = ctx.globalAlpha;
+  ctx.globalAlpha = faded * 0.4;
+  ctx.fillStyle = main;
+  ctx.fill(tube([pt(-84, sway), pt(-62, -sway * 0.5), pt(-42, 0)], [0.2, 1.4, 2.4]));
+  ctx.globalAlpha = faded;
+  solid(ctx, new Path2D('M52 0L40 -3.4L-22 -4.2L-22 4.2L40 3.4Z'), main, deep, 1.2);
+  ctx.fillStyle = light;
+  ctx.fill(new Path2D('M46 0L38 -1.1L-20 -1.2L-20 0Z'));
+  // 兩刃各描一線金
+  ctx.lineWidth = 1.1;
+  ctx.strokeStyle = core;
+  ctx.stroke(new Path2D('M-20 -3.6L39 -2.9L50 0L39 2.9L-20 3.6'));
+  solid(ctx, new Path2D('M-41 -2L-25 -2L-25 2L-41 2Z'), main, deep, 0.9);
+  solid(ctx, new Path2D('M-26 -8.5L-22 -8.5L-22 8.5L-26 8.5Z'), core, deep, 0.7);
+  solid(ctx, new Path2D('M-45 -3L-41 -3L-41 3L-45 3Z'), core, deep, 0.7);
+};
+
 const HEADS: Partial<Record<EffectStyle, Head>> = {
-  // 飛劍
-  slash: (ctx, { deep, core, main }) => {
-    solid(ctx, new Path2D('M30 0L22 -2.2L-12 -2.4L-12 2.4L22 2.2Z'), core, deep, 1.1);
-    ctx.fillStyle = main;
-    ctx.fillRect(-14, -5, 2.4, 10);
-    ctx.fillRect(-22, -1.2, 9, 2.4);
-  },
+  slash: flyingSword,
   // 凝練丹火
   fire: (ctx, { deep, main, light, core }, age) => {
     const lick = Math.sin(age / 45) * 2;
@@ -135,9 +149,9 @@ const TRAIL: Partial<Record<EffectStyle, ParticleKind>> = {
 };
 
 /** 放出一枚飛行物；抵達時間由呼叫者掌握 */
-export function launch(fx: Vfx, from: Point, to: Point, style: EffectStyle, duration: number): void {
+export function launch(fx: Vfx, from: Point, to: Point, style: EffectStyle, duration: number, layer: Layer = 'front'): void {
   const path = route(style, from, to, fx.rng.range(-1, 1));
-  const tone = fx.tone(style);
+  const tone = style === 'slash' ? fx.swordTone : fx.tone(style);
   const head = HEADS[style] ?? qi;
   const [kind, ready] = [TRAIL[style], every(46)];
   fx.add(duration, (ctx, t) => {
@@ -152,7 +166,7 @@ export function launch(fx: Vfx, from: Point, to: Point, style: EffectStyle, dura
     ctx.translate(at.x, at.y);
     ctx.rotate(t < 0.03 ? Math.atan2(to.y - from.y, to.x - from.x) : Math.atan2(at.y - before.y, at.x - before.x));
     head(ctx, tone, t * duration);
-  });
+  }, layer);
 }
 
 // ---- 斬擊 ----

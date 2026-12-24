@@ -14,6 +14,13 @@ import { Vfx, easeOut } from './vfx';
 
 const HOME: Record<Side, number> = { player: 330, enemy: 750 };
 const SIDES = ['player', 'enemy'] as const;
+const other = (side: Side): Side => (side === 'player' ? 'enemy' : 'player');
+/** 飛劍的站位：離主人往前的距離與高度，依現身順序 */
+const BLADE_SLOTS: [ahead: number, y: number][] = [
+  [-92, 218], [104, 198], [-66, 148], [122, 286], [-112, 278], [70, 140], [-168, 182], [-158, 118], [-178, 246],
+];
+/** 飛劍瞄準的高度，約在胸口 */
+const BLADE_AIM = 250;
 /** 人物先畫在自己的圖層，才能整體罩上天色與留下殘影 */
 const FRAME = { width: 560, height: 470, x: 280, y: 430 };
 const GHOST_LIFE = 200;
@@ -70,6 +77,8 @@ export class Stage {
   private minions: Roster = { player: [], enemy: [] };
   /** 雙方劍陣的劍數 */
   private blades: Record<Side, number> = { player: 0, enemy: 0 };
+  /** 每柄飛劍從何時起現身 */
+  private readonly bladeSince: Record<Side, number[]> = { player: [], enemy: [] };
   private letters: Letter[] = [];
   private tweens: Tween[] = [];
   private ghosts: Record<Side, Ghost[]> = { player: [], enemy: [] };
@@ -106,6 +115,9 @@ export class Stage {
   /** 更新場上的召喚物與劍陣 */
   muster({ minions, blades }: Pick<BattleLine, 'minions' | 'blades'>): void {
     this.minions = minions;
+    for (const side of SIDES) {
+      for (let i = this.blades[side]; i < blades[side]; i++) this.bladeSince[side][i] = this.time;
+    }
     this.blades = blades;
   }
 
@@ -114,11 +126,18 @@ export class Stage {
     this.blades = { ...this.blades, [side]: 0 };
   }
 
-  /** 劍陣在主人身後排成半圓 */
-  bladeAt(side: Side, index: number, count: number): Point {
-    const { x, facing, chest } = this.actors[side];
-    const angle = -Math.PI / 2 + (count > 1 ? index / (count - 1) - 0.5 : 0) * Math.PI * 0.95;
-    return { x: x - facing * 14 + Math.cos(angle) * 96, y: chest.y + 6 + Math.sin(angle) * 92 };
+  /** 飛劍前後錯落、橫列在主人身旁；主人走動時留在原處 */
+  bladeAt(side: Side, index: number): Point {
+    const { home, facing } = this.actors[side];
+    const [ahead, y] = BLADE_SLOTS[index % BLADE_SLOTS.length]!;
+    return { x: home + facing * ahead, y };
+  }
+
+  /** 放出一柄飛劍；原位空著，稍後才凝出新的一柄 */
+  async loose(side: Side, index: number, to: Point, duration: number): Promise<void> {
+    this.bladeSince[side][index] = this.time + duration + 120;
+    schools.launch(this.fx, this.bladeAt(side, index), to, 'slash', duration, 'back');
+    await this.wait(duration);
   }
 
   /** 召喚物站在主人身後，前後交錯 */
@@ -403,32 +422,20 @@ export class Stage {
 
   private renderBlades(): void {
     const { ctx } = this;
-    const { deep, main, core } = this.fx.tone('slash');
     for (const side of SIDES) {
-      const count = this.blades[side];
-      for (let i = 0; i < count; i++) {
-        const { x, y } = this.bladeAt(side, i, count);
-        const float = Math.sin(this.time / 300 + i) * 4;
+      const { facing } = this.actors[side];
+      const { home } = this.actors[other(side)];
+      for (let i = 0; i < this.blades[side]; i++) {
+        const shown = Math.min(1, (this.time - (this.bladeSince[side][i] ?? 0)) / 220);
+        if (shown <= 0) continue;
+        const { x, y } = this.bladeAt(side, i);
+        const tilt = Math.atan2(BLADE_AIM - y, Math.abs(home - x)) * 0.45;
         ctx.save();
-        ctx.translate(x, y + float);
-        ctx.rotate((count > 1 ? i / (count - 1) - 0.5 : 0) * Math.PI * 0.95);
-        // 細長的古劍，柄下垂著一縷劍穗
-        const swing = Math.sin(this.time / 420 + i) * 5;
-        ctx.globalAlpha = 0.7;
-        ctx.fillStyle = main;
-        ctx.fill(tube([{ x: 0, y: 24 }, { x: swing * 0.4, y: 38 }, { x: swing, y: 54 }], [0.6, 1.6, 0.2]));
-        ctx.globalAlpha = 1;
-        ctx.beginPath();
-        for (const [px, py] of [[-2.2, 14], [-2, -24], [0, -33], [2, -24], [2.2, 14]] as const) ctx.lineTo(px, py);
-        ctx.closePath();
-        ctx.fillStyle = core;
-        ctx.fill();
-        ctx.lineWidth = 1.1;
-        ctx.strokeStyle = deep;
-        ctx.stroke();
-        ctx.fillStyle = main;
-        ctx.fillRect(-6, 13, 12, 2.6);
-        ctx.fillRect(-1.3, 15, 2.6, 9);
+        ctx.globalAlpha = shown;
+        ctx.translate(x, y + Math.sin(this.time / 420 + i * 1.9) * 3);
+        // 劍尖朝向對手，彼此大致平行，只略略收攏
+        ctx.rotate(facing === 1 ? tilt : Math.PI - tilt);
+        schools.flyingSword(ctx, this.fx.swordTone, this.time + i * 400);
         ctx.restore();
       }
     }
