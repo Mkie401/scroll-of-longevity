@@ -376,12 +376,17 @@ function growTree(wander: boolean, players: number, lives: number): void {
 }
 
 const quick = process.argv.includes('--quick');
-simulate(false, 1500);
-simulate(false, 500, fullTree);
-simulate(true, quick ? 80 : 150);
-simulate(true, quick ? 40 : 80, fullTree);
-simulate(true, quick ? 40 : 80, nothing, [], { array: 5, furnace: 5, chamber: 5 });
-if (!quick) {
+/** `--only=2` 只跑其中一項，可同時開幾個行程分頭跑 */
+const only = process.argv.find((arg) => arg.startsWith('--only='))?.slice(7);
+const runs = [
+  () => simulate(false, 1500),
+  () => simulate(false, 500, fullTree),
+  () => simulate(true, quick ? 80 : 150),
+  () => simulate(true, quick ? 40 : 80, fullTree),
+  () => simulate(true, quick ? 40 : 80, nothing, [], { array: 5, furnace: 5, chamber: 5 }),
+];
+runs.forEach((run, index) => { if (!only || only === String(index)) run(); });
+if (!quick && !only) {
   growTree(false, 200, 40);
   growTree(true, 20, 30);
 }

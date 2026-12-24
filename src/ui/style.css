@@ -446,7 +446,7 @@ button:disabled { cursor: not-allowed; }
 .ground-spot.special b { background: var(--selected); }
 .ground-spot.urgent b { outline: 2px solid var(--primary); }
 .ground-spot.urgent span { background: var(--primary); color: var(--on-accent); }
-.passage { position: absolute; right: 28px; top: 252px; }
+.passage { position: absolute; right: 196px; top: 126px; }
 :root[data-theme='dark'] .ground-art { --ink: #2a251d; --cinnabar: #a5321f; filter: brightness(0.3) saturate(0.4); }
 .sect .button:disabled { border-style: dashed; opacity: 0.55; }
 .sect .result { padding: 6px 14px; border-left: 4px solid var(--malachite-line); background: var(--paper-light); }
@@ -1392,7 +1392,7 @@ button:disabled { cursor: not-allowed; }
 .slip-choices { display: flex; flex-wrap: wrap; gap: 10px; }
 /* 內容長時按鈕留在底部，不必捲到最後 */
 .slip.breakthrough { width: min(620px, 100% - 48px); }
-.breakthrough .slip-choices { position: sticky; bottom: 0; margin: 0 -36px -28px; padding: 12px 36px 20px; background: var(--paper); }
+.breakthrough .slip-choices { position: sticky; bottom: -28px; margin: 0 -36px -28px; padding: 12px 36px 20px; background: var(--paper); }
 .slip .warning, .slip .effect { color: var(--cinnabar); }
 .slip .note { color: var(--ink-soft); font-size: 0.92rem; }
 .rate { display: flex; align-items: baseline; gap: 12px; }

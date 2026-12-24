@@ -189,7 +189,7 @@ export class LifeView {
         themeButton('quick'),
       ),
       ...(life.physiqueDraw ? [h('button', { type: 'button', class: 'quick awaken', onClick: () => openPhysique(this.context) }, '體質待覺醒')] : []),
-      h('div', { class: 'afflictions' }, life.toxicity > 0 && h('span', { title: '服丹會累積丹毒，滿 40 藥效七折，滿 80 不能再服修為丹藥。打坐與靜養會慢慢化去' }, `丹毒 ${describeToxicity(life)}`), ...life.afflictions.map((affliction) =>
+      h('div', { class: 'afflictions' }, life.toxicity > 0 && h('span', { title: '服丹會累積丹毒，滿 40 藥效七折，滿 80 不能再服修為丹藥。打坐與靜養會慢慢化去' }, `丹毒 ${describeToxicity(life).split('：')[0]}`), ...life.afflictions.map((affliction) =>
         h('span', { title: byId(consequences, affliction.id).effect }, describeAffliction(affliction)))),
     );
   }
