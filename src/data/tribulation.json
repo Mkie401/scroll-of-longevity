@@ -4,11 +4,11 @@
   "guards": {
     "minStage": 21,
     "ways": [
-      { "id": "sect", "flag": "sectGuard", "name": "宗門護道", "place": "hall", "minRank": 2, "merit": 6000,
+      { "id": "sect", "flag": "sectGuard", "name": "宗門護道", "place": "hall", "minRank": 2, "merit": 3000,
         "description": "全宗立下護道大陣，引劫時替你撐住第一劫的靈氣斷流",
         "text": "鐘聲傳遍山門。長老們各自走到陣眼上，沒有人問你有幾成把握，只問你打算哪一天走。護道大陣就此立下。",
         "chronicle": "宗門為你立下護道大陣。" },
-      { "id": "array", "flag": "arrayGuard", "name": "避雷陣盤", "location": "voidPost", "stones": 30,
+      { "id": "array", "flag": "arrayGuard", "name": "避雷陣盤", "location": "voidPost", "stones": 150,
         "description": "無門無派的人自備的後路，引劫時代你擋下第一劫的靈氣斷流",
         "text": "驛站的老匠人替你刻了九十九天，收了錢，又把刻刀一併送你：這東西我刻過十幾塊，沒有一塊拿回來修過。",
         "chronicle": "在古域驛站煉成一塊避雷陣盤。" }

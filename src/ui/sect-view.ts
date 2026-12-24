@@ -178,7 +178,7 @@ export function openGround(context: AppContext, place: PlaceKind): void {
         h('h3', {}, '身份'),
         ...(needs.length ? [h('ul', { class: 'conditions' }, ...needs.map(({ text: need, met }) => h('li', { class: met ? 'met' : undefined }, h('span', {}, met ? '已達' : '未達'), need)))] : []),
         h('ul', {},
-          ...(!next ? [row('宗主之位', '須大乘修為，此卷尚未寫到那一頁')]
+          ...(!next ? [row('宗主之位', '這一代的宗主尚在位上，此卷不寫傳位之事')]
             : sect.faction === 'righteous' ? [row(`晉升${next.name}`, '以上條件全部達成即可晉升', button('晉升', stayWith({ type: 'promote' }), !canPromote(life)))]
             : []),
           ...(sect.faction === 'righteous' ? [stipendRow(life)] : []),

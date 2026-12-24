@@ -94,9 +94,9 @@ describe('護道底蘊', () => {
     const before = at(21, inSect(2));
     const after = living(run(before, { type: 'prepareGuard', way: 'sect' }));
     expect(after.life.flags).toContain('sectGuard');
-    expect(after.life.sect!.merit).toBe(3000);
+    expect(after.life.sect!.merit).toBe(6000);
     expect(after.worldMonths).toBe(before.worldMonths);
-    for (const change of [inSect(1), inSect(2, 5999), { ...inSect(2), location: 'voidPost' }]) {
+    for (const change of [inSect(1), inSect(2, 2999), { ...inSect(2), location: 'voidPost' }]) {
       expect(() => run(at(21, change), { type: 'prepareGuard', way: 'sect' })).toThrow();
     }
     expect(() => run(at(20, inSect(3)), { type: 'prepareGuard', way: 'sect' })).toThrow();
@@ -104,11 +104,11 @@ describe('護道底蘊', () => {
   });
 
   it('無門無派的人在古域驛站煉製避雷陣盤', () => {
-    const after = living(run(at(21, { stones: 20_000 }), { type: 'prepareGuard', way: 'array' }));
+    const after = living(run(at(21, { stones: 80_000 }), { type: 'prepareGuard', way: 'array' }));
     expect(after.life.flags).toContain('arrayGuard');
-    expect(after.life.stones).toBeLessThan(20_000);
+    expect(after.life.stones).toBe(20_000);
     expect(() => run(at(21, { stones: 10 }), { type: 'prepareGuard', way: 'array' })).toThrow('靈石不足');
-    expect(() => run(at(21, { ...inSect(3), location: 'voidPost', stones: 20_000 }), { type: 'prepareGuard', way: 'array' })).toThrow();
+    expect(() => run(at(21, { ...inSect(3), location: 'voidPost', stones: 80_000 }), { type: 'prepareGuard', way: 'array' })).toThrow();
   });
 });
 

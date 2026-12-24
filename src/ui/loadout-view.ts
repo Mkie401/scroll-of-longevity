@@ -295,9 +295,12 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
     const stats = boostedStats(playerFighter(life));
     const resonances = tab === 'arts' ? activeResonances(life) : [];
     return h('section', { class: 'wardrobe', 'aria-label': '已裝備' },
-      h('div', { class: 'dressing' }, column('left'), figure(life), column('right')),
+      h('div', { class: slots.filter(({ side }) => side === 'right').length > 3 ? 'dressing wide' : 'dressing' }, column('left'), figure(life), column('right')),
       tab === 'arts' && canUnfold(life) && domainPicker(life),
-      resonances.length > 0 && h('ul', { class: 'resonances', 'aria-label': '主輔共鳴' }, ...resonances.map(({ name, description }) => h('li', { title: description }, h('b', {}, name), description))),
+      resonances.length > 0 && h('ul', { class: 'resonances', 'aria-label': '主輔共鳴' }, ...resonances.map(({ name, description, whole }) => {
+        const effect = (isWhole(life) && whole) || description;
+        return h('li', { title: effect }, h('b', {}, name), effect);
+      })),
       h('dl', {}, ...(Object.keys(STAT_NAMES) as CombatId[]).map((id) => h('div', {}, h('dt', {}, STAT_NAMES[id]), h('dd', {}, String(stats[id]))))));
   }
 

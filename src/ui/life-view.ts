@@ -40,7 +40,7 @@ import { describeTraining, isHome, swordInsights } from '../core/training';
 import type { AppContext } from './app';
 import { openDialog } from './dialog';
 import { h } from './dom';
-import { ageYears, chineseNumber, duration, finePercent, percent, worldDate } from './format';
+import { bigNumber, ageYears, chineseNumber, duration, finePercent, percent, worldDate } from './format';
 import { openLoadout } from './loadout-view';
 import { createGround } from './ground-view';
 import { createMap } from './map-view';
@@ -120,7 +120,7 @@ export class LifeView {
     this.colophon.replaceChildren(
       h('h1', {}, stageName(life.stage)),
       h('p', {}, isAtCap(life) ? '大乘圓滿，劫雲已聚' : isFull(life) ? `修為已滿，沉澱 +${finePercent(settledBonus(life))}` : `每月約得 ${sittingGain(life).toFixed(2)}`),
-      h('div', { class: 'cultivation' }, h('b', {}, String(Math.floor(life.cultivation))), h('span', {}, `/ ${required}`)),
+      h('div', { class: 'cultivation' }, h('b', {}, bigNumber(life.cultivation)), h('span', {}, `/ ${bigNumber(required)}`)),
     );
 
     const adventure = life.adventure ? byId(adventures, life.adventure) : null;
@@ -267,7 +267,7 @@ export class LifeView {
     }
     const exploring = expeditionOf(life);
     if (exploring) return [...realmButtons(life, exploring, run), prepare];
-    if (inTribulation(life)) return life.delve.deciding ? [prepare] : [...tribulationButtons(life, run), prepare];
+    if (inTribulation(life)) return life.delve.deciding ? [] : [...tribulationButtons(life, run), prepare];
     if (life.delve?.kind === 'cave') {
       const next = map.secretRealm.floors[life.delve.floor + 1];
       return [
