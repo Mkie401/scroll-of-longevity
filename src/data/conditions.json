@@ -1,0 +1,11 @@
+{
+  "conditions": [
+    { "id": "always", "name": "就緒即放", "description": "冷卻好了、靈力夠用就施放" },
+    { "id": "opening", "name": "開場首用", "description": "只在開戰頭兩回合施放", "rounds": 2 },
+    { "id": "selfHpLow", "name": "自身危急", "description": "自身氣血低於 45% 時施放", "below": 0.45 },
+    { "id": "enemyHpLow", "name": "敵方殘血", "description": "對方氣血低於 40% 時施放", "below": 0.4 },
+    { "id": "selfDebuffed", "name": "自身受制", "description": "身上有持續傷害、毒或屬性下降時施放" },
+    { "id": "enemyBuffed", "name": "敵方起勢", "description": "對方有護盾、護身、減傷或屬性提升時施放" },
+    { "id": "otherOnCd", "name": "銜接空窗", "description": "其他技法至少有一門正在冷卻時施放" }
+  ]
+}

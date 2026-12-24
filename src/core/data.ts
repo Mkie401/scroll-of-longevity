@@ -29,6 +29,7 @@ import groundsJson from '../data/sect-grounds.json';
 import sectsJson from '../data/sects.json';
 import factionsJson from '../data/factions.json';
 import shopJson from '../data/shop.json';
+import conditionsJson from '../data/conditions.json';
 import skillsJson from '../data/skills.json';
 import talentsJson from '../data/talents.json';
 import texts from '../data/texts.json';
@@ -403,12 +404,23 @@ export type SkillEffect =
     lastStand?: number;
     /** 每一段都可能觸發御劍追擊 */
     pursueEach?: boolean;
+    /** 額外的暴擊機率 */
+    critical?: number;
+    /** 每段命中讓對方防禦降低 value，最多累積到 max */
+    rend?: { value: number; max: number; rounds: number };
+    /** 每段命中回復最大靈力的比例 */
+    qiPerHit?: number;
+    /** 對方陷入這種處境時的傷害加成 */
+    exploit?: { against: Plight; bonus: number };
   }
-  /** 引爆毒層，每層造成 power 的傷害，之後層數減半 */
-  | { type: 'detonate'; power: number }
+  /** 引爆毒層，每層造成 power 的傷害，之後保留 keep 比例的層數，省略為一半 */
+  | { type: 'detonate'; power: number; keep?: number }
   /** 犧牲一個召喚物，傷害取自牠剩餘或最大的氣血 */
   | { type: 'burst'; ratio: number; basis: 'hp' | 'maxHp' }
-  | { type: 'summon'; minion: string; count: number; /** 熟練度帶來的倍率 */ potency?: number }
+  | { type: 'summon'; minion: string; count: number; /** 熟練度帶來的倍率 */ potency?: number;
+    /** 倒下或消散時自爆，傷害為其最大氣血的比例；cover 為替主人擋招的機率加成 */
+    deathBlast?: number; cover?: number;
+  }
   /** 召喚物的攻擊提高 */
   | { type: 'empower'; value: number; rounds: number }
   /** 消耗最大氣血的比例 */
@@ -421,16 +433,18 @@ export type SkillEffect =
   | { type: 'weaken'; value: number; rounds: number }
   /** 對方下一次攻擊可能打向自己 */
   | { type: 'confuse'; chance: number }
-  | { type: 'heal'; ratio: number }
-  | { type: 'dot'; status: 'burn' | 'chill'; power: number; rounds: number }
-  | { type: 'poison'; stacks: number; /** 熟練度帶來的毒性倍率 */ potency?: number }
+  /** overflow 為溢出的治療化為護盾 */
+  | { type: 'heal'; ratio: number; overflow?: boolean }
+  /** stack 為同一門技法最多能疊幾層，省略為重新計時；perHit 為每段命中各附加一次 */
+  | { type: 'dot'; status: 'burn' | 'chill'; power: number; rounds: number; stack?: number; perHit?: boolean }
+  | { type: 'poison'; stacks: number; /** 熟練度帶來的毒性倍率 */ potency?: number; perHit?: boolean }
   | { type: 'modifier'; target: 'self' | 'enemy'; stat: CombatId; value: number; rounds: number }
-  | { type: 'control'; status: ControlStatus; chance: number; rounds: number; /** 神識高於對方時必中，否則以 chance 判定 */ contest?: boolean }
+  | { type: 'control'; status: ControlStatus; chance: number; rounds: number; /** 神識高於對方時必中，否則以 chance 判定 */ contest?: boolean; perHit?: boolean; /** 熟練度帶來的倍率，抵銷對方神識的抗拒 */ grip?: number }
   | { type: 'seal'; rounds: number }
   | { type: 'initiative' }
   | { type: 'cleanse' }
-  /** 抵擋下一次攻擊 */
-  | { type: 'ward' }
+  /** 抵擋接下來 count 次攻擊，省略為一次；擋下時以 reprisal 的威力反擊 */
+  | { type: 'ward'; count?: number; reprisal?: number }
   /** 必定觸發御劍追擊 */
   | { type: 'pursue' }
   /** 最大氣血或靈力比例的護盾，被擊破時以 reflect 的威力反擊一次劍氣，0 為不反擊 */
@@ -441,7 +455,78 @@ export type SkillEffect =
   | { type: 'rewind'; rounds: number }
   /** 接下來幾門技法不耗靈力 */
   | { type: 'freeCast'; count: number }
-  | InnateEffect;
+  | InnateEffect
+  | BranchEffect
+  | WanderEffect;
+
+/** 對方的處境，供技法判斷有沒有破綻可乘；low 為殘血 */
+export type Plight = 'burn' | 'chill' | 'poison' | 'control' | 'slow' | 'low';
+
+/** 化境才有的效果 */
+export type BranchEffect =
+  /** 對方身上已有的灼燒、寒氣或毒立刻發作一次 */
+  | { type: 'flare'; status: 'burn' | 'chill' | 'poison'; ratio: number }
+  /** 受擊時，以自身防禦的比例反彈傷害 */
+  | { type: 'thorns'; value: number; rounds: number }
+  /** 對方承受的攻擊傷害提高 */
+  | { type: 'expose'; value: number; rounds: number }
+  /** 每回合結束時回復氣血 */
+  | { type: 'renew'; ratio: number; rounds: number }
+  /** 削去對方最大靈力的比例 */
+  | { type: 'drainQi'; ratio: number }
+  | { type: 'restoreQi'; ratio: number }
+  /** 場上召喚物回復氣血 */
+  | { type: 'mendMinions'; ratio: number };
+
+/** 野外戰術技法的核心效果 */
+export type WanderEffect =
+  /** 接下來幾回合雙方都不能施展技法；boost 為自身普攻與速度的加成，finale 為結束時以期間普攻總傷的比例衝擊對方 */
+  | { type: 'forbidArts'; rounds: number; boost?: number; finale?: number }
+  /** 把負面狀態轉嫁給對方，持續傷害只轉 dotRatio；身上乾淨時改為驅散對方一項增益 */
+  | { type: 'shiftAilment'; count: number; dotRatio: number; healEach?: number }
+  /** 下一門造成傷害的技法威力提高、無視部分防禦且不耗靈力 */
+  | { type: 'gatherMomentum'; power: number; ignoreDefense: number; critical?: boolean }
+  /** 自身其他技法的冷卻減少 */
+  | { type: 'shrinkStep'; value: number }
+  /** 出手前擊碎對方的護盾、護身與防禦增益，成功時暈眩對方 */
+  | { type: 'shatterWard'; stunRounds: number }
+  /** 照樣施展對方最近用過的技法；對方沒用過時改為 power 的攻擊。boost 為照搬時的威力加成，seal 為封住原技法幾回合 */
+  | { type: 'mirrorArt'; power: number; boost?: number; seal?: number }
+  /** 雙方氣血比例拉向平均，對方單次最多失去 cap 的最大氣血 */
+  | { type: 'equalizeLife'; cap: number }
+  /** 隨機打出 1 到 max 段，運氣愈高段數愈多；只擲出一段時退還靈力與冷卻。reroll 為擲滿時再擲一次，least 為至少幾段 */
+  | { type: 'diceSword'; power: number; max: number; reroll?: boolean; least?: number }
+  /** 灑出靈石，數量依大境界放大；refund 為取勝後撿回的比例 */
+  | { type: 'scatterStones'; stones: number; refund?: number };
+
+export type SkillEffectType = SkillEffect['type'];
+
+/** 練至五重後擇一參悟的化境 */
+export interface MasteryBranch {
+  id: string;
+  name: string;
+  description: string;
+  /** 冷卻與靈力消耗改成多少，省略為不變 */
+  cooldown?: number;
+  qiCost?: number;
+  /** 改寫原有效果的欄位，以效果種類為鍵 */
+  change?: { [T in SkillEffectType]?: Partial<Omit<Extract<SkillEffect, { type: T }>, 'type'>> };
+  /** 另外附加的效果 */
+  add?: SkillEffect[];
+}
+
+export type SkillConditionId = 'always' | 'opening' | 'selfHpLow' | 'enemyHpLow' | 'selfDebuffed' | 'enemyBuffed' | 'otherOnCd';
+
+/** 整備時替技法設下的施放條件 */
+export interface SkillCondition {
+  id: SkillConditionId;
+  name: string;
+  description: string;
+  /** opening 的回合數 */
+  rounds?: number;
+  /** 氣血比例的門檻 */
+  below?: number;
+}
 
 export interface Skill {
   id: string;
@@ -460,6 +545,10 @@ export interface Skill {
   /** 佔最大靈力的比例 */
   qiCost: number;
   effects: SkillEffect[];
+  /** 五重時二選一的化境；神通沒有 */
+  branches?: [MasteryBranch, MasteryBranch];
+  /** 出戰時附上的施放條件，省略為就緒即放 */
+  condition?: SkillConditionId;
 }
 
 /** 劍陣：每回合隨主人出手，劍數逐回合增加 */
@@ -738,7 +827,8 @@ export type Effect =
   | { type: 'loseCultivation'; ratio: number }
   | { type: 'stones'; value: number }
   | { type: 'attribute'; id: AttributeId; value: number }
-  | { type: 'skill'; rank?: Skill['rank'] }
+  /** 指定 id 而已經學會時，改給同一等級的其他技法 */
+  | { type: 'skill'; rank?: Skill['rank']; id?: string }
   | { type: 'art'; id?: string }
   /** 殘軀另起爐灶：學會並裝上功法與技法，用不上的舊技法散去，熟練度按比例化入新技法 */
   | { type: 'relearn'; art: string; skill: string; text: string }
@@ -1520,7 +1610,8 @@ export const rootGrades: RootGrade[] = rootsJson.grades;
 export const consequences = consequencesJson as Consequence[];
 export const endings = endingsJson as Ending[];
 export const achievements = achievementsJson as Achievement[];
-export const skills = skillsJson as Skill[];
+export const skills = skillsJson as unknown as Skill[];
+export const skillConditions = conditionsJson.conditions as SkillCondition[];
 export const arts = artsJson as Art[];
 export const talents = talentsJson as Talent[];
 export const enemies = enemiesJson as Enemy[];

@@ -25,7 +25,7 @@ const as = (originId: string, change: Partial<Life> = {}, seed = 1): LivingSave 
   born(seed, { originId, attributes: { ...calm }, lifespanMonths: 9000, ...change });
 /** 沒有靈根的一世 */
 const mortal = (change: Partial<Life> = {}): LivingSave => as('farmer', {
-  roots: [], knownArts: ['piledriving'], knownSkills: ['crushingFist'], loadout: { art: 'piledriving', second: null, formation: null, skills: ['crushingFist'] }, ...change,
+  roots: [], knownArts: ['piledriving'], knownSkills: ['crushingFist'], loadout: { art: 'piledriving', second: null, formation: null, skills: ['crushingFist'], conditions: {} }, ...change,
 });
 const birth = (save: Save): LivingSave => living(run(save, { type: 'reincarnate' }));
 const destined = (id: string, seed = 1): LivingSave => {
@@ -245,7 +245,7 @@ describe('上古遺族', () => {
     expect(byId(origins, 'ancientClan').surnames).toContain(life.name[0]);
     expect(byId(gearItems, life.gear.worn.treasure!).tier).toBe(0);
     const passives = (originId: string) => playerFighter(as(originId, {
-      stage: 6, heirlooms: ['swordArray'], loadout: { art: null, second: null, formation: 'swordArray', skills: [] },
+      stage: 6, heirlooms: ['swordArray'], loadout: { art: null, second: null, formation: 'swordArray', skills: [], conditions: {} },
       gear: { owned: ['jade', 'x'], worn: { sword: null, robe: null, treasure: gearItems.find(({ name }) => name === '山河圖')!.id } },
     }).life).passives;
     const damage = (originId: string) => passives(originId).reduce((sum, p) => sum + (p.damage ?? 0), 0);
@@ -295,7 +295,7 @@ describe('無靈根', () => {
   });
 
   it('只能學不拘靈根與流派的技法，只能拜入不挑靈根的宗門', () => {
-    const { life } = mortal({ stage: 6, knownArts: ['piledriving', 'wuxiangArt'], loadout: { art: 'wuxiangArt', second: null, formation: null, skills: [] } });
+    const { life } = mortal({ stage: 6, knownArts: ['piledriving', 'wuxiangArt'], loadout: { art: 'wuxiangArt', second: null, formation: null, skills: [], conditions: {} } });
     for (const skill of skills) {
       const rooted = ['metal', 'wood', 'water', 'fire', 'earth', 'thunder', 'ice', 'poison', 'sword'].includes(skill.element) && !skill.anyRoot;
       expect(canUseSkill(life, skill), skill.name).toBe(!rooted);

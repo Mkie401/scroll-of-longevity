@@ -85,7 +85,7 @@ describe('專屬設施', () => {
   });
 
   it('聽濤崖只增加裝備中技法的熟練度', () => {
-    const save = use(at('canglan', { knownSkills: ['waterArrows', 'tideSurge'], loadout: { art: null, second: null, formation: null, skills: ['waterArrows'] } }), 'tideListening');
+    const save = use(at('canglan', { knownSkills: ['waterArrows', 'tideSurge'], loadout: { art: null, second: null, formation: null, skills: ['waterArrows'], conditions: {} } }), 'tideListening');
     expect(save.life.mastery).toEqual({ waterArrows: 30 });
   });
 

@@ -1,7 +1,7 @@
 import { simulateBattle, type BattleReport, type Fighter } from './battle';
 import { boonFactor } from './boons';
 import { balance, texts } from './data';
-import { payFate, playerFighter, profileOf, type BattleResult } from './fighter';
+import { payFate, payStones, playerFighter, profileOf, type BattleResult } from './fighter';
 import { practise } from './mastery';
 import { Rng } from './rng';
 import { customOf } from './training';
@@ -62,7 +62,7 @@ export function fightDemon(life: Life, rng: Rng): DemonBattle {
   const battle: BattleResult = {
     report, deadly: false, enemyId: null, enemyStage: life.stage, playerName: life.name, playerStage: life.stage, notes: [], ...profileOf(life),
   };
-  battle.notes.push(...practise(life, report), ...payFate(life, report));
+  battle.notes.push(...practise(life, report), ...payFate(life, report), ...payStones(life, report));
   const left = remaining(report);
   const won = report.winner === 'player';
   // 久戰不下只是略遜一籌，談不上大敗

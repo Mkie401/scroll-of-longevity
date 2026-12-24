@@ -1,4 +1,4 @@
-import type { BoonEffects, MazeContent } from './data';
+import type { BoonEffects, MazeContent, SkillConditionId } from './data';
 
 export type AttributeId = 'insight' | 'mood' | 'luck';
 export type CombatId = 'hp' | 'qi' | 'attack' | 'defense' | 'speed' | 'spirit';
@@ -259,6 +259,8 @@ export interface Loadout {
   formation: string | null;
   /** 依施放優先順序排列 */
   skills: string[];
+  /** 各門技法的施放條件，沒有記下的為就緒即放 */
+  conditions: Record<string, SkillConditionId>;
 }
 
 export type GearSlot = 'sword' | 'robe' | 'treasure';
@@ -307,6 +309,8 @@ export interface Life {
   knownSkills: string[];
   /** 各門技法累積的熟練度，沒施放過的不列 */
   mastery: Record<string, number>;
+  /** 各門技法選定的化境，選定後這一世不能更改 */
+  masteryBranches: Record<string, string>;
   /** 每門功法主修過多少個月 */
   artMonths: Record<string, number>;
   /** 從心魔手中竊得的靈根天賦，記的是靈根 */
@@ -452,7 +456,7 @@ export interface Meta {
 }
 
 interface SaveBase {
-  version: 20;
+  version: 21;
   /** 亂數狀態一併存檔，重新整理也無法改變結果 */
   rng: number;
   worldMonths: number;

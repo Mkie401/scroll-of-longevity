@@ -1,8 +1,8 @@
 import type { BattleLine, Side } from '../core/battle';
 import type { BattleStatus } from '../core/battle-status';
-import { byId, elements, enemies, gearItems, heirlooms, origins, physiques, plates, schools, skills } from '../core/data';
+import { byId, elements, enemies, gearItems, heirlooms, origins, physiques, plates, schools } from '../core/data';
 import { describePassive, slotName } from '../core/gear';
-import { masteryName, refineSkill } from '../core/mastery';
+import { masteredSkill, masteryName } from '../core/mastery';
 import { stageName } from '../core/stages';
 import type { BattleResult } from '../core/fighter';
 import { h } from './dom';
@@ -109,8 +109,8 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
   const main = h('button', { type: 'button', class: 'button primary' }, '直接看結果');
   const speedButtons = SPEEDS.map((value) =>
     h('button', { type: 'button', onClick: () => chooseSpeed(value) }, `${value}x`));
-  const skillChips = new Map(result.skills.map(({ id, mastery }) => {
-    const skill = refineSkill(byId(skills, id), mastery);
+  const skillChips = new Map(result.skills.map(({ id, mastery, branch }) => {
+    const skill = masteredSkill(id, mastery, branch);
     return [id, skillCard(skill.name, skill.element, masteryName(mastery), describeSkill(skill))];
   }));
   const born = result.physique && byId(physiques, result.physique.id);

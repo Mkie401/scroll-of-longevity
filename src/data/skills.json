@@ -1,60 +1,270 @@
 [
-  { "id": "goldenBell", "name": "金鐘罩", "element": "metal", "rank": "outer", "cooldown": 4, "qiCost": 0.15, "effects": [{ "type": "modifier", "target": "self", "stat": "defense", "value": 0.5, "rounds": 2 }] },
-  { "id": "goldSlash", "name": "斷金斬", "element": "metal", "rank": "inner", "starter": true, "cooldown": 5, "qiCost": 0.2, "effects": [{ "type": "damage", "power": 3, "hits": 1 }] },
-  { "id": "rejuvenate", "name": "回春術", "element": "wood", "rank": "outer", "starter": true, "cooldown": 3, "qiCost": 0.15, "effects": [{ "type": "heal", "ratio": 0.2 }] },
-  { "id": "vineBind", "name": "藤蔓纏繞", "element": "wood", "rank": "inner", "cooldown": 3, "qiCost": 0.15, "effects": [{ "type": "damage", "power": 0.8, "hits": 1 }, { "type": "seal", "rounds": 2 }] },
-  { "id": "waterArrows", "name": "水箭連珠", "element": "water", "rank": "outer", "starter": true, "cooldown": 1, "qiCost": 0.08, "effects": [{ "type": "damage", "power": 0.4, "hits": 3 }] },
-  { "id": "tideSurge", "name": "潮湧", "element": "water", "rank": "inner", "cooldown": 2, "qiCost": 0.12, "effects": [{ "type": "damage", "power": 0.6, "hits": 2 }, { "type": "modifier", "target": "self", "stat": "speed", "value": 0.1, "rounds": 2 }] },
-  { "id": "fireball", "name": "火球術", "element": "fire", "rank": "outer", "starter": true, "cooldown": 2, "qiCost": 0.1, "effects": [{ "type": "damage", "power": 1.2, "hits": 1 }, { "type": "dot", "status": "burn", "power": 0.2, "rounds": 3 }] },
-  { "id": "blazingBody", "name": "烈焰焚身", "element": "fire", "rank": "inner", "cooldown": 5, "qiCost": 0.15, "effects": [{ "type": "modifier", "target": "self", "stat": "attack", "value": 0.3, "rounds": 3 }] },
-  { "id": "earthSpike", "name": "地刺", "element": "earth", "rank": "outer", "starter": true, "cooldown": 2, "qiCost": 0.1, "effects": [{ "type": "damage", "power": 1, "hits": 1 }, { "type": "control", "status": "stun", "chance": 0.3, "rounds": 1 }] },
-  { "id": "petrify", "name": "石化術", "element": "earth", "rank": "inner", "cooldown": 5, "qiCost": 0.2, "effects": [{ "type": "control", "status": "petrify", "chance": 1, "rounds": 1 }] },
-  { "id": "palmThunder", "name": "掌心雷", "element": "thunder", "rank": "outer", "starter": true, "cooldown": 2, "qiCost": 0.1, "effects": [{ "type": "damage", "power": 1.5, "hits": 1 }] },
-  { "id": "thunderStep", "name": "雷遁", "element": "thunder", "rank": "inner", "cooldown": 4, "qiCost": 0.12, "effects": [{ "type": "initiative" }, { "type": "modifier", "target": "self", "stat": "speed", "value": 0.3, "rounds": 2 }] },
-  { "id": "iceSpike", "name": "冰錐術", "element": "ice", "rank": "outer", "starter": true, "cooldown": 2, "qiCost": 0.1, "effects": [{ "type": "damage", "power": 1, "hits": 1 }, { "type": "modifier", "target": "enemy", "stat": "speed", "value": -0.2, "rounds": 2 }, { "type": "dot", "status": "chill", "power": 0.1, "rounds": 2 }] },
-  { "id": "iceSeal", "name": "寒冰封印", "element": "ice", "rank": "inner", "cooldown": 5, "qiCost": 0.2, "effects": [{ "type": "control", "status": "freeze", "chance": 1, "rounds": 1 }] },
-  { "id": "boneVenom", "name": "蝕骨毒", "element": "poison", "rank": "outer", "starter": true, "cooldown": 1, "qiCost": 0.08, "effects": [{ "type": "damage", "power": 0.6, "hits": 1 }, { "type": "poison", "stacks": 2 }] },
-  { "id": "venomSwarm", "name": "萬蠱噬心", "element": "poison", "rank": "inner", "cooldown": 4, "qiCost": 0.2, "effects": [{ "type": "poison", "stacks": 5 }] },
-  { "id": "swordQi", "name": "劍氣斬", "element": "sword", "rank": "outer", "starter": true, "cooldown": 1, "qiCost": 0.08, "effects": [{ "type": "damage", "power": 1.3, "hits": 1 }] },
-  { "id": "myriadSwords", "name": "萬劍歸宗", "element": "sword", "rank": "inner", "cooldown": 4, "qiCost": 0.25, "effects": [{ "type": "damage", "power": 0.6, "hits": 5 }] },
-  {"id": "goldRend", "name": "庚金裂天", "element": "metal", "rank": "true", "cooldown": 7, "qiCost": 0.35, "effects": [{"type": "damage", "power": 5, "hits": 1, "ignoreDefense": 0.3}]},
-  {"id": "witheredSpring", "name": "枯木逢春", "element": "wood", "rank": "true", "cooldown": 6, "qiCost": 0.3, "effects": [{"type": "heal", "ratio": 0.4}, {"type": "cleanse"}]},
-  {"id": "boundlessWaves", "name": "滄海狂濤", "element": "water", "rank": "true", "cooldown": 3, "qiCost": 0.25, "effects": [{"type": "damage", "power": 0.35, "hits": 6}]},
-  {"id": "scorchHeaven", "name": "焚天烈焰", "element": "fire", "rank": "true", "cooldown": 5, "qiCost": 0.3, "effects": [{"type": "damage", "power": 2.5, "hits": 1}, {"type": "dot", "status": "burn", "power": 0.4, "rounds": 3}]},
-  {"id": "mountainCrush", "name": "山嶽鎮壓", "element": "earth", "rank": "true", "cooldown": 7, "qiCost": 0.35, "effects": [{"type": "damage", "power": 1.5, "hits": 1}, {"type": "control", "status": "petrify", "chance": 1, "rounds": 2}]},
-  {"id": "oneSword", "name": "一劍破萬法", "element": "sword", "rank": "true", "cooldown": 6, "qiCost": 0.35, "effects": [{"type": "damage", "power": 4, "hits": 1}, {"type": "pursue"}]},
-  {"id": "fiveElements", "name": "五行彈", "element": "formless", "rank": "outer", "cooldown": 1, "qiCost": 0.08, "effects": [{"type": "damage", "power": 1, "hits": 1, "element": "random"}]},
-  {"id": "heavenlyForm", "name": "法相天地", "element": "formless", "rank": "inner", "cooldown": 5, "qiCost": 0.15, "effects": [{"type": "freeCast", "count": 2}]},
-  {"id": "formlessArt", "name": "無相大法", "element": "formless", "rank": "true", "cooldown": 5, "qiCost": 0.3, "effects": [{"type": "damage", "power": 2.2, "hits": 1, "element": "counter"}]},
-  {"id": "skySword", "name": "天外飛劍", "element": "none", "rank": "wander", "cooldown": 5, "qiCost": 0.25, "effects": [{"type": "damage", "power": 2.8, "hits": 1}]},
-  {"id": "fiveThunder", "name": "五雷正法", "element": "none", "rank": "wander", "cooldown": 6, "qiCost": 0.35, "effects": [{"type": "damage", "power": 0.7, "hits": 5}]},
-  {"id": "woodenPuppet", "name": "木人替身", "element": "none", "rank": "wander", "cooldown": 6, "qiCost": 0.15, "effects": [{"type": "ward"}]},
-  {"id": "ninthThunder", "name": "九霄神雷", "element": "thunder", "rank": "true", "cooldown": 5, "qiCost": 0.3, "effects": [{"type": "damage", "power": 3.5, "hits": 1}, {"type": "control", "status": "paralyze", "chance": 0.3, "rounds": 1}]},
-  {"id": "frozenWorld", "name": "千里冰封", "element": "ice", "rank": "true", "cooldown": 6, "qiCost": 0.3, "effects": [{"type": "damage", "power": 2, "hits": 1}, {"type": "modifier", "target": "enemy", "stat": "speed", "value": -0.4, "rounds": 3}, {"type": "control", "status": "freeze", "chance": 0.5, "rounds": 1}]},
-  {"id": "venomBurst", "name": "毒爆", "element": "poison", "rank": "true", "cooldown": 6, "qiCost": 0.25, "effects": [{"type": "detonate", "power": 0.3}]},
-  {"id": "crushingFist", "name": "崩山拳", "element": "body", "rank": "outer", "cooldown": 2, "qiCost": 0.05, "effects": [{"type": "damage", "power": 1.2, "hits": 1, "bodyPower": 0.05}]},
-  {"id": "ironWall", "name": "鐵壁", "element": "body", "rank": "inner", "cooldown": 4, "qiCost": 0.05, "effects": [{"type": "guard", "value": 0.4, "rounds": 2}]},
-  {"id": "tyrantBody", "name": "霸體", "element": "body", "rank": "true", "cooldown": 6, "qiCost": 0.1, "effects": [{"type": "immune", "rounds": 3}, {"type": "modifier", "target": "self", "stat": "attack", "value": 0.2, "rounds": 3}]},
-  {"id": "callPillSpirit", "name": "召喚丹靈", "element": "alchemy", "rank": "outer", "cooldown": 4, "qiCost": 0.2, "effects": [{"type": "summon", "minion": "pillSpirit", "count": 1}]},
-  {"id": "temperedFlame", "name": "丹火淬靈", "element": "alchemy", "rank": "inner", "cooldown": 3, "qiCost": 0.1, "effects": [{"type": "empower", "value": 0.3, "rounds": 3}]},
-  {"id": "spiritBurst", "name": "丹靈自爆", "element": "alchemy", "rank": "true", "cooldown": 5, "qiCost": 0.15, "effects": [{"type": "burst", "ratio": 1, "basis": "hp"}]},
-  {"id": "mindSpike", "name": "神識刺", "element": "mind", "rank": "outer", "cooldown": 2, "qiCost": 0.1, "effects": [{"type": "damage", "power": 1, "hits": 1, "sense": true}]},
-  {"id": "soulSeize", "name": "攝魂", "element": "mind", "rank": "inner", "cooldown": 4, "qiCost": 0.2, "effects": [{"type": "control", "status": "stun", "chance": 0.5, "rounds": 1, "contest": true}]},
-  {"id": "thoughtStorm", "name": "神念風暴", "element": "mind", "rank": "true", "cooldown": 5, "qiCost": 0.3, "effects": [{"type": "damage", "power": 2.5, "hits": 1, "sense": true}]},
-  {"id": "brokenSlash", "name": "殘劍式", "element": "sword", "anyRoot": true, "rank": "outer", "cooldown": 1, "qiCost": 0.05, "effects": [{"type": "bloodCost", "ratio": 0.03}, {"type": "damage", "power": 1.5, "hits": 1}]},
-  {"id": "soulChaser", "name": "斷劍追魂", "element": "sword", "anyRoot": true, "rank": "inner", "cooldown": 4, "qiCost": 0.2, "effects": [{"type": "damage", "power": 0.6, "hits": 3, "pursueEach": true}]},
-  {"id": "heavenBreaker", "name": "殘劍破天", "element": "sword", "anyRoot": true, "rank": "true", "cooldown": 6, "qiCost": 0.3, "effects": [{"type": "damage", "power": 3, "hits": 1, "lastStand": 1}]},
-  {"id": "soulBite", "name": "噬魂術", "element": "soul", "rank": "outer", "cooldown": 2, "qiCost": 0.1, "effects": [{"type": "damage", "power": 1, "hits": 1, "sense": true}, {"type": "modifier", "target": "enemy", "stat": "spirit", "value": -0.1, "rounds": 3}]},
-  {"id": "soulLock", "name": "魂鎖", "element": "soul", "rank": "inner", "cooldown": 5, "qiCost": 0.2, "effects": [{"type": "weaken", "value": 0.15, "rounds": 3}]},
-  {"id": "soulBanner", "name": "萬魂幡", "element": "soul", "rank": "true", "cooldown": 6, "qiCost": 0.3, "effects": [{"type": "summon", "minion": "wraith", "count": 1}]},
-  {"id": "bloodBlade", "name": "血刃", "element": "blood", "rank": "outer", "cooldown": 1, "qiCost": 0, "effects": [{"type": "bloodCost", "ratio": 0.05}, {"type": "damage", "power": 1.8, "hits": 1}]},
-  {"id": "bloodRite", "name": "血祭", "element": "blood", "rank": "inner", "cooldown": 5, "qiCost": 0, "effects": [{"type": "bloodCost", "ratio": 0.2}, {"type": "modifier", "target": "self", "stat": "attack", "value": 0.5, "rounds": 3}]},
-  {"id": "bloodRiver", "name": "血河大法", "element": "blood", "rank": "true", "cooldown": 5, "qiCost": 0.1, "effects": [{"type": "bloodCost", "ratio": 0.15}, {"type": "damage", "power": 3, "hits": 1, "leech": 0.5}]},
-  {"id": "beguile", "name": "媚術", "element": "charm", "rank": "outer", "cooldown": 3, "qiCost": 0.12, "effects": [{"type": "damage", "power": 0.7, "hits": 1}, {"type": "control", "status": "charm", "chance": 0.4, "rounds": 1}]},
-  {"id": "heartChaos", "name": "心亂", "element": "charm", "rank": "inner", "cooldown": 4, "qiCost": 0.18, "effects": [{"type": "damage", "power": 1.3, "hits": 1}, {"type": "confuse", "chance": 0.5}]},
-  {"id": "ruinousBeauty", "name": "傾城", "element": "charm", "rank": "true", "cooldown": 7, "qiCost": 0.35, "effects": [{"type": "damage", "power": 1.5, "hits": 1}, {"type": "control", "status": "charm", "chance": 1, "rounds": 2}]},
-  {"id": "raiseCorpse", "name": "召喚屍傀", "element": "corpse", "rank": "outer", "cooldown": 3, "qiCost": 0.15, "effects": [{"type": "summon", "minion": "corpse", "count": 2}]},
-  {"id": "corpseBlast", "name": "屍爆", "element": "corpse", "rank": "inner", "cooldown": 3, "qiCost": 0.08, "effects": [{"type": "burst", "ratio": 0.8, "basis": "maxHp"}]},
-  {"id": "corpseTide", "name": "屍潮", "element": "corpse", "rank": "true", "cooldown": 7, "qiCost": 0.35, "effects": [{"type": "summon", "minion": "corpse", "count": 5}]},
-  {"id": "unyieldingEdge", "name": "不動斬", "element": "metal", "rank": "secret", "cooldown": 6, "qiCost": 0.3, "effects": [{"type": "damage", "power": 3, "hits": 1, "defensePower": 2.5, "ignoreDefense": 0.5}, {"type": "guard", "value": 0.25, "rounds": 2}]}
+  {"id": "goldenBell", "name": "金鐘罩", "element": "metal", "rank": "outer", "cooldown": 4, "qiCost": 0.15, "effects": [{"type": "modifier", "target": "self", "stat": "defense", "value": 0.5, "rounds": 2}], "branches": [
+    {"id": "quake", "name": "震鐘", "description": "鐘聲還擊：受擊時把勁力彈回去", "add": [{"type": "thorns", "value": 0.6, "rounds": 2}]},
+    {"id": "clear", "name": "清音", "description": "一聲清鳴，施放時洗去自身一項減益", "add": [{"type": "cleanseOne"}]}
+  ]},
+  {"id": "goldSlash", "name": "斷金斬", "element": "metal", "rank": "inner", "starter": true, "cooldown": 5, "qiCost": 0.2, "effects": [{"type": "damage", "power": 3, "hits": 1}], "branches": [
+    {"id": "sunder", "name": "斷甲", "description": "刀口留在對方的護甲上，久久不合", "change": {"damage": {"power": 2.6, "rend": {"value": 0.25, "max": 0.5, "rounds": 3}}}},
+    {"id": "reap", "name": "收割", "description": "專挑力竭之時下刀", "change": {"damage": {"power": 2.7, "exploit": {"against": "low", "bonus": 0.6}}}}
+  ]},
+  {"id": "rejuvenate", "name": "回春術", "element": "wood", "rank": "outer", "starter": true, "cooldown": 3, "qiCost": 0.15, "effects": [{"type": "heal", "ratio": 0.2}], "branches": [
+    {"id": "drizzle", "name": "細雨", "description": "不求一時，生機隨後幾回合緩緩滲入", "change": {"heal": {"ratio": 0.09}}, "add": [{"type": "renew", "ratio": 0.055, "rounds": 3}]},
+    {"id": "brimming", "name": "盈餘", "description": "滿則溢，溢出的生機凝成護盾", "change": {"heal": {"overflow": true}}}
+  ]},
+  {"id": "vineBind", "name": "藤蔓纏繞", "element": "wood", "rank": "inner", "cooldown": 3, "qiCost": 0.15, "effects": [{"type": "damage", "power": 0.8, "hits": 1}, {"type": "seal", "rounds": 2}], "branches": [
+    {"id": "strangle", "name": "絞殺", "description": "藤蔓收緊，對方破綻百出", "add": [{"type": "expose", "value": 0.2, "rounds": 2}]},
+    {"id": "siphon", "name": "汲脈", "description": "藤根探入經脈，把靈力引回自身", "add": [{"type": "drainQi", "ratio": 0.06}, {"type": "restoreQi", "ratio": 0.05}]}
+  ]},
+  {"id": "waterArrows", "name": "水箭連珠", "element": "water", "rank": "outer", "starter": true, "cooldown": 1, "qiCost": 0.08, "effects": [{"type": "damage", "power": 0.4, "hits": 3}], "branches": [
+    {"id": "pierce", "name": "透骨", "description": "每一箭都在同一處留下傷口", "change": {"damage": {"rend": {"value": 0.05, "max": 0.3, "rounds": 3}}}},
+    {"id": "flow", "name": "綿流", "description": "水去復來，每命中一段便回一分靈力", "change": {"damage": {"qiPerHit": 0.02}}}
+  ]},
+  {"id": "tideSurge", "name": "潮湧", "element": "water", "rank": "inner", "cooldown": 2, "qiCost": 0.12, "effects": [{"type": "damage", "power": 0.6, "hits": 2}, {"type": "modifier", "target": "self", "stat": "speed", "value": 0.1, "rounds": 2}], "branches": [
+    {"id": "breakers", "name": "疊浪", "description": "一浪推著一浪，浪頭愈打愈沉", "change": {"damage": {"power": 0.42, "hits": 3, "rend": {"value": 0.05, "max": 0.3, "rounds": 3}}}},
+    {"id": "ebb", "name": "退潮", "description": "潮水退去時拖住對方的腳步", "add": [{"type": "modifier", "target": "enemy", "stat": "speed", "value": -0.25, "rounds": 2}]}
+  ]},
+  {"id": "fireball", "name": "火球術", "element": "fire", "rank": "outer", "starter": true, "cooldown": 2, "qiCost": 0.1, "effects": [{"type": "damage", "power": 1.2, "hits": 1}, {"type": "dot", "status": "burn", "power": 0.2, "rounds": 3}], "branches": [
+    {"id": "volley", "name": "連珠", "description": "化為兩枚火球，各自留下一層灼燒", "change": {"damage": {"power": 0.62, "hits": 2}, "dot": {"power": 0.14, "stack": 4, "perHit": true}}},
+    {"id": "kindle", "name": "引燃", "description": "對方身上已有灼燒時，火勢提前發作一次", "add": [{"type": "flare", "status": "burn", "ratio": 1}]}
+  ]},
+  {"id": "blazingBody", "name": "烈焰焚身", "element": "fire", "rank": "inner", "cooldown": 5, "qiCost": 0.15, "effects": [{"type": "modifier", "target": "self", "stat": "attack", "value": 0.3, "rounds": 3}], "branches": [
+    {"id": "embers", "name": "餘燼", "description": "身上的火也燒向對方", "add": [{"type": "dot", "status": "burn", "power": 0.18, "rounds": 3}]},
+    {"id": "purge", "name": "淨火", "description": "先燒去自身一項減益", "add": [{"type": "cleanseOne"}]}
+  ]},
+  {"id": "earthSpike", "name": "地刺", "element": "earth", "rank": "outer", "starter": true, "cooldown": 2, "qiCost": 0.1, "effects": [{"type": "damage", "power": 1, "hits": 1}, {"type": "control", "status": "stun", "chance": 0.3, "rounds": 1}], "branches": [
+    {"id": "ridge", "name": "連峰", "description": "地刺接連拔起，每一段都可能震暈對方", "change": {"damage": {"power": 0.55, "hits": 2}, "control": {"chance": 0.22, "perHit": true}}},
+    {"id": "crush", "name": "落石", "description": "對方剛失了身形，正是下手的時候", "change": {"damage": {"exploit": {"against": "control", "bonus": 0.6}}}}
+  ]},
+  {"id": "petrify", "name": "石化術", "element": "earth", "rank": "inner", "cooldown": 5, "qiCost": 0.2, "effects": [{"type": "control", "status": "petrify", "chance": 1, "rounds": 1}], "branches": [
+    {"id": "crack", "name": "石裂", "description": "石膚上滿是裂紋，承受的傷害提高", "add": [{"type": "expose", "value": 0.25, "rounds": 2}]},
+    {"id": "weather", "name": "風化", "description": "石化退去，護體之力也跟著剝落", "add": [{"type": "modifier", "target": "enemy", "stat": "defense", "value": -0.3, "rounds": 3}]}
+  ]},
+  {"id": "palmThunder", "name": "掌心雷", "element": "thunder", "rank": "outer", "starter": true, "cooldown": 2, "qiCost": 0.1, "effects": [{"type": "damage", "power": 1.5, "hits": 1}], "branches": [
+    {"id": "chain", "name": "連環雷", "description": "一掌兩響，雷氣順勢回到掌心", "change": {"damage": {"power": 0.76, "hits": 2, "qiPerHit": 0.02}}},
+    {"id": "static", "name": "餘電", "description": "雷光殘留，可能麻痺對方", "add": [{"type": "control", "status": "paralyze", "chance": 0.22, "rounds": 1}]}
+  ]},
+  {"id": "thunderStep", "name": "雷遁", "element": "thunder", "rank": "inner", "cooldown": 4, "qiCost": 0.12, "effects": [{"type": "initiative"}, {"type": "modifier", "target": "self", "stat": "speed", "value": 0.3, "rounds": 2}], "branches": [
+    {"id": "afterimage", "name": "殘影", "description": "原地留下一道影子，受到的傷害降低", "add": [{"type": "guard", "value": 0.3, "rounds": 2}]},
+    {"id": "charge", "name": "雷行", "description": "借著去勢蓄起下一擊", "add": [{"type": "gatherMomentum", "power": 0.25, "ignoreDefense": 0.15}]}
+  ]},
+  {"id": "iceSpike", "name": "冰錐術", "element": "ice", "rank": "outer", "starter": true, "cooldown": 2, "qiCost": 0.1, "effects": [{"type": "damage", "power": 1, "hits": 1}, {"type": "modifier", "target": "enemy", "stat": "speed", "value": -0.2, "rounds": 2}, {"type": "dot", "status": "chill", "power": 0.1, "rounds": 2}], "branches": [
+    {"id": "rime", "name": "凝霜", "description": "寒氣一層覆著一層", "change": {"dot": {"stack": 3}}},
+    {"id": "splinter", "name": "裂冰", "description": "專打行動遲緩的對手", "change": {"damage": {"exploit": {"against": "slow", "bonus": 0.4}}}}
+  ]},
+  {"id": "iceSeal", "name": "寒冰封印", "element": "ice", "rank": "inner", "cooldown": 5, "qiCost": 0.2, "effects": [{"type": "control", "status": "freeze", "chance": 1, "rounds": 1}], "branches": [
+    {"id": "coffin", "name": "冰棺", "description": "寒氣在封印裡慢慢滲進骨頭", "add": [{"type": "dot", "status": "chill", "power": 0.25, "rounds": 3}]},
+    {"id": "hush", "name": "寒寂", "description": "連同一門技法一起凍住", "add": [{"type": "seal", "rounds": 2}]}
+  ]},
+  {"id": "boneVenom", "name": "蝕骨毒", "element": "poison", "rank": "outer", "starter": true, "cooldown": 1, "qiCost": 0.08, "effects": [{"type": "damage", "power": 0.6, "hits": 1}, {"type": "poison", "stacks": 2}], "branches": [
+    {"id": "needles", "name": "千針", "description": "化為三根毒針，每一根都帶毒", "change": {"damage": {"power": 0.22, "hits": 3}, "poison": {"stacks": 1, "perHit": true}}},
+    {"id": "lassitude", "name": "蝕力", "description": "毒入筋骨，對方使不上力", "add": [{"type": "modifier", "target": "enemy", "stat": "attack", "value": -0.12, "rounds": 2}]}
+  ]},
+  {"id": "venomSwarm", "name": "萬蠱噬心", "element": "poison", "rank": "inner", "cooldown": 4, "qiCost": 0.2, "effects": [{"type": "poison", "stacks": 5}], "branches": [
+    {"id": "frenzy", "name": "蠱動", "description": "蠱蟲齊動，體內的毒立刻發作一次", "change": {"poison": {"stacks": 4}}, "add": [{"type": "flare", "status": "poison", "ratio": 1}]},
+    {"id": "gnaw", "name": "噬心", "description": "心神被啃得千瘡百孔，全屬性下降", "add": [{"type": "weaken", "value": 0.08, "rounds": 3}]}
+  ]},
+  {"id": "swordQi", "name": "劍氣斬", "element": "sword", "rank": "outer", "starter": true, "cooldown": 1, "qiCost": 0.08, "effects": [{"type": "damage", "power": 1.3, "hits": 1}], "branches": [
+    {"id": "twin", "name": "雙鋒", "description": "一劍兩分，劍意往復不耗", "change": {"damage": {"power": 0.66, "hits": 2, "qiPerHit": 0.02}}},
+    {"id": "notch", "name": "留痕", "description": "每一劍都落在上一劍的缺口", "change": {"damage": {"rend": {"value": 0.08, "max": 0.32, "rounds": 3}}}}
+  ]},
+  {"id": "myriadSwords", "name": "萬劍歸宗", "element": "sword", "rank": "inner", "cooldown": 4, "qiCost": 0.25, "effects": [{"type": "damage", "power": 0.6, "hits": 5}], "branches": [
+    {"id": "one", "name": "歸一", "description": "萬劍收為一劍，穿透護體", "change": {"damage": {"power": 2.7, "hits": 1, "ignoreDefense": 0.4}}},
+    {"id": "endless", "name": "不絕", "description": "劍光更密，劍意隨命中回流", "change": {"damage": {"power": 0.44, "hits": 7, "qiPerHit": 0.01}}}
+  ]},
+  {"id": "goldRend", "name": "庚金裂天", "element": "metal", "rank": "true", "cooldown": 7, "qiCost": 0.35, "effects": [{"type": "damage", "power": 5, "hits": 1, "ignoreDefense": 0.3}], "branches": [
+    {"id": "unmake", "name": "裂空", "description": "出手前先斬碎一切護體之法", "change": {"damage": {"power": 4.7}}, "add": [{"type": "shatterWard", "stunRounds": 0}]},
+    {"id": "scar", "name": "天痕", "description": "裂口久久不合，對方承受的傷害提高", "change": {"damage": {"power": 4.6}}, "add": [{"type": "expose", "value": 0.2, "rounds": 3}]}
+  ]},
+  {"id": "witheredSpring", "name": "枯木逢春", "element": "wood", "rank": "true", "cooldown": 6, "qiCost": 0.3, "effects": [{"type": "heal", "ratio": 0.4}, {"type": "cleanse"}], "branches": [
+    {"id": "evergreen", "name": "長春", "description": "枝頭的新葉不斷冒出", "change": {"heal": {"ratio": 0.3}}, "add": [{"type": "renew", "ratio": 0.05, "rounds": 3}]},
+    {"id": "bloom", "name": "向榮", "description": "滿溢的生機化為護盾，枯枝也能傷人", "change": {"heal": {"overflow": true}}, "add": [{"type": "modifier", "target": "self", "stat": "attack", "value": 0.15, "rounds": 2}]}
+  ]},
+  {"id": "boundlessWaves", "name": "滄海狂濤", "element": "water", "rank": "true", "cooldown": 3, "qiCost": 0.25, "effects": [{"type": "damage", "power": 0.35, "hits": 6}], "branches": [
+    {"id": "erode", "name": "蝕岸", "description": "浪一遍遍淘空對方的根基", "change": {"damage": {"rend": {"value": 0.04, "max": 0.24, "rounds": 3}}}},
+    {"id": "return", "name": "歸海", "description": "浪來浪去，總會帶回些什麼", "change": {"damage": {"leech": 0.25}}}
+  ]},
+  {"id": "scorchHeaven", "name": "焚天烈焰", "element": "fire", "rank": "true", "cooldown": 5, "qiCost": 0.3, "effects": [{"type": "damage", "power": 2.5, "hits": 1}, {"type": "dot", "status": "burn", "power": 0.4, "rounds": 3}], "branches": [
+    {"id": "prairie", "name": "燎原", "description": "把對方身上的火全部引燃", "add": [{"type": "flare", "status": "burn", "ratio": 1.5}]},
+    {"id": "undying", "name": "不滅", "description": "火勢較緩，卻燒得更久，還能疊加", "change": {"dot": {"power": 0.3, "rounds": 5, "stack": 2}}}
+  ]},
+  {"id": "mountainCrush", "name": "山嶽鎮壓", "element": "earth", "rank": "true", "cooldown": 7, "qiCost": 0.35, "effects": [{"type": "damage", "power": 1.5, "hits": 1}, {"type": "control", "status": "petrify", "chance": 1, "rounds": 2}], "branches": [
+    {"id": "bury", "name": "埋骨", "description": "壓在山下的人，處處是破綻", "change": {"control": {"rounds": 1}}, "add": [{"type": "expose", "value": 0.3, "rounds": 3}]},
+    {"id": "warden", "name": "鎮魔", "description": "人壓在山下，技法也壓在山下", "add": [{"type": "seal", "rounds": 3}]}
+  ]},
+  {"id": "oneSword", "name": "一劍破萬法", "element": "sword", "rank": "true", "cooldown": 6, "qiCost": 0.35, "effects": [{"type": "damage", "power": 4, "hits": 1}, {"type": "pursue"}], "branches": [
+    {"id": "void", "name": "破法", "description": "先破去護體，再論劍", "add": [{"type": "shatterWard", "stunRounds": 0}]},
+    {"id": "final", "name": "無回", "description": "對手氣息將盡時，這一劍不留餘地", "change": {"damage": {"power": 3.8, "exploit": {"against": "low", "bonus": 0.6}}}}
+  ]},
+  {"id": "fiveElements", "name": "五行彈", "element": "formless", "rank": "outer", "cooldown": 1, "qiCost": 0.08, "effects": [{"type": "damage", "power": 1, "hits": 1, "element": "random"}], "branches": [
+    {"id": "cycle", "name": "輪轉", "description": "五行往復，靈力自生", "add": [{"type": "restoreQi", "ratio": 0.05}]},
+    {"id": "counter", "name": "相剋", "description": "不再隨緣，專取剋制對方的一行", "change": {"damage": {"power": 0.95, "element": "counter"}}}
+  ]},
+  {"id": "heavenlyForm", "name": "法相天地", "element": "formless", "rank": "inner", "cooldown": 5, "qiCost": 0.15, "effects": [{"type": "freeCast", "count": 2}], "branches": [
+    {"id": "wrath", "name": "怒相", "description": "法相怒目，下一擊格外沉重", "add": [{"type": "gatherMomentum", "power": 0.25, "ignoreDefense": 0.15}]},
+    {"id": "mercy", "name": "慈相", "description": "法相低眉，替你擋去幾分傷害", "add": [{"type": "guard", "value": 0.25, "rounds": 2}]}
+  ]},
+  {"id": "formlessArt", "name": "無相大法", "element": "formless", "rank": "true", "cooldown": 5, "qiCost": 0.3, "effects": [{"type": "damage", "power": 2.2, "hits": 1, "element": "counter"}], "branches": [
+    {"id": "usurp", "name": "奪相", "description": "化作對方的樣子，也取走對方的靈力", "add": [{"type": "drainQi", "ratio": 0.1}, {"type": "restoreQi", "ratio": 0.08}]},
+    {"id": "nameless", "name": "無名", "description": "無形無質，護體之法無從防起", "change": {"damage": {"ignoreDefense": 0.4}}}
+  ]},
+  {"id": "skySword", "name": "天外飛劍", "element": "none", "rank": "wander", "cooldown": 5, "qiCost": 0.25, "effects": [{"type": "damage", "power": 2.8, "hits": 1}], "branches": [
+    {"id": "homing", "name": "回風", "description": "劍去復返，必有一記追擊", "change": {"damage": {"power": 2.5}}, "add": [{"type": "pursue"}]},
+    {"id": "glint", "name": "一線", "description": "快得只剩一道光，極易命中要害", "change": {"damage": {"critical": 0.4}}}
+  ]},
+  {"id": "fiveThunder", "name": "五雷正法", "element": "none", "rank": "wander", "cooldown": 6, "qiCost": 0.35, "effects": [{"type": "damage", "power": 0.7, "hits": 5}], "branches": [
+    {"id": "prison", "name": "雷獄", "description": "五道雷圍成牢，每一道都可能麻痺對方", "add": [{"type": "control", "status": "paralyze", "chance": 0.1, "rounds": 1, "perHit": true}]},
+    {"id": "converge", "name": "合雷", "description": "五雷併作一道，劈碎護體之法", "change": {"damage": {"power": 3.2, "hits": 1}}, "add": [{"type": "shatterWard", "stunRounds": 0}]}
+  ]},
+  {"id": "woodenPuppet", "name": "木人替身", "element": "none", "rank": "wander", "cooldown": 6, "qiCost": 0.15, "effects": [{"type": "ward"}], "branches": [
+    {"id": "pair", "name": "雙生", "description": "木人成對，接連擋下兩次攻擊", "change": {"ward": {"count": 2}}},
+    {"id": "trap", "name": "機關", "description": "木人腹中藏著刀，碎裂時反擊", "change": {"ward": {"reprisal": 1.3}}}
+  ]},
+  {"id": "ninthThunder", "name": "九霄神雷", "element": "thunder", "rank": "true", "cooldown": 5, "qiCost": 0.3, "effects": [{"type": "damage", "power": 3.5, "hits": 1}, {"type": "control", "status": "paralyze", "chance": 0.3, "rounds": 1}], "branches": [
+    {"id": "verdict", "name": "天罰", "description": "對方剛從麻痺中緩過來，下一道雷已到", "change": {"damage": {"exploit": {"against": "control", "bonus": 0.5}}, "control": {"chance": 0.4}}},
+    {"id": "triple", "name": "三疊", "description": "一雷三響，靈力隨雷聲回流", "change": {"damage": {"power": 1.15, "hits": 3, "qiPerHit": 0.02}}}
+  ]},
+  {"id": "frozenWorld", "name": "千里冰封", "element": "ice", "rank": "true", "cooldown": 6, "qiCost": 0.3, "effects": [{"type": "damage", "power": 2, "hits": 1}, {"type": "modifier", "target": "enemy", "stat": "speed", "value": -0.4, "rounds": 3}, {"type": "control", "status": "freeze", "chance": 0.5, "rounds": 1}], "branches": [
+    {"id": "glacier", "name": "冰川", "description": "冰封之後，寒氣仍在骨縫裡走", "add": [{"type": "dot", "status": "chill", "power": 0.2, "rounds": 4}]},
+    {"id": "brittle", "name": "脆骨", "description": "凍透的東西一敲就碎", "add": [{"type": "expose", "value": 0.2, "rounds": 3}]}
+  ]},
+  {"id": "venomBurst", "name": "毒爆", "element": "poison", "rank": "true", "cooldown": 6, "qiCost": 0.25, "effects": [{"type": "detonate", "power": 0.3}], "branches": [
+    {"id": "residue", "name": "殘毒", "description": "引爆之後，毒層只減三成", "change": {"detonate": {"keep": 0.7}}},
+    {"id": "miasma", "name": "毒瘴", "description": "毒霧瀰漫，對方下回合攻擊大減", "add": [{"type": "modifier", "target": "enemy", "stat": "attack", "value": -0.25, "rounds": 2}]}
+  ]},
+  {"id": "crushingFist", "name": "崩山拳", "element": "body", "rank": "outer", "cooldown": 2, "qiCost": 0.05, "effects": [{"type": "damage", "power": 1.2, "hits": 1, "bodyPower": 0.05}], "branches": [
+    {"id": "barrage", "name": "連崩", "description": "兩拳接連而出，都可能震暈對方", "change": {"damage": {"power": 0.6, "hits": 2, "bodyPower": 0.025}}, "add": [{"type": "control", "status": "stun", "chance": 0.1, "rounds": 1, "perHit": true}]},
+    {"id": "tremor", "name": "震勁", "description": "勁力透入體內，護體之力節節敗退", "change": {"damage": {"rend": {"value": 0.1, "max": 0.3, "rounds": 3}}}}
+  ]},
+  {"id": "ironWall", "name": "鐵壁", "element": "body", "rank": "inner", "cooldown": 4, "qiCost": 0.05, "effects": [{"type": "guard", "value": 0.4, "rounds": 2}], "branches": [
+    {"id": "rebound", "name": "反震", "description": "牆不會疼，撞上來的人會", "add": [{"type": "thorns", "value": 0.8, "rounds": 2}]},
+    {"id": "breath", "name": "養氣", "description": "守得住，便有餘力調息", "add": [{"type": "renew", "ratio": 0.03, "rounds": 2}]}
+  ]},
+  {"id": "tyrantBody", "name": "霸體", "element": "body", "rank": "true", "cooldown": 6, "qiCost": 0.1, "effects": [{"type": "immune", "rounds": 3}, {"type": "modifier", "target": "self", "stat": "attack", "value": 0.2, "rounds": 3}], "branches": [
+    {"id": "bulwark", "name": "不屈", "description": "雷打不動，受到的傷害也降低", "add": [{"type": "guard", "value": 0.2, "rounds": 3}]},
+    {"id": "cast", "name": "褪凡", "description": "運勁一震，抖落身上一項減益", "add": [{"type": "cleanseOne"}]}
+  ]},
+  {"id": "callPillSpirit", "name": "召喚丹靈", "element": "alchemy", "rank": "outer", "cooldown": 4, "qiCost": 0.2, "effects": [{"type": "summon", "minion": "pillSpirit", "count": 1}], "branches": [
+    {"id": "martyr", "name": "殉丹", "description": "丹靈倒下時炸成一團火", "change": {"summon": {"deathBlast": 0.8}}},
+    {"id": "guardian", "name": "護主", "description": "丹靈寸步不離，更常替你擋招", "change": {"summon": {"cover": 0.3}}}
+  ]},
+  {"id": "temperedFlame", "name": "丹火淬靈", "element": "alchemy", "rank": "inner", "cooldown": 3, "qiCost": 0.1, "effects": [{"type": "empower", "value": 0.3, "rounds": 3}], "branches": [
+    {"id": "rekindle", "name": "續火", "description": "丹火回爐，召喚物的傷勢跟著好轉", "add": [{"type": "mendMinions", "ratio": 0.5}]},
+    {"id": "spill", "name": "流火", "description": "溢出的丹火也燒向對方", "add": [{"type": "dot", "status": "burn", "power": 0.15, "rounds": 3}]}
+  ]},
+  {"id": "spiritBurst", "name": "丹靈自爆", "element": "alchemy", "rank": "true", "cooldown": 5, "qiCost": 0.15, "effects": [{"type": "burst", "ratio": 1, "basis": "hp"}], "branches": [
+    {"id": "fume", "name": "丹煙", "description": "炸開的藥力有一部分回到你身上", "add": [{"type": "heal", "ratio": 0.1}]},
+    {"id": "furnace", "name": "焚爐", "description": "丹火附在對方身上不肯熄滅", "add": [{"type": "dot", "status": "burn", "power": 0.25, "rounds": 3}]}
+  ]},
+  {"id": "mindSpike", "name": "神識刺", "element": "mind", "rank": "outer", "cooldown": 2, "qiCost": 0.1, "effects": [{"type": "damage", "power": 1, "hits": 1, "sense": true}], "branches": [
+    {"id": "daze", "name": "亂神", "description": "刺入之後，對方分不清敵我", "add": [{"type": "confuse", "chance": 0.25}]},
+    {"id": "fissure", "name": "裂識", "description": "識海的裂口一次比一次深", "add": [{"type": "modifier", "target": "enemy", "stat": "spirit", "value": -0.12, "rounds": 3}]}
+  ]},
+  {"id": "soulSeize", "name": "攝魂", "element": "mind", "rank": "inner", "cooldown": 4, "qiCost": 0.2, "effects": [{"type": "control", "status": "stun", "chance": 0.5, "rounds": 1, "contest": true}], "branches": [
+    {"id": "hollow", "name": "奪魄", "description": "魂魄離體的片刻，靈力也散了", "add": [{"type": "drainQi", "ratio": 0.12}]},
+    {"id": "mark", "name": "追魂", "description": "記住了他的魂，處處都是破綻", "add": [{"type": "expose", "value": 0.2, "rounds": 2}]}
+  ]},
+  {"id": "thoughtStorm", "name": "神念風暴", "element": "mind", "rank": "true", "cooldown": 5, "qiCost": 0.3, "effects": [{"type": "damage", "power": 2.5, "hits": 1, "sense": true}], "branches": [
+    {"id": "myriad", "name": "千念", "description": "一念化千，每一念都帶回些許靈力", "change": {"damage": {"power": 0.64, "hits": 4, "qiPerHit": 0.015}}},
+    {"id": "stillness", "name": "空明", "description": "風暴中心一片寂靜，對方忘了一門技法", "add": [{"type": "seal", "rounds": 2}]}
+  ]},
+  {"id": "brokenSlash", "name": "殘劍式", "element": "sword", "anyRoot": true, "rank": "outer", "cooldown": 1, "qiCost": 0.05, "effects": [{"type": "bloodCost", "ratio": 0.03}, {"type": "damage", "power": 1.5, "hits": 1}], "branches": [
+    {"id": "nurse", "name": "養劍", "description": "劍飲了血，也還你幾分", "change": {"damage": {"leech": 0.15}}},
+    {"id": "reckless", "name": "捨身", "description": "傷得愈重，劍愈快", "change": {"damage": {"lastStand": 0.7}}}
+  ]},
+  {"id": "soulChaser", "name": "斷劍追魂", "element": "sword", "anyRoot": true, "rank": "inner", "cooldown": 4, "qiCost": 0.2, "effects": [{"type": "damage", "power": 0.6, "hits": 3, "pursueEach": true}], "branches": [
+    {"id": "shadow", "name": "追影", "description": "劍影更多，每一道都不肯放手", "change": {"damage": {"power": 0.46, "hits": 4}}},
+    {"id": "lock", "name": "索命", "description": "認準了氣息將盡的人", "change": {"damage": {"exploit": {"against": "low", "bonus": 0.5}}}}
+  ]},
+  {"id": "heavenBreaker", "name": "殘劍破天", "element": "sword", "anyRoot": true, "rank": "true", "cooldown": 6, "qiCost": 0.3, "effects": [{"type": "damage", "power": 3, "hits": 1, "lastStand": 1}], "branches": [
+    {"id": "verge", "name": "絕處", "description": "從鬼門關前，奪回一口氣", "change": {"damage": {"leech": 0.35}}},
+    {"id": "sink", "name": "破釜", "description": "不留退路，也不管對方如何防守", "change": {"damage": {"ignoreDefense": 0.4}}}
+  ]},
+  {"id": "soulBite", "name": "噬魂術", "element": "soul", "rank": "outer", "cooldown": 2, "qiCost": 0.1, "effects": [{"type": "damage", "power": 1, "hits": 1, "sense": true}, {"type": "modifier", "target": "enemy", "stat": "spirit", "value": -0.1, "rounds": 3}], "branches": [
+    {"id": "feed", "name": "食念", "description": "咬下的不只是魂，還有靈力", "add": [{"type": "drainQi", "ratio": 0.05}, {"type": "restoreQi", "ratio": 0.04}]},
+    {"id": "murmur", "name": "低語", "description": "他聽見有人喊自己的名字", "add": [{"type": "confuse", "chance": 0.25}]}
+  ]},
+  {"id": "soulLock", "name": "魂鎖", "element": "soul", "rank": "inner", "cooldown": 5, "qiCost": 0.2, "effects": [{"type": "weaken", "value": 0.15, "rounds": 3}], "branches": [
+    {"id": "cell", "name": "囚魂", "description": "魂被鎖住，技法也想不起來", "add": [{"type": "seal", "rounds": 2}]},
+    {"id": "chill", "name": "陰寒", "description": "鎖鏈是冷的，一直冷到骨頭裡", "add": [{"type": "dot", "status": "chill", "power": 0.22, "rounds": 3}]}
+  ]},
+  {"id": "soulBanner", "name": "萬魂幡", "element": "soul", "rank": "true", "cooldown": 6, "qiCost": 0.3, "effects": [{"type": "summon", "minion": "wraith", "count": 1}], "branches": [
+    {"id": "wail", "name": "怨爆", "description": "怨魂散去時，把一腔怨氣全數還給對方", "change": {"summon": {"deathBlast": 0.3}}},
+    {"id": "gloom", "name": "陰風", "description": "幡動風起，對方全屬性下降", "add": [{"type": "weaken", "value": 0.08, "rounds": 3}]}
+  ]},
+  {"id": "bloodBlade", "name": "血刃", "element": "blood", "rank": "outer", "cooldown": 1, "qiCost": 0, "effects": [{"type": "bloodCost", "ratio": 0.05}, {"type": "damage", "power": 1.8, "hits": 1}], "branches": [
+    {"id": "sip", "name": "飲血", "description": "刀口向內，也向外", "change": {"damage": {"leech": 0.18}}},
+    {"id": "gash", "name": "血口", "description": "每一刀都把傷口拉得更開", "change": {"damage": {"rend": {"value": 0.1, "max": 0.3, "rounds": 3}}}}
+  ]},
+  {"id": "bloodRite", "name": "血祭", "element": "blood", "rank": "inner", "cooldown": 5, "qiCost": 0, "effects": [{"type": "bloodCost", "ratio": 0.2}, {"type": "modifier", "target": "self", "stat": "attack", "value": 0.5, "rounds": 3}], "branches": [
+    {"id": "armor", "name": "血甲", "description": "流出的血凝在身外，化為護盾", "add": [{"type": "shield", "ratio": 0.12, "reflect": 0}]},
+    {"id": "rush", "name": "疾血", "description": "血走得快，人也跟著快", "add": [{"type": "modifier", "target": "self", "stat": "speed", "value": 0.3, "rounds": 3}]}
+  ]},
+  {"id": "bloodRiver", "name": "血河大法", "element": "blood", "rank": "true", "cooldown": 5, "qiCost": 0.1, "effects": [{"type": "bloodCost", "ratio": 0.15}, {"type": "damage", "power": 3, "hits": 1, "leech": 0.5}], "branches": [
+    {"id": "waves", "name": "血浪", "description": "血河三疊，一浪高過一浪", "change": {"damage": {"power": 1.05, "hits": 3, "rend": {"value": 0.06, "max": 0.18, "rounds": 3}}}},
+    {"id": "mire", "name": "血沼", "description": "陷進來的人，步步都是破綻", "add": [{"type": "expose", "value": 0.2, "rounds": 3}]}
+  ]},
+  {"id": "beguile", "name": "媚術", "element": "charm", "rank": "outer", "cooldown": 3, "qiCost": 0.12, "effects": [{"type": "damage", "power": 0.7, "hits": 1}, {"type": "control", "status": "charm", "chance": 0.4, "rounds": 1}], "branches": [
+    {"id": "dream", "name": "迷心", "description": "他看你的眼神變了，手卻打在自己身上", "add": [{"type": "confuse", "chance": 0.3}]},
+    {"id": "languor", "name": "酥骨", "description": "握兵刃的手鬆了幾分", "add": [{"type": "modifier", "target": "enemy", "stat": "attack", "value": -0.15, "rounds": 2}]}
+  ]},
+  {"id": "heartChaos", "name": "心亂", "element": "charm", "rank": "inner", "cooldown": 4, "qiCost": 0.18, "effects": [{"type": "damage", "power": 1.3, "hits": 1}, {"type": "confuse", "chance": 0.5}], "branches": [
+    {"id": "madness", "name": "癲狂", "description": "十次有七次，他打的是自己", "change": {"damage": {"power": 1}, "confuse": {"chance": 0.7}}},
+    {"id": "oblivion", "name": "兩忘", "description": "心一亂，便忘了一門技法", "add": [{"type": "seal", "rounds": 2}]}
+  ]},
+  {"id": "ruinousBeauty", "name": "傾城", "element": "charm", "rank": "true", "cooldown": 7, "qiCost": 0.35, "effects": [{"type": "damage", "power": 1.5, "hits": 1}, {"type": "control", "status": "charm", "chance": 1, "rounds": 2}], "branches": [
+    {"id": "ruin", "name": "傾國", "description": "為你擋刀的人，自己渾身都是破綻", "add": [{"type": "expose", "value": 0.25, "rounds": 3}]},
+    {"id": "glance", "name": "回眸", "description": "他的一口元氣，隨目光渡了過來", "add": [{"type": "heal", "ratio": 0.12}]}
+  ]},
+  {"id": "raiseCorpse", "name": "召喚屍傀", "element": "corpse", "rank": "outer", "cooldown": 3, "qiCost": 0.15, "effects": [{"type": "summon", "minion": "corpse", "count": 2}], "branches": [
+    {"id": "bloat", "name": "屍毒", "description": "屍傀倒下時炸開", "change": {"summon": {"deathBlast": 0.45}}},
+    {"id": "iron", "name": "鐵屍", "description": "屍傀擋在身前，寸步不讓", "change": {"summon": {"cover": 0.25}}}
+  ]},
+  {"id": "corpseBlast", "name": "屍爆", "element": "corpse", "rank": "inner", "cooldown": 3, "qiCost": 0.08, "effects": [{"type": "burst", "ratio": 0.8, "basis": "maxHp"}], "branches": [
+    {"id": "plague", "name": "瘟氣", "description": "炸開的屍氣裡全是毒", "add": [{"type": "poison", "stacks": 3}]},
+    {"id": "stench", "name": "腐瘴", "description": "聞到的人都使不上力", "add": [{"type": "weaken", "value": 0.1, "rounds": 2}]}
+  ]},
+  {"id": "corpseTide", "name": "屍潮", "element": "corpse", "rank": "true", "cooldown": 7, "qiCost": 0.35, "effects": [{"type": "summon", "minion": "corpse", "count": 5}], "branches": [
+    {"id": "swarm", "name": "屍海", "description": "前仆後繼，倒下一具便炸開一具", "change": {"summon": {"deathBlast": 0.35}}},
+    {"id": "rampart", "name": "屍牆", "description": "層層疊疊，把你圍在中間", "change": {"summon": {"cover": 0.3}}}
+  ]},
+  {"id": "unyieldingEdge", "name": "不動斬", "element": "metal", "rank": "secret", "cooldown": 6, "qiCost": 0.3, "effects": [{"type": "damage", "power": 3, "hits": 1, "defensePower": 2.5, "ignoreDefense": 0.5}, {"type": "guard", "value": 0.25, "rounds": 2}], "branches": [
+    {"id": "mountain", "name": "如山", "description": "刀收回來時，勁力還留在身上", "add": [{"type": "thorns", "value": 0.6, "rounds": 2}]},
+    {"id": "cleave", "name": "斷嶽", "description": "先劈開護體，再劈開人", "add": [{"type": "shatterWard", "stunRounds": 0}]}
+  ]},
+  {"id": "forbidArts", "name": "畫地為牢", "element": "none", "rank": "wander", "cooldown": 7, "qiCost": 0.15, "effects": [{"type": "forbidArts", "rounds": 2}], "branches": [
+    {"id": "beast", "name": "困獸之鬥", "description": "牢中只剩拳腳，而你的拳腳更快更重", "change": {"forbidArts": {"boost": 0.25}}},
+    {"id": "jailbreak", "name": "破牢一擊", "description": "牢籠崩散時，積下的勁力一併湧向對方", "change": {"forbidArts": {"finale": 0.3}}}
+  ]},
+  {"id": "shiftAilment", "name": "移花接木", "element": "none", "rank": "wander", "cooldown": 4, "qiCost": 0.12, "effects": [{"type": "shiftAilment", "count": 2, "dotRatio": 0.5}], "branches": [
+    {"id": "current", "name": "順水推舟", "description": "推走一分苦，便得一分甘", "change": {"shiftAilment": {"healEach": 0.08}}},
+    {"id": "frost", "name": "雪上加霜", "description": "身上的毒與火，一點也不替他留", "change": {"shiftAilment": {"dotRatio": 1}}}
+  ]},
+  {"id": "gatherMomentum", "name": "凝氣蓄勢", "element": "none", "rank": "wander", "cooldown": 4, "qiCost": 0.05, "effects": [{"type": "gatherMomentum", "power": 0.7, "ignoreDefense": 0.3}], "branches": [
+    {"id": "withhold", "name": "含而不發", "description": "蓄勢的這一回合，外力難侵", "add": [{"type": "guard", "value": 0.4, "rounds": 1}]},
+    {"id": "rainbow", "name": "氣貫長虹", "description": "下一擊必中要害", "change": {"gatherMomentum": {"critical": true}}}
+  ]},
+  {"id": "shrinkStep", "name": "縮地成寸", "element": "none", "rank": "wander", "cooldown": 5, "qiCost": 0.1, "effects": [{"type": "shrinkStep", "value": 2}, {"type": "initiative"}], "branches": [
+    {"id": "blur", "name": "踏虛", "description": "身影還在路上，受到的傷害降低", "add": [{"type": "guard", "value": 0.3, "rounds": 2}]},
+    {"id": "breather", "name": "半步閒", "description": "省下的那半步，拿來喘一口氣", "add": [{"type": "restoreQi", "ratio": 0.15}]}
+  ]},
+  {"id": "shatterWard", "name": "破法一指", "element": "none", "rank": "wander", "cooldown": 4, "qiCost": 0.12, "effects": [{"type": "shatterWard", "stunRounds": 1}, {"type": "damage", "power": 0.7, "hits": 1}], "branches": [
+    {"id": "meridian", "name": "斷脈", "description": "指力順著破口而入，封住一門技法", "add": [{"type": "seal", "rounds": 2}]},
+    {"id": "fracture", "name": "碎玉", "description": "護體一碎，裡頭的人不堪一擊", "add": [{"type": "expose", "value": 0.25, "rounds": 2}]}
+  ]},
+  {"id": "mirrorArt", "name": "鏡影摹形", "element": "none", "rank": "wander", "cooldown": 4, "qiCost": 0.18, "effects": [{"type": "mirrorArt", "power": 1.4}], "branches": [
+    {"id": "indigo", "name": "青出於藍", "description": "學來的這一手，比原主更重", "change": {"mirrorArt": {"boost": 0.3}}},
+    {"id": "moon", "name": "鏡花水月", "description": "鏡中有了，鏡外便沒有了：封住原技法", "change": {"mirrorArt": {"seal": 2}}}
+  ]},
+  {"id": "equalizeLife", "name": "同歸訣", "element": "none", "rank": "wander", "cooldown": 7, "qiCost": 0.25, "effects": [{"type": "equalizeLife", "cap": 0.25}], "branches": [
+    {"id": "pact", "name": "同命", "description": "一起受的苦，有一部分替你擋著", "add": [{"type": "shield", "ratio": 0.12, "reflect": 0}]},
+    {"id": "drag", "name": "拖泥", "description": "拉著他一起往下沉，全屬性下降", "add": [{"type": "weaken", "value": 0.12, "rounds": 2}]}
+  ]},
+  {"id": "diceSword", "name": "擲骰劍", "element": "none", "rank": "wander", "cooldown": 2, "qiCost": 0.12, "effects": [{"type": "diceSword", "power": 0.55, "max": 5}], "branches": [
+    {"id": "streak", "name": "連莊", "description": "擲滿五點，就再擲一次", "change": {"diceSword": {"reroll": true}}},
+    {"id": "banker", "name": "坐莊", "description": "莊家不擲一點：至少兩段，不再退還靈力", "change": {"diceSword": {"least": 2, "power": 0.52}}}
+  ]},
+  {"id": "scatterStones", "name": "散財陣雨", "element": "none", "rank": "wander", "cooldown": 4, "qiCost": 0.08, "effects": [{"type": "scatterStones", "stones": 3}, {"type": "damage", "power": 1.4, "hits": 1}, {"type": "shield", "ratio": 0.12, "reflect": 0}], "branches": [
+    {"id": "gather", "name": "聚寶", "description": "贏了，就彎腰撿回來", "change": {"scatterStones": {"refund": 0.6}}},
+    {"id": "dazzle", "name": "迷眼", "description": "滿地靈石，他忍不住低頭看了一眼", "add": [{"type": "control", "status": "stun", "chance": 0.3, "rounds": 1}]}
+  ]}
 ]
