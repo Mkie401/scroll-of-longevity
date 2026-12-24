@@ -66,7 +66,6 @@
     {
       "id": "upg_instant_insight", "name": "一點即通", "branch": "mindset", "tier": 2, "prerequisites": ["upg_innate_wisdom"], "prereqMode": "all", "maxLevel": 2, "costs": [25, 40],
       "description": "丹毒消退速度加快，突破前繼續打坐累積的成功率上限提高。",
-      "pending": "丹毒尚未開放，目前只有沉澱上限生效。",
       "effects": [
         { "type": "pill_toxicity_decay_pct", "valuesByLevel": [0.25, 0.5] },
         { "type": "meditate_breakthrough_cap_flat", "valuesByLevel": [0.05, 0.1] }
@@ -219,7 +218,7 @@
     {
       "id": "scn_pill_sha_body", "name": "藥煞入體", "category": "cultivation_pace", "unlockCost": 25, "pointBonusPct": 0, "mutuallyExclusiveWith": [],
       "description": "無視丹毒的藥效遞減，但累積丹毒轉為藥煞：戰鬥每回合扣血並等比增傷。",
-      "unavailable": "丹毒尚未開放。",
+      "note": "不受丹毒任何懲罰，可以一直服丹。丹毒最高 100，此時每回合流失 4% 氣血上限（不會因此倒下），所有傷害 +40%；丹毒愈少，兩者都等比降低。",
       "modifiers": [
         { "type": "ignore_pill_toxicity_penalty", "value": true },
         { "type": "enable_mechanic", "value": "pill_sha_berserk" }
@@ -266,7 +265,7 @@
     {
       "id": "scn_hermit_cultivator", "name": "避世清修", "category": "world_karma", "unlockCost": 20, "pointBonusPct": 0, "mutuallyExclusiveWith": ["scn_demonic_affinity", "scn_dual_alignment"],
       "description": "無法加入宗門，但散修與洞府奇遇大增，免疫宗門戰爭與宗門仇敵追殺。",
-      "pending": "洞府尚未開放，目前增加的是傳承、寶物與人物類奇遇。",
+      "note": "增加的是傳承、寶物、人物與洞府類奇遇。",
       "modifiers": [
         { "type": "disable_sect_join", "value": true },
         { "type": "rogue_event_weight_pct", "value": 0.8 },

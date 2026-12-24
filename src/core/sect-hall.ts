@@ -6,7 +6,8 @@ import { arts, balance, byId, enemies, gearRules, goods, missions, pills as brea
 import { addLog } from './life';
 import { locationOf } from './map';
 import { applyEffects, gainCultivation, learnArt, learnSkill, scaleStones, whyUseless } from './rewards';
-import { gainPill, isPillUseful, takePill } from './pills';
+import { gainPill, isPillUseful } from './pills';
+import { takeElixir } from './alchemy';
 import type { Rng } from './rng';
 import { addMerit, championFlag, departSect, expose, rankOf, rivalsOf, sectOf } from './sect';
 import { realmIndex } from './stages';
@@ -95,12 +96,12 @@ export function offersFor(life: Life): Offer[] {
     ...sect.skills.map((id, rank) => offer(
       { id, kind: 'skill', name: byId(skills, id).name, merit: Math.round([0, prices.inner, prices.true][rank]! * discount), minRank: rank },
       life.knownSkills.includes(id) ? '已習得' : bodyAllowsSkill(life, byId(skills, id)) ? null : CRIPPLED)),
-    ...pills.map(({ good, merit, minRank }) => offer(
+    ...pills.filter(({ only }) => only?.includes(sect.id) ?? true).map(({ good, merit, minRank }) => offer(
       { id: good, kind: 'pill', name: byId(goods, good).name, merit, minRank },
       whyUseless(life, byId(goods, good).effects))),
-    ...breakPills.map((pill) => offer(
-      { id: pill.id, kind: 'breakPill', name: pill.name, merit: pill.merit, minRank: pill.minRank },
-      isPillUseful(life, pill) ? null : '目前用不上')),
+    ...breakPills.flatMap((pill) => (pill.merit === undefined ? [] : offer(
+      { id: pill.id, kind: 'breakPill', name: pill.name, merit: pill.merit, minRank: pill.minRank ?? 0 },
+      isPillUseful(life, pill) ? null : '目前用不上'))),
   ];
 }
 
@@ -111,10 +112,10 @@ export function exchange(save: LivingSave, rng: Rng, id: string): void {
   if (!offer) throw new Error('宗門沒有這樣東西');
   if (offer.blocked) throw new Error(offer.blocked);
   life.sect!.merit -= offer.merit;
-  if (offer.kind === 'pill') takePill(life);
   const notes = offer.kind === 'art' ? [learnArt(life, byId(arts, id))]
     : offer.kind === 'skill' ? [learnSkill(life, byId(skills, id))]
     : offer.kind === 'breakPill' ? [gainPill(life, byId(breakPills, id))]
+    : byId(goods, id).elixir ? takeElixir(save, rng, byId(goods, id).elixir!)
     : applyEffects(save, rng, byId(goods, id).effects).notes;
   addLog(life, `你以 ${offer.merit} 貢獻換得${offer.name}。${notes.join('，')}。`, 'good');
 }

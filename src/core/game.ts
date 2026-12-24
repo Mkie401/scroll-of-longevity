@@ -1,3 +1,5 @@
+import { improveAbode, openAbode } from './abode';
+import { brew, takeMedicine } from './alchemy';
 import { createLife } from './birth';
 import { begin, chooseOption, meetAdventure, type Story } from './adventure';
 import { beatAt } from './characters';
@@ -21,7 +23,8 @@ import { realmIndex, realmOf } from './stages';
 import type { BattleResult } from './fighter';
 import { avoidEncounter, buy, equip, fightEncounter, luckFactor, moveTo, travel } from './travel';
 import { advanceMonth } from './time';
-import type { DeathCause, GearSlot, Keepsake, Life, LivingSave, Loadout, Save } from './types';
+import { takeAntidote } from './toxicity';
+import type { AbodeFacilityId, DeathCause, GearSlot, Keepsake, Life, LivingSave, Loadout, Save } from './types';
 
 export type Action =
   | { type: 'reincarnate' }
@@ -59,6 +62,12 @@ export type Action =
   | { type: 'seekHeirloom' }
   /** 使用宗門的專屬設施，或依宗風獻祭 */
   | { type: 'useFacility'; option: string }
+  | { type: 'openAbode' }
+  | { type: 'improveAbode'; facility: AbodeFacilityId }
+  /** 在丹房開一爐，可加一份靈材 */
+  | { type: 'brew'; recipe: string; ingredient?: boolean }
+  | { type: 'takeMedicine'; id: string }
+  | { type: 'takeAntidote' }
   | { type: 'leaveSect'; way: LeavingWay }
   | { type: 'fight'; burn?: boolean }
   | { type: 'avoid' }
@@ -82,7 +91,7 @@ export const NAME_MAX = 8;
 
 export function newSave(seed: number): Save {
   return {
-    version: 16,
+    version: 17,
     rng: seed | 0,
     worldMonths: 0,
     phase: 'birth',
@@ -107,6 +116,7 @@ export function newSave(seed: number): Save {
       clues: [],
       pages: [],
       echoes: [],
+      abode: null,
     },
   };
 }
@@ -247,6 +257,27 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
       if (!wasFull) announceFull(life);
       return { save };
     }
+    case 'openAbode':
+      openAbode(save);
+      return { save };
+    case 'improveAbode':
+      improveAbode(save, action.facility);
+      return { save };
+    case 'brew': {
+      const wasFull = isFull(life);
+      if (brew(save, rng, action.recipe, action.ingredient)) return end(save, 'lifespan');
+      if (!wasFull) announceFull(life);
+      return { save };
+    }
+    case 'takeMedicine': {
+      const wasFull = isFull(life);
+      takeMedicine(save, rng, action.id);
+      if (!wasFull) announceFull(life);
+      return { save };
+    }
+    case 'takeAntidote':
+      takeAntidote(life);
+      return { save };
     case 'leaveSect':
       leaveSect(life, action.way);
       return { save };

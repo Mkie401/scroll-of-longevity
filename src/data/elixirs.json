@@ -1,0 +1,19 @@
+{
+  "toxicity": {
+    "max": 100,
+    "turbid": { "from": 40, "efficacy": 0.7, "deviationFactor": 1.5 },
+    "critical": { "from": 80, "majorPenalty": 0.1 },
+    "decayPerMonth": 2, "antidote": 40, "antidoteWait": 6
+  },
+  "homemade": 0.8,
+  "superb": 1.3,
+  "sha": { "bleed": 0.04, "damage": 0.4 },
+  "venom": { "perStack": 20 },
+  "elixirs": [
+    { "id": "gather", "name": "聚氣丹", "color": "#86a7a0", "description": "練氣時約抵八個月打坐，境界愈高藥效愈長", "toxicity": 15, "lore": "入腹是一團溫吞的霧，要散很久。", "effects": [{ "type": "cultivation", "months": 8 }] },
+    { "id": "nourish", "name": "養元丹", "color": "#a8926a", "description": "治癒經脈受損與心神不寧", "toxicity": 8, "lore": "藥鋪掌櫃說它治百病，卻從不說是哪一百種。", "effects": [{ "type": "heal" }] },
+    { "id": "longevity", "name": "延壽丹", "color": "#b98a72", "description": "壽元 +3 年，每世只能服用一次", "toxicity": 25, "lore": "多活的三年，多半用來回想為什麼要買它。", "effects": [{ "type": "lifespan", "years": 3 }] },
+    { "id": "essence", "name": "培元丹", "color": "#6f93b5", "description": "練氣時約抵十四個月打坐，境界愈高藥效愈長", "toxicity": 20, "lore": "丹面有九道細紋，數到第八道總會數錯。", "effects": [{ "type": "cultivation", "months": 14 }] },
+    { "id": "splendor", "name": "凝華丹", "color": "#a98bb8", "description": "練氣時約抵二十二個月打坐，境界愈高藥效愈長", "toxicity": 25, "lore": "夜裡揭開爐蓋，滿室都是月色，外頭卻下著雨。", "effects": [{ "type": "cultivation", "months": 22 }] }
+  ]
+}

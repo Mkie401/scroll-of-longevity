@@ -66,7 +66,7 @@ export interface Training {
   insights: string[];
   /** 御劍追擊強化過幾次 */
   pursuit: number;
-  /** 收著的清毒散。丹毒還沒開放，目前沒有作用 */
+  /** 收著的清毒散 */
   antidotes: number;
   /** 有次數限制的事各做過幾次 */
   uses: Record<string, number>;
@@ -159,6 +159,10 @@ export interface Gear {
   worn: Record<GearSlot, string | null>;
 }
 
+export type AbodeFacilityId = 'array' | 'furnace' | 'chamber';
+/** 洞府各設施的等級，0 為尚未修建 */
+export type Abode = Record<AbodeFacilityId, number>;
+
 export interface Life {
   name: string;
   originId: string;
@@ -201,6 +205,19 @@ export interface Life {
   flags: string[];
   /** 收著的破境丹藥，同一種可有多枚 */
   pills: string[];
+  /** 收著的其他丹藥，隨時可以服用 */
+  medicines: string[];
+  /** 體內的丹毒 */
+  toxicity: number;
+  /** 到這個年齡（月）才能再服清毒散 */
+  antidoteAge: number;
+  /** 收著的丹藥中哪些是極品，同一種可有多枚；服用時先用極品 */
+  superb: string[];
+  /** 學會的丹方與手邊的靈材 */
+  recipes: string[];
+  ingredients: number;
+  /** 洞府跨世保留，內容與 meta.abode 相同；還沒開闢為 null */
+  abode: Abode | null;
   delve: Delve | null;
   /** 這一世進去過的秘境（地點 id），每個只能去一次 */
   realmsVisited: string[];
@@ -296,10 +313,12 @@ export interface Meta {
   pages: string[];
   /** 上一世對劇情人物的重大選擇，只影響台詞 */
   echoes: string[];
+  /** 開闢過的洞府 */
+  abode: Abode | null;
 }
 
 interface SaveBase {
-  version: 16;
+  version: 17;
   /** 亂數狀態一併存檔，重新整理也無法改變結果 */
   rng: number;
   worldMonths: number;

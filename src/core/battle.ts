@@ -33,7 +33,7 @@ export type BattleAction =
   /** 劍陣出手 */
   | { type: 'formation'; blades: number }
   | { type: 'disabled' }
-  | { type: 'ailment'; status: 'burn' | 'chill' | 'poison' }
+  | { type: 'ailment'; status: 'burn' | 'chill' | 'poison' | 'sha' }
   | { type: 'recover'; side: Side };
 
 export interface BattleLine {
@@ -188,7 +188,7 @@ function createUnit(side: Side, fighter: Fighter, opponentRealm: number, rng: Rn
 }
 
 type PassiveSum = 'damage' | 'heavySkill' | 'skillDamage' | 'alternate' | 'healing' | 'burn' | 'control' | 'extraHit' | 'haste' | 'pursuit' | 'critical' | 'guard' | 'thrift'
-  | 'senseGuard' | 'steadfast' | 'firstStrike' | 'onset' | 'poisonDamage' | 'hitPoison' | 'corrode' | 'fury' | 'leech' | 'pursuitLeech' | 'soulDrain';
+  | 'senseGuard' | 'steadfast' | 'firstStrike' | 'onset' | 'poisonDamage' | 'hitPoison' | 'corrode' | 'fury' | 'leech' | 'pursuitLeech' | 'soulDrain' | 'sha' | 'openingPoison';
 
 const passiveSum = (unit: Unit, key: PassiveSum): number =>
   unit.passives.reduce((sum, passive) => sum + (passive[key] ?? 0), 0);
@@ -720,6 +720,12 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
       say(null, { type: 'ailment', status: 'poison' }, `${unit.name}體內${unit.poison.stacks}層毒發作，損失${amount}點氣血。`, { target: unit.side, amount });
       if (over()) return;
     }
+    // 藥煞蝕的是自己的精血，護盾擋不住，但會留下最後一口氣
+    const bled = Math.min(unit.hp - 1, Math.round(unit.stats.hp * passiveSum(unit, 'sha')));
+    if (bled > 0) {
+      unit.hp -= bled;
+      say(null, { type: 'ailment', status: 'sha' }, `${unit.name}體內藥煞翻湧，流失${bled}點氣血。`, { target: unit.side, amount: bled });
+    }
     const regen = unit.passives.reduce((sum, passive) => sum + (passive.regen ?? 0), 0);
     const healed = Math.min(unit.stats.hp - unit.hp, Math.round(unit.stats.hp * regen * (1 + ascendBonus(unit))));
     if (healed > 0) {
@@ -764,6 +770,10 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     return playerFirst ? [player, enemy] : [enemy, player];
   }
 
+  for (const unit of [player, enemy]) {
+    const stacks = passiveSum(unit, 'openingPoison');
+    if (stacks) addPoison(unit, opponent(unit), stacks);
+  }
   for (const unit of [player, enemy]) for (const { companion } of unit.passives) if (companion) summon(unit, companion, 1);
   const opening = scene();
 

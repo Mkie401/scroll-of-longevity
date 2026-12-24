@@ -23,7 +23,7 @@ describe('打坐時的事件', () => {
 
   it('引用的地點種類與州都存在', () => {
     for (const { kinds, regions } of events) {
-      kinds?.forEach((kind) => expect(locations.some((l) => l.kind === kind)).toBe(true));
+      kinds?.forEach((kind) => expect(kind === 'abode' || locations.some((l) => l.kind === kind)).toBe(true));
       regions?.forEach((id) => byId(map.regions, id));
     }
   });
