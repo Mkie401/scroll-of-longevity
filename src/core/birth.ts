@@ -52,9 +52,9 @@ export function wanderingStart(
 
 /** 宗門與金丹的起始狀態 */
 export function sectlessStart(): Pick<
-  Life, 'sect' | 'formerSects' | 'artLimits' | 'pursuit' | 'tournament' | 'lastTournament' | 'goldenCore' | 'heirlooms' | 'clues' | 'training'
+  Life, 'sect' | 'formerSects' | 'artLimits' | 'pursuit' | 'tournament' | 'lastTournament' | 'goldenCore' | 'heirlooms' | 'plates' | 'fragments' | 'clues' | 'training'
 > {
-  return { sect: null, formerSects: [], artLimits: {}, pursuit: null, tournament: null, lastTournament: -1, goldenCore: null, heirlooms: [], clues: [], training: untrained() };
+  return { sect: null, formerSects: [], artLimits: {}, pursuit: null, tournament: null, lastTournament: -1, goldenCore: null, heirlooms: [], plates: [], fragments: 0, clues: [], training: untrained() };
 }
 
 /** 宗門少主自幼住在宗門裡，多半與靈根相合，也可能生在不挑靈根的宗門 */

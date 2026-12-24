@@ -3,10 +3,10 @@ import { addChronicle, addLog } from './life';
 import { locationOf } from './map';
 import { applyEffects, enrich } from './rewards';
 import type { Rng } from './rng';
-import type { LivingSave } from './types';
+import type { EntryKind, LivingSave } from './types';
 
 /** 離開秘境時怎麼收場。told 表示收穫另有人記述（例如戰報），這裡只留下 text */
-interface Exit { text: string; half?: boolean; triumph?: boolean; told?: boolean }
+interface Exit { text: string; half?: boolean; triumph?: boolean; told?: boolean; /** 改寫大事紀的那一筆 */ record?: { text: string; kind: EntryKind } }
 
 export const lootName = (id: string): string => byId(expeditions.loot, id).name;
 
@@ -17,7 +17,7 @@ export function pack(haul: string[], loot: string[]): string[] {
 }
 
 /** 離開秘境並清點行囊；half 時遺落一半，triumph 時另得一件飾品 */
-export function leaveWith(save: LivingSave, rng: Rng, { text, half = false, triumph = false, told = false }: Exit): string[] {
+export function leaveWith(save: LivingSave, rng: Rng, { text, half = false, triumph = false, told = false, record }: Exit): string[] {
   const { life } = save;
   const { delve } = life;
   if (!delve || delve.kind === 'cave') throw new Error('不在秘境之中');
@@ -29,6 +29,7 @@ export function leaveWith(save: LivingSave, rng: Rng, { text, half = false, triu
   if (lost) notes.push(`${lost} 樣東西遺落在途中`);
   const summary = notes.length ? `${notes.join('，')}。` : '兩手空空。';
   addLog(life, `${text}${told ? '' : summary}`, half ? 'bad' : 'good');
-  addChronicle(life, triumph ? `走完${locationOf(life).name}，全身而退。` : `探過${locationOf(life).name}，${half ? '狼狽而歸' : '半途折返'}。`, triumph ? 'milestone' : 'normal');
+  if (record) addChronicle(life, record.text, record.kind);
+  else addChronicle(life, triumph ? `走完${locationOf(life).name}，全身而退。` : `探過${locationOf(life).name}，${half ? '狼狽而歸' : '半途折返'}。`, triumph ? 'milestone' : 'normal');
   return notes;
 }

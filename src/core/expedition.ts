@@ -10,6 +10,8 @@ import type { Rng } from './rng';
 import { advanceMonth } from './time';
 import { climbTower, enterTower, isLanding, retreatInTower, winInTower } from './tower';
 import type { CaveDelve, Life, LivingSave } from './types';
+import { isTrial, leaveTrial, retreatInTrial, tryWay, winInTrial } from './sect-trial';
+import type { Story } from './adventure';
 import { embark, kindle, retreatAtSea, sail, sailHome, winAtSea } from './voyage';
 
 const caveFloor = ({ floor }: CaveDelve) => map.secretRealm.floors[floor]!;
@@ -50,8 +52,16 @@ export function enterRealm(save: LivingSave, rng: Rng, oil = 0): boolean {
   return false;
 }
 
-/** 在秘境中往前一步：古洞深入一層，其餘依各自的選項。回傳是否身死 */
-export function explore(save: LivingSave, rng: Rng, index: number): boolean {
+/** 在秘境中往前一步：古洞深入一層，其餘依各自的選項 */
+export function explore(save: LivingSave, rng: Rng, index: number): { died: boolean; story?: Story } {
+  const { life } = save;
+  const { delve } = life;
+  if (isTrial(delve)) return { died: false, story: tryWay(save, rng, delve, index, (offset, strength) => meetEnemy(life, rng, offset, strength, false)) };
+  return { died: advance(save, rng, index) };
+}
+
+/** 四座大秘境裡的一步，回傳是否身死 */
+function advance(save: LivingSave, rng: Rng, index: number): boolean {
   const { delve } = save.life;
   switch (delve?.kind) {
     case 'cave':
@@ -80,6 +90,10 @@ export function kindleLamp({ life }: LivingSave): void {
 export function leaveRealm(save: LivingSave, rng: Rng): void {
   const { life } = save;
   const { delve } = life;
+  if (isTrial(delve)) {
+    leaveTrial(save, rng, delve);
+    return;
+  }
   switch (delve?.kind) {
     case 'cave':
       if (!delve.cleared) throw new Error('現在不能離開秘境');
@@ -106,6 +120,7 @@ export function leaveRealm(save: LivingSave, rng: Rng): void {
 export function winInRealm(save: LivingSave, rng: Rng): string[] {
   const { life } = save;
   const { delve } = life;
+  if (isTrial(delve)) return winInTrial(save, rng, delve);
   switch (delve?.kind) {
     case 'cave': {
       const { notes } = applyEffects(save, rng, enrich(life, caveFloor(delve).rewards));
@@ -127,6 +142,7 @@ export function winInRealm(save: LivingSave, rng: Rng): string[] {
 export function retreatInRealm(save: LivingSave, rng: Rng, fled: boolean): { notes: string[]; died: boolean } | null {
   const { life } = save;
   const { delve } = life;
+  if (isTrial(delve)) return { notes: retreatInTrial(save, rng, delve, fled), died: false };
   switch (delve?.kind) {
     case 'tower': return { notes: retreatInTower(save, rng, delve, fled), died: false };
     case 'maze': return { notes: retreatInMaze(save, rng, delve, fled), died: false };

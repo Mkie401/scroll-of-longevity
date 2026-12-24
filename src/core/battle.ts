@@ -9,6 +9,8 @@ export type Side = 'player' | 'enemy';
 export interface Fighter {
   name: string;
   stats: Record<CombatId, number>;
+  /** 開戰時剩餘的氣血比例，省略為全滿 */
+  health?: number;
   /** 被攻擊時用來判定五行相剋的屬性 */
   elements: string[];
   /** 單靈根施展本命屬性時的相剋數值 */
@@ -173,7 +175,7 @@ function createUnit(side: Side, fighter: Fighter, opponentRealm: number, rng: Rn
   stats.attack = Math.round(stats.attack + stats.hp * bodyAttack);
   const rule = fighter.passives.flatMap((passive) => passive.formation ?? [])[0];
   return {
-    ...fighter, side, stats, hp: stats.hp, qi: stats.qi,
+    ...fighter, side, stats, hp: Math.max(1, Math.round(stats.hp * (fighter.health ?? 1))), qi: stats.qi,
     cooldowns: new Map(), seals: new Map(), modifiers: [], dots: [],
     poison: { stacks: 0, amount: 0 }, control: null, goesFirst: false,
     wards: fighter.passives.some((passive) => passive.ward) ? 1 : 0, freeCasts: 0, innateUsed: false, lastElement: null,

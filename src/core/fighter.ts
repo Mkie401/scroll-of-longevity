@@ -65,6 +65,8 @@ export function playerFighter(life: Life): Fighter {
   passives.push(...activeArts(life).map(({ passive }) => passive), ...wornGear(life).map(({ passive }) => passive), ...activeHeirlooms(life).flatMap(({ passive }) => passive ?? []), ...trainingPassives(life));
   return {
     name: life.name,
+    // 演武時帶著上一場的傷
+    ...(life.delve?.kind === 'arena' && { health: life.delve.vigor }),
     stats: combatStats(life),
     elements: life.roots,
     purity: rootGrade(life.roots).purity,

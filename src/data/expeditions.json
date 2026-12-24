@@ -9,7 +9,19 @@
     {"id": "greatPill", "name": "金紋丹匣", "effects": [{"type": "pill", "major": true}]},
     {"id": "slip", "name": "殘缺玉簡", "effects": [{"type": "skill", "rank": "inner"}]},
     {"id": "gear", "name": "古修遺物", "effects": [{"type": "gear", "better": true}]},
-    {"id": "peach", "name": "延壽果", "effects": [{"type": "lifespan", "years": 5}]}
+    {"id": "peach", "name": "延壽果", "effects": [{"type": "lifespan", "years": 5}]},
+    {"id": "practice", "name": "演武心得", "effects": [{"type": "mastery", "points": 15}]},
+    {"id": "insight", "name": "臨陣頓悟", "effects": [{"type": "mastery", "points": 35}]},
+    {"id": "blade", "name": "前輩佩劍", "effects": [{"type": "gear", "slot": "sword", "better": true}]},
+    {"id": "mark", "name": "祖師印記", "effects": [{"type": "mark"}]},
+    {"id": "herb", "name": "一束靈草", "effects": [{"type": "ingredient", "value": 1}]},
+    {"id": "rareHerb", "name": "極品靈材", "effects": [{"type": "ingredient", "value": 3}]},
+    {"id": "recipe", "name": "丹方殘頁", "effects": [{"type": "recipe"}]},
+    {"id": "elixir", "name": "聚氣丹", "effects": [{"type": "elixir", "id": "gather"}]},
+    {"id": "antidote", "name": "清毒散", "effects": [{"type": "antidote", "count": 1}]},
+    {"id": "plate", "name": "殘缺陣盤", "effects": [{"type": "plate"}]},
+    {"id": "fragment", "name": "功法殘頁", "effects": [{"type": "fragment"}]},
+    {"id": "settle", "name": "碑前靜坐", "effects": [{"type": "settle", "months": 6}, {"type": "cultivation", "months": 4}]}
   ],
   "tower": {
     "texts": {

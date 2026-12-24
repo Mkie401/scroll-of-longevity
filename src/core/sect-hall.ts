@@ -3,7 +3,7 @@ import { boonSum } from './boons';
 import { bodyAllowsSkill } from './crippled';
 import { meetAdventure, type Story } from './adventure';
 import { fillNames, isAround } from './circle';
-import { arts, balance, byId, enemies, gearRules, goods, missions, pills as breakPills, ranks, sectRules, skills, texts, type Contest, type Mission } from './data';
+import { arts, balance, byId, enemies, gearRules, goods, missions, pills as breakPills, ranks, sectRules, sectTrials, skills, texts, type Contest, type Mission } from './data';
 import { addChronicle, addLog } from './life';
 import { locationOf } from './map';
 import { applyEffects, gainCultivation, learnArt, learnSkill, scaleStones, whyUseless } from './rewards';
@@ -76,6 +76,7 @@ export function donate(life: Life): void {
   addLog(life, `你向宗門上繳 ${cost} 靈石。${addMerit(life, sectRules.donation.merit)}。`);
 }
 
+const PASSED = '保送下一次宗門秘境';
 const CRIPPLED = '殘軀無法修習';
 
 export interface Offer {
@@ -136,7 +137,7 @@ export interface TournamentSchedule {
   months: number;
 }
 
-function scheduleOf({ periodMonths, openMonths, offsetMonths }: Contest, worldMonths: number): TournamentSchedule {
+export function scheduleOf({ periodMonths, openMonths, offsetMonths }: Pick<Contest, 'periodMonths' | 'openMonths' | 'offsetMonths'>, worldMonths: number): TournamentSchedule {
   const shifted = worldMonths + periodMonths - offsetMonths;
   const phase = shifted % periodMonths;
   const open = phase < openMonths;
@@ -191,8 +192,9 @@ export function finishQuota(save: LivingSave, rng: Rng, won: boolean): string[] 
   }
   life.sect!.quota = null;
   const taken = wins === strengths.length;
+  if (taken) life.sect!.pass = true;
   if (taken) addChronicle(life, `為${sectOf(life)!.name}奪得秘境名額。`, 'milestone');
-  return [taken ? '奪得秘境名額' : '與秘境名額擦身而過', addMerit(life, merit[wins]!) ?? '', ...(taken ? applyEffects(save, rng, winnerEffects).notes : [])].filter(Boolean);
+  return [taken ? '奪得秘境名額' : '與秘境名額擦身而過', addMerit(life, merit[wins]!) ?? '', ...(taken ? [PASSED, ...applyEffects(save, rng, winnerEffects).notes] : [])].filter(Boolean);
 }
 
 export function enterTournament(save: LivingSave): void {
@@ -223,6 +225,10 @@ export function finishBout(save: LivingSave, rng: Rng, won: boolean): string[] {
   const champion = wins === strengths.length;
   const title = champion ? '奪得魁首' : `止步第${['一', '二', '三'][wins]}場`;
   const notes = [`宗門大比${title}`, addMerit(life, Math.round(merit[wins]! * (custom?.boutMerit ?? 1))) ?? '', ...growth];
+  if (wins >= sectTrials.passBouts) {
+    life.sect!.pass = true;
+    notes.push(PASSED);
+  }
   if (champion) {
     const flag = championFlag(life.sect!.id);
     if (!life.flags.includes(flag)) life.flags.push(flag);

@@ -6,6 +6,7 @@ import { influence, stockOf } from '../src/core/duty';
 import { act, type Action } from '../src/core/game';
 import { requirementOf } from '../src/core/life';
 import { Rng } from '../src/core/rng';
+import { applyEffects } from '../src/core/rewards';
 import { parseSave } from '../src/core/save';
 import { canPromote, freshStanding, promotionNeeds } from '../src/core/sect';
 import { quotaSchedule } from '../src/core/sect-hall';
@@ -319,6 +320,15 @@ describe('第 16 版存檔', () => {
     expect(after(inner, { type: 'rest' }).life.adventure).toBe('chooseMentor');
     expect(old(0).life.sect).toMatchObject(freshStanding());
     expect(parseSave(JSON.stringify(inner))).toEqual(inner);
+  });
+
+  it('賠靈石最多賠到一塊不剩，已經變成負數的舊存檔歸零', () => {
+    const save = disciple(3, { stones: 5 });
+    expect(applyEffects(save, new Rng(1), [{ type: 'stones', value: -20 }]).notes).toEqual(['靈石 -5']);
+    expect(save.life.stones).toBe(0);
+    expect(applyEffects(save, new Rng(1), [{ type: 'stones', value: -20 }]).notes).toEqual([]);
+    save.life.stones = -147;
+    expect(living(parseSave(JSON.stringify(save))).life.stones).toBe(0);
   });
 
   it('堂口與三人組的欄位有誤時拒絕', () => {

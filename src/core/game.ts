@@ -18,6 +18,7 @@ import { applyFacility } from './facility';
 import { joinSect, promote } from './sect';
 import { collectDispatch, drawShare, judge, sendDisciples, takeHall } from './duty';
 import { contendQuota, doMission, donate, enterTournament, exchange, leaveSect, type LeavingWay } from './sect-hall';
+import { enterTrial } from './sect-trial';
 import { settle } from './settlement';
 import { realmIndex, realmOf } from './stages';
 import type { BattleResult } from './fighter';
@@ -47,6 +48,8 @@ export type Action =
   | { type: 'choose'; index: number }
   /** 進入秘境；出海前可多帶幾罐燈油 */
   | { type: 'delve'; oil?: number }
+  /** 進入本宗的宗門秘境 */
+  | { type: 'trial' }
   | { type: 'explore'; index: number }
   | { type: 'kindle' }
   | { type: 'leaveRealm' }
@@ -202,10 +205,13 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
       return enterRealm(save, rng, action.oil) ? end(save, 'lifespan') : { save };
     case 'explore': {
       const wasFull = isFull(life);
-      if (explore(save, rng, action.index)) return end(save, 'secretRealm');
+      const { died, story } = explore(save, rng, action.index);
+      if (died) return end(save, 'secretRealm');
       if (!wasFull) announceFull(life);
-      return { save };
+      return { save, story };
     }
+    case 'trial':
+      return enterTrial(save, rng) ? end(save, 'lifespan') : { save };
     case 'kindle':
       kindleLamp(save);
       return { save };

@@ -1,6 +1,6 @@
 import type { BattleLine, Side } from '../core/battle';
 import type { BattleStatus } from '../core/battle-status';
-import { byId, elements, enemies, gearItems, heirlooms, physiques, schools, skills } from '../core/data';
+import { byId, elements, enemies, gearItems, heirlooms, physiques, plates, schools, skills } from '../core/data';
 import { describePassive, slotName } from '../core/gear';
 import { masteryName, refineSkill } from '../core/mastery';
 import { stageName } from '../core/stages';
@@ -128,7 +128,7 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
   }
   const gear = result.gear.map((id) => byId(gearItems, id))
     .map((item) => chip(item.name, `${slotName(item.slot)}，${describePassive(item.passive)}`));
-  const secrets = result.heirlooms.map((id) => byId(heirlooms, id)).map((item) => chip(item.name, describePassive(item.passive!)));
+  const secrets = result.heirlooms.map((id) => byId([...heirlooms, ...plates], id)).map((item) => chip(item.name, describePassive(item.passive!)));
   const dialog = h(
     'dialog',
     { class: 'slip battle', 'aria-label': title },

@@ -160,7 +160,79 @@ function cave(): Element[] {
   ];
 }
 
-const SCENES: Record<RealmKind, () => Element[]> = { cave, tower, maze, voyage };
+/** 垂在石柱上的長幡 */
+const banner = (x: number, top: number, long: number): SVGGElement => svg('g', {},
+  shape(`M${x - 4} ${HEIGHT}V${top - 16}H${x + 4}V${HEIGHT}Z`, 'post'),
+  shape(`M${x - 34} ${top}H${x + 34}V${top + 7}H${x - 34}ZM${x - 28} ${top + 7}H${x + 28}V${top + long}L${x} ${top + long - 16}L${x - 28} ${top + long}Z`, 'cloth'),
+  shape(`M${x} ${top + 28}V${top + long - 44}M${x - 12} ${top + 44}H${x + 12}M${x - 12} ${top + 68}H${x + 12}`, 'sigil'));
+
+function arena(): Element[] {
+  const rng = new Rng(17);
+  return [
+    canvas('ground',
+      svg('defs', {}, soft('arena-mist', 'mist'), soft('arena-glow', 'glow')),
+      blob('arena-glow', 760, 120, 240, 170), svg('circle', { cx: 760, cy: 120, r: 38, class: 'orb' }),
+      ...([[90, 190, 260], [360, 130, 300], [1080, 150, 320], [1330, 200, 240]] as const).map(([x, top, half]) => peak(rng, 'far', x, top, half, false)),
+      ...([[210, 290, 280], [620, 316, 260], [960, 300, 270], [1260, 270, 290]] as const).map(([x, top, half]) => peak(rng, 'mid', x, top, half, false))),
+    clouds('arena', 'slow', [260, 380, 440, 54], [980, 372, 460, 50]),
+    canvas('ground',
+      banner(440, 176, 168), banner(1120, 176, 168), banner(300, 214, 150), banner(1262, 214, 150),
+      shape('M210 452L330 398H1230L1348 452V600H210Z', 'near'), shape('M210 452H1348V466H210Z', 'mid'),
+      shape('M330 398H1230M270 425H1290M420 398L330 452M600 398L545 452M780 398V452M960 398L1015 452M1140 398L1230 452M250 492H1348M230 528H1348M420 466V492M700 466V492M980 466V492M560 492V528M840 492V528M1120 492V528', 'texture')),
+    clouds('arena', 'fast', [200, 540, 420, 44], [900, 552, 520, 40]),
+  ];
+}
+
+/** 岩壁上的一簇晶石 */
+const crystals = (x: number, y: number, size: number, flip = 1): SVGGElement => svg('g', { transform: `translate(${x} ${y}) scale(${size} ${size * flip})` },
+  shape('M-30 6L-36 -26L-24 -44L-12 -24L-8 6ZM-12 8L-10 -58L4 -84L18 -56L16 8ZM14 8L22 -30L36 -46L42 -22L34 8Z', 'crystal'),
+  shape('M-24 -44V4M4 -84V6M36 -46L28 6', 'facet'));
+
+function vein(): Element[] {
+  const seams = 'M-20 210Q120 190 210 262T420 300Q520 300 560 372M1380 176Q1240 196 1180 268T1000 330Q910 344 880 402M560 60Q610 130 700 146T860 96M180 470Q300 430 420 470T640 486';
+  return [
+    canvas('ground',
+      svg('defs', {}, soft('vein-mist', 'mist'), soft('vein-glow', 'glow')),
+      blob('vein-glow', 730, 330, 420, 230),
+      shape('M-20 -20H1380V600H-20ZM290 480C210 350 330 180 520 140C680 104 900 110 1020 190C1140 270 1140 400 1060 480C900 512 450 516 290 480Z', 'far hollow'),
+      spikes(6, 'far', 30, [70, 220])),
+    canvas('moss-light', shape(seams, 'seam-light')),
+    canvas('ground', shape(seams, 'seam'),
+      shape('M-20 -20H1380V600H-20ZM170 520C90 380 170 190 380 110C590 40 930 40 1090 116C1270 200 1290 400 1190 520C950 556 390 556 170 520Z', 'mid hollow'),
+      spikes(13, 'mid', 22, [60, 230]), spikes(15, 'mid', 24, [40, 120], true),
+      crystals(214, 516, 1.25), crystals(1206, 520, 1.45), crystals(980, 538, 0.8), crystals(430, 540, 0.7),
+      spikes(28, 'near', 14, [30, 190]), spikes(32, 'near', 18, [30, 90], true)),
+    clouds('vein', 'slow', [560, 440, 420, 40], [960, 430, 360, 36]),
+    motes('dust', 47, 40, [1, 2.4]),
+  ];
+}
+
+/** 一塊立碑；lean 為傾斜的度數，broken 缺去一角 */
+const slab = (tone: Tone, x: number, y: number, size: number, lean: number, broken = false): SVGGElement => svg('g', { transform: `translate(${x} ${y}) rotate(${lean}) scale(${size})` },
+  shape(broken ? 'M-34 0V-112L-10 -96L4 -128L34 -118V0Z' : 'M-34 0V-124Q-32 -144 0 -148Q32 -144 34 -124V0Z', tone),
+  shape('M-46 14V0H46V14Z', tone),
+  shape('M-18 -104V-28M-6 -90V-22M6 -100V-34M18 -92V-26', 'texture'));
+
+function stele(): Element[] {
+  const rng = new Rng(23);
+  return [
+    canvas('ground',
+      svg('defs', {}, soft('stele-mist', 'mist'), soft('stele-glow', 'glow')),
+      blob('stele-glow', 930, 104, 210, 160), svg('circle', { cx: 930, cy: 104, r: 34, class: 'orb' }),
+      ...([[140, 250, 300], [560, 226, 330], [1010, 262, 300], [1320, 230, 260]] as const).map(([x, top, half]) => peak(rng, 'far', x, top, half, false)),
+      ...[470, 590, 700, 812, 934, 1050, 1170, 1290].map((x, i) => slab('far', x, 372 + (i % 3) * 6, 0.55, (i % 4) - 1.5, i % 3 === 1))),
+    clouds('stele', 'slow', [420, 372, 460, 46], [1040, 366, 440, 44]),
+    canvas('ground', ...[400, 556, 748, 960, 1130, 1306].map((x, i) => slab('mid', x, 456 + (i % 2) * 8, 0.95, (i % 3) * 2 - 2, i % 3 === 2))),
+    clouds('stele', 'fast', [300, 462, 420, 42], [860, 470, 500, 40]),
+    canvas('ground',
+      shape('M-20 520Q300 470 700 506T1380 492V600H-20Z', 'near'),
+      slab('near', 372, 528, 1.5, -5, true), slab('near', 1290, 524, 1.6, 4),
+      shape('M60 600Q84 470 60 380Q52 330 96 270M66 420Q20 380 14 320M74 380Q120 350 150 356M90 290Q60 250 66 214M96 270Q130 240 136 200', 'branch')),
+    motes('dust', 51, 34, [0.9, 2.2]),
+  ];
+}
+
+const SCENES: Record<RealmKind, () => Element[]> = { cave, tower, maze, voyage, arena, vein, stele };
 const painted = new Map<RealmKind, HTMLElement>();
 
 /** 秘境的遠景與暗角。每種只畫一次，之後沿用同一個節點，動效才不會在每次行動後重頭開始 */
@@ -177,6 +249,9 @@ const EMBLEMS: Record<RealmKind, string> = {
   cave: 'M8 52C8 22 18 10 32 10S56 22 56 52M20 52C20 34 25 25 32 25S44 34 44 52M22 13V24M32 10V18M42 13V22M4 52H60',
   tower: 'M20 56L23 14H41L44 56M14 56H50M16 45H48L44 41H20ZM17 33H47L43 29H21ZM19 21H45L41 17H23ZM24 14L32 5L40 14ZM28 56V49Q32 45 36 49V56',
   maze: 'M10 34V25H6L15 16L24 25H20V34M25 34V18H20L32 5L44 18H39V34M44 34V25H40L49 16L58 25H54V34M4 42Q14 35 24 42T44 42T60 41M9 52Q20 45 31 52T55 52',
+  arena: 'M6 52H58M12 52V44H52V52M18 44V12M46 44V12M18 14H8V32L13 28L18 32M46 14H56V32L51 28L46 32M26 38L38 18M38 38L26 18M24 34L30 40M40 34L34 40',
+  vein: 'M14 54L10 34L18 22L26 34L24 54ZM24 54L26 20L34 6L42 20L40 54ZM40 54L44 36L52 28L56 40L50 54ZM34 6V54M4 54H60',
+  stele: 'M18 52V16Q20 7 32 6Q44 7 46 16V52M10 58V52H54V58ZM26 16V40M32 14V44M38 16V36',
   voyage: 'M8 38H56L46 52H18ZM32 38V8M32 10L50 32H32M18 38V27M13 27H23V17H13ZM18 17V13M3 59Q12 53 21 59T39 59T61 58',
 };
 

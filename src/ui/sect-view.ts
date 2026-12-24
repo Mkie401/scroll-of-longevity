@@ -11,6 +11,7 @@ import { conditionsOf, heirloomOf, trialEncounter, trialRate } from '../core/hei
 import { describePill } from '../core/pills';
 import { scaleStones } from '../core/rewards';
 import { boutsWon, canPromote, nextRank, promotionNeeds, rankOf, rivalsOf, sectAt, sectOf, whyCannotJoin } from '../core/sect';
+import { whyCannotTry } from '../core/sect-trial';
 import { missionMerit, offersFor, quotaSchedule, tournamentSchedule, whyCannotContend, type Offer } from '../core/sect-hall';
 import { realmIndex } from '../core/stages';
 import { estimateWinRate } from '../core/travel';
@@ -21,6 +22,7 @@ import { openDialog } from './dialog';
 import { h } from './dom';
 import { duration, percent } from './format';
 import { relicIcon } from './item-icon';
+import { trialSection } from './trial-view';
 import { describeSkill } from './skill-text';
 
 export const sectFacts = (sect: Sect): [string, string][] => [
@@ -50,6 +52,7 @@ export function placeNote(save: LivingSave, place: PlaceKind): { text: string; u
     case 'arena': {
       const { open, edition } = tournamentSchedule(save.worldMonths);
       if (open && life.lastTournament !== edition) return { text: '大比舉行中', urgent: true };
+      if (whyCannotTry(save) === null) return { text: '秘境開啟', urgent: true };
       return whyCannotContend(save) ? { text: '' } : { text: '爭奪秘境名額', urgent: true };
     }
     case 'ancestral': {
@@ -201,11 +204,12 @@ export function openGround(context: AppContext, place: PlaceKind): void {
       const { merit } = sectRules.tournament;
       const factor = customOf(life)?.boutMerit ?? 1;
       return [h('ul', {}, row('宗門大比',
-        `${compete ? `三場同門較技，${duration(months)}後結束` : open ? '這一屆已經比過' : `每十年一次，${duration(months)}後舉行`}。勝零至三場，貢獻依序為 ${merit.map((m) => Math.round(m * factor)).join('、')}，奪魁另有大境界的破境丹藥與靈石。單屆最多曾勝 ${boutsWon(life)} 場`,
+        `${compete ? `三場同門較技，${duration(months)}後結束` : open ? '這一屆已經比過' : `每十年一次，${duration(months)}後舉行`}。勝零至三場，貢獻依序為 ${merit.map((m) => Math.round(m * factor)).join('、')}，奪魁另有大境界的破境丹藥與靈石，勝兩場即保送宗門秘境。單屆最多曾勝 ${boutsWon(life)} 場`,
         button('登臺', leaveWith({ type: 'tournament' }), !compete)),
       row('爭奪秘境名額',
-        `真傳弟子代表宗門出戰，先勝同門，再勝敵宗弟子。奪得名額可得大境界的破境丹藥與一件靈寶，貢獻 +${sectRules.quota.merit.at(-1)}。每十年一次，${duration(quota.months)}後${quota.open ? '結束' : '舉行'}`,
-        button(barred ?? '出戰', leaveWith({ type: 'quota' }), barred !== null)))];
+        `真傳弟子代表宗門出戰，先勝同門，再勝敵宗弟子。奪得名額可得大境界的破境丹藥與一件靈寶，貢獻 +${sectRules.quota.merit.at(-1)}，並保送下一次宗門秘境。每十年一次，${duration(quota.months)}後${quota.open ? '結束' : '舉行'}`,
+        button(barred ?? '出戰', leaveWith({ type: 'quota' }), barred !== null))),
+      ...trialSection(save, leaveWith)];
     },
     ancestral: heirloomSection,
     lecture: ({ life }) => commonSection(life, 'lecture'),

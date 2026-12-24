@@ -36,7 +36,8 @@ import { openCodex } from './codex-view';
 import { openPlace, openShop, realmStatus } from './place-view';
 import { openPhysique, physiqueFacts } from './physique-view';
 import { rootSpeed, rootTraits } from './root-text';
-import { defeatNote, fleeNote, isFatal, openRealmEntry, realmButtons, realmDanger, realmScene, type Exploring } from './realm-view';
+import type { Exploring } from './realm-parts';
+import { defeatNote, fleeNote, isFatal, openRealmEntry, realmButtons, realmDanger, realmScene } from './realm-view';
 import { themeButton } from './theme';
 
 interface ActionButton {
@@ -163,13 +164,17 @@ export class LifeView {
   private renderCharacter(save: LivingSave): void {
     const { life } = save;
     const stats = boostedStats(playerFighter(life));
-    const bar = (label: string, value: number, kind: string) =>
-      h('div', { class: `bar ${kind}` }, h('span', {}, label), h('i', {}), h('span', {}, `${value} / ${value}`));
+    const { health = 1 } = playerFighter(life);
+    const bar = (label: string, value: number, kind: string, ratio = 1) => {
+      const fill = h('i', {});
+      if (ratio < 1) fill.style.setProperty('--ratio', String(ratio));
+      return h('div', { class: `bar ${kind}` }, h('span', {}, label), fill, h('span', {}, `${Math.round(value * ratio)} / ${value}`));
+    };
     const quick = (label: string, onClick: () => void) =>
       h('button', { type: 'button', class: 'quick', onClick }, label);
     this.character.replaceChildren(
       h('div', { class: 'identity' }, h('b', {}, life.name), h('span', {}, rootName(life.roots))),
-      bar('氣血', stats.hp, 'hp'),
+      bar('氣血', stats.hp, 'hp', health),
       bar('靈力', stats.qi, 'qi'),
       h('p', { class: 'stones' }, h('span', {}, '靈石'), h('b', {}, String(life.stones))),
       h(

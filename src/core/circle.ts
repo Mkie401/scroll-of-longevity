@@ -107,7 +107,7 @@ export function escapeMentor(life: Life, { who }: Encounter): string | undefined
 }
 
 /** 對手的稱呼：三人組用名字，其餘用敵人的名稱 */
-export const foeName = (life: Life, { who }: Encounter, fallback: string): string => (who && circleOf(life) ? nameOf(life, who) : fallback);
+export const foeName = (life: Life, { who, name }: Encounter, fallback: string): string => (who && circleOf(life) ? nameOf(life, who) : name ?? fallback);
 
 /** 距離下次能探望還有幾個月 */
 export function visitWait(life: Life, who: CircleRole): number {

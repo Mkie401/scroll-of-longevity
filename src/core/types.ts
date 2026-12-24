@@ -47,6 +47,8 @@ export interface Encounter {
   gearChance?: number;
   /** 對手是三人組的哪一位，顯示他的名字 */
   who?: CircleRole;
+  /** 對手的名字；三人組以 who 為準 */
+  name?: string;
 }
 
 /** 進內門時定下、這段宗門歲月都圍繞著他們的三個人。關係的走向另記在 life.flags */
@@ -92,6 +94,10 @@ export interface Membership {
   /** 秘境名額之爭進行到第幾場，與最近一次參加的屆數（沒參加過為 -1） */
   quota: number | null;
   lastQuota: number;
+  /** 保送進下一次宗門秘境，最近一次進去的屆數（沒去過為 -1），以及集到的祖師印記 */
+  pass: boolean;
+  lastTrial: number;
+  marks: number;
 }
 
 /** 在宗門的設施裡練出來、這一世有效的東西 */
@@ -177,7 +183,45 @@ export interface VoyageDelve {
   haul: string[];
 }
 
-export type Delve = CaveDelve | TowerDelve | MazeDelve | VoyageDelve;
+/** 宗門秘境的三種試煉 */
+export type TrialKind = 'arena' | 'vein' | 'stele';
+
+export interface TrialOption {
+  /** 屬於哪一類，本宗獨有的收尾為 final */
+  tier: string;
+  /** 用哪一段描述 */
+  way: number;
+  loot: string[];
+}
+
+/** 同門看中同一件東西 */
+export interface Dispute {
+  name: string;
+  /** 就是同期入門的那個人 */
+  rival: boolean;
+  loot: string;
+  /** 對方已經採到的東西 */
+  carried: string[];
+  fighting: boolean;
+}
+
+export interface TrialDelve {
+  kind: TrialKind;
+  sect: string;
+  /** 已勝的場數，或看過的碑數 */
+  step: number;
+  /** 演武為剩餘氣血的比例，採掘為剩餘步數，殘碑為心神 */
+  vigor: number;
+  options: TrialOption[];
+  /** 正在交戰的那條路 */
+  chosen: number | null;
+  dispute: Dispute | null;
+  /** 每趟只會與同門相爭一次 */
+  disputed: boolean;
+  haul: string[];
+}
+
+export type Delve = CaveDelve | TowerDelve | MazeDelve | VoyageDelve | TrialDelve;
 
 export interface Loadout {
   art: string | null;
@@ -251,6 +295,10 @@ export interface Life {
   training: Training;
   /** 這一世得到的宗門秘傳 */
   heirlooms: string[];
+  /** 這一世得到的陣盤，佈下一個才生效 */
+  plates: string[];
+  /** 還沒湊齊的功法殘頁 */
+  fragments: number;
   /** 這一世新得到的主線線索，結算時計點 */
   clues: string[];
   /** 宗門大比進行到第幾場，0 起算 */

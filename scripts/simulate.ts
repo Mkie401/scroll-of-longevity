@@ -1,6 +1,6 @@
 /** 以固定策略自動玩大量輪迴，檢查數值平衡：npm run simulate */
 import { choiceCost } from '../src/core/adventure';
-import { adventures, arts, balance, byId, commons, expeditions, gearItems, heirlooms, locations, missions, perks, physiqueGrades, physiques, rootGrades, scenarios, sects, skills, type Location } from '../src/core/data';
+import { adventures, arts, balance, byId, commons, expeditions, gearItems, heirlooms, locations, missions, perks, physiqueGrades, physiques, rootGrades, scenarios, sects, sectTrials, skills, type Location } from '../src/core/data';
 import { wornItem } from '../src/core/gear';
 import { act, canSitThrough, newSave, type Action } from '../src/core/game';
 import { isAtCap, isFull, rootGrade } from '../src/core/life';
@@ -24,7 +24,8 @@ import { dispatchLeft, stockOf, whyCannotDraw } from '../src/core/duty';
 import { hallOf } from '../src/core/circle';
 import { offersFor, tournamentSchedule, whyCannotContend } from '../src/core/sect-hall';
 import { estimateWinRate, whyCannotBuy } from '../src/core/travel';
-import type { CircleRole, Delve, Life, LivingSave, Save } from '../src/core/types';
+import { checkChance, disputeWays, isTrial, trialOf, wayOf, whyCannotTry } from '../src/core/sect-trial';
+import type { CircleRole, Delve, Life, LivingSave, Save, TrialDelve } from '../src/core/types';
 
 
 interface Row {
@@ -81,6 +82,7 @@ function roaming(save: LivingSave): Action | undefined {
       const { open, edition } = tournamentSchedule(save.worldMonths);
       if (open && life.lastTournament !== edition) return { type: 'tournament' };
       if (whyCannotContend(save) === null) return { type: 'quota' };
+      if (whyCannotTry(save) === null && !life.afflictions.some((a) => a.id === 'meridian')) return { type: 'trial' };
       const heirloom = heirloomOf(life);
       // 秘傳要獻丹時，另外多換幾枚
       if (heirloom?.cost.pills && life.sect!.rank >= 2 && !life.heirlooms.includes(heirloom.id) && life.pills.length <= heirloom.cost.pills) {
@@ -135,8 +137,25 @@ function advance(life: Life): Action {
   return life.pills.includes(id) ? { type: 'breakthrough', pill: id } : { type: 'breakthrough' };
 }
 
+/** 宗門秘境：演武與採掘看勝算挑對手，殘碑挑最有把握的；魔道每三次有一次滅口 */
+function inTrial(life: Life, delve: TrialDelve): Action {
+  if (delve.dispute) return { type: 'explore', index: life.ageMonths % disputeWays(life).length };
+  const odds = delve.options.map((option) => {
+    const { tier } = wayOf(delve, option);
+    if ((tier.cost ?? 0) > delve.vigor) return -1;
+    if (!tier.fight) return checkChance(life, tier) * (tier.cost ? option.loot.length / tier.cost : 1);
+    const enemyId = delve.kind === 'arena' ? sectOf(life)!.disciple : locationOf(life).enemies[0]!;
+    const rate = estimateWinRate(life, { enemyId, stage: Math.min(LAST_STAGE, Math.max(0, life.stage + tier.fight.offset)), strength: tier.fight.strength, deadly: false }, 10);
+    return delve.kind === 'arena' ? rate * (rate > 0.6 ? 1 + option.loot.length * 0.3 : 1) : rate * 1.5 / tier.cost!;
+  });
+  if (delve.kind === 'arena' && delve.haul.length && Math.max(...odds) < 0.4) return { type: 'leaveRealm' };
+  if (delve.kind === 'stele' && delve.vigor === 1 && Math.max(...odds) < 0.6) return { type: 'leaveRealm' };
+  return { type: 'explore', index: odds.indexOf(Math.max(...odds)) };
+}
+
 /** 謹慎但不膽小的走法：挑勝算高的路，資源見底就撤 */
 function inRealm(life: Life, delve: Delve): Action {
+  if (isTrial(delve)) return inTrial(life, delve);
   const best = (scores: number[]): Action => ({ type: 'explore', index: scores.indexOf(Math.max(...scores)) });
   switch (delve.kind) {
     case 'cave': return delve.cleared ? { type: 'explore', index: 0 } : { type: 'leaveRealm' };
@@ -186,8 +205,8 @@ function choose(save: LivingSave, wander: boolean): Action {
     const threshold = life.encounter.kind === 'prison' ? 0.92 : life.encounter.deadly ? 0.75 : 0.5;
     return { type: estimateWinRate(life, life.encounter, 10) >= threshold ? 'fight' : 'avoid' };
   }
-  if (locationOf(life).kind === 'sect' && isFull(life) && wander && life.stage % 3 !== 2) return advance(life);
   if (life.delve) return inRealm(life, life.delve);
+  if (locationOf(life).kind === 'sect' && isFull(life) && wander && life.stage % 3 !== 2) return advance(life);
   // 每個欄位都換上階級最高的一件
   for (const id of life.gear.owned) {
     const item = byId(gearItems, id);
@@ -233,6 +252,7 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
   const rows = new Map<string, Row>();
   const cores = new Map<string, number>();
   const demons = { player: 0, enemy: 0 };
+  const trials = Object.fromEntries(Object.keys(sectTrials.templates).map((kind) => [kind, { 進入: 0, 走完: 0, 力竭: 0 }]));
   const bySect = new Map<string, { lives: number; cap: number; slain: number; heirloom: number }>();
   for (let seed = 0; seed < total; seed++) {
     const start = newSave(seed * 7919);
@@ -278,6 +298,13 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
       }
       core = life.goldenCore ?? core;
       const result = act(save, choose(save, wander));
+      if (isTrial(life.delve) && result.save.phase === 'life' && !result.save.life.delve) {
+        const record = trials[life.delve.kind]!;
+        const { text } = result.save.life.chronicle.filter((entry) => entry.text.includes(trialOf(life)!.name)).at(-1)!;
+        record.進入 += 1;
+        if (text.startsWith('走完')) record.走完 += 1;
+        if (text.includes('力竭')) record.力竭 += 1;
+      }
       if (result.outcome?.battle) demons[result.outcome.battle.report.winner] += 1;
       save = result.save;
       if (result.story) row.adventures += 1;
@@ -320,6 +347,8 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
   }));
   console.log(`心魔戰 勝 ${demons.player} 敗 ${demons.enemy}。金丹 ${balance.goldenCore.grades.map(({ id, name }) => `${name} ${cores.get(id) ?? 0}`).join('，')}`);
   if (bySect.size) {
+    console.log('宗門秘境');
+    console.table(trials);
     console.log('各宗門');
     console.table(sects.flatMap(({ name }) => {
       const entry = bySect.get(name);

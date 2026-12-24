@@ -2,10 +2,11 @@ import { simulateBattle, type Fighter } from './battle';
 import { begin, meetAdventure, type Story } from './adventure';
 import { beatAt } from './characters';
 import { canStudy, canStudySecond, canUseSkill, skillSlots } from './arts';
-import { adventures, arts, balance, byId, enemies, gearRules, goods, heirlooms, sects, skills, talents, texts, type Art, type Passive, type Skill } from './data';
+import { adventures, arts, balance, byId, enemies, gearRules, goods, sects, skills, talents, texts, type Art, type Passive, type Skill } from './data';
 import { payFate, playerFighter, profileOf, type BattleResult } from './fighter';
 import { addChronicle, addLog, stageStats } from './life';
-import { passTrial } from './heirloom';
+import { carryWounds } from './sect-trial';
+import { canLay, passTrial } from './heirloom';
 import { retreatInRealm, winInRealm } from './expedition';
 import { meetEnemy } from './foes';
 import { locationOf, travelMonths } from './map';
@@ -251,9 +252,10 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false): Bat
   };
   const { notes } = result;
   const enemyName = foeName(life, encounter, enemy.name);
-  if (encounter.who) result.enemyName = enemyName;
+  if (encounter.who || encounter.name) result.enemyName = enemyName;
   const foe = `${stageName(encounter.stage)}的${enemyName}`;
   life.encounter = null;
+  carryWounds(life.delve, (report.rounds.at(-1)?.lines.at(-1)?.hp.player ?? report.maxHp.player) / report.maxHp.player);
   if (burning) notes.push('燃去兩成餘壽');
   notes.push(...practise(life, report));
   notes.push(...payFate(life, report));
@@ -379,6 +381,6 @@ export function equip(life: Life, loadout: Loadout): void {
   }
   if ([loadout.art, loadout.second].some((id) => id !== null && !canStudy(life, byId(arts, id)))) throw new Error('殘軀修不了這門功法');
   if (loadout.skills.some((id) => !canUseSkill(life, byId(skills, id), loadout))) throw new Error('靈根不合，無法施展這門技法');
-  if (loadout.formation !== null && (!life.heirlooms.includes(loadout.formation) || byId(heirlooms, loadout.formation).kind !== 'formation')) throw new Error('不能佈下這個陣法');
+  if (loadout.formation !== null && !canLay(life, loadout.formation)) throw new Error('不能佈下這個陣法');
   life.loadout = { art: loadout.art, second: loadout.second, formation: loadout.formation, skills: [...loadout.skills] };
 }
