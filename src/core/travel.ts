@@ -3,14 +3,16 @@ import { begin, meetAdventure, meetFate, type Story } from './adventure';
 import { beatAt } from './characters';
 import { canStudy, canStudySecond, canUseSkill, skillSlots } from './arts';
 import { adventures, arts, balance, byId, enemies, gearRules, goods, sects, skills, talents, texts, type Art, type Passive, type Skill } from './data';
-import { payFate, playerFighter, profileOf, type BattleResult } from './fighter';
-import { addChronicle, addLog, stageStats } from './life';
+import { payFate, playerFighter, profileOf, readyInnate, spareFate, type BattleResult } from './fighter';
+import { addChronicle, addLog, remainingMonths, stageStats, traitsOf } from './life';
 import { carryWounds } from './sect-trial';
 import { canLay, passTrial } from './heirloom';
 import { retreatInRealm, winInRealm } from './expedition';
 import { meetEnemy } from './foes';
+import { offerCost, offerLifespan, physiqueOf } from './physique';
+import { whyRefusesElixir } from './toxicity';
 import { locationOf, travelMonths } from './map';
-import { enemyMastery, practise, refineSkill } from './mastery';
+import { enemyMastery, masteryLevel, practise, refineSkill } from './mastery';
 import { escapeMentor, foeName, isGuarded, spendGuard } from './circle';
 import { takeElixir } from './alchemy';
 import { boonFactor, boonSum } from './boons';
@@ -49,6 +51,7 @@ export function enemyFighter({ enemyId, stage, strength, foeHealth }: Encounter)
     skills: known.map((id) => refineSkill(byId(skills, id), enemyMastery(realmIndex(stage)))),
     passives,
     realm: realmIndex(stage),
+    stage,
     luck: 5,
     attackName: enemy.attackName,
     ...(foeHealth && { health: foeHealth }),
@@ -56,9 +59,11 @@ export function enemyFighter({ enemyId, stage, strength, foeHealth }: Encounter)
 }
 
 /** 以固定種子試打多場估算勝算，不動用存檔的亂數，因此不會洩漏這一戰的結果。 */
-export function estimateWinRate(life: Life, encounter: Encounter, trials = 200): number {
+export function estimateWinRate(life: Life, encounter: Encounter, trials = 200, offer = false): number {
   const rng = new Rng(20261222);
-  const player = playerFighter(life);
+  const player = encounter.deadly ? playerFighter(life) : spareFate(playerFighter(life));
+  const vow = physiqueOf(life)?.vow;
+  if (offer && vow) player.innates!.push(readyInnate(vow.innate));
   const enemy = enemyFighter(encounter);
   if (encounter.ownHealth) player.health = encounter.ownHealth;
   let wins = 0;
@@ -122,7 +127,7 @@ export function travel(save: LivingSave, rng: Rng): TravelResult {
     return { died: false };
   }
   const deadly = rng.chance(
-    rules.deadlyChance * luckFactor(life) * location.dangerFactor * boonFactor(life, 'deadlyFactor'),
+    rules.deadlyChance * luckFactor(life) * location.dangerFactor * boonFactor(life, 'deadlyFactor') * (traitsOf(life).deadlyFactor ?? 1),
   );
   const offset = rng.pick(rules.stageOffsets[deadly ? 'deadly' : 'normal']);
   const [weakest, strongest] = rules.enemyStrength[deadly ? 'deadly' : 'normal'];
@@ -172,7 +177,7 @@ const boughtFlag = (id: string) => `bought:${id}`;
 export function whyCannotBuy(life: Life, id: string): string | null {
   const good = byId(goods, id);
   if (life.flags.includes(boughtFlag(id))) return '已經用過';
-  const useless = whyUseless(life, good.effects);
+  const useless = (good.elixir && whyRefusesElixir(life, good.elixir.effects)) || whyUseless(life, good.effects);
   if (useless) return useless;
   return priceOf(life, good.price) > life.stones ? '靈石不足' : null;
 }
@@ -204,11 +209,19 @@ function leaveMentor(life: Life, encounter: Encounter): string[] {
   return note ? [note] : [];
 }
 
+/** 收手或讓出就能了結的場合，不必真的跑得掉；同門比試不算，不能逃的體質得打完 */
+const CONCEDABLE: Encounter['kind'][] = ['prison', 'usurper', 'writClaim'];
+
+/** 體質太重，眼前這個敵人避不開 */
+export const isCornered = (life: Life): boolean =>
+  Boolean(traitsOf(life).cannotFlee && life.encounter && !CONCEDABLE.includes(life.encounter.kind));
+
 /** 避開眼前的敵人；回傳是否因此喪命（海上燈火耗盡） */
 export function avoidEncounter(save: LivingSave, rng: Rng): boolean {
   const { life } = save;
   const encounter = requireEncounter(life);
   const { deadly, kind } = encounter;
+  if (isCornered(life)) throw new Error('躲不開眼前的敵人');
   life.encounter = null;
   const cost = life.delve && retreatInRealm(save, rng, true);
   if (cost) {
@@ -264,17 +277,52 @@ function learnSomething(life: Life, rng: Rng, innerWeight: number): string | und
 /** 燃壽時全屬性暴漲 */
 const burst = (): Passive => ({ stats: Object.fromEntries(Object.keys(balance.combatBase).map((id) => [id, balance.burnLifespan.stats])) });
 
-export function fightEncounter(save: LivingSave, rng: Rng, burning = false): BattleResult {
+/** 取勝之後體質得到的好處 */
+function feed(life: Life, rng: Rng, encounter: Encounter): string[] {
+  const { hungerMonthsLimit, deadlyWinPermanentAllStats: growth, deadlyWinMaxStats: most = Infinity, winStealSkillChance = 0, overcomeClearsBreakthroughPenalty } = traitsOf(life);
+  const { bodyState } = life;
+  const notes: string[] = [];
+  if (hungerMonthsLimit) bodyState.hungry = 0;
+  if (growth && encounter.deadly && growth * bodyState.devoured < most) {
+    bodyState.devoured += 1;
+    notes.push(`噬盡對手道行，全屬性 +${Math.round(Math.min(most, growth * bodyState.devoured) * 100)}%`);
+  }
+  if (rng.chance(winStealSkillChance)) {
+    const stolen = enemyFighter(encounter).skills.filter(({ id }) => !life.knownSkills.includes(id) && canUseSkill(life, byId(skills, id)));
+    if (stolen.length) notes.push(learnSkill(life, byId(skills, rng.pick(stolen).id)));
+  }
+  if (overcomeClearsBreakthroughPenalty && encounter.stage > life.stage && !bodyState.overcame) {
+    bodyState.overcame = true;
+    notes.push('劫氣暫散，下一次大境界突破不受體質拖累');
+  }
+  return notes;
+}
+
+const canRewind = (life: Life): boolean => (traitsOf(life).fatalRewindPerLife ?? 0) > life.bodyState.rewound;
+
+/** 死劫倒懸：折去壽元，所有技法各退幾重 */
+function rewindDeath(life: Life): string[] {
+  const { fatalRewindLifespanCost: share = 0, fatalRewindMasteryLoss: loss = 0 } = traitsOf(life);
+  const paid = Math.floor(remainingMonths(life) * share);
+  life.bodyState.rewound += 1;
+  life.lifespanMonths -= paid;
+  for (const id of Object.keys(life.mastery)) life.mastery[id] = balance.mastery.levels[Math.max(0, masteryLevel(life, id) - 1 - loss)]!.need;
+  return [`耗去壽元 ${Math.round(paid / 12)} 年`, '所有技法退了一重'];
+}
+
+export function fightEncounter(save: LivingSave, rng: Rng, burning = false, offering = false): BattleResult {
   const { life } = save;
   const encounter = requireEncounter(life);
   const enemy = byId(enemies, encounter.enemyId);
   const { deadly } = encounter;
-  const player = playerFighter(life);
+  const player = encounter.deadly ? playerFighter(life) : spareFate(playerFighter(life));
   if (burning) {
     if (!deadly) throw new Error('只有死鬥才能燃壽');
     burnLifespan(life);
     player.passives.push(burst());
   }
+  const offered = offering ? offerCost(life) : null;
+  if (offering) player.innates!.push(readyInnate(offerLifespan(life)));
   if (encounter.ownHealth) player.health = encounter.ownHealth;
   const report = simulateBattle(player, enemyFighter(encounter), rng);
   const result: BattleResult = {
@@ -289,6 +337,7 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false): Bat
   life.encounter = null;
   carryWounds(life.delve, (report.rounds.at(-1)?.lines.at(-1)?.hp.player ?? report.maxHp.player) / report.maxHp.player);
   if (burning) notes.push('燃去兩成餘壽');
+  if (offered) notes.push(`獻去壽元 ${Math.round(offered / 12)} 年`);
   notes.push(...practise(life, report));
   notes.push(...payFate(life, report));
 
@@ -298,10 +347,12 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false): Bat
     const tier = deadly && !prison ? 'deadly' : 'normal';
     const reward = balance.travel.win[tier];
     const worth = gapReward(life, encounter.stage);
-    const gained = gainCultivation(life, reward.gainMonths * worth * boonFactor(life, 'winGainFactor'));
+    const { overcomeRewardFactor = 1, winExtraCultivationFactor = 0 } = traitsOf(life);
+    const daring = encounter.stage > life.stage ? overcomeRewardFactor : 1;
+    const gained = gainCultivation(life, reward.gainMonths * worth * boonFactor(life, 'winGainFactor') * daring * (1 + winExtraCultivationFactor));
     if (gained >= 0.05) notes.push(`修為增加 ${gained.toFixed(1)}`);
     const [fewest, most] = balance.stones.win[tier];
-    notes.push(...applyEffects(save, rng, [{ type: 'stones', value: rng.int(fewest!, most!) * worth * infamyReward(life) }]).notes);
+    notes.push(...applyEffects(save, rng, [{ type: 'stones', value: rng.int(fewest!, most!) * worth * infamyReward(life) * daring }]).notes);
     if (prison) notes.push(...seizeSkill(life, rng, encounter));
     else if (rng.chance(reward.lootChance * worth * luckFactor(life) * boonFactor(life, 'lootFactor'))) {
       const learned = learnSomething(life, rng, reward.innerWeight);
@@ -310,6 +361,7 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false): Bat
         addChronicle(life, `擊敗${enemyName}，有所領悟。`, 'good');
       }
     }
+    notes.push(...feed(life, rng, encounter));
     if (realmIndex(encounter.stage) > realmIndex(life.stage)) {
       life.overcameRealm = true;
       notes.push('越一個大境界取勝');
@@ -346,6 +398,15 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false): Bat
   }
 
   const inRealm = life.delve !== null;
+  const helped = !inRealm && (life.flags.includes(ALLY) || isGuarded(life));
+  if (deadly && !helped && canRewind(life)) {
+    notes.push(...rewindDeath(life));
+    life.encounter = encounter;
+    result.rewound = true;
+    addLog(life, `${texts.fatalRewind}${notes.join('，')}。`, 'bad');
+    addChronicle(life, `死鬥中敗於${foe}，因果倒懸，重回戰前。`, 'milestone');
+    return result;
+  }
   if (inRealm && !deadly) {
     const cost = retreatInRealm(save, rng, false);
     if (cost) {

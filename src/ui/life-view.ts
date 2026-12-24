@@ -1,4 +1,4 @@
-import { burnCost, canBreakthrough, pillBonus, previewBreakthrough, settledBonus, settlingMonthsLeft } from '../core/breakthrough';
+import { burnCost, canBreakthrough, pillBonus, previewBreakthrough, settledBonus, settlingMonthsLeft, settlingRate } from '../core/breakthrough';
 import { boostedStats } from '../core/battle';
 import { boonSum, describeBoons } from '../core/boons';
 import { infamyName } from '../core/demonic';
@@ -17,13 +17,15 @@ import { coreTable } from './outcome';
 import { canEnterRealm } from '../core/expedition';
 import {
   goldenCoreOf, isAtCap, isFull, remainingMonths, requirementOf, rootName, sittingGain,
+  traitsOf,
 } from '../core/life';
+import { offerCost } from '../core/physique';
 import { MEDICINE } from '../core/rewards';
 import { locationOf } from '../core/map';
 import { stageName } from '../core/stages';
 import type { Affliction, Encounter, Life, LivingSave } from '../core/types';
 import { activeTalents, playerFighter } from '../core/fighter';
-import { ALLY, enemyFighter, escapeLoss, escapeUnsettles, estimateWinRate } from '../core/travel';
+import { ALLY, enemyFighter, escapeLoss, escapeUnsettles, estimateWinRate, isCornered } from '../core/travel';
 import { rankOf, sectAt, sectOf } from '../core/sect';
 import { describeToxicity, efficacyOf, isTurbid, toxicityFrom } from '../core/toxicity';
 import { abodeSummary, createAbode, openAbodeGate, openFacility } from './abode-view';
@@ -241,9 +243,11 @@ export class LifeView {
       return [
         { id: 'fight', label: '迎戰', note: deadly ? '敗則此世終結' : delve ? defeatNote(delve) : bout ? '點到為止，敗亦無傷' : '敗則受傷損修為', primary: true, onClick: run({ type: 'fight' }) },
         ...(deadly && boonSum(life, 'burnLifespan') ? [{ id: 'burn', label: '燃壽迎戰', note: `耗壽元${duration(burnCost(life))}，全屬性 +${percent(balance.burnLifespan.stats)}`, onClick: run({ type: 'fight', burn: true }) }] : []),
+        ...(offerCost(life) === null ? [] : [{ id: 'offer', label: '燃命決戰', note: `獻壽元${duration(offerCost(life)!)}，勝算約 ${percent(estimateWinRate(life, life.encounter, undefined, true))}`, onClick: run({ type: 'fight', offer: true }) }]),
         prepare,
         ...(canSeekRefuge(life) ? [{ id: 'refuge', label: '退回山門', note: refugeCost(life) > life.sect!.merit ? `須 ${refugeCost(life)} 貢獻，不足` : `耗 ${refugeCost(life)} 貢獻，追殺就此中斷`, disabled: refugeCost(life) > life.sect!.merit, onClick: run({ type: 'refuge' }) }] : []),
-        kind === 'usurper' ? { id: 'avoid', label: '讓位', note: '性命無虞，降一階', onClick: run({ type: 'avoid' }) }
+        isCornered(life) ? { id: 'avoid', label: bout ? '認輸' : '逃離', note: bout ? '身子太重，退不下臺' : '身子太重，躲不開', disabled: true, onClick: () => undefined }
+        : kind === 'usurper' ? { id: 'avoid', label: '讓位', note: '性命無虞，降一階', onClick: run({ type: 'avoid' }) }
         : kind === 'writClaim' ? { id: 'avoid', label: '讓給他', note: '魔令作廢，得少許貢獻', onClick: run({ type: 'avoid' }) }
         : { id: 'avoid', label: kind === 'prison' ? '收手' : deadly ? '逃離' : bout ? '認輸' : '避開', note: delve ? fleeNote(delve) : kind === 'prison' ? '沒有損失' : deadly ? flee : bout ? '以目前名次結算' : '沒有損失', onClick: run({ type: 'avoid' }) },
       ];
@@ -272,12 +276,12 @@ export class LifeView {
     const full = isFull(life);
     const settling = settlingMonthsLeft(life);
     const settleNote = (months: number) =>
-      `成功率 +${finePercent(Math.min(months, settling) * balance.breakthrough.settling.perMonth)}`;
+      `成功率 +${finePercent(Math.min(months, settling) * settlingRate(life))}`;
     const sitting: ActionButton[] = full && settling > 0
       ? [
         { id: 'sit1', label: '沉澱一月', note: settleNote(1), onClick: run({ type: 'sit', months: 1 }) },
         { id: 'sit12', label: '沉澱一年', note: settleNote(12), onClick: run({ type: 'sit', months: 12 }) },
-        { id: 'sitFull', label: '沉澱至極', note: `${duration(settling)}，+${finePercent(settling * balance.breakthrough.settling.perMonth)}`, onClick: run({ type: 'sitUntilFull' }) },
+        { id: 'sitFull', label: '沉澱至極', note: `${duration(settling)}，+${finePercent(settling * settlingRate(life))}`, onClick: run({ type: 'sitUntilFull' }) },
       ]
       : [
         { id: 'sit1', label: '打坐', note: '一個月', disabled: full, onClick: run({ type: 'sit', months: 1 }) },
@@ -300,7 +304,7 @@ export class LifeView {
       const ready = canBreakthrough(life);
       buttons.push({
         id: 'breakthrough', label: '突破', primary: ready, disabled: !ready,
-        note: ready ? `${pillsFor(life.stage + 1).some(({ id }) => pillCount(life, id)) ? '有丹可服' : '成功率'} ${percent(previewBreakthrough(life).rate)}` : '修為未滿',
+        note: ready ? `${pillsFor(life.stage + 1).some(({ id }) => pillCount(life, id)) && !traitsOf(life).noPills ? '有丹可服' : '成功率'} ${percent(previewBreakthrough(life).rate)}` : '修為未滿',
         onClick: () => this.confirmBreakthrough(life),
       });
     }
@@ -309,7 +313,7 @@ export class LifeView {
   }
 
   private confirmBreakthrough(life: Life): void {
-    const held = pillsFor(life.stage + 1).filter(({ id }) => pillCount(life, id) > 0);
+    const held = pillsFor(life.stage + 1).filter(({ id }) => pillCount(life, id) > 0 && !traitsOf(life).noPills);
     const body = h('div', { class: 'slip-body' });
     let taking: string | undefined;
     let burning = false;
@@ -318,7 +322,7 @@ export class LifeView {
       body.querySelector<HTMLButtonElement>(selector)?.focus();
     };
     const render = () => body.replaceChildren(...this.breakthroughDetails(life, taking, burning), ...(held.length === 0
-        ? [h('p', { class: 'note' }, `身上沒有${pillFor(life.stage + 1).name}。秘境、奇遇與宗門都有機會得到，洞府的丹房也能煉。`)]
+        ? [h('p', { class: 'note' }, traitsOf(life).noPills ? '這副體質服什麼丹藥都沒有用。' : `身上沒有${pillFor(life.stage + 1).name}。秘境、奇遇與宗門都有機會得到，洞府的丹房也能煉。`)]
         : held.map((pill) => h('div', { class: 'dose' },
           h('button', { type: 'button', class: 'button', 'data-pill': pill.id, 'aria-pressed': String(taking === pill.id), onClick: () => {
             taking = taking === pill.id ? undefined : pill.id;

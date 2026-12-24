@@ -273,6 +273,20 @@ export type AbodeFacilityId = 'array' | 'furnace' | 'chamber';
 /** 洞府各設施的等級，0 為尚未修建 */
 export type Abode = Record<AbodeFacilityId, number>;
 
+/** 體質在這一世累積的變化 */
+export interface BodyState {
+  /** 距離上次取勝幾個月，只有噬道之體會挨餓 */
+  hungry: number;
+  /** 吞噬過幾名死鬥中的對手 */
+  devoured: number;
+  /** 回溯過幾次死劫 */
+  rewound: number;
+  /** 越階取勝過，下一次大境界突破不受體質拖累 */
+  overcame: boolean;
+  /** 從上一世帶來的技法，不拘靈根都能施展 */
+  inherited: string | null;
+}
+
 export interface Life {
   name: string;
   originId: string;
@@ -301,6 +315,7 @@ export interface Life {
   gear: Gear;
   /** 體質，尚未覺醒為 null */
   physique: string | null;
+  bodyState: BodyState;
   /** 等待選擇的體質；選定後為 null */
   physiqueDraw: { options: string[]; redraws: number } | null;
   encounter: Encounter | null;
@@ -437,7 +452,7 @@ export interface Meta {
 }
 
 interface SaveBase {
-  version: 19;
+  version: 20;
   /** 亂數狀態一併存檔，重新整理也無法改變結果 */
   rng: number;
   worldMonths: number;

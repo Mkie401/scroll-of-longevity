@@ -1,5 +1,5 @@
 import { arts, byId, map, ranks, sectRules, sects, skills, type Adventure, type Rank, type Sect } from './data';
-import { addChronicle, addLog, isRootless, rootDrawback } from './life';
+import { addChronicle, addLog, isRootless, rootDrawback, traitsOf } from './life';
 import { artLayer, canUseSkill } from './arts';
 import { boonFactor, boonSum } from './boons';
 import { circleOf, dissolveCircle, formCircle, isAround, SEAT } from './circle';
@@ -98,7 +98,7 @@ function learnFromRivals(life: Life, sect: Sect, rng: Rng): string[] {
 
 /** 裝著敵對陣營的技法行走，可能遭人識破而被追殺 */
 export function expose(life: Life, rng: Rng): string[] {
-  if (!life.crossSkill || !life.loadout.skills.includes(life.crossSkill) || life.pursuit || !rng.chance(boonSum(life, 'exposure'))) return [];
+  if (!life.crossSkill || traitsOf(life).ignoreAlignmentSkillLimit || !life.loadout.skills.includes(life.crossSkill) || life.pursuit || !rng.chance(boonSum(life, 'exposure'))) return [];
   const source = sects.find(({ skills: taught }) => taught.includes(life.crossSkill!))!;
   const hunters = rng.pick(rivalsOf(source).filter(({ id }) => id !== life.sect?.id));
   life.pursuit = { sect: hunters.id, huntersLeft: sectRules.pursuit.hunters };

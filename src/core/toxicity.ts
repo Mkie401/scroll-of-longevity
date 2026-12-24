@@ -1,11 +1,13 @@
 import { activeArts } from './arts';
 import { boonFactor, boonSum } from './boons';
 import { elixirRules, type Effect, type Passive } from './data';
-import { addLog } from './life';
-import { physiqueOf, physiquePassives } from './physique';
+import { addLog, traitsOf } from './life';
+import { physiquePassives } from './physique';
 import type { Life } from './types';
 
-const { toxicity: rules, sha, venom } = elixirRules;
+const { toxicity: rules, sha, venom, tolerant } = elixirRules;
+
+const isTolerant = (life: Life): boolean => tolerant.physiques.includes(life.physique ?? '');
 
 /** 以藥煞之身承受丹毒：沒有任何懲罰，代價在戰鬥裡 */
 const bearsSha = (life: Life): boolean => boonSum(life, 'pillSha') > 0;
@@ -23,14 +25,20 @@ export const toxicMajorPenalty = (life: Life): number => (isPoisoned(life) ? -ru
 
 /** 丹毒攻心時不能再服修為丹藥的原因；療傷與延壽不受限 */
 export const whyCannotDose = (life: Life, effects: Effect[]): string | null =>
-  (isPoisoned(life) && !physiqueOf(life)?.doseUnlimited && effects.some(({ type }) => type === 'cultivation') ? '丹毒攻心' : null);
+  (isPoisoned(life) && !isTolerant(life) && effects.some(({ type }) => type === 'cultivation') ? '丹毒攻心' : null);
+
+/** 體質不受丹藥的原因：有的服什麼都沒用，有的只是不受療傷的丹藥 */
+export function whyRefusesElixir(life: Life, effects: Effect[]): string | null {
+  const { noPills, noHealPills } = traitsOf(life);
+  return noPills || (noHealPills && effects.some(({ type }) => type === 'heal')) ? '體質不受此藥' : null;
+}
 
 /** 功法與體質對破境丹藥藥效的倍率 */
 export const potencyOf = (life: Life): number =>
   [...activeArts(life).map(({ passive }) => passive), ...physiquePassives(life)].reduce((sum, { pillPotency = 0 }) => sum + pillPotency, 1);
 
 /** 這枚丹藥會讓這名角色增加多少丹毒 */
-export const toxicityFrom = (life: Life, amount: number): number => Math.round(amount * (physiqueOf(life)?.toxicityFactor ?? 1) * 10) / 10;
+export const toxicityFrom = (life: Life, amount: number): number => Math.round(amount * (traitsOf(life).toxicityGainFactor ?? 1) * (isTolerant(life) ? tolerant.factor : 1) * 10) / 10;
 
 export function addToxicity(life: Life, amount: number): void {
   life.toxicity = Math.min(rules.max, life.toxicity + toxicityFrom(life, amount));
@@ -66,7 +74,7 @@ export function takeAntidote(life: Life): void {
 /** 丹毒帶進戰鬥的影響：藥煞之身流失氣血換取傷害，善毒的體質在開戰時把毒送給對手 */
 export function toxicPassives(life: Life): Passive[] {
   const share = life.toxicity / rules.max;
-  const stacks = physiqueOf(life)?.venomous ? Math.floor(life.toxicity / venom.perStack) : 0;
+  const stacks = venom.physiques.includes(life.physique ?? '') ? Math.floor(life.toxicity / venom.perStack) : 0;
   return [
     ...(bearsSha(life) && share > 0 ? [{ damage: sha.damage * share, sha: sha.bleed * share }] : []),
     ...(stacks ? [{ openingPoison: stacks }] : []),
@@ -81,6 +89,6 @@ export function describeToxicity(life: Life): string {
     const share = life.toxicity / rules.max;
     return share ? `${amount}，化為藥煞：傷害 +${percent(sha.damage * share)}，每回合流失 ${percent(sha.bleed * share)} 氣血` : '0';
   }
-  if (isPoisoned(life)) return `${amount}，丹毒攻心：${physiqueOf(life)?.doseUnlimited ? '' : '不能再服修為丹藥，'}大境界突破 -${percent(rules.critical.majorPenalty)}`;
+  if (isPoisoned(life)) return `${amount}，丹毒攻心：${isTolerant(life) ? '' : '不能再服修為丹藥，'}大境界突破 -${percent(rules.critical.majorPenalty)}`;
   return isTurbid(life) ? `${amount}，濁氣積鬱：修為與破境丹藥剩 ${percent(rules.turbid.efficacy)} 藥效，較易走火入魔` : `${amount}`;
 }

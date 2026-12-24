@@ -9,7 +9,7 @@ import { describeTraining, untrained } from './training';
 import { bodyAllowsSkill } from './crippled';
 import { meetEnemy } from './foes';
 import { gainGear, rollGear } from './gear';
-import { clampAttribute, isFull, isRootless, monthlyGain, requirementOf } from './life';
+import { clampAttribute, embracesAll, isFull, isRootless, monthlyGain, requirementOf, traitsOf } from './life';
 import { gainMastery, MASTERY_MAX, masteryLevel, masteryName, masteryPoints } from './mastery';
 import { gainPill, rollPill } from './pills';
 import { boonFactor, describeBoons } from './boons';
@@ -62,9 +62,9 @@ export function inflict(save: LivingSave, rng: Rng, id: string): string | undefi
   const { life } = save;
   if (life.afflictions.some((affliction) => affliction.id === id)) return undefined;
   const consequence = byId(consequences, id);
-  const body = physiqueOf(life);
-  if (body?.immune?.includes(id)) return `${body.name}使你免去${consequence.name}`;
-  if (CURABLE.includes(id) && life.flags.includes(MEDICINE)) {
+  const { immuneInnerDemon, noHealPills, noPills } = traitsOf(life);
+  if (immuneInnerDemon && id === 'deviation') return `${physiqueOf(life)!.name}使你免去${consequence.name}`;
+  if (CURABLE.includes(id) && life.flags.includes(MEDICINE) && !noHealPills && !noPills) {
     life.flags = life.flags.filter((flag) => flag !== MEDICINE);
     return `服下醫者的療傷丹，免去${consequence.name}`;
   }
@@ -77,9 +77,9 @@ export function inflict(save: LivingSave, rng: Rng, id: string): string | undefi
  * 體修、神識等流派的技法須拜入宗門才學得到。無靈根的人只碰得了不拘靈根的那幾門。
  */
 export function learnableSkills(life: Life): Skill[] {
-  const everything = life.knownArts.some((id) => byId(arts, id).layers?.some((layer) => layer.passive.anyElement));
+  const everything = embracesAll(life) || life.knownArts.some((id) => byId(arts, id).layers?.some((layer) => layer.passive.anyElement));
   return skills.filter((s) =>
-    !life.knownSkills.includes(s.id) && bodyAllowsSkill(life, s) && !(isRootless(life) && needsRoot(s)) &&
+    !life.knownSkills.includes(s.id) && bodyAllowsSkill(life, s) && (embracesAll(life) || !(isRootless(life) && needsRoot(s))) &&
     s.rank === 'outer' && elements.some(({ id }) => id === s.element) && (everything || isRootless(life) || life.roots.includes(s.element)));
 }
 
@@ -194,6 +194,8 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
       }
       case 'attribute': {
         const before = life.attributes[effect.id];
+        // 氣數鎖死的人，福緣與厄運都改不動他的運氣
+        if (effect.id === 'luck' && traitsOf(life).luckLock) break;
         life.attributes[effect.id] = clampAttribute(before + effect.value);
         const change = life.attributes[effect.id] - before;
         if (change) notes.push(`${ATTRIBUTE_NAMES[effect.id]} ${change > 0 ? '+' : '-'}${Math.abs(change)}`);

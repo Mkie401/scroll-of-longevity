@@ -57,7 +57,7 @@ describe('結丹評分', () => {
   });
 
   it('成功率到頂了，仍能為品級繼續沉澱', () => {
-    const blessed = { attributes: { insight: 10, mood: 10, luck: 5 }, upgrades: { upg_change_bones: 2 }, physique: 'bornDao', relics: [] };
+    const blessed = { attributes: { insight: 10, mood: 10, luck: 5 }, upgrades: { upg_change_bones: 2 }, physique: 'innateDao', relics: [] };
     const { life } = ready(5, blessed);
     expect(previewBreakthrough(life).rate).toBeGreaterThan(0.7);
     expect(settlingMonthsLeft(life)).toBe(30);
@@ -112,7 +112,7 @@ describe('心魔戰', () => {
   });
 
   it('不會走火入魔的體質，大敗也不受心魔反噬', () => {
-    const hard = ready(5, { scenarios: ['scn_inner_demon_master'], attributes: { insight: 5, mood: 1, luck: 5 }, physique: 'bornDao',
+    const hard = ready(5, { scenarios: ['scn_inner_demon_master'], attributes: { insight: 5, mood: 1, luck: 5 }, physique: 'innateDao',
       knownSkills: ['goldSlash', 'goldRend'], loadout: { art, second: null, formation: null, skills: ['goldSlash', 'goldRend'] } });
     let crushed = 0;
     for (let seed = 0; seed < 200; seed++) {

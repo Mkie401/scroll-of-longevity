@@ -1,5 +1,5 @@
 import { byId, pillRules, pills, realms, type Pill } from './data';
-import { PILL, remainingMonths } from './life';
+import { PILL, remainingMonths, traitsOf } from './life';
 import type { Rng } from './rng';
 import { LAST_STAGE, isMajorStage, realmIndex } from './stages';
 import { addToxicity } from './toxicity';
@@ -25,7 +25,7 @@ export const pillCount = (life: Life, id: string): number => life.pills.filter((
 
 /** 這輩子往後是否還用得上；修為盡廢後重修也算 */
 export function isPillUseful(life: Life, pill: Pill): boolean {
-  if (life.stage >= LAST_STAGE) return false;
+  if (life.stage >= LAST_STAGE || traitsOf(life).noPills) return false;
   if (pill.target === 'major') return realmIndex(life.stage) < realmIndex(LAST_STAGE);
   return pill.target === 'minor' || realms.findIndex((r) => r.id === pill.target) > realmIndex(life.stage);
 }

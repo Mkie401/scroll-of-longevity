@@ -1,7 +1,7 @@
 import { arts, balance, byId, elements, schools, sects, skills, type Art, type Passive, type Skill } from './data';
 import { boonSum } from './boons';
 import { bodyAllowsArt, bodyAllowsSkill } from './crippled';
-import { isRootless } from './life';
+import { embracesAll, isRootless, traitsOf } from './life';
 import { scalePassive } from './passive';
 import { realmIndex, realmOf } from './stages';
 import type { Life, Loadout } from './types';
@@ -46,7 +46,7 @@ export function canStudySecond(life: Life): boolean {
 export const secondFactor = (life: Life): number =>
   (life.stage >= balance.secondArt.minStage && boonSum(life, 'secondRatio')) || balance.secondArt.factor;
 
-export const skillSlots = (life: Life): number => boonSum(life, 'skillSlots') || realmOf(life.stage).skillSlots;
+export const skillSlots = (life: Life): number => (boonSum(life, 'skillSlots') || realmOf(life.stage).skillSlots) + (traitsOf(life).extraSkillSlots ?? 0);
 
 /** 正在生效的主修與輔修功法 */
 export function activeArts(life: Life, loadout: Loadout = life.loadout): ActiveArt[] {
@@ -80,7 +80,9 @@ export const needsRoot = ({ element, anyRoot }: Skill): boolean => !anyRoot && e
 
 /** 靈根相合、不拘靈根、出自體修或神識等流派，或以無相心法駕馭 */
 export function canUseSkill(life: Life, skill: Skill, loadout: Loadout = life.loadout): boolean {
-  if (!bodyAllowsSkill(life, skill) || (isRootless(life) && needsRoot(skill))) return false;
+  if (!bodyAllowsSkill(life, skill)) return false;
+  if (embracesAll(life) || life.bodyState.inherited === skill.id) return true;
+  if (isRootless(life) && needsRoot(skill)) return false;
   return skill.element === 'none' || skill.anyRoot || (skill.element !== 'formless' && schools.some(({ id }) => id === skill.element)) || life.roots.includes(skill.element) ||
     activeArts(life, loadout).some(({ passive }) => passive.anyElement);
 }

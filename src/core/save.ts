@@ -1,12 +1,12 @@
 import { sectlessStart, startingKit, wanderingStart } from './birth';
 import {
-  abodeRules, adventures, arts, balance, byId, clueEntries, consequences, elements, elixirs, endings, enemies, expeditions, factionRules, gearItems, gearRules, heirlooms, legacyPerks, legacyPhysiques, locations, map, origins, pages, perks, physiques, pills, plates, ranks, relicRules, relics, scenarios, sectRules, sects, sectTrials, skills, spoils, type BoonEffects, type LegacyPerk,
+  abodeRules, adventures, arts, balance, byId, clueEntries, consequences, elements, elixirs, endings, enemies, expeditions, factionRules, gearItems, gearRules, heirlooms, legacyPerks, legacyPhysiques, locations, map, origins, pages, perks, physiques, pills, plates, ranks, relicRules, relics, renamedPhysiques, scenarios, sectRules, sects, sectTrials, skills, spoils, type BoonEffects, type LegacyPerk,
 } from './data';
 import { bareHands } from './gear';
 import { newSave } from './game';
 import { rootGrade } from './life';
 import { pillFor } from './pills';
-import { drawPhysiques } from './physique';
+import { drawPhysiques, freshBody } from './physique';
 import { swordInsights, untrained } from './training';
 import { Rng } from './rng';
 import { LAST_STAGE } from './stages';
@@ -226,7 +226,7 @@ function upgradeFromV12(save: Json): void {
     if (successor) {
       life.physique = successor;
       requireArrays(life, ['log']);
-      (life.log as Entry[]).push({ age: Number(life.ageMonths), text: `你的體質有了新的樣貌，如今是${byId(physiques, successor).name}。`, kind: 'milestone' });
+      (life.log as Entry[]).push({ age: Number(life.ageMonths), text: '你的體質有了新的樣貌。', kind: 'milestone' });
     }
     if (life.physiqueDraw) requireObject(life.physiqueDraw, 'physiqueDraw').options = drawPhysiques(new Rng(Number(save.rng) ^ 0x3c6ef372));
   }
@@ -391,6 +391,22 @@ function upgradeFromV18(save: Json): void {
   save.version = 19;
 }
 
+/** 第 20 版體質改為 26 種：進行中的一世換成最接近的一種，已經得到的壽元與屬性不變；還沒選定的重新抽 */
+function upgradeFromV19(save: Json): void {
+  if (save.phase === 'life') {
+    const life = requireObject(save.life, 'life');
+    life.bodyState = freshBody();
+    const successor = renamedPhysiques[String(life.physique)];
+    if (successor) {
+      life.physique = successor;
+      requireArrays(life, ['log']);
+      (life.log as Entry[]).push({ age: Number(life.ageMonths), text: `你的體質有了新的樣貌，如今是${byId(physiques, successor).name}。`, kind: 'milestone' });
+    }
+    if (life.physiqueDraw) requireObject(life.physiqueDraw, 'physiqueDraw').options = drawPhysiques(new Rng(Number(save.rng) ^ 0x6a09e667));
+  }
+  save.version = 20;
+}
+
 function checkDestined(value: unknown): void {
   if (value === null) return;
   const destined = requireObject(value, 'destined');
@@ -438,6 +454,10 @@ function checkRelics(value: Json): void {
 }
 
 function checkPhysique(life: Json): void {
+  const state = requireObject(life.bodyState, 'bodyState');
+  requireNumbers(state, ['hungry', 'devoured', 'rewound']);
+  if (typeof state.overcame !== 'boolean') throw new Error('存檔欄位有誤：bodyState');
+  if (state.inherited !== null) byId(skills, String(state.inherited));
   if (life.physique !== null) byId(physiques, String(life.physique));
   if (life.physiqueDraw === null) return;
   const draw = requireObject(life.physiqueDraw, 'physiqueDraw');
@@ -588,7 +608,8 @@ export function parseSave(text: string): Save {
   }
   if (save.version === 17) upgradeFromV17(save);
   if (save.version === 18) upgradeFromV18(save);
-  if (save.version !== 19) throw new Error('不支援這個存檔版本');
+  if (save.version === 19) upgradeFromV19(save);
+  if (save.version !== 20) throw new Error('不支援這個存檔版本');
   requireNumbers(save, ['rng', 'worldMonths']);
 
   const meta = requireObject(save.meta, 'meta');

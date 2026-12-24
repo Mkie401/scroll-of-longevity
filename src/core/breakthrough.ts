@@ -1,4 +1,4 @@
-import { balance, byId, consequences, elements, elixirRules, map, origins, pills, rootGrades, talents, texts, type Consequence, type Pill } from './data';
+import { balance, bodyConsequences, byId, consequences, elements, elixirRules, enemies, map, origins, pills, rootGrades, talents, texts, type Consequence, type Pill } from './data';
 import { abodeSite, facilityValue } from './abode';
 import { crippledOf } from './crippled';
 import {
@@ -9,6 +9,7 @@ import {
   isFull,
   remainingMonths,
   rootDrawback,
+  traitsOf,
   rootGrade,
   rootName,
 } from './life';
@@ -20,7 +21,7 @@ import { isOpenTo, locationOf } from './map';
 import { pillCount, pillsFor, superbCount, swallow } from './pills';
 import { isGuarded, spendGuard } from './circle';
 import { boonFactor, boonSum, treeOnly } from './boons';
-import { physiqueLifespan, physiqueOf } from './physique';
+import { physiqueLifespan } from './physique';
 import type { Rng } from './rng';
 import {
   LAST_STAGE,
@@ -81,8 +82,11 @@ export function canBreakthrough(life: Life): boolean {
 
 /** 沉澱累積的突破成功率 */
 export function settledBonus(life: Life): number {
-  return life.settledMonths * balance.breakthrough.settling.perMonth;
+  return life.settledMonths * settlingRate(life);
 }
+
+/** 沉澱一個月提高的成功率 */
+export const settlingRate = (life: Life): number => balance.breakthrough.settling.perMonth * (traitsOf(life).settleFactor ?? 1);
 
 /** 最多能沉澱幾個月 */
 const settlingLimit = (life: Life): number =>
@@ -91,8 +95,7 @@ const settlingLimit = (life: Life): number =>
 /** 還能再沉澱幾個月；累積到上限，或成功率已達上限時為 0 */
 export function settlingMonthsLeft(life: Life): number {
   if (!canBreakthrough(life)) return 0;
-  const { settling } = balance.breakthrough;
-  const untilMaxRate = Math.ceil((maxRateFor(life.stage + 1) - rawRate(breakthroughFactors(life))) / settling.perMonth - 1e-6);
+  const untilMaxRate = Math.ceil((maxRateFor(life.stage + 1) - rawRate(breakthroughFactors(life))) / settlingRate(life) - 1e-6);
   // 結丹前沉澱還關係到品級，成功率到頂了也值得繼續
   const worthwhile = life.stage + 1 === GOLDEN_STAGE ? Math.max(untilMaxRate, polishingLeft(life)) : untilMaxRate;
   return Math.max(0, Math.min(settlingLimit(life) - life.settledMonths, worthwhile));
@@ -106,6 +109,12 @@ const rawRate = (factors: RateFactor[]): number => factors.reduce((sum, factor) 
 /** 服下丹藥提高的成功率，看品質、體質與體內的丹毒 */
 export const pillBonus = (life: Life, pill: Pill): number =>
   pill.bonus * potencyOf(life) * efficacyOf(life) * (superbCount(life, pill.id) ? elixirRules.superb : 1);
+
+/** 體質對成功率的影響；天忌之身越階取勝之後，下一次大境界不受拖累 */
+function breakthroughBonusOf(life: Life, major: boolean): number {
+  const { breakthroughBonus = 0, majorBreakthroughBonus = 0 } = traitsOf(life);
+  return breakthroughBonus + (major && !life.bodyState.overcame ? majorBreakthroughBonus : 0);
+}
 
 function breakthroughFactors(life: Life, pill?: string, burning = false): RateFactor[] {
   const rules = balance.breakthrough;
@@ -122,7 +131,7 @@ function breakthroughFactors(life: Life, pill?: string, burning = false): RateFa
     { label: '丹藥', value: pill ? pillBonus(life, byId(pills, pill)) : 0 },
     { label: '靜室', value: facilityValue(life, 'chamber') },
     { label: '丹毒', value: major ? toxicMajorPenalty(life) : 0 },
-    { label: '體質', value: physiqueOf(life)?.breakthroughBonus ?? 0 },
+    { label: '體質', value: breakthroughBonusOf(life, major) },
     { label: '輪迴樹', value: boonSum(treeOnly(life), 'breakthroughBonus') + (major ? boonSum(life, 'majorBonus') : 0) },
     { label: '燃壽', value: burning ? balance.burnLifespan.breakthroughBonus : 0 },
     { label: '飾品', value: boonSum({ relics: life.relics }, 'breakthroughBonus') },
@@ -158,7 +167,8 @@ export function previewBreakthrough(life: Life, pill?: string, burning = false):
   }
   if (eligible(life, 'light').length === 0) severity.light = 0;
 
-  const months: [number, number] = [kind.months[0]!, kind.months[1]!];
+  const { breakthroughMonthsFactor: slowness = 1 } = traitsOf(life);
+  const months: [number, number] = [Math.round(kind.months[0]! * slowness), Math.round(kind.months[1]! * slowness)];
   return {
     targetStage,
     major,
@@ -172,10 +182,10 @@ export function previewBreakthrough(life: Life, pill?: string, burning = false):
 }
 
 function eligible(life: Life, tier: Tier): Consequence[] {
-  const body = physiqueOf(life);
-  if (tier === 'severe' && body?.noSevere) return [];
+  const { immuneInnerDemon, immuneBreakthroughBodyConsequence } = traitsOf(life);
+  const spared = [...(immuneInnerDemon ? ['deviation'] : []), ...(immuneBreakthroughBodyConsequence ? bodyConsequences : [])];
   return consequences.filter((consequence) => {
-    if (consequence.tier !== tier || body?.immune?.includes(consequence.id)) return false;
+    if (consequence.tier !== tier || spared.includes(consequence.id)) return false;
     if (life.afflictions.some((affliction) => affliction.id === consequence.id)) return false;
     if (consequence.crippled && crippledOf(life)) return false;
     if (consequence.id === 'rootDamage') {
@@ -191,7 +201,7 @@ function rollConsequence(life: Life, rng: Rng, severity: Record<Tier, number>): 
   for (const tier of TIERS) {
     roll -= severity[tier];
     if (roll >= 0) continue;
-    const deviationFactor = (byId(origins, life.originId).deviationFactor ?? 1) * boonFactor(life, 'deviationFactor') * toxicDeviation(life);
+    const deviationFactor = (byId(origins, life.originId).deviationFactor ?? 1) * boonFactor(life, 'deviationFactor') * toxicDeviation(life) * (traitsOf(life).deviationFactor ?? 1);
     return rng.weighted(
       eligible(life, tier),
       (c) => c.weight * (c.id === 'deviation' ? deviationFactor : 1),
@@ -281,7 +291,7 @@ export function burnLifespan(life: Life): void {
 export function attemptBreakthrough(save: LivingSave, rng: Rng, pill?: string, burning = false): BreakthroughOutcome {
   const { life, meta } = save;
   if (!canBreakthrough(life)) throw new Error('尚未達到突破條件');
-  if (pill !== undefined && (!pillCount(life, pill) || !pillsFor(life.stage + 1).some(({ id }) => id === pill))) throw new Error('這枚丹藥用不上');
+  if (pill !== undefined && (traitsOf(life).noPills || !pillCount(life, pill) || !pillsFor(life.stage + 1).some(({ id }) => id === pill))) throw new Error('這枚丹藥用不上');
   if (burning) burnLifespan(life);
   const preview = previewBreakthrough(life, pill, burning);
   const target = stageName(preview.targetStage);
@@ -301,7 +311,9 @@ export function attemptBreakthrough(save: LivingSave, rng: Rng, pill?: string, b
   }
 
   // 大境界的關隘前先過心魔這一關
-  const demon = preview.major ? fightDemon(life, rng) : undefined;
+  const { immuneInnerDemon, breakthroughOmenText, majorBreakthroughNemesis } = traitsOf(life);
+  if (preview.major) life.bodyState.overcame = false;
+  const demon = preview.major && !immuneInnerDemon ? fightDemon(life, rng) : undefined;
   if (demon && !demon.won) {
     const text = '心魔戰中落敗，關隘隨之閉合。';
     addChronicle(life, `衝擊${target}時敗給心魔。`, 'bad');
@@ -327,20 +339,28 @@ export function attemptBreakthrough(save: LivingSave, rng: Rng, pill?: string, b
     const gifted = demon && boonSum(life, 'demonGift') > 0;
     const forming = life.stage === GOLDEN_STAGE;
     const uplift = Boolean(gifted && forming && rng.chance(0.5));
-    const report = forming ? formCore(life, [...parts, { label: '心魔戰', value: demonScore(demon!.health), max: balance.goldenCore.demon.best }], uplift) : undefined;
+    const report = forming ? formCore(life, [...parts, { label: '心魔戰', value: demon ? demonScore(demon.health) : balance.goldenCore.demon.unfought, max: balance.goldenCore.demon.best }], uplift) : undefined;
     const stolen = gifted && !uplift ? stealTalent(life, rng) : null;
     const core = report?.grade ?? '';
-    const text = rng.pick(texts.breakthroughSuccess);
+    const text = rng.pick(texts.breakthroughSuccess) + (preview.major && breakthroughOmenText ? breakthroughOmenText : '');
     addLog(life, `${text}你已是${target}。${core && `結成${core}，評分 ${report!.score}。`}${stolen ? `從心魔手中竊得天賦${stolen}。` : ''}`, 'good');
     addChronicle(life, `突破至${target}${core && `，結成${core}`}。`, preview.major ? 'milestone' : 'good');
     if (forming && !life.abode) addLog(life, `丹成之後，你想有個自己的地方。聽說${abodeSite().name}的地脈適合開闢洞府。`);
     const clue = clueFromBreakthrough(life, meta, rng);
     if (clue) addLog(life, `${gainClue(save, clue)}。`, 'good');
+    if (preview.major && majorBreakthroughNemesis) summonNemesis(life, rng);
     return { type: 'success', title: target, text: core ? `${text}丹田之中，一枚${core}緩緩成形。` : text, ...(clue && { clue }), ...(demon && { battle: demon.battle }), ...(report && { core: report }), ...(stolen && { stolen }) };
   }
 
   addChronicle(life, `衝擊${target}失敗。`, 'bad');
   return { ...fail(save, rng, preview, '突破失敗', rng.pick(texts.breakthroughFailure)), ...(demon && { battle: demon.battle }) };
+}
+
+/** 太初輪迴體每過一道大關，前世的債主就找上門來 */
+function summonNemesis(life: Life, rng: Rng): void {
+  const { enemy, strength } = balance.fate.reborn;
+  life.encounter = { enemyId: enemy, stage: life.stage, strength: rng.range(strength[0]!, strength[1]!), deadly: true };
+  addLog(life, byId(enemies, enemy).intro, 'bad');
 }
 
 /** 突破失敗的損失與後果；敗給心魔而且是大敗，必定走火入魔 */

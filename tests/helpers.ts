@@ -32,7 +32,8 @@ export function search<T>(attempt: (seed: number) => T | undefined, tries = 5000
   throw new Error('找不到符合條件的種子');
 }
 
-const ABODE_KEYS = ['medicines', 'toxicity', 'antidoteAge', 'superb', 'recipes', 'ingredients', 'abode'];
+/** 第 17 版以後才有的欄位 */
+const ABODE_KEYS = ['bodyState', 'medicines', 'toxicity', 'antidoteAge', 'superb', 'recipes', 'ingredients', 'abode'];
 
 /** 改寫成宗門試玩檔的第 17 版：沒有洞府與丹毒，另可去掉當時還沒有的欄位 */
 export function sectTrialFile(save: LivingSave, lifeKeys: string[] = [], sectKeys: string[] = []): string {

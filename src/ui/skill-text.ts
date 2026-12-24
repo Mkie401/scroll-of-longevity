@@ -49,7 +49,7 @@ function describeEffect(effect: SkillEffect): string {
     case 'poison':
       return `疊加${effect.stacks}層毒${effect.potency ? `，毒性 +${percent(effect.potency - 1)}` : ''}`;
     case 'modifier':
-      return `${effect.target === 'self' ? '自身' : '對方'}${STAT_NAMES[effect.stat]} ${effect.value > 0 ? '+' : '-'}${percent(Math.abs(effect.value))}，持續${effect.rounds}回合`;
+      return `${effect.target === 'self' ? '自身' : '對方'}${STAT_NAMES[effect.stat]} ${effect.value > 0 ? '+' : '-'}${percent(Math.abs(effect.value))}，${effect.rounds > balance.battle.maxRounds ? '整場有效' : `持續${effect.rounds}回合`}`;
     case 'control':
       return `${effect.chance < 1 ? `${percent(effect.chance)} 機率` : ''}${STATUS_NAMES[effect.status]}${effect.rounds}回合${effect.contest ? '，神識高於對方時必中' : ''}`;
     case 'seal':
@@ -63,13 +63,31 @@ function describeEffect(effect: SkillEffect): string {
     case 'pursue':
       return '必定觸發御劍追擊';
     case 'shield':
-      return `獲得最大氣血 ${percent(effect.ratio)} 的護盾，被擊破時反擊一次 ${percent(effect.reflect)} 劍氣傷害`;
+      return `獲得最大${effect.basis === 'maxQi' ? '靈力' : '氣血'} ${percent(effect.ratio)} 的護盾${effect.reflect ? `，被擊破時反擊一次 ${percent(effect.reflect)} 劍氣傷害` : ''}`;
     case 'sanctity':
       return `前${effect.rounds}回合免疫一切負面狀態`;
     case 'rewind':
       return `氣血與靈力回到${effect.rounds}回合前`;
     case 'freeCast':
       return `接下來${effect.count}門技法不耗靈力`;
+    case 'thriftBuff':
+      return `技法靈力消耗 -${percent(effect.value)}，持續${effect.rounds}回合`;
+    case 'hasteBuff':
+      return `技法冷卻 -${effect.value} 回合（至少 1 回合），持續${effect.rounds}回合`;
+    case 'immuneControlOnce':
+      return '免疫一次控制';
+    case 'cleanseOne':
+      return '清除自身一個負面狀態';
+    case 'rewindHp':
+      return `氣血回到${effect.roundsBack}回合前，並將這段時間承受傷害的 ${percent(effect.reflectDamageTakenRatio)} 還給對方，無視防禦`;
+    case 'copyEnemyStrongestSkill':
+      return '不耗靈力施展一次對方最強的技法';
+    case 'stealEnemyBuffAura':
+      return `${percent(effect.chance)} 機率奪走對方一項功法或天賦的效果`;
+    case 'tribulationStrike': {
+      const { vsHigherOrEqual: fierce, vsLower } = effect;
+      return `引下劫雷，無視防禦：對手境界不低於自己時造成 ${percent(fierce.enemyPower)} 傷害，每高一個小階段再 +${percent(fierce.bonusPowerPerStageGap)}，${percent(fierce.stunChance)} 機率暈眩${fierce.stunRounds}回合；對手較弱時先自損 ${percent(vsLower.selfMaxHpRatio)} 氣血，再造成 ${percent(vsLower.enemyPower)} 傷害`;
+    }
   }
 }
 

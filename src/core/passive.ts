@@ -1,7 +1,7 @@
 import type { Passive } from './data';
 
 /** 次數與回合必須是整數，不隨倍率縮放 */
-const COUNTS = ['rounds', 'attackPoison', 'hitPoison', 'openingPoison', 'cap', 'mindful', 'start', 'max'];
+const COUNTS = ['rounds', 'attackPoison', 'hitPoison', 'openingPoison', 'cap', 'mindful', 'start', 'max', 'swift', 'rageCap'];
 
 /** 等比放大或縮小被動的效果；放大時不加重副作用 */
 export function scalePassive(passive: Passive, factor: number): Passive {

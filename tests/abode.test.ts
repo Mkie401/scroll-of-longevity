@@ -205,9 +205,9 @@ describe('丹毒', () => {
   });
 
   it('混沌無垢體減半且不受封鎖，百毒不侵體把丹毒化為開場的毒', () => {
-    const pure = at('city', { physique: 'chaosPure', toxicity: 80, cultivation: 0, medicines: ['gather'] });
+    const pure = at('city', { physique: 'primordialImmaculate', toxicity: 80, cultivation: 0, medicines: ['gather'] });
     expect(living(run(pure, { type: 'takeMedicine', id: 'gather' })).life.toxicity).toBe(86);
-    const venom = at('city', { physique: 'venomProof', toxicity: 60 }).life;
+    const venom = at('city', { physique: 'myriadAntidote', toxicity: 60 }).life;
     expect(playerFighter(venom).passives).toContainEqual({ openingPoison: 3 });
     const foe = { ...playerFighter(at('city').life), name: '木人' };
     expect(simulateBattle(playerFighter(venom), foe, new Rng(1)).opening.statuses.enemy.map(({ id }) => id)).toContain('poison');
