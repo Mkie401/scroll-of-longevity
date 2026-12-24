@@ -18,6 +18,7 @@ import type { AppContext } from './app';
 import { playerLook } from './battle/look';
 import { POSES, drawFigure } from './battle/rig';
 import { formationOf } from '../core/heirloom';
+import { traitsOf } from '../core/life';
 import { h } from './dom';
 import { chineseNumber, percent } from './format';
 import { artIcon, gearIcon, pillIcon, relicIcon, skillIcon } from './item-icon';
@@ -146,7 +147,8 @@ function slotsOf(life: Life, tab: Tab): Slot[] {
   const artSlot = (label: string, id: string | null, locked?: string): Slot =>
     ({ label, side: 'left', type: 'art', locked, item: id ? artEntry(life, byId(arts, id)) : undefined });
   const open = skillSlots(life);
-  const most = boonSum(life, 'skillSlots') || Math.max(...realms.map((realm) => realm.skillSlots));
+  const { extraSkillSlots: extra = 0 } = traitsOf(life);
+  const most = (boonSum(life, 'skillSlots') || Math.max(...realms.map((realm) => realm.skillSlots))) + extra;
   return [
     artSlot('主修', art),
     artSlot('輔修', second, canStudySecond(life) ? undefined : `${stageName(balance.secondArt.minStage).slice(0, 2)}\n後開啟`),
@@ -155,7 +157,7 @@ function slotsOf(life: Life, tab: Tab): Slot[] {
       const id = equipped[i];
       return {
         label: `技法${chineseNumber(i + 1)}`, side: 'right', type: 'skill',
-        locked: i < open ? undefined : `${realms.find((realm) => realm.skillSlots > i)!.name}\n後開啟`,
+        locked: i < open ? undefined : `${realms.find((realm) => realm.skillSlots + extra > i)!.name}\n後開啟`,
         item: id ? skillEntry(life, byId(skills, id)) : undefined,
       };
     }),
@@ -306,7 +308,7 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
     return {
       title: `${item.name}（${slotName(slot)}）`,
       lines: [describePassive(item.passive), item.lore],
-      controls: [button(worn ? '卸下' : '裝備', () => {
+      controls: traitsOf(life).noGear ? [h('p', { class: 'note' }, '體質留不住外物，不能裝備')] : [button(worn ? '卸下' : '裝備', () => {
         dispatch({ type: 'wear', slot, id: worn ? null : item.id });
         refresh('.item-detail .button:not(:disabled)');
       }, { primary: !worn })],

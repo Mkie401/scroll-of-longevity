@@ -1,27 +1,29 @@
-import { artElement } from './arts';
+import { artElement, canUseSkill, skillSlots } from './arts';
 import { boonSum, type Boons } from './boons';
-import { arts, byId, physiqueGrades, physiqueRules, physiques, routes, sects, skills, type Faction, type Passive, type Physique } from './data';
-import { addChronicle, addLog, clampAttribute } from './life';
+import { arts, balance, byId, physiqueGrades, physiqueRules, physiques, routes, skills, type Innate, type Passive, type Physique } from './data';
+import { bareHands } from './gear';
+import { addChronicle, addLog, clampAttribute, remainingMonths } from './life';
 import { scalePassive } from './passive';
 import type { Rng } from './rng';
-import type { Life, Meta } from './types';
+import type { AttributeId, BodyState, Life, Meta } from './types';
 
 export const physiqueOf = (life: Life): Physique | null => (life.physique ? byId(physiques, life.physique) : null);
 
-/** 目前的修行：主修功法決定屬性與正魔；沒有時，看排在最前面、有屬性的技法 */
-function practiceOf(life: Life): { element: string | undefined; faction: Faction | undefined } {
+export const freshBody = (): BodyState => ({ hungry: 0, devoured: 0, rewound: 0, overcame: false, inherited: null });
+
+/** 目前的修行：主修功法決定屬性與宗門；沒有時，看排在最前面、有屬性的技法 */
+function practiceOf(life: Life): { element?: string; sect?: string } {
   const { art, skills: equipped } = life.loadout;
   const main = art ? byId(arts, art) : undefined;
   return {
     element: (main && artElement(main)) ?? equipped.map((id) => byId(skills, id).element).find((id) => id !== 'none'),
-    faction: main?.sect ? byId(sects, main.sect).faction : undefined,
+    sect: main?.sect,
   };
 }
 
 export function isMatched(life: Life, physique: Physique): boolean {
-  const { element, faction } = practiceOf(life);
-  return physique.routes.map((id) => byId(routes, id)).some((route) =>
-    (!route.elements && !route.faction) || (element && route.elements?.includes(element)) || (faction && route.faction === faction));
+  const { element, sect } = practiceOf(life);
+  return physique.routes.map((id) => byId(routes, id)).some(({ elements, sects }) => (element && elements.includes(element)) || (sect && sects.includes(sect)));
 }
 
 /** 基礎效果，路線相合時放大 */
@@ -30,10 +32,26 @@ export function physiquePassive(life: Life): Passive | null {
   return physique && scalePassive(physique.passive, isMatched(life, physique) ? physiqueRules.matchFactor : 1);
 }
 
-/** 體質在戰鬥中的所有被動：基礎效果、不放大的部分與一直生效的神通 */
+/** 體質在戰鬥中的所有被動：基礎效果，以及不隨路線放大的代價與神通 */
 export function physiquePassives(life: Life): Passive[] {
   const physique = physiqueOf(life);
-  return physique ? [physiquePassive(life)!, physique.fixed, physique.trait?.passive].filter((passive) => passive !== undefined) : [];
+  return physique ? [physiquePassive(life)!, ...physique.fixed] : [];
+}
+
+/** 燃命決戰要獻出的月數；體質沒有這種神通，或餘下的壽元不夠時為 null */
+export function offerCost(life: Life): number | null {
+  const vow = physiqueOf(life)?.vow;
+  if (!vow) return null;
+  const cost = Math.max(vow.minYears * 12, Math.floor(remainingMonths(life) * vow.ratio));
+  return cost < remainingMonths(life) ? cost : null;
+}
+
+/** 獻出壽元，傳回這一戰的神通 */
+export function offerLifespan(life: Life): Innate {
+  const cost = offerCost(life);
+  if (cost === null) throw new Error('不能燃命');
+  life.lifespanMonths -= cost;
+  return physiqueOf(life)!.vow!.innate;
 }
 
 export const physiqueLifespan = (life: Life): number => physiqueOf(life)?.lifespanFactor ?? 1;
@@ -75,16 +93,29 @@ export function redrawPhysiques(life: Life, meta: Meta, rng: Rng): void {
 }
 
 /** 選定這一世的體質，之後不能更換 */
-export function choosePhysique(life: Life, id: string): void {
+export function choosePhysique(life: Life, id: string, meta: Pick<Meta, 'lastSkill'>): void {
   if (!life.physiqueDraw?.options.includes(id)) throw new Error('不能選擇這種體質');
   const physique = byId(physiques, id);
   life.physique = id;
   life.physiqueDraw = null;
   // 只影響還沒過完的日子，中途覺醒也不會當場耗盡壽元
   life.lifespanMonths = life.ageMonths + Math.max(1, Math.round((life.lifespanMonths - life.ageMonths) * physiqueLifespan(life)));
-  const { mood = 0 } = physique;
-  life.attributes.mood = clampAttribute(life.attributes.mood + mood);
-  life.birthMood = clampAttribute(life.birthMood + mood);
+  const { initAttributes = {}, luckLock, inheritTopSkill, noGear } = physique.traits;
+  for (const [attribute, value] of Object.entries(initAttributes)) life.attributes[attribute as AttributeId] = clampAttribute(life.attributes[attribute as AttributeId] + value);
+  life.birthMood = clampAttribute(life.birthMood + (initAttributes.mood ?? 0));
+  if (noGear) life.gear.worn = bareHands().worn;
+  if (luckLock) life.attributes.luck = luckLock;
   addChronicle(life, `覺醒${physique.name}（${byId(physiqueGrades, physique.grade).name}）。`, 'milestone');
   addLog(life, `你覺醒了${physique.name}。${physique.lore}`, 'good');
+  if (inheritTopSkill && meta.lastSkill) inherit(life, meta.lastSkill);
+}
+
+/** 上一世最熟練的技法還留在掌心：不拘靈根都能施展，也不從一重練起 */
+function inherit(life: Life, id: string): void {
+  const { name } = byId(skills, id);
+  life.bodyState.inherited = id;
+  if (!life.knownSkills.includes(id)) life.knownSkills.push(id);
+  life.mastery[id] = Math.max(life.mastery[id] ?? 0, balance.mastery.levels[1]!.need);
+  if (!life.loadout.skills.includes(id) && life.loadout.skills.length < skillSlots(life) && canUseSkill(life, byId(skills, id))) life.loadout.skills.push(id);
+  addLog(life, `上一世練得最熟的「${name}」還留在手上，已是二重。`, 'good');
 }

@@ -2,12 +2,11 @@ import { facilityLevel, facilityValue, inAbode } from './abode';
 import { activeArts } from './arts';
 import { abodeRules, byId, elixirRules, elixirs, origins, pills, texts, type Effect, type Elixir, type Recipe } from './data';
 import { addLog } from './life';
-import { physiqueOf } from './physique';
 import { describePill, gainPill, isPillUseful, superbCount, takeOut, takePill } from './pills';
 import { applyEffects, gainMedicine, inflict, scaleStones, whyUseless } from './rewards';
 import type { Rng } from './rng';
 import { advanceMonth } from './time';
-import { addToxicity, efficacyOf } from './toxicity';
+import { addToxicity, efficacyOf, whyRefusesElixir } from './toxicity';
 import { isHome } from './training';
 import type { Life, LivingSave } from './types';
 
@@ -34,7 +33,7 @@ export const homemade = (elixir: Elixir): Elixir => ({ ...elixir, toxicity: Math
 /** 現在不能服用這枚收著的丹藥的原因 */
 export function whyCannotTake(life: Life, id: string): string | null {
   if (!life.medicines.includes(id)) return '沒有這種丹藥';
-  return whyUseless(life, byId(elixirs, id).effects);
+  return whyRefusesElixir(life, byId(elixirs, id).effects) ?? whyUseless(life, byId(elixirs, id).effects);
 }
 
 export function takeMedicine(save: LivingSave, rng: Rng, id: string): void {
@@ -62,7 +61,7 @@ export function furnaceLevel(life: Life): number | null {
 export function brewRate(life: Life, { rate }: Recipe, ingredient = false): number {
   const art = activeArts(life).reduce((sum, { passive }) => sum + (passive.brewing ?? 0), 0);
   const total = rate + facilityValue(life, 'furnace') + (life.attributes.insight - 5) * brewing.insightPerPoint + art
-    + (physiqueOf(life)?.routes.includes('alchemy') ? brewing.physique : 0) + (byId(origins, life.originId).brewing ?? 0)
+    + (brewing.gifted.includes(life.physique ?? '') ? brewing.physique : 0) + (byId(origins, life.originId).brewing ?? 0)
     + (ingredient ? brewing.ingredient.rate : 0);
   return Math.min(brewing.maxRate, Math.max(brewing.minRate, total));
 }

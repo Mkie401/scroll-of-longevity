@@ -117,7 +117,7 @@ describe('轉世大能', () => {
 
 describe('魔種寄生', () => {
   it('氣血跌破門檻時爆發一次，與體質的神通並存', () => {
-    const { life } = as('demonSeed', { stage: 6, physique: 'swordBone' });
+    const { life } = as('demonSeed', { stage: 6, physique: 'innateSword' });
     const fighter = playerFighter(life);
     expect(fighter.innates!.map(({ skill }) => skill.id)).toContain('demonBurst');
     expect(fighter.innates).toHaveLength(2);

@@ -1,13 +1,24 @@
 import { boonFactor } from './boons';
 import { balance, texts } from './data';
 import { customOf, isHome } from './training';
-import { addLog, cultivationMultiplier, isFull, remainingMonths, requirementOf, sittingGain } from './life';
+import { addLog, cultivationMultiplier, isFull, remainingMonths, requirementOf, sittingGain, traitsOf } from './life';
 import type { Rng } from './rng';
 import { realmOf } from './stages';
 import { fadeToxicity } from './toxicity';
-import type { LivingSave } from './types';
+import type { Life, LivingSave } from './types';
 
 export type Activity = 'sit' | 'rest' | 'seclusion' | 'travel' | 'burden';
+
+/** 噬道之體太久沒有取勝，便反過來吃自己；閉關的日子不算 */
+function starve(life: Life, activity: Activity): void {
+  const { hungerMonthsLimit: limit, hungerMonthlyCultivationLoss: loss = 0, hungerMonthlyLifespanYearsLoss: years = 0 } = traitsOf(life);
+  if (!limit || activity === 'seclusion') return;
+  life.bodyState.hungry += 1;
+  if (life.bodyState.hungry === limit + 1) addLog(life, texts.starving, 'bad');
+  if (life.bodyState.hungry <= limit) return;
+  life.cultivation *= 1 - loss;
+  life.lifespanMonths -= Math.round(years * 12);
+}
 
 /** 推進一個月。所有會花時間的行動都經過這裡，回傳壽元是否已盡。burden 是負重打坐，修為乘上 sitFactor，也不算沉澱。 */
 export function advanceMonth(save: LivingSave, rng: Rng, activity: Activity, sitFactor = 1): boolean {
@@ -24,6 +35,8 @@ export function advanceMonth(save: LivingSave, rng: Rng, activity: Activity, sit
       life.cultivation + gain * rng.vary(spread, (life.attributes.luck - 5) * luckPerPoint),
     );
   }
+
+  starve(life, activity);
 
   const { art } = life.loadout;
   if (art) life.artMonths[art] = (life.artMonths[art] ?? 0) + boonFactor(life, 'masteryFactor');

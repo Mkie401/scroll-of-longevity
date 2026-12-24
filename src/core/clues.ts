@@ -1,5 +1,5 @@
 import { balance, byId, clueEntries, clues, sects, type Clue } from './data';
-import { addChronicle, isRootless } from './life';
+import { addChronicle, isRootless, traitsOf } from './life';
 import type { Rng } from './rng';
 import type { Life, LivingSave, Meta } from './types';
 
@@ -26,5 +26,5 @@ export function clueFromBreakthrough(life: Life, meta: Meta, rng: Rng): string |
   const own = isRootless(life) && fits(true);
   if (own) return own.id;
   const found = fits();
-  return found && rng.chance(balance.clues.breakthroughChance) ? found.id : undefined;
+  return found && rng.chance(balance.clues.breakthroughChance * (traitsOf(life).clueBreakthroughFactor ?? 1)) ? found.id : undefined;
 }

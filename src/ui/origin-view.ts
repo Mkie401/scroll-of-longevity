@@ -7,10 +7,15 @@ import { h } from './dom';
 import { finePercent, percent } from './format';
 import { describeEffects } from './skill-text';
 
-/** 每場自動發動一次的神通：時機與效果 */
-export function innateNote({ id, name, when, below }: Innate): string {
-  const timing = when === 'opening' ? '開戰時' : `氣血低於 ${percent(below!)} 時`;
-  return `「${name}」${timing}自動施展：${describeEffects(byId(innateSkills, id))}。每場一次`;
+/** 自動發動的神通：時機與效果 */
+export function innateNote({ id, name, when, below, interval, stacks }: Innate): string {
+  const [timing, limit] = {
+    opening: ['開戰時', '每場一次'],
+    desperate: [`氣血低於 ${percent(below ?? 0)} 時`, '每場一次'],
+    cycle: [`每${interval}回合`, ''],
+    feast: ['自己的召喚物倒下，或對手陷入負面狀態時', `每場最多${stacks}次，加成可疊加`],
+  }[when];
+  return `「${name}」${timing}自動施展：${describeEffects(byId(innateSkills, id))}${limit ? `。${limit}` : ''}`;
 }
 
 /** 命格裡的出身；特殊出身另列長處、代價與還沒開放的部分 */

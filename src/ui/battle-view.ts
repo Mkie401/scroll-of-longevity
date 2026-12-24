@@ -120,12 +120,13 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
     ...(born ? [{ name: born.name, description: `${physiqueGrade(born)}，${describePassive(result.physique!.passive)}` }] : []),
   ].map((passive) => chip(passive.name, passive.description));
   const learned = [...skillChips.values()];
-  const divine = born && (born.innate ?? born.trait);
+  const divine = born && (born.innate ?? born.vow?.innate ?? born.trait);
   if (born && divine) {
     // 有些神通是常駐的特性，不會有施放的一刻
     const innate = skillCard(divine.name, 'none', '神通', innateText(born));
     learned.push(innate);
-    if (born.innate) skillChips.set(born.innate.id, innate);
+    const cast = born.innate ?? born.vow?.innate;
+    if (cast) skillChips.set(cast.id, innate);
   }
   const { innate: mutation } = byId(origins, result.origin);
   if (mutation) {
@@ -267,7 +268,7 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
 
     const won = report.winner === 'player';
     const reason = report.timeout ? '久戰未決，以剩餘氣血論勝負。' : '';
-    const ending = won ? '你勝了。' : result.slainBy ? '你倒在了這裡。' : result.rescued ? `你敗了，千鈞一髮之際，${result.rescuer ?? '柳青禾'}趕來救下了你。` : '你敗了。';
+    const ending = won ? '你勝了。' : result.slainBy ? '你倒在了這裡。' : result.rewound ? '你倒下了。因果倒懸，一切又回到開戰之前。' : result.rescued ? `你敗了，千鈞一髮之際，${result.rescuer ?? '柳青禾'}趕來救下了你。` : '你敗了。';
     verdict.className = won ? 'verdict good' : 'verdict bad';
     verdict.textContent = `${reason}${ending}${notes.length ? `${notes.join('，')}。` : ''}`;
     main.textContent = result.slainBy ? '回首此生' : '繼續修行';

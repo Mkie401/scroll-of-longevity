@@ -32,6 +32,7 @@ import shopJson from '../data/shop.json';
 import skillsJson from '../data/skills.json';
 import talentsJson from '../data/talents.json';
 import texts from '../data/texts.json';
+import { readPhysique, type InnateEffect, type Physique, type PhysiquePassive, type RawPhysique } from './physique-rules';
 import type { AbodeFacilityId, AttributeId, CircleRole, CombatId, DeathCause, EncounterKind, EnemyKind, GearSlot, HallId, Tier, TrialKind } from './types';
 
 export interface Realm {
@@ -432,14 +433,15 @@ export type SkillEffect =
   | { type: 'ward' }
   /** 必定觸發御劍追擊 */
   | { type: 'pursue' }
-  /** 最大氣血比例的護盾，被擊破時以 reflect 的威力反擊一次劍氣 */
-  | { type: 'shield'; ratio: number; reflect: number }
+  /** 最大氣血或靈力比例的護盾，被擊破時以 reflect 的威力反擊一次劍氣，0 為不反擊 */
+  | { type: 'shield'; ratio: number; reflect: number; basis?: 'maxHp' | 'maxQi' }
   /** 免疫一切負面狀態 */
   | { type: 'sanctity'; rounds: number }
   /** 氣血與靈力回到幾回合前 */
   | { type: 'rewind'; rounds: number }
   /** 接下來幾門技法不耗靈力 */
-  | { type: 'freeCast'; count: number };
+  | { type: 'freeCast'; count: number }
+  | InnateEffect;
 
 export interface Skill {
   id: string;
@@ -469,7 +471,7 @@ export interface Formation {
   power: number;
 }
 
-export interface Passive {
+export interface Passive extends PhysiquePassive {
   stats?: Partial<Record<CombatId, number>>;
   /** 每回合回復的最大氣血比例 */
   regen?: number;
@@ -1066,64 +1068,30 @@ export interface RealmFloor {
   rewards: Effect[];
 }
 
-/** 修行路線，體質相合時加成放大。elements 與 faction 都省略時為不拘 */
+/** 修行路線，體質相合時加成放大：看主修功法的屬性或宗門 */
 export interface Route {
   id: string;
   name: string;
-  elements?: string[];
-  faction?: Faction;
+  elements: string[];
+  sects: string[];
 }
 
-/** 體質的天賦神通：每場戰鬥自動施放一次，不佔出手機會 */
+/** 體質與出身的神通：自動施展，不佔出手機會 */
 export interface Innate {
   id: string;
   name: string;
-  /** opening 為開戰時，desperate 為氣血低於 below 的當下 */
-  when: 'opening' | 'desperate';
+  /** opening 開戰時，desperate 氣血低於 below 的當下，cycle 每隔 interval 回合，feast 自己的召喚物倒下或對手陷入負面狀態時 */
+  when: 'opening' | 'desperate' | 'cycle' | 'feast';
   below?: number;
+  interval?: number;
+  /** feast 每場最多施展幾次 */
+  stacks?: number;
+  /** 演出與相剋所用的屬性 */
+  element?: string;
   effects: SkillEffect[];
 }
 
-/** 體質管防禦、氣血與壽元；進攻與修練屬於靈根 */
-export interface Physique {
-  id: string;
-  name: string;
-  grade: string;
-  /** 適合的路線，符合任一條就相合 */
-  routes: string[];
-  /** 尤其適合的路線，只供參考，沒有額外加成 */
-  favors?: string[];
-  lore: string;
-  /** 路線相合時放大 */
-  passive: Passive;
-  /** 不隨路線放大的部分 */
-  fixed?: Passive;
-  /** 餘下壽元與日後突破所增壽元的倍率 */
-  lifespanFactor?: number;
-  /** 覺醒時提高的心境 */
-  mood?: number;
-  breakthroughBonus?: number;
-  /** 突破大境界前，所需修為增加的比例 */
-  majorRequirement?: number;
-  /** 練氣與築基期打坐所得的倍率 */
-  earlySitFactor?: number;
-  /** 不會遇上的突破後果 */
-  immune?: string[];
-  /** 突破失敗不會有重度後果 */
-  noSevere?: boolean;
-  /** 丹毒累積的倍率 */
-  toxicityFactor?: number;
-  /** 丹毒攻心時仍能服修為丹藥 */
-  doseUnlimited?: boolean;
-  /** 把自身的丹毒化為開戰時的毒 */
-  venomous?: boolean;
-  /** 需要施展的神通 */
-  innate?: Innate;
-  /** 一直生效的神通；lifespanCost 為替死一次耗去餘下壽元的比例 */
-  trait?: { name: string; passive: Passive; lifespanCost?: number };
-  /** 相關系統還沒開放、尚未生效的部分 */
-  pending?: string;
-}
+export type { Physique } from './physique-rules';
 
 /** 破境丹藥，得到後收著，突破時選一枚服用 */
 export interface Pill {
@@ -1584,15 +1552,19 @@ export const map = mapJson as unknown as {
   secretRealm: { floors: RealmFloor[] };
 };
 export const { locations } = map;
-export const physiques = physiquesJson.physiques as unknown as Physique[];
-/** 改版前的體質對應到現在的哪一種，供舊存檔轉換 */
+export const physiques: Physique[] = (physiquesJson.physiques as unknown as RawPhysique[]).map((raw) => readPhysique(raw, physiquesJson.rules.desperateRatio));
+/** 第 12 版以前的體質對應到第 19 版的哪一種，再由 renamedPhysiques 換成現在的 */
 export const legacyPhysiques: Record<string, string> = physiquesJson.legacy;
+/** 第 19 版的 12 種體質對應到現在的哪一種 */
+export const renamedPhysiques: Record<string, string> = physiquesJson.renamed;
+/** 會傷及肉身的突破後果 */
+export const { bodyConsequences } = physiquesJson;
 export const physiqueGrades: { id: string; name: string; weight: number }[] = physiquesJson.grades;
 export const routes = physiquesJson.routes as Route[];
 export const physiqueRules = physiquesJson.rules;
 /** 體質的神通與出身的異變，以技法的形式進入戰鬥 */
-export const innateSkills: Skill[] = [...physiques, ...origins].flatMap(({ innate }) =>
-  innate ? [{ id: innate.id, name: innate.name, element: 'none', effects: innate.effects, rank: 'wander', cooldown: 0, qiCost: 0 }] : []);
+export const innateSkills: Skill[] = [...physiques.flatMap(({ innate, vow }) => innate ?? vow?.innate ?? []), ...origins.flatMap(({ innate }) => innate ?? [])].map((innate) =>
+  ({ id: innate.id, name: innate.name, element: innate.element ?? 'none', effects: innate.effects, rank: 'wander', cooldown: 0, qiCost: 0 }));
 export const elixirRules = elixirsJson as unknown as {
   toxicity: {
     max: number;
@@ -1612,7 +1584,9 @@ export const elixirRules = elixirsJson as unknown as {
   /** 丹毒全滿時，藥煞每回合流失的氣血比例與傷害加成 */
   sha: { bleed: number; damage: number };
   /** 善毒的體質每多少丹毒化為一層毒 */
-  venom: { perStack: number };
+  venom: { perStack: number; physiques: string[] };
+  /** 丹毒累積較慢，丹毒攻心時仍能服修為丹藥的體質 */
+  tolerant: { physiques: string[]; factor: number };
   elixirs: Elixir[];
 };
 export const { elixirs } = elixirRules;
@@ -1627,7 +1601,8 @@ export const abodeRules = abodeJson as {
   sectFurnace: number[];
   brewing: {
     insightPerPoint: number;
-    /** 適合丹修的體質 */
+    /** 適合煉丹的體質，與多出的成功率 */
+    gifted: string[];
     physique: number;
     minRate: number;
     maxRate: number;
