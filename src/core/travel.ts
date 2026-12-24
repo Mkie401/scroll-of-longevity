@@ -20,6 +20,7 @@ import { applyEffects, gainCultivation, inflict, learnArt, learnSkill, learnable
 import { Rng } from './rng';
 import { burnLifespan } from './breakthrough';
 import { addFeud, addInfamy, failWrit, feudText, holdSeat, infamyReward, decideFate, loseSeat, settleFeud, winDuel, winWrit, yieldSeat } from './demonic';
+import { BASE_PACE, paceOf } from './pace';
 import { KEEPSAKE, keepsakeStage } from './keepsake';
 import { addMerit, departSect, expose } from './sect';
 import { finishBout, finishQuota, rollSectEnemy } from './sect-hall';
@@ -91,10 +92,11 @@ export function travel(save: LivingSave, rng: Rng): TravelResult {
   const { life, meta } = save;
   const rules = balance.travel;
   const { find } = gearRules.rules;
+  const { months } = paceOf(life).travel;
   const location = locationOf(life);
   if (location.kind === 'secretRealm') throw new Error('秘境須由洞口進入');
   if (location.kind === 'sect') throw new Error('山門之內不能遊歷');
-  for (let i = 0; i < rules.months; i++) {
+  for (let i = 0; i < months; i++) {
     if (advanceMonth(save, rng, 'travel')) return { died: true };
   }
   const beat = beatAt(save);
@@ -121,7 +123,7 @@ export function travel(save: LivingSave, rng: Rng): TravelResult {
     return { died: false };
   }
   if (!rng.chance(location.enemyChance)) {
-    const gained = gainCultivation(life, rules.calmGainMonths);
+    const gained = gainCultivation(life, rules.calmGainMonths * (months / BASE_PACE.travel.months));
     addLog(life, rng.pick(texts.travelCalm) + (gained >= 0.05 ? `修為增加${gained.toFixed(1)}。` : ''));
     if (rng.chance(find.calm * luckFactor(life))) addLog(life, `${rng.pick(texts.gearFound)}${applyEffects(save, rng, [{ type: 'gear' }]).notes.join('，')}。`, 'good');
     return { died: false };
@@ -188,6 +190,25 @@ export function gapReward(life: Life, enemyStage: number): number {
   const gap = enemyStage - life.stage;
   if (gap <= 0) return weaker[Math.min(-gap, weaker.length - 1)]!;
   return Math.min(strongest, 1 + (gap - 1) * strongerPerStage);
+}
+
+/** 高出一個大境界以上，尋常對手只看一眼就能逼退。牽涉恩怨、任務、戰利品或秘境的對手嚇不走 */
+export function canIntimidate(life: Life, { stage, deadly, kind, spoils, merit, who, name }: Encounter): boolean {
+  const realm = realmIndex(life.stage);
+  return realm >= balance.intimidate.realm && realmIndex(stage) < realm && !deadly && !kind && !spoils && !merit && !who && !name && !life.delve;
+}
+
+/** 以威壓逼退眼前的敵人，不花時間也不受傷；對方有時會丟下靈石 */
+export function intimidateEncounter({ life }: LivingSave, rng: Rng): void {
+  const encounter = requireEncounter(life);
+  if (!canIntimidate(life, encounter)) throw new Error('威壓嚇不退眼前的敵人');
+  const { stoneChance, stones } = balance.intimidate;
+  const [fewest, most] = stones;
+  const dropped = rng.chance(stoneChance) ? Math.round(rng.int(fewest!, most!) * balance.stones.realmScale[realmIndex(encounter.stage)]!) : 0;
+  life.stones += dropped;
+  life.encounter = null;
+  const fled = rng.pick(texts.intimidate).replace('{}', byId(enemies, encounter.enemyId).name);
+  addLog(life, `${fled}${dropped ? `地上留下 ${dropped} 靈石。` : ''}`, dropped ? 'good' : 'normal');
 }
 
 function requireEncounter(life: Life): Encounter {

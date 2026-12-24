@@ -3,7 +3,7 @@ import { choiceCost } from '../src/core/adventure';
 import { abodeRules, adventures, arts, balance, byId, commons, elixirs, expeditions, factionRules, gearItems, heirlooms, locations, missions, origins, perks, physiqueGrades, physiques, rootGrades, scenarios, sects, sectTrials, skills, type Location } from '../src/core/data';
 import { wornItem } from '../src/core/gear';
 import { act, canSitThrough, newSave, type Action } from '../src/core/game';
-import { isAtCap, isFull, rootGrade } from '../src/core/life';
+import { isAtCap, isFull, rootGrade, traitsOf } from '../src/core/life';
 import { locationOf, threatOf, travelMonths } from '../src/core/map';
 import { reachable } from '../src/core/maze';
 import { isLanding, towerRoom, trialChance } from '../src/core/tower';
@@ -24,7 +24,7 @@ import { whyCannotVisit } from '../src/core/circle-story';
 import { dispatchLeft, stockOf, whyCannotDraw } from '../src/core/duty';
 import { hallOf } from '../src/core/circle';
 import { offersFor, tournamentSchedule, whyCannotContend } from '../src/core/sect-hall';
-import { estimateWinRate, whyCannotBuy } from '../src/core/travel';
+import { canIntimidate, estimateWinRate, isCornered, whyCannotBuy } from '../src/core/travel';
 import { approachCost, canAscend, duelWait, holderOf, preyOf, whyNoWrit, writTask, writTasks } from '../src/core/demonic';
 import { canSeekRefuge, refugeCost, stipendOf } from '../src/core/discipline';
 import { checkChance, disputeWays, isTrial, trialOf, wayOf, whyCannotTry } from '../src/core/sect-trial';
@@ -35,7 +35,7 @@ import { furnaceLevel, whyCannotBrew, whyCannotTake } from '../src/core/alchemy'
 
 
 interface Row {
-  lives: number; foundation: number; golden: number; nascent: number; cap: number; actions: number; rank: number; daoDeath: number; slain: number;
+  lives: number; foundation: number; golden: number; nascent: number; soulFormation: number; voidRefining: number; intimidated: number; cap: number; actions: number; rank: number; daoDeath: number; slain: number;
   ageAtFoundation: number; points: number; adventures: number; fights: number; wins: number; skills: number; gear: number; crippled: number; unbroken: number;
 }
 
@@ -44,7 +44,9 @@ const ATTACKING = ['damage', 'summon', 'poison', 'detonate', 'burst'];
 
 /** 還合適就留在原地，否則挑走得到、敵人與自己相當的野外，路近的優先 */
 function hunt(life: Life): string {
-  const suits = (place: Location) => place.kind === 'wild' && threatOf(life, place) === 'even';
+  // 煉虛後期沒有同階的對手，退而求其次
+  const matched = ['even', 'easy'].find((threat) => locations.some((place) => place.kind === 'wild' && threatOf(life, place) === threat && travelMonths(life, place.id) !== null));
+  const suits = (place: Location) => place.kind === 'wild' && threatOf(life, place) === matched;
   if (suits(locationOf(life))) return life.location;
   const near = locations.filter(suits)
     .map(({ id }) => ({ id, months: travelMonths(life, id) ?? Infinity }))
@@ -245,15 +247,16 @@ function choose(save: LivingSave, wander: boolean): Action {
     return { type: 'choose', index: options[save.worldMonths % options.length]! };
   }
   if (life.encounter) {
+    if (canIntimidate(life, life.encounter)) return { type: 'intimidate' };
     // 提審俘虜隨時可以重來，勝算不高就換一個
     const threshold = life.encounter.kind === 'prison' ? 0.92 : life.encounter.deadly ? 0.75 : 0.5;
-    if (estimateWinRate(life, life.encounter, 10) >= threshold) return { type: 'fight' };
+    if (isCornered(life) || estimateWinRate(life, life.encounter, 10) >= threshold) return { type: 'fight' };
     return { type: canSeekRefuge(life) && life.sect!.merit >= refugeCost(life) ? 'refuge' : 'avoid' };
   }
   if (life.delve) return inRealm(life, life.delve);
   if (locationOf(life).kind === 'sect' && isFull(life) && wander && life.stage % 3 !== 2) return advance(life);
   // 每個欄位都換上階級最高的一件
-  for (const id of life.gear.owned) {
+  for (const id of traitsOf(life).noGear ? [] : life.gear.owned) {
     const item = byId(gearItems, id);
     if (item.tier > (wornItem(life, item.slot)?.tier ?? -1)) return { type: 'wear', slot: item.slot, id };
   }
@@ -319,7 +322,7 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
     if (save.phase !== 'life') throw new Error('投胎失敗');
     const grade = rootGrade(save.life.roots).id;
     const row = rows.get(grade) ?? {
-      lives: 0, foundation: 0, golden: 0, nascent: 0, cap: 0, actions: 0, rank: 0, daoDeath: 0, slain: 0,
+      lives: 0, foundation: 0, golden: 0, nascent: 0, soulFormation: 0, voidRefining: 0, intimidated: 0, cap: 0, actions: 0, rank: 0, daoDeath: 0, slain: 0,
       ageAtFoundation: 0, points: 0, adventures: 0, fights: 0, wins: 0, skills: 0, gear: 0, crippled: 0, unbroken: 0,
     };
     rows.set(grade, row);
@@ -349,7 +352,7 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
       const realm = Math.floor(life.stage / 3);
       if (realm > reached) {
         reached = realm;
-        row[(['foundation', 'golden', 'nascent'] as const)[realm - 1]!] += 1;
+        row[(['foundation', 'golden', 'nascent', 'soulFormation', 'voidRefining'] as const)[realm - 1]!] += 1;
         if (realm === 1) row.ageAtFoundation += life.ageMonths / 12;
       }
       if (!capped && isAtCap(life)) {
@@ -377,6 +380,7 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
       }
       if (result.outcome?.battle) demons[result.outcome.battle.report.winner] += 1;
       save = result.save;
+      if (action.type === 'intimidate') row.intimidated += 1;
       if (result.story) row.adventures += 1;
       if (result.battle) {
         row.fights += 1;
@@ -418,10 +422,10 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
   console.table(rootGrades.flatMap(({ id, name }) => {
     const r = rows.get(id);
     return r ? [{
-      靈根: name, 世數: r.lives, 築基: percent(r.foundation, r.lives), 金丹: percent(r.golden, r.lives), 元嬰: percent(r.nascent, r.lives), 圓滿: percent(r.cap, r.lives),
+      靈根: name, 世數: r.lives, 築基: percent(r.foundation, r.lives), 金丹: percent(r.golden, r.lives), 元嬰: percent(r.nascent, r.lives), 化神: percent(r.soulFormation, r.lives), 煉虛: percent(r.voidRefining, r.lives), 圓滿: percent(r.cap, r.lives),
       身死道消: percent(r.daoDeath, r.lives), 死鬥身亡: percent(r.slain, r.lives), 殘軀: r.crippled, 殘軀圓滿: r.unbroken,
       築基年齡: (r.ageAtFoundation / r.foundation).toFixed(0), 平均點數: (r.points / r.lives).toFixed(0),
-      每世奇遇: (r.adventures / r.lives).toFixed(0), 每世戰鬥: (r.fights / r.lives).toFixed(0), 勝率: percent(r.wins, r.fights), 所學: (r.skills / r.lives).toFixed(1), 裝備: (r.gear / r.lives).toFixed(1),
+      每世奇遇: (r.adventures / r.lives).toFixed(0), 每世戰鬥: (r.fights / r.lives).toFixed(0), 勝率: percent(r.wins, r.fights), 每世威壓: (r.intimidated / r.lives).toFixed(1), 所學: (r.skills / r.lives).toFixed(1), 裝備: (r.gear / r.lives).toFixed(1),
       宗門階級: (r.rank / r.lives).toFixed(1), 每世行動: (r.actions / r.lives).toFixed(0),
     }] : [];
   }));

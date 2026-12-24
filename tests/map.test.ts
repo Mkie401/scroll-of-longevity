@@ -3,7 +3,7 @@ import { freshStanding } from '../src/core/sect';
 import { isEligible } from '../src/core/adventure';
 import { adventureCategories, adventures, arts, byId, consequences, enemies, goods, locations, map, spoils, type Effect } from '../src/core/data';
 import { act } from '../src/core/game';
-import { realmIndex, requiredCultivation, stageName, stageRange } from '../src/core/stages';
+import { LAST_STAGE, realmIndex, requiredCultivation, stageName, stageRange } from '../src/core/stages';
 import { gapReward } from '../src/core/travel';
 import { monthlyGain } from '../src/core/life';
 import { foesMet, threatOf, travelMonths } from '../src/core/map';
@@ -15,7 +15,7 @@ const at = (location: string, change: Partial<Life> = {}, seed = 1) => born(seed
 
 describe('地圖', () => {
   it('道路相連，每個地點都走得到', () => {
-    const { life } = at('village', { stage: 9 });
+    const { life } = at('village', { stage: LAST_STAGE });
     for (const { id } of locations) expect(travelMonths(life, id)).toBeGreaterThanOrEqual(0);
   });
 
@@ -52,7 +52,7 @@ describe('敵人境界', () => {
     for (const place of wanderable) {
       const [low, high] = place.foes!;
       expect(low, place.name).toBeLessThanOrEqual(high);
-      for (const stage of new Set([place.minStage, low, high, 11])) {
+      for (const stage of new Set([place.minStage, low, high, LAST_STAGE])) {
         for (let seed = 0; seed < 80; seed++) {
           const { life } = living(act(at(place.id, { stage: Math.max(stage, place.minStage), roots: ['fire'] }, seed), { type: 'travel' }).save);
           if (!life.encounter) continue;
@@ -67,7 +67,12 @@ describe('敵人境界', () => {
   it('每一州對應一個大境界，敵人與進出門檻都落在其中', () => {
     for (const { id, realm } of map.regions) {
       const places = locations.filter(({ region }) => region === id);
-      for (const { name, foes } of places) if (foes) expect(foes.map(realmIndex), name).toEqual([realm, realm]);
+      for (const { name, foes } of places) if (foes) {
+        // 天外古域是目前最高的一州，化神與煉虛都在這裡走動
+        const [low, high] = foes.map(realmIndex);
+        expect(low, name).toBe(realm);
+        expect(high, name).toBeLessThanOrEqual(id === 'outerVoid' ? realm + 1 : realm);
+      }
       // 宗門與通往宗門的城，築基就能去；雲夢古洞、問天塔等秘境各有門檻，但不離開所在州的境界
       for (const { name, kind, minStage } of places) {
         if (kind === 'sect' || name === '寒關城') expect(minStage, name).toBe(3);
@@ -92,6 +97,14 @@ describe('敵人境界', () => {
       const { life } = at('village', { stage });
       const even = wanderable.filter((place) => place.minStage <= stage && threatOf(life, place) === 'even');
       expect(even.length, stageName(stage)).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('化神與煉虛在天外古域找得到對手，至多低自己一階', () => {
+    for (let stage = 12; stage <= LAST_STAGE; stage++) {
+      const { life } = at('voidPost', { stage });
+      const fair = wanderable.filter((place) => place.minStage <= stage && ['even', 'easy'].includes(threatOf(life, place)!));
+      expect(fair.length, stageName(stage)).toBeGreaterThan(0);
     }
   });
 

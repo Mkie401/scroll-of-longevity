@@ -304,7 +304,7 @@ describe('第 21 版存檔', () => {
     const old = JSON.parse(JSON.stringify({ ...save, version: 20 }));
     delete old.life.loadout.conditions;
     delete old.life.masteryBranches;
-    expect(parseSave(JSON.stringify(old))).toEqual({ ...save, version: 21 });
+    expect(parseSave(JSON.stringify(old))).toEqual({ ...save, version: 22 });
     const broken = (change: Partial<Life>) => () => parseSave(JSON.stringify({ ...save, life: { ...save.life, ...change } }));
     expect(broken({ masteryBranches: { fireball: 'nothing' } })).toThrow('masteryBranches');
     expect(broken({ masteryBranches: { swordQi: 'twin' } })).toThrow('masteryBranches');

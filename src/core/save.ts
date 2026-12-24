@@ -18,6 +18,9 @@ import type { Entry, Life, Save, TrialDelve } from './types';
 
 export const SAVE_KEY = 'scroll-of-longevity.save';
 
+/** 第 21 版以前的盡頭：元嬰後期 */
+const FORMER_LAST_STAGE = 11;
+
 type Json = Record<string, unknown>;
 
 function isObject(value: unknown): value is Json {
@@ -164,7 +167,7 @@ function upgradeFromV6(save: Json): void {
   if (save.phase === 'life') {
     const life = requireObject(save.life, 'life');
     const stage = Number(life.stage);
-    life.pills = Number(life.breakthroughAid) > 0 && stage < LAST_STAGE ? [pillFor(stage + 1).id] : [];
+    life.pills = Number(life.breakthroughAid) > 0 && stage < FORMER_LAST_STAGE ? [pillFor(stage + 1).id] : [];
     delete life.breakthroughAid;
   }
   save.version = 7;
@@ -423,6 +426,18 @@ function upgradeFromV20(save: Json): void {
   save.version = 21;
 }
 
+/** 第 22 版開放化神與煉虛。從前走到元嬰圓滿便到了盡頭，如今還能往前走 */
+function upgradeFromV21(save: Json): void {
+  if (save.phase === 'life') {
+    const life = requireObject(save.life, 'life');
+    if (life.stage === FORMER_LAST_STAGE) {
+      requireArrays(life, ['log']);
+      (life.log as Entry[]).push({ age: Number(life.ageMonths), text: '元嬰之後的書頁不再空白。化神之道，如今走得通了。', kind: 'milestone' });
+    }
+  }
+  save.version = 22;
+}
+
 function checkDestined(value: unknown): void {
   if (value === null) return;
   const destined = requireObject(value, 'destined');
@@ -626,7 +641,8 @@ export function parseSave(text: string): Save {
   if (save.version === 18) upgradeFromV18(save);
   if (save.version === 19) upgradeFromV19(save);
   if (save.version === 20) upgradeFromV20(save);
-  if (save.version !== 21) throw new Error('不支援這個存檔版本');
+  if (save.version === 21) upgradeFromV21(save);
+  if (save.version !== 22) throw new Error('不支援這個存檔版本');
   requireNumbers(save, ['rng', 'worldMonths']);
 
   const meta = requireObject(save.meta, 'meta');

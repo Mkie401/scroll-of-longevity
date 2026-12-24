@@ -1,6 +1,6 @@
 {
   "slots": [{ "id": "sword", "name": "劍" }, { "id": "robe", "name": "衣服" }, { "id": "treasure", "name": "靈寶" }],
-  "tiers": ["凡階", "黃階", "玄階", "地階"],
+  "tiers": ["凡階", "黃階", "玄階", "地階", "天階", "古寶"],
   "rules": {
     "tierWeights": { "same": 6, "below": 3, "older": 1 },
     "betterChance": 0.35,
@@ -49,6 +49,24 @@
     {"id": "landScroll", "name": "山河圖", "slot": "treasure", "tier": 3, "passive": {"damage": 0.08}, "look": {"color": "#7fa08c", "shape": "banner"}, "lore": "畫裡的河在流。畫角有個人，像在找出口。"},
     {"id": "abyssBell", "name": "玄天鐘", "slot": "treasure", "tier": 3, "passive": {"stats": {"defense": 0.08}, "ward": true}, "look": {"color": "#6d7f9a", "shape": "bell"}, "lore": "只響過一次。那一次，一座城的人都聾了三天。"},
     {"id": "demonMirror", "name": "照妖鏡", "slot": "treasure", "tier": 3, "passive": {"stats": {"spirit": 0.18}, "control": 0.08, "damage": 0.03}, "look": {"color": "#cfe0ee", "shape": "mirror"}, "lore": "據說照到自己時，千萬不要眨眼。"},
-    {"id": "stillPearl", "name": "定光珠", "slot": "treasure", "tier": 3, "passive": {"regen": 0.015, "healing": 0.15}, "look": {"color": "#fff0b0", "shape": "orb"}, "lore": "光不往外照，只往裡面走。"}
+    {"id": "stillPearl", "name": "定光珠", "slot": "treasure", "tier": 3, "passive": {"regen": 0.015, "healing": 0.15}, "look": {"color": "#fff0b0", "shape": "orb"}, "lore": "光不往外照，只往裡面走。"},
+    {"id": "quietFrost", "name": "聽雪", "slot": "sword", "tier": 4, "passive": {"stats": {"attack": 0.2, "spirit": 0.08}}, "look": {"color": "#d5e2e6"}, "lore": "雪落在劍身上，不化，也不積。"},
+    {"id": "splitCloud", "name": "截雲", "slot": "sword", "tier": 4, "passive": {"stats": {"attack": 0.16}, "ignoreDefense": 0.1}, "look": {"color": "#a9b7bd"}, "lore": "前任主人只出過一劍。那片雲至今還是兩半。"},
+    {"id": "oldPromise", "name": "舊諾", "slot": "sword", "tier": 4, "passive": {"stats": {"attack": 0.15}, "skillDamage": 0.07, "thrift": 0.1}, "look": {"color": "#8d7f6a"}, "lore": "劍柄上刻著一個約好的日子，早已過去了。"},
+    {"id": "stillWater", "name": "止水袍", "slot": "robe", "tier": 4, "passive": {"stats": {"defense": 0.16, "hp": 0.08}, "qiRegen": 0.015}, "look": {"color": "#6f94a0"}, "lore": "穿上之後，連心跳都慢了半拍。"},
+    {"id": "emptyMountain", "name": "空山衣", "slot": "robe", "tier": 4, "passive": {"stats": {"hp": 0.12}, "guard": 0.08, "senseGuard": 0.1}, "look": {"color": "#7d8b78"}, "lore": "有人在衣襟裡聽見過鳥鳴。"},
+    {"id": "ironRain", "name": "鐵雨甲", "slot": "robe", "tier": 4, "passive": {"stats": {"defense": 0.3, "hp": 0.07}}, "look": {"color": "#5f666b"}, "lore": "甲上全是細小的凹痕，沒有一處穿透。"},
+    {"id": "mindLamp", "name": "照神燈", "slot": "treasure", "tier": 4, "passive": {"stats": {"spirit": 0.24}, "control": 0.08, "damage": 0.04}, "look": {"color": "#e6cf8e", "shape": "lamp"}, "lore": "燈火照不亮屋子，只照得見人心裡的事。"},
+    {"id": "returningTide", "name": "回潮盞", "slot": "treasure", "tier": 4, "passive": {"thrift": 0.16, "qiRegen": 0.02, "damage": 0.04}, "look": {"color": "#6fa3a8", "shape": "gourd"}, "lore": "水倒空了，過一夜又是滿的。"},
+    {"id": "quietSeal", "name": "寂然印", "slot": "treasure", "tier": 4, "passive": {"stats": {"defense": 0.1}, "heavySkill": 0.12, "realmGuard": 0.15}, "look": {"color": "#80807a", "shape": "seal"}, "lore": "印文磨平了。蓋下去，什麼也沒有，紙卻重了。"},
+    {"id": "brokenHeaven", "name": "斷霄", "slot": "sword", "tier": 5, "passive": {"stats": {"attack": 0.24}, "ignoreDefense": 0.14}, "look": {"color": "#c3cfd3"}, "lore": "劍尖缺了一寸。缺口朝上，不朝人。"},
+    {"id": "namelessBlade", "name": "無名古劍", "slot": "sword", "tier": 5, "passive": {"stats": {"attack": 0.3}}, "look": {"color": "#7a7468"}, "lore": "銘文的地方被人仔細磨去了。磨的人手很穩。"},
+    {"id": "lastWatch", "name": "守夜", "slot": "sword", "tier": 5, "passive": {"stats": {"attack": 0.2, "spirit": 0.12}, "critical": 0.06, "skillDamage": 0.05}, "look": {"color": "#4f5a72"}, "lore": "天亮之前，它不肯入鞘。"},
+    {"id": "stoneSkin", "name": "蒼岩古甲", "slot": "robe", "tier": 5, "passive": {"stats": {"defense": 0.36, "hp": 0.1}}, "look": {"color": "#6a6e66"}, "lore": "三萬年前的甲片，一片也沒有少。穿它的人不知去了哪裡。"},
+    {"id": "voidGauze", "name": "虛白羽衣", "slot": "robe", "tier": 5, "passive": {"stats": {"speed": 0.12, "hp": 0.1}, "guard": 0.08, "dodge": 0.05}, "look": {"color": "#dfe4e0"}, "lore": "掛在架上時看不見，要伸手才知道它在。"},
+    {"id": "longRiver", "name": "長河古衣", "slot": "robe", "tier": 5, "passive": {"stats": {"hp": 0.14, "defense": 0.12}, "regen": 0.018, "senseGuard": 0.12}, "look": {"color": "#5b7f8c"}, "lore": "衣褶像水紋，每次看都不在原處。"},
+    {"id": "starDial", "name": "殘星晷", "slot": "treasure", "tier": 5, "passive": {"stats": {"spirit": 0.28}, "damage": 0.07, "control": 0.08}, "look": {"color": "#8a93b5", "shape": "ring"}, "lore": "晷針還在走，指的卻不是任何一個時辰。"},
+    {"id": "bridgeBell", "name": "渡橋鈴", "slot": "treasure", "tier": 5, "passive": {"stats": {"defense": 0.12}, "ward": true, "realmGuard": 0.25}, "look": {"color": "#8f8a6c", "shape": "bell"}, "lore": "繫在橋頭的鈴。橋不在了，鈴還響。"},
+    {"id": "dustScripture", "name": "積塵經", "slot": "treasure", "tier": 5, "passive": {"damage": 0.1, "thrift": 0.15, "regen": 0.012}, "look": {"color": "#b9a985", "shape": "banner"}, "lore": "封皮拂了又落塵。翻開來，每一頁都乾淨。"}
   ]
 }

@@ -337,8 +337,8 @@ describe('金丹與元嬰', () => {
     return outcome?.type === 'success' ? living(save) : undefined;
   });
 
-  it('境界開到元嬰後期', () => {
-    expect(stageName(LAST_STAGE)).toBe('元嬰後期');
+  it('境界開到煉虛後期', () => {
+    expect(stageName(LAST_STAGE)).toBe('煉虛後期');
     expect(combatStats(at('city', { stage: 9, originId: 'orphan' }).life).hp).toBe(1563);
   });
 

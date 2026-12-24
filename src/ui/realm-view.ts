@@ -345,7 +345,7 @@ export function openRealmEntry(save: LivingSave, { dispatch }: AppContext): void
   const { life } = save;
   const location = locationOf(life);
   const { realm } = location;
-  if (!realm || realm === 'cave') {
+  if (!realm || realm === 'cave' || realm === 'palace') {
     dispatch({ type: 'delve' });
     return;
   }

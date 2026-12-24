@@ -1,6 +1,6 @@
 import { begin, isEligible, type Story } from './adventure';
 import { boonSum } from './boons';
-import { adventures, byId, expeditions, map, texts } from './data';
+import { adventures, byId, expeditions, locations, map, texts } from './data';
 import { meetEnemy } from './foes';
 import { leaveWith } from './haul';
 import { addChronicle, addLog } from './life';
@@ -24,6 +24,7 @@ function meetWarden({ life }: LivingSave, rng: Rng, delve: CaveDelve): void {
 
 /** 每個秘境一世只能去一次；塵緣未盡能挑一座再去 */
 export function canEnterRealm({ realmsVisited, ...life }: Life, id: string): boolean {
+  if (locations.find((place) => place.id === id)?.sealed) return false;
   const visits = realmsVisited.filter((other) => other === id).length;
   const repeats = realmsVisited.length - new Set(realmsVisited).size;
   return visits === 0 || (visits === 1 && repeats < boonSum(life, 'extraRealms'));
@@ -38,9 +39,10 @@ function glimpse(save: LivingSave, rng: Rng): Story | undefined {
 /** 進入所在地的秘境，每個秘境一世只能進去一次，中途離開也算。帶著異寶的人另會看見旁人看不見的東西 */
 export function enterRealm(save: LivingSave, rng: Rng, oil = 0): { died: boolean; story?: Story } {
   const { life } = save;
-  const { realm, name, id } = locationOf(life);
+  const { realm, name, id, sealed } = locationOf(life);
   if (life.delve) throw new Error('已經身在秘境');
   if (!realm) throw new Error('這裡沒有秘境');
+  if (sealed) throw new Error(sealed);
   if (!canEnterRealm(life, id)) throw new Error('這一世已經進去過了');
   if (realm === 'cave') life.delve = { kind: 'cave', floor: 0, cleared: false };
   else if (realm === 'tower') life.delve = enterTower(rng);

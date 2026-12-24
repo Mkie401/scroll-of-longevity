@@ -71,7 +71,7 @@ describe('舊版存檔', () => {
     save.meta.points = 77;
     const upgraded = parseSave(toV1(save));
     expect(upgraded).toMatchObject({
-      version: 21,
+      version: 22,
       meta: { points: 77, timesSlain: 0 },
       life: { cultivation: 42, knownSkills: ['rejuvenate'], loadout: { art: null, second: null, formation: null, skills: ['rejuvenate'], conditions: {} }, encounter: null },
     });
@@ -146,7 +146,7 @@ describe('舊版存檔', () => {
   });
 
   it('第 1 版的投胎與結算階段也能讀取', () => {
-    expect(parseSave(toV1(newSave(1))).version).toBe(21);
+    expect(parseSave(toV1(newSave(1))).version).toBe(22);
     expect(parseSave(toV1(run(born(1), { type: 'retire' }))).phase).toBe('settlement');
   });
 });
@@ -154,6 +154,7 @@ describe('舊版存檔', () => {
 describe('中文格式', () => {
   it('數字與時間', () => {
     expect([10, 16, 20, 101, 110, 200, 1005].map(chineseNumber)).toEqual(['十', '十六', '二十', '一百零一', '一百一十', '二百', '一千零五']);
+    expect([10_000, 10_005, 12_010, 21_300].map(chineseNumber)).toEqual(['一萬', '一萬零五', '一萬二千零一十', '二萬一千三百']);
     expect(duration(24)).toBe('兩年');
     expect(duration(147)).toBe('十二年三個月');
     expect(worldDate(0)).toBe('天衍元年 正月');
@@ -165,7 +166,7 @@ describe('第 7 版存檔', () => {
     const old = outdated(born(1), 7);
     delete old.life.mastery;
     const save = parseSave(JSON.stringify(old));
-    expect(save).toMatchObject({ version: 21, life: { mastery: {} } });
+    expect(save).toMatchObject({ version: 22, life: { mastery: {} } });
     expect(() => parseSave(JSON.stringify({ ...born(1), life: { ...born(1).life, knownSkills: [], loadout: { art: null, second: null, formation: null, skills: [], conditions: {} }, mastery: { fireball: 3 } } }))).toThrow('mastery');
   });
 });

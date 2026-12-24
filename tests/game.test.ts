@@ -215,7 +215,7 @@ describe('突破', () => {
     expect(save.phase === 'settlement' && save.settlement.endingId).toBe('peaceful');
   });
 
-  it('築基圓滿是目前的終點，可以閉門終老', () => {
+  it('煉虛圓滿是目前的終點，可以閉門終老', () => {
     const save = ready(LAST_STAGE, 1);
     expect(() => act(save, { type: 'breakthrough' })).toThrow();
     expect(() => act(save, { type: 'sit', months: 1 })).toThrow();

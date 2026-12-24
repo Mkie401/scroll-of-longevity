@@ -971,6 +971,8 @@ export interface Location {
   kind: 'village' | 'market' | 'wild' | 'secretRealm' | 'sect';
   /** 秘境的探索方式 */
   realm?: RealmKind;
+  /** 秘境尚未開放時，寫在入口的說明 */
+  sealed?: string;
   region: string;
   minStage: number;
   /** 在地圖上的百分比位置 */
@@ -989,7 +991,7 @@ export interface Location {
 }
 
 /** 古洞逐層戰鬥、高塔三選一、沙海迷宮、燈火有限的航程 */
-export type RealmKind = 'cave' | 'tower' | 'maze' | 'voyage';
+export type RealmKind = 'cave' | 'tower' | 'maze' | 'voyage' | 'palace';
 
 export interface Foe {
   /** 比玩家高或低幾個小階段 */

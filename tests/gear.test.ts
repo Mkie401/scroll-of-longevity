@@ -43,7 +43,7 @@ describe('取得與穿戴', () => {
   it('空著的欄位直接穿上，已有裝備時留給玩家決定，不會重複得到', () => {
     const save = born(1, { stage: 9, maxStage: 9 });
     const rng = new Rng(1);
-    const swords = gearItems.filter((i) => i.slot === 'sword').length;
+    const swords = gearItems.filter((i) => i.slot === 'sword' && i.tier <= 3).length;
     applyEffects(save, rng, [{ type: 'gear', slot: 'sword' }]);
     const first = save.life.gear.worn.sword;
     expect(first).toBe(save.life.gear.owned[0]);

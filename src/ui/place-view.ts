@@ -23,7 +23,7 @@ const level = (value: number, steps: [number, string][], top: string) =>
 
 /** 每個秘境一世只能去一次 */
 export const realmStatus = (life: Life, location: Location): string =>
-  (!canEnterRealm(life, location.id) ? '這一世已去過' : life.realmsVisited.includes(location.id) ? '塵緣未盡，可再去一次' : '一世只能去一次');
+  location.sealed ?? (!canEnterRealm(life, location.id) ? '這一世已去過' : life.realmsVisited.includes(location.id) ? '塵緣未盡，可再去一次' : '一世只能去一次');
 
 /** 點選地圖上的地點：看說明，並決定是否前往 */
 export function openPlace(location: Location, save: LivingSave, { dispatch }: AppContext): void {

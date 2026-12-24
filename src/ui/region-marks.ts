@@ -1,6 +1,6 @@
 import type { Rng } from '../core/rng';
 import { svg } from './dom';
-import { fill, grove, ink, line, mist, n, shape, solid, tone, type Point } from './ink-land';
+import { fill, grove, ink, line, mist, n, shape, shards, solid, thorns, tone, type Point } from './ink-land';
 
 /** 六州大地圖的主景，一州一座，座標就是地圖的 1600x720 */
 interface RegionMark {
@@ -229,6 +229,51 @@ const seaPillar: RegionMark = {
   ],
 };
 
+/** 天外古域：星霧之下斷成數截的巨碑，上半截懸在空中，始終沒有落下 */
+const brokenStele: RegionMark = {
+  sky: (rng) => [
+    // 斜過天際的稀薄星霧
+    svg('g', { transform: 'rotate(-14 800 200)' }, mist('peak-aura', 800, 190, 900, 74), mist('peak-aura', 1040, 150, 420, 50), mist('peak-aura', 520, 230, 460, 44)),
+    ...Array.from({ length: 90 }, () => { const x = rng.range(0, 1600); return disc(n(x), n(rng.next() < 0.6 ? 390 - x * 0.25 + rng.range(-80, 80) : rng.range(10, 360)), n(rng.range(0.8, 2.3)), 'lit', n(rng.range(0.4, 0.95))); }),
+  ],
+  mark: (rng) => {
+    /** 碑面的古篆，每個字三兩筆 */
+    const script = (columns: number[], from: number, to: number) => columns.flatMap((x) => Array.from({ length: Math.floor((to - from) / 34) }, (_, i) => {
+      const y = from + i * 34;
+      if (rng.chance(0.25)) return '';
+      return rng.pick([
+        `M${x - 8} ${y - 6}h16M${x} ${y - 6}q-2 12 -9 18M${x} ${y + 2}q4 6 9 9`, `M${x - 7} ${y - 8}q7 4 14 0M${x - 9} ${y + 2}h18M${x} ${y - 4}v18`,
+        `M${x - 6} ${y - 8}v18q6 4 12 0v-18M${x - 2} ${y - 2}h5`, `M${x} ${y - 10}q-9 8 0 12t0 12M${x - 8} ${y - 2}h15`, `M${x - 8} ${y - 6}q8 -5 16 0M${x - 8} ${y + 3}q8 -5 16 0M${x} ${y + 1}v11`,
+      ]);
+    })).join('');
+    return [
+      sinking(
+        solid('stele-root', 'M690 640L702 384L716 378L728 352L744 356L758 380L776 374L790 344L806 336L816 352L834 366L846 360L862 328L880 324L892 344L908 350L926 640Z', 'main', {
+          light: 'M680 640L700 340H752L738 640Z', shade: 'M852 300L866 640H940V300Z', width: 2.4,
+          inner: [ink(script([762, 806, 850], 408, 600), 2.2, 0.36), ink('M806 338L798 420L816 470L802 540M872 330L880 396L868 440', 2.2, 0.55)],
+        }),
+      ),
+      mist('peak-mist', 810, 600, 420, 60),
+      at('translate(8 -18) rotate(5 820 180)',
+        solid('stele-crown', 'M716 296L708 70Q716 34 752 30L884 30Q922 34 930 72L926 252L910 262L900 284L884 280L868 262L852 268L838 296L822 304L808 286L790 276L778 284L764 310L746 316L734 300L716 296Z', 'main', {
+          light: 'M700 310V20H756L744 310Z', shade: 'M876 20L884 310H940V20Z', width: 2.4,
+          inner: [
+            // 碑額盤著兩條已看不清的龍
+            ink('M740 92Q760 50 800 66T870 56Q904 60 900 96M748 108Q788 84 818 104T894 108', 5, 0.32), ink('M722 124H916', 2.4, 0.5),
+            ink(script([766, 820, 874], 156, 262), 2.2, 0.36), ink('M930 72L900 128L910 170L884 214M716 220L748 236L752 270', 2.2, 0.55),
+          ],
+        }),
+        svg('g', { class: 'mark-glow' }, ink('M812 180h16M820 180q-2 12 -9 18M820 188q4 6 9 9', 2.4, 0.9, 'glow'))),
+      ...shards(rng, [[700, 326, 15], [748, 334, 9], [948, 312, 17], [984, 262, 10], [664, 268, 11], [1012, 336, 8], [640, 356, 8], [900, 318, 8], [820, 322, 7], [1030, 196, 9], [622, 196, 7]]),
+    ];
+  },
+  front: (rng) => [
+    // 倒在近處的碎碑
+    at('translate(1010 640) rotate(-24)', solid('stele-chip', 'M-70 26L-64 -22L-8 -30L4 -18L52 -26L66 22Z', 'main', { shade: 'M-80 6H80V40H-80Z', inner: [ink('M-44 -14v22M-30 -12h12M-24 -18v24M4 -8h18M12 -16v26M36 -14v20', 2, 0.5)], width: 2 })),
+    ...thorns(rng, Array.from({ length: 10 }, (_, i): Point => [930 + i * 18, 672 + rng.range(-6, 6)]), 15),
+  ],
+};
+
 export const REGION_MARKS: Record<string, RegionMark> = {
-  home: sunset, central: skyMountain, south: serpentBones, north: snowWall, west: buriedKing, east: seaPillar,
+  home: sunset, central: skyMountain, south: serpentBones, north: snowWall, west: buriedKing, east: seaPillar, outerVoid: brokenStele,
 };

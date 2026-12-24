@@ -47,6 +47,8 @@ const REALM_OFFSETS: Record<RealmKind, number[]> = {
   cave: map.secretRealm.floors.map(({ offset }) => offset),
   tower: [...tower.rooms, ...tower.guardians].flatMap(({ fight }) => fight?.offset ?? []),
   maze: [maze.camp, maze.ambush, maze.boss].map(({ offset }) => offset),
+  // 內部尚未開放
+  palace: [0],
   voyage: [...voyage.headings.flatMap(({ events }) => events.flatMap(({ fight }) => fight?.offset ?? [])), voyage.boss.offset],
 };
 

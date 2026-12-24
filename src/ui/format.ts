@@ -11,9 +11,13 @@ export const THREATS: Record<Threat, { mark: string; text: string }> = {
 
 const DIGITS = '零一二三四五六七八九';
 
-/** 1 到 9999 的整數轉中文數字 */
+/** 整數轉中文數字，到九千九百九十九萬為止 */
 export function chineseNumber(value: number): string {
   if (value === 0) return '零';
+  if (value >= 10_000) {
+    const rest = value % 10_000;
+    return `${chineseNumber(Math.floor(value / 10_000))}萬${rest ? `${rest < 1000 ? '零' : ''}${chineseNumber(rest).replace(/^十/, '一十')}` : ''}`;
+  }
   const units = ['', '十', '百', '千'];
   const digits = String(value).split('').map(Number);
   let result = '';

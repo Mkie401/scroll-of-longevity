@@ -187,7 +187,7 @@ describe('仙人遺骨', () => {
   });
 
   it('四座秘境各有一段隱藏敘事，別的出身看不到', () => {
-    for (const { id, minStage } of locations.filter(({ kind }) => kind === 'secretRealm')) {
+    for (const { id, minStage } of locations.filter(({ kind, sealed }) => kind === 'secretRealm' && !sealed)) {
       const enter = (originId: string) => act(as(originId, { location: id, stage: minStage, maxStage: minStage }), { type: 'delve' });
       const { save, story } = enter('immortalBone');
       expect(story?.name, id).toContain('遺骨');
@@ -291,7 +291,7 @@ describe('無靈根', () => {
     expect(auraOf(mortal({ location: 'seaEye', stage: 10 }).life)).toBe(1);
     const inside = mortal({ stage: 9, location: 'jingang', sect: { id: 'jingang', rank: 3, merit: 900, totalMerit: 900, joinedAge: 200, ...freshStanding() } });
     expect(whyCannotUse(inside.life, commons.find(({ effect }) => effect.type === 'vein')!)).toContain('沒有靈根');
-    expect([0, 3, 6, 9].map((stage) => rootMultiplier(mortal({ stage }).life))).toEqual(balance.tempering);
+    expect([0, 3, 6, 9, 12, 15].map((stage) => rootMultiplier(mortal({ stage }).life))).toEqual(balance.tempering);
   });
 
   it('只能學不拘靈根與流派的技法，只能拜入不挑靈根的宗門', () => {
