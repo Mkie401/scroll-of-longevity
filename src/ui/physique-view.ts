@@ -57,7 +57,7 @@ function traitTexts({ traits: t, fixed }: Physique): { gains: string; costs: str
     !!t.noPills && '服用任何丹藥都沒有作用',
     !!t.noHealPills && '療傷的丹藥沒有作用',
     !!t.noGear && '不能裝備劍、衣服與靈寶',
-    !!t.cannotFlee && '遇敵不能避開或逃離',
+    !!t.cannotFlee && '遇敵不能避開或逃離，同門比試也不能認輸',
     !!t.hungerMonthsLimit && `${t.hungerMonthsLimit} 個月沒有取勝，便每月流失修為 ${percent(t.hungerMonthlyCultivationLoss ?? 0)} 與壽元 ${Math.round((t.hungerMonthlyLifespanYearsLoss ?? 0) * 12)} 個月，閉關時不計`,
   );
   const join = (parts: (string | false)[]) => parts.filter(Boolean).join('，');
