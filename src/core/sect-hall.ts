@@ -3,7 +3,8 @@ import { boonSum } from './boons';
 import { bodyAllowsSkill } from './crippled';
 import { meetAdventure, type Story } from './adventure';
 import { fillNames, isAround } from './circle';
-import { arts, balance, byId, enemies, gearRules, goods, missions, pills as breakPills, ranks, sectRules, sectTrials, skills, texts, type Contest, type Mission } from './data';
+import { infamyReward, rollFeud } from './demonic';
+import { arts, balance, byId, enemies, factionRules, gearRules, goods, missions, pills as breakPills, ranks, sectRules, sectTrials, skills, texts, type Contest, type Mission } from './data';
 import { addChronicle, addLog } from './life';
 import { locationOf } from './map';
 import { applyEffects, gainCultivation, learnArt, learnSkill, scaleStones, whyUseless } from './rewards';
@@ -29,7 +30,7 @@ export interface MissionResult {
 
 /** 練氣弟子只分得到輕省的活，貢獻也少 */
 export const missionMerit = (life: Life, { merit }: Mission): number =>
-  Math.round(merit * (realmIndex(life.stage) === 0 ? sectRules.juniorMerit : 1));
+  Math.round(merit * (realmIndex(life.stage) === 0 ? sectRules.juniorMerit : 1) * infamyReward(life));
 
 export function doMission(save: LivingSave, rng: Rng, id: string): MissionResult {
   const { life } = save;
@@ -38,6 +39,7 @@ export function doMission(save: LivingSave, rng: Rng, id: string): MissionResult
   const { rank } = life.sect!;
   if (rank < mission.minRank) throw new Error(`須為${ranks[mission.minRank]!.name}`);
   if (rank > mission.maxRank) throw new Error('這件差事已不必由你去做');
+  if (mission.faction && mission.faction !== sect.faction) throw new Error('本宗沒有這件差事');
   for (let i = 0; i < mission.months; i++) {
     if (advanceMonth(save, rng, 'travel')) return { died: true };
   }
@@ -54,6 +56,7 @@ export function doMission(save: LivingSave, rng: Rng, id: string): MissionResult
     life.encounter = {
       enemyId: enemy === 'rival' ? rng.pick(rivalsOf(sect)).disciple : rng.weighted(locals, (e) => e.weight).id,
       stage: life.stage, strength, deadly, gearChance, merit: missionMerit(life, mission), ...(spoils && { spoils }),
+      ...(mission.infamy && { infamy: mission.infamy }), ...(mission.feudChance && { feudChance: mission.feudChance }),
     };
     addLog(life, mission.text, deadly ? 'bad' : 'normal');
     return { died: false };
@@ -270,8 +273,13 @@ export function rollSectEnemy(life: Life, rng: Rng): Encounter | null {
     const hunters = sectRules.sects.find((s) => s.id === life.pursuit!.sect)!;
     return { enemyId: hunters.disciple, stage: life.stage, strength: pursuit.strength, deadly: true, kind: 'pursuit' };
   }
+  const feud = rollFeud(life, rng);
+  if (feud) return feud;
+  // 惡名愈響，找上門的正派愈多，也愈難對付
+  const { huntPerPoint, strengthPerPoint } = factionRules.infamy;
   const sect = sectOf(life);
-  if (!sect || !rng.chance(enemyChance[sect.faction])) return null;
+  if (!sect || !rng.chance(enemyChance[sect.faction] + (sect.faction === 'demonic' ? life.infamy * huntPerPoint : 0))) return null;
+  const fame = sect.faction === 'demonic' ? life.infamy * strengthPerPoint : 0;
   const [weakest, strongest] = balance.travel.enemyStrength.normal;
-  return { enemyId: rng.pick(rivalsOf(sect)).disciple, stage: life.stage, strength: rng.range(weakest!, strongest!), deadly: false };
+  return { enemyId: rng.pick(rivalsOf(sect)).disciple, stage: life.stage, strength: rng.range(weakest!, strongest!) + fame, deadly: false };
 }

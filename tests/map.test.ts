@@ -126,8 +126,8 @@ describe('奇遇', () => {
     const { locations: places, minStage = 0, sect, minRank = 0, during, kinds, flags = [] } = byId(adventures, id);
     const member = sect && !['none', 'recruitable'].includes(sect);
     return at(places?.[0] ?? 'village', {
-      ...(member && { sect: { id: sect === 'demonic' ? 'wuxiang' : 'lieyang', rank: minRank, merit: 50, totalMerit: 50, joinedAge: 200, ...freshStanding() } }),
-      adventure: id, flags: [...flags, 'elder:conservative'], stage: minStage, cultivation: during === 'settle' ? requiredCultivation(minStage) : 50, stones: 500, ...(kinds?.includes('wild') && { location: 'ridge' }), ...change }, seed);
+      ...(member && { sect: { id: sect === 'demonic' ? 'wuxiang' : 'lieyang', rank: minRank, merit: 50, totalMerit: 50, joinedAge: 200, ...freshStanding(), ...(during === 'writ' && { writ: { task: 'caravan', sect: 'taibai', name: '沈長風', approach: 'force' } }) } }),
+      adventure: id, flags: [...flags, 'elder:conservative', ...(during === 'writ' ? ['mentor:hermit'] : [])], stage: minStage, cultivation: during === 'settle' ? requiredCultivation(minStage) : 50, stones: 500, ...(kinds?.includes('wild') && { location: 'ridge' }), ...change }, seed);
   };
 
   it('每個奇遇的每個選項都能順利結算，並引用存在的資料', () => {
@@ -163,6 +163,8 @@ describe('奇遇', () => {
     const given = new Set(effects.flatMap((e) => (e.type === 'flag' ? [e.id] : [])));
     // 長老的立場在進內門時抽定
     given.add('elder:conservative').add('elder:radical');
+    // 魔令中放過的人
+    given.add('spared');
     for (const a of adventures) {
       for (const flag of [...(a.flags ?? []), ...(a.anyFlags ?? []), ...(a.without ?? [])]) expect(given).toContain(flag);
     }

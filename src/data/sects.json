@@ -9,8 +9,11 @@
     { "id": "archive", "name": "整理藏經閣", "description": "三個月，平安無事，順道讀幾頁書", "months": 3, "minRank": 0, "maxRank": 1, "merit": 8, "stones": 3, "cultivation": 3, "text": "你把散落的竹簡一卷卷歸位，偶爾停下來讀上幾行。" },
     { "id": "patrol", "name": "巡守山門", "description": "三個月，會遇上闖山的妖獸", "months": 3, "minRank": 0, "maxRank": 1, "merit": 18, "fight": { "enemy": "local", "strength": 0.95, "deadly": false, "spoils": "patrolPay" }, "text": "夜半，山門外的警鈴響了三聲。" },
     { "id": "trek", "name": "外出歷練", "description": "六個月，隨隊在外行走，常與同門同行或相爭", "months": 6, "minRank": 1, "maxRank": 2, "merit": 28, "rivalChance": 0.3, "fight": { "enemy": "local", "strength": 1, "deadly": false, "spoils": "trek" }, "text": "山路走到第三個月，乾糧袋見了底，前頭的草叢卻動了一下。" },
-    { "id": "hunt", "name": "下山除患", "description": "六個月，對手較強，另有靈石酬勞", "months": 6, "minRank": 1, "maxRank": 2, "merit": 40, "rivalChance": 0.15, "fight": { "enemy": "local", "strength": 1.08, "deadly": false, "spoils": "bounty" }, "text": "你循著求援信上的地名找去，先看見的是一地凌亂的爪痕。" },
-    { "id": "strike", "name": "討伐敵宗", "description": "六個月，死鬥，貢獻最多", "months": 6, "minRank": 2, "maxRank": 2, "merit": 90, "fight": { "enemy": "rival", "strength": 1, "deadly": true }, "text": "密報上的據點亮著燈。你剛踏進院子，燈就滅了。" }
+    { "id": "hunt", "faction": "righteous", "name": "下山除患", "description": "六個月，對手較強，另有靈石酬勞", "months": 6, "minRank": 1, "maxRank": 2, "merit": 40, "rivalChance": 0.15, "fight": { "enemy": "local", "strength": 1.08, "deadly": false, "spoils": "bounty" }, "text": "你循著求援信上的地名找去，先看見的是一地凌亂的爪痕。" },
+    { "id": "raid", "faction": "demonic", "infamy": 2, "name": "劫掠坊市", "description": "三個月，對手是替坊市看門的正派弟子，靈石豐厚，惡名 +2", "months": 3, "minRank": 0, "maxRank": 2, "merit": 20, "fight": { "enemy": "rival", "strength": 1, "deadly": false, "spoils": "raid" }, "text": "坊市剛收攤，你把靴底的泥在門檻上蹭了蹭，走了進去。" },
+    { "id": "prey", "faction": "demonic", "infamy": 4, "feudChance": 0.1, "name": "獵殺正派弟子", "description": "六個月，對手較強，修為與靈石都多，惡名 +4", "months": 6, "minRank": 1, "maxRank": 2, "merit": 45, "fight": { "enemy": "rival", "strength": 1.08, "deadly": false, "spoils": "prey" }, "text": "你跟著那道遁光走了四個月，看著它一天比一天飛得低。" },
+    { "id": "seizeVein", "faction": "demonic", "infamy": 5, "feudChance": 0.2, "name": "奪取靈脈", "description": "六個月，死鬥，修為所得最多，惡名 +5", "months": 6, "minRank": 2, "maxRank": 2, "merit": 60, "fight": { "enemy": "rival", "strength": 1.04, "deadly": true, "spoils": "seizeVein" }, "text": "靈脈的出口長滿了草。守脈的人坐在草裡，已經等了你一夜。" },
+    { "id": "strike", "feudChance": 0.25, "name": "討伐敵宗", "description": "六個月，死鬥，貢獻最多", "months": 6, "minRank": 2, "maxRank": 2, "merit": 90, "fight": { "enemy": "rival", "strength": 1, "deadly": true }, "text": "密報上的據點亮著燈。你剛踏進院子，燈就滅了。" }
   ],
   "promotion": { "mentorBond": 40, "bouts": 2 },
   "circle": {

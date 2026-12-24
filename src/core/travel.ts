@@ -17,6 +17,7 @@ import { boonFactor } from './boons';
 import { applyEffects, gainCultivation, inflict, learnArt, learnSkill, learnableArts, learnableSkills, priceOf, spoilEffects, whyUseless } from './rewards';
 import { Rng } from './rng';
 import { burnLifespan } from './breakthrough';
+import { addFeud, addInfamy, failWrit, feudText, holdSeat, infamyReward, decideFate, loseSeat, settleFeud, winDuel, winWrit, yieldSeat } from './demonic';
 import { KEEPSAKE, keepsakeStage } from './keepsake';
 import { addMerit, departSect, expose } from './sect';
 import { finishBout, finishQuota, rollSectEnemy } from './sect-hall';
@@ -29,7 +30,7 @@ import type { Encounter, Life, LivingSave, Loadout } from './types';
 /** 救下柳青禾後得到的信符 */
 export const ALLY = 'ally';
 
-export function enemyFighter({ enemyId, stage, strength }: Encounter): Fighter {
+export function enemyFighter({ enemyId, stage, strength, foeHealth }: Encounter): Fighter {
   const enemy = byId(enemies, enemyId);
   const passives = talents.filter((t) => t.root === enemy.element).map((t) => t.passive);
   let known = enemy.skills;
@@ -50,6 +51,7 @@ export function enemyFighter({ enemyId, stage, strength }: Encounter): Fighter {
     realm: realmIndex(stage),
     luck: 5,
     attackName: enemy.attackName,
+    ...(foeHealth && { health: foeHealth }),
   };
 }
 
@@ -58,6 +60,7 @@ export function estimateWinRate(life: Life, encounter: Encounter, trials = 200):
   const rng = new Rng(20261222);
   const player = playerFighter(life);
   const enemy = enemyFighter(encounter);
+  if (encounter.ownHealth) player.health = encounter.ownHealth;
   let wins = 0;
   for (let i = 0; i < trials; i++) {
     if (simulateBattle(player, enemy, rng).winner === 'player') wins += 1;
@@ -93,7 +96,7 @@ export function travel(save: LivingSave, rng: Rng): TravelResult {
   const foe = rollSectEnemy(life, rng);
   if (foe) {
     life.encounter = { ...foe, gearChance: find.win[foe.deadly ? 'deadly' : 'normal'] };
-    addLog(life, foe.kind === 'pursuit' ? texts.pursuers : byId(enemies, foe.enemyId).intro, foe.deadly ? 'bad' : 'normal');
+    addLog(life, foe.kind === 'pursuit' ? texts.pursuers : foe.kind === 'feud' ? feudText(foe) : byId(enemies, foe.enemyId).intro, foe.deadly ? 'bad' : 'normal');
     return { died: false };
   }
   // 運氣越高，機緣越多，也越兇險
@@ -205,6 +208,14 @@ export function avoidEncounter(save: LivingSave, rng: Rng): boolean {
     addLog(life, texts.prisonLeave);
     return false;
   }
+  if (kind === 'usurper') {
+    yieldSeat(life);
+    return false;
+  }
+  if (kind === 'writClaim') {
+    addLog(life, `你把令牌拋給了他。${failWrit(life, rng, kind).join('，')}。`);
+    return false;
+  }
   if (!deadly) {
     addLog(life, texts.travelAvoid);
     return false;
@@ -244,6 +255,7 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false): Bat
     burnLifespan(life);
     player.passives.push(burst());
   }
+  if (encounter.ownHealth) player.health = encounter.ownHealth;
   const report = simulateBattle(player, enemyFighter(encounter), rng);
   const result: BattleResult = {
     report, deadly, enemyId: enemy.id, enemyStage: encounter.stage,
@@ -269,7 +281,7 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false): Bat
     const gained = gainCultivation(life, reward.gainMonths * worth * boonFactor(life, 'winGainFactor'));
     if (gained >= 0.05) notes.push(`修為增加 ${gained.toFixed(1)}`);
     const [fewest, most] = balance.stones.win[tier];
-    notes.push(...applyEffects(save, rng, [{ type: 'stones', value: rng.int(fewest!, most!) * worth }]).notes);
+    notes.push(...applyEffects(save, rng, [{ type: 'stones', value: rng.int(fewest!, most!) * worth * infamyReward(life) }]).notes);
     if (prison) notes.push(...seizeSkill(life, rng, encounter));
     else if (rng.chance(reward.lootChance * worth * luckFactor(life) * boonFactor(life, 'lootFactor'))) {
       const learned = learnSomething(life, rng, reward.innerWeight);
@@ -298,6 +310,13 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false): Bat
         addChronicle(life, '擊退最後一批追兵，追殺令就此作罷。', 'milestone');
       }
     }
+    if (encounter.infamy) notes.push(...[addInfamy(life, encounter.infamy)].filter((note) => note !== undefined));
+    if (encounter.feudChance && rng.chance(encounter.feudChance)) notes.push(...[addFeud(life, rng, enemy.sect!)].filter((note) => note !== undefined));
+    if (encounter.kind === 'feud') notes.push(settleFeud(life, encounter.name!));
+    if (encounter.kind === 'blood') notes.push(...winDuel(life, rng));
+    if (encounter.kind === 'usurper') notes.push(...holdSeat(life));
+    if (encounter.kind === 'writ') notes.push(...winWrit(save, rng));
+    if (encounter.kind === 'writClaim') decideFate(save, rng);
     if (encounter.kind === 'heirloom') notes.push(...passTrial(save));
     if (encounter.kind === 'tournament') notes.push(...finishBout(save, rng, true));
     if (encounter.kind === 'quota') notes.push(...finishQuota(save, rng, true));
@@ -317,6 +336,9 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false): Bat
     }
   }
   life.delve = null;
+  // 被人救下也好，僥倖走脫也好，位子與魔令都保不住
+  if (encounter.kind === 'usurper') notes.push(loseSeat(life));
+  if (encounter.kind === 'writ' || encounter.kind === 'writClaim') notes.push(...failWrit(life, rng, encounter.kind));
   if (deadly && !inRealm && life.flags.includes(ALLY)) {
     // 救過的道友趕來相助，人情只能用一次
     const { rescueCultivationLoss: ratio } = balance.adventure;

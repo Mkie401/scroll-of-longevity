@@ -3,6 +3,9 @@ import { arts, balance, byId, consequences, elements, gearItems, gearRules, heir
 import { canStudy, canUseSkill, skillSlots } from './arts';
 import { addBond, addRenown } from './circle';
 import { gainClue } from './clues';
+import { closeWrit, stealSkill } from './demonic';
+import { atone } from './discipline';
+import { describeTraining, untrained } from './training';
 import { bodyAllowsSkill } from './crippled';
 import { meetEnemy } from './foes';
 import { gainGear, rollGear } from './gear';
@@ -312,6 +315,22 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
         break;
       case 'ingredient':
         notes.push(...applyEffects(save, rng, [{ type: 'stones', value: effect.value * balance.adventure.ingredientStones }]).notes);
+        break;
+      case 'writ':
+        notes.push(...closeWrit(life, rng, effect));
+        break;
+      case 'steal':
+        notes.push(...stealSkill(save, rng));
+        break;
+      case 'body': {
+        const { body } = life.training;
+        body.hp += effect.hp;
+        body.defense += effect.defense;
+        notes.push(...describeTraining({ ...life, training: { ...untrained(), body: { hp: effect.hp, defense: effect.defense } } }));
+        break;
+      }
+      case 'atone':
+        notes.push(...atone(life, rng));
         break;
       case 'leaveSect':
         notes.push(`叛出${sectOf(life)!.name}，從此被追殺`);

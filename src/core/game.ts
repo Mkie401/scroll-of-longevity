@@ -1,6 +1,7 @@
 import { createLife } from './birth';
 import { begin, chooseOption, meetAdventure, type Story } from './adventure';
 import { beatAt } from './characters';
+import { circleOf, mentorOf } from './circle';
 import { stirCircle, visit } from './circle-story';
 import { boonFactor, boonSum } from './boons';
 import { attemptBreakthrough, settlingMonthsLeft, type BreakthroughOutcome } from './breakthrough';
@@ -19,6 +20,8 @@ import { joinSect, promote } from './sect';
 import { collectDispatch, drawShare, judge, sendDisciples, takeHall } from './duty';
 import { contendQuota, doMission, donate, enterTournament, exchange, leaveSect, type LeavingWay } from './sect-hall';
 import { enterTrial } from './sect-trial';
+import { challenge, dropWrit, pursueWrit, takeWrit } from './demonic';
+import { drawStipend, seekRefuge } from './discipline';
 import { settle } from './settlement';
 import { realmIndex, realmOf } from './stages';
 import type { BattleResult } from './fighter';
@@ -74,6 +77,14 @@ export type Action =
   | { type: 'judge' }
   | { type: 'dispatch'; id: string }
   | { type: 'collect' }
+  /** 魔道：血鬥奪位，以及領取、執行與退還魔令 */
+  | { type: 'challenge' }
+  | { type: 'takeWrit'; id: string }
+  | { type: 'pursueWrit'; approach: string }
+  | { type: 'dropWrit' }
+  /** 正派：領月俸，被追殺時退回山門 */
+  | { type: 'stipend' }
+  | { type: 'refuge' }
   | { type: 'leaveSect'; way: LeavingWay }
   | { type: 'fight'; burn?: boolean }
   | { type: 'avoid' }
@@ -160,7 +171,7 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
   if (save.phase !== 'life') throw new Error('目前沒有進行中的一世');
 
   const { life } = save;
-  if (life.encounter && !['fight', 'avoid', ...ANYTIME].includes(action.type)) {
+  if (life.encounter && !['fight', 'avoid', 'refuge', ...ANYTIME].includes(action.type)) {
     throw new Error('敵人當前，須先決定迎戰或避開');
   }
   if (life.adventure && !['choose', ...ANYTIME].includes(action.type)) throw new Error('奇遇當前，須先做出選擇');
@@ -192,6 +203,7 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
       const { died, story } = chooseOption(save, rng, action.index);
       if (died) return { ...end(save, 'lifespan'), story };
       if (!wasFull) announceFull(life);
+      greetMentor(save, rng);
       return { save, story };
     }
     case 'move': {
@@ -295,6 +307,30 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
     case 'collect':
       collectDispatch(save, rng);
       return { save };
+    case 'challenge':
+      challenge(life, rng);
+      return { save };
+    case 'takeWrit':
+      takeWrit(life, rng, action.id);
+      return { save };
+    case 'pursueWrit': {
+      const wasFull = isFull(life);
+      if (pursueWrit(save, rng, action.approach)) return end(save, 'lifespan');
+      if (!wasFull) announceFull(life);
+      return { save };
+    }
+    case 'dropWrit':
+      dropWrit(life);
+      return { save };
+    case 'stipend': {
+      const wasFull = isFull(life);
+      drawStipend(save, rng);
+      if (!wasFull) announceFull(life);
+      return { save };
+    }
+    case 'refuge':
+      seekRefuge(life);
+      return { save };
     case 'leaveSect':
       leaveSect(life, action.way);
       return { save };
@@ -305,6 +341,7 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
       const battle = fightEncounter(save, rng, action.burn);
       if (battle.slainBy) return { ...end(save, battle.slainBy), battle };
       if (!wasFull) announceFull(life);
+      greetMentor(save, rng);
       return { save, battle };
     }
     case 'rename': {
@@ -348,6 +385,12 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
   }
 }
 
+/** 剛奪得內門之位的人，當場就要拜師 */
+function greetMentor(save: LivingSave, rng: Rng): void {
+  const { life } = save;
+  if (circleOf(life) && !mentorOf(life) && !life.adventure) stirCircle(save, rng, 0);
+}
+
 /** 一口氣坐到瓶頸：築基後人人都會，練氣期要輪迴樹點滿一點靈明；沉澱不受限 */
 export const canSitThrough = (life: Life): boolean => realmIndex(life.stage) > 0 || isFull(life) || life.carried !== undefined || boonSum(life, 'batchSit') > 0;
 
@@ -370,7 +413,7 @@ function sit(save: LivingSave, rng: Rng, months: number): ActionResult {
     if (!warnedBefore && life.lifespanWarned) break;
     // 三人組的事都要抉擇，會打斷打坐
     stirCircle(save, rng, 1);
-    if (life.adventure) break;
+    if (life.adventure || life.encounter) break;
     if (!rng.chance(chance)) continue;
     const story = meetAdventure(save, rng, undefined, { during: settling ? 'settle' : 'sit', satMonths: elapsed });
     if (story) stories.push(story);

@@ -967,6 +967,8 @@ button:disabled { cursor: not-allowed; }
 .actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .actions.crowded { grid-template-columns: repeat(5, 1fr); }
 .actions.facing { grid-template-columns: repeat(3, 1fr); }
+/* 四個選擇排成兩排，才不會剩一個落單 */
+.actions.facing:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, 1fr); }
 .action {
   display: flex;
   flex-direction: column;

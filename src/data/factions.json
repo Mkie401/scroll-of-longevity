@@ -1,0 +1,124 @@
+{
+  "infamy": {
+    "max": 100,
+    "tiers": [
+      { "at": 0, "name": "無名之輩" },
+      { "at": 20, "name": "小有惡名" },
+      { "at": 50, "name": "惡名昭彰" },
+      { "at": 80, "name": "人人得誅" }
+    ],
+    "huntPerPoint": 0.002,
+    "strengthPerPoint": 0.001,
+    "rewardPerPoint": 0.004
+  },
+  "feuds": {
+    "max": 3,
+    "chance": 0.05,
+    "strength": 1,
+    "text": "有人在前頭的岔路口等你。{name}說，為了今日，已經等了很久。",
+    "settledText": "{name}的這筆帳，到此為止"
+  },
+  "bloodDuel": {
+    "cooldownMonths": 24,
+    "strengths": [1.12, 1.12, 1.1],
+    "renown": 10,
+    "spoils": "bloodDuel",
+    "texts": [
+      "你把戰帖釘在內門的門柱上。日落之前，{name}已經站在血臺中央。",
+      "血臺四周的燈一盞盞點起來。{name}解下真傳的腰牌，放在臺邊：憑本事來拿。",
+      "長老席上空了一張椅子。{name}走下石階，每一步都很慢，像是在替你數日子。"
+    ],
+    "winText": "你拾起那塊還溫熱的腰牌。臺下靜了一會，然後一個接一個低下頭去。"
+  },
+  "usurpers": {
+    "minRank": 2,
+    "gapMonths": 120,
+    "monthlyChance": 0.03,
+    "offset": -1,
+    "strength": 1.04,
+    "merit": 40,
+    "renown": 6,
+    "text": "清晨，你的門柱上釘著一張戰帖。落款是{name}，字寫得很用力。",
+    "yieldText": "你把腰牌解下來，放在血臺邊上。沒有人攔你，也沒有人看你。",
+    "lostText": "腰牌換了主人"
+  },
+  "writs": {
+    "months": 6,
+    "dropMerit": 30,
+    "infamy": [8, 14, 22],
+    "tasks": [
+      {
+        "id": "caravan", "name": "劫正派商隊", "rank": 0, "strength": 1.04, "deadly": false, "spoils": "caravan",
+        "description": "攔下一支替正派運貨的商隊。失手會受傷，另可得靈石",
+        "text": "商隊的燈籠從谷口轉進來，一共七盞。領頭的{target}勒住了馬。"
+      },
+      {
+        "id": "straggler", "name": "獵殺落單弟子", "rank": 0, "strength": 1.06, "deadly": false, "spoils": "straggler",
+        "description": "找一名落單的正派外門弟子。失手會受傷，另可得修為",
+        "text": "{prey}的{target}獨自在溪邊洗劍。水面上，先映出了你的影子。"
+      },
+      {
+        "id": "assassinate", "name": "暗殺內門弟子", "rank": 1, "strength": 1.05, "deadly": false, "spoils": "assassinate", "onFail": "feud",
+        "description": "名單上只有一個名字。失手會受傷並結下仇家",
+        "text": "{prey}的{target}在客棧裡點了兩碗麵。他把其中一碗，推到了對面的空位上。"
+      },
+      {
+        "id": "infiltrate", "name": "潛入山門盜功", "rank": 1, "strength": 1.03, "deadly": false, "steals": true, "onFail": "pursuit",
+        "description": "潛入正派山門，得手可學會對方一門技法。失手會被認出，遭該宗追殺",
+        "text": "{prey}的藏經閣只點著一盞燈。守閣的{target}翻過一頁書，頭也沒有抬：等你很久了。"
+      },
+      {
+        "id": "waylay", "name": "截殺正派高手", "rank": 2, "strength": 0.96, "deadly": true, "spoils": "waylay",
+        "description": "截殺一名正派真傳或長老。死鬥，敗則身死",
+        "text": "渡口起了霧。{prey}的{target}收起傘，說這條路他走過很多次，今日最安靜。"
+      },
+      {
+        "id": "outpost", "name": "攻破正派據點", "rank": 2, "strength": 1, "deadly": true, "spoils": "outpost",
+        "description": "帶隊拔掉一處正派據點，對手最強，所得最多。死鬥，敗則身死",
+        "text": "據點的火把一齊亮起。{prey}的守將{target}站在牆頭，身後一個人也沒有退。"
+      }
+    ],
+    "approaches": [
+      {
+        "id": "force", "name": "正面強殺", "renown": 12,
+        "description": "報上名號，堂堂正正地打。對手全力應戰，得手後聲望較高",
+        "text": "你報上了自己的名字。"
+      },
+      {
+        "id": "ambush", "name": "暗中偷襲", "foeHealth": 0.72, "spotted": 0.3, "ownHealth": 0.8,
+        "description": "得手時對手先折去近三成氣血；被察覺則反過來先傷了自己",
+        "text": "你在暗處等到第三天，出手只用了一瞬。",
+        "spottedText": "你的手剛碰到兵刃，對方已經轉過身來。"
+      },
+      {
+        "id": "scheme", "name": "下毒設局", "stones": 30, "strength": 0.86, "claimed": 0.3,
+        "description": "花靈石布置，對手實力大減。知情的人多了，可能有同門來搶功",
+        "text": "酒是三天前送去的。你算好了時辰，才推開那扇門。"
+      }
+    ],
+    "claim": {
+      "strength": 1, "merit": 40,
+      "text": "事情剛了結，身後響起掌聲。同門{name}從樹後走出來：好手段。這份功勞，不如歸我。",
+      "lostText": "功勞被人搶了去，魔令就此作廢"
+    },
+    "spare": { "caught": 0.25, "merit": -80, "renown": -8, "text": "事後長老查出你報了假的死訊" },
+    "takeText": "長老從案上推過來一塊黑鐵令牌，上頭刻著一個名字：{prey}，{target}。",
+    "dropText": "你把令牌放回案上。長老沒有說話，只在名冊上劃去了一筆。",
+    "failText": "魔令未成，令牌被收了回去"
+  },
+  "stipend": {
+    "perMonth": [0.6, 0.9, 1.3, 1.8],
+    "capMonths": 36,
+    "medicineEvery": 12,
+    "medicineMonths": 2,
+    "text": "執事翻開名冊，把這些日子的月俸一次點清，又添了幾瓶丹藥。"
+  },
+  "refuge": {
+    "merit": [15, 25, 40, 60],
+    "text": "你捏碎了腰間的玉牌。山門的鐘聲隔著百里傳來，追的人停下了腳步。"
+  },
+  "cliff": {
+    "monthlyChance": 0.12,
+    "moodChance": 0.4
+  }
+}

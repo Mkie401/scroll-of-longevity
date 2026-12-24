@@ -54,8 +54,8 @@ export function fitsSect(life: Life, { sect: need, minRank = 0, maxRank = Infini
 }
 
 /** 剛入門的弟子還沒有的東西 */
-export const freshStanding = (): Pick<Membership, 'circle' | 'renown' | 'duty' | 'quota' | 'lastQuota' | 'pass' | 'lastTrial' | 'marks'> =>
-  ({ circle: null, renown: 0, duty: null, quota: null, lastQuota: -1, pass: false, lastTrial: -1, marks: 0 });
+export const freshStanding = (): Pick<Membership, 'circle' | 'renown' | 'duty' | 'quota' | 'lastQuota' | 'pass' | 'lastTrial' | 'marks' | 'writ' | 'lastDuel' | 'lastUsurped' | 'lastStipend'> =>
+  ({ circle: null, renown: 0, duty: null, quota: null, lastQuota: -1, pass: false, lastTrial: -1, marks: 0, writ: null, lastDuel: -1, lastUsurped: -1, lastStipend: -1 });
 
 /** 入門：傳授鎮派功法之外的外門技法，功法須以貢獻兌換 */
 export function enterSect(life: Life, meta: Meta, sect: Sect, rng: Rng): string[] {
@@ -131,14 +131,14 @@ export interface PromotionNeed {
   met: boolean;
 }
 
-/** 晉升下一階的條件。正派的內門可憑外門大比奪魁，真傳則須有人舉薦；魔道目前只看貢獻，血鬥奪位尚未開放 */
+/** 正派晉升下一階的條件：內門可憑宗門大比奪魁，真傳則須有人舉薦。魔道的位子要自己去奪，見 demonic.ts */
 export function promotionNeeds(life: Life): PromotionNeed[] {
   const next = nextRank(life);
   if (!next) return [];
   const { totalMerit, rank } = life.sect!;
-  const righteous = sectOf(life)!.faction === 'righteous';
+  if (sectOf(life)!.faction === 'demonic') return [];
   const { mentorBond, bouts } = sectRules.promotion;
-  const champion = righteous && rank === 0;
+  const champion = rank === 0;
   const needs = [
     { text: `達到${stageName(next.minStage)}`, met: life.stage >= next.minStage },
     {
@@ -146,7 +146,7 @@ export function promotionNeeds(life: Life): PromotionNeed[] {
       met: totalMerit >= next.merit || (champion && life.flags.includes(championFlag(life.sect!.id))),
     },
   ];
-  if (righteous && rank === 1) {
+  if (rank === 1) {
     const bond = circleOf(life)?.bond.mentor ?? 0;
     needs.push({
       text: `師父舉薦（情誼 ${mentorBond}，現為 ${bond}），或單屆大比勝 ${bouts} 場（最多曾勝 ${boutsWon(life)} 場），或贏得推舉名額`,
@@ -158,13 +158,21 @@ export function promotionNeeds(life: Life): PromotionNeed[] {
   return needs;
 }
 
-export const canPromote = (life: Life): boolean => nextRank(life) !== null && promotionNeeds(life).every(({ met }) => met);
+export const canPromote = (life: Life): boolean => {
+  const needs = promotionNeeds(life);
+  return needs.length > 0 && needs.every(({ met }) => met);
+};
 
 export function promote(life: Life, rng: Rng): void {
-  const next = nextRank(life);
-  if (!next || !canPromote(life)) throw new Error('還不能晉升');
+  if (!canPromote(life)) throw new Error('還不能晉升');
+  raise(life, rng);
+}
+
+/** 升上一階；進內門時定下三人組，降階後再升上來仍是同一批人 */
+export function raise(life: Life, rng: Rng): void {
+  const next = nextRank(life)!;
   life.sect!.rank += 1;
-  if (life.sect!.rank === 1) formCircle(life, rng);
+  if (!life.sect!.circle) formCircle(life, rng);
   addLog(life, `鐘聲三響，你自今日起是${sectOf(life)!.name}的${next.name}。`, 'good');
   addChronicle(life, `晉升${sectOf(life)!.name}${next.name}。`, 'milestone');
 }

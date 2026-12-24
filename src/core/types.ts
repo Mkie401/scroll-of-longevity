@@ -26,7 +26,7 @@ export interface Affliction {
 
 /** 遊歷遇上、尚未決定迎戰或避開的敵人 */
 /** 宗門帶來的戰鬥：戰爭、大比、離宗比試與追殺 */
-export type EncounterKind = 'war' | 'tournament' | 'leaving' | 'pursuit' | 'heirloom' | 'prison' | 'quota';
+export type EncounterKind = 'war' | 'tournament' | 'leaving' | 'pursuit' | 'heirloom' | 'prison' | 'quota' | 'blood' | 'usurper' | 'writ' | 'writClaim' | 'feud';
 
 /** 師門三人組：師父、同期的同門、掌權長老 */
 export type CircleRole = 'mentor' | 'rival' | 'elder';
@@ -49,6 +49,28 @@ export interface Encounter {
   who?: CircleRole;
   /** 對手的名字；三人組以 who 為準 */
   name?: string;
+  /** 開打時對手與自己剩餘氣血的比例，沒寫就是全滿 */
+  foeHealth?: number;
+  ownHealth?: number;
+  /** 得勝後增加的惡名，與結下仇家的機率 */
+  infamy?: number;
+  feudChance?: number;
+}
+
+/** 魔令：升階前要完成的一件事 */
+export interface Writ {
+  task: string;
+  /** 目標所屬的正派與名字 */
+  sect: string;
+  name: string;
+  /** 已選定的手法，還沒動身為 null */
+  approach: string | null;
+}
+
+/** 記著你的人，日後會來尋仇 */
+export interface Feud {
+  sect: string;
+  name: string;
 }
 
 /** 進內門時定下、這段宗門歲月都圍繞著他們的三個人。關係的走向另記在 life.flags */
@@ -98,6 +120,12 @@ export interface Membership {
   pass: boolean;
   lastTrial: number;
   marks: number;
+  /** 魔道：領下的魔令，最近一次發起血鬥與被人挑戰時的年齡（月，沒有過為 -1） */
+  writ: Writ | null;
+  lastDuel: number;
+  lastUsurped: number;
+  /** 正派：最近一次領月俸時的年齡（月，沒領過為 -1，從入門起算） */
+  lastStipend: number;
 }
 
 /** 在宗門的設施裡練出來、這一世有效的東西 */
@@ -292,6 +320,9 @@ export interface Life {
   /** 離宗後，鎮派功法停留在當時的層數 */
   artLimits: Record<string, number>;
   pursuit: Pursuit | null;
+  /** 魔道行事累積的惡名，離宗後仍在 */
+  infamy: number;
+  feuds: Feud[];
   training: Training;
   /** 這一世得到的宗門秘傳 */
   heirlooms: string[];

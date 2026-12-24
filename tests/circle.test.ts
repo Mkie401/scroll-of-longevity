@@ -155,7 +155,7 @@ describe('師父', () => {
 });
 
 describe('各階的日常', () => {
-  it('正派升真傳須有人舉薦，大比或推舉名額也行；魔道只看貢獻', () => {
+  it('正派升真傳須有人舉薦，大比或推舉名額也行；魔道光有貢獻不能晉升', () => {
     const ready = () => disciple(1, { stage: 6, maxStage: 6, member: { totalMerit: 450 } });
     expect(canPromote(ready().life)).toBe(false);
     expect(promotionNeeds(ready().life).filter(({ met }) => !met)).toHaveLength(1);
@@ -164,7 +164,7 @@ describe('各階的日常', () => {
     const winner = ready();
     winner.life.training.bouts.lieyang = 2;
     expect([trusted, winner, disciple(1, { stage: 6, flags: ['rival:seat'], member: { totalMerit: 450 } })].map(({ life }) => canPromote(life))).toEqual([true, true, true]);
-    expect(canPromote(disciple(1, { sect: 'wuxiang', stage: 6, member: { totalMerit: 450 } }).life)).toBe(true);
+    expect(canPromote(disciple(1, { sect: 'wuxiang', stage: 6, member: { totalMerit: 450 } }).life)).toBe(false);
     // 外門大比奪魁可抵貢獻
     expect(canPromote(disciple(0, { stage: 4, flags: ['champion:lieyang'] }).life)).toBe(true);
   });

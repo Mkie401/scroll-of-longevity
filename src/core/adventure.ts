@@ -44,6 +44,7 @@ export function isEligible({ life, meta }: LivingSave, adventure: Adventure, { d
     life.stage >= (adventure.minStage ?? 0) &&
     life.stage <= (adventure.maxStage ?? Infinity) &&
     fitsSect(life, adventure) &&
+    life.infamy >= (adventure.minInfamy ?? 0) &&
     // 在別人的山門打坐，不會遇到自家宗門的事
     (kind !== 'sect' || !adventure.sect || sectOf(life)?.location === life.location) &&
     life.ageMonths >= (adventure.minAge ?? 0) * 12 &&

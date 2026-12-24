@@ -2,6 +2,8 @@ import { begin, isEligible, meetAdventure, type Story } from './adventure';
 import { addBond, circleOf, fillNames, isAround, mentorOf, visitWait } from './circle';
 import { adventures, byId, sectRules } from './data';
 import { addLog } from './life';
+import { stirUsurper } from './demonic';
+import { stirCliff } from './discipline';
 import { applyEffects } from './rewards';
 import type { Rng } from './rng';
 import { requireHall } from './sect-hall';
@@ -11,9 +13,10 @@ import type { CircleRole, LivingSave } from './types';
 
 const CHOOSE_MENTOR = 'chooseMentor';
 
-/** 在自家山門度過幾個月後，三人組的事可能找上門。還沒拜師的一定先拜師 */
+/** 在自家山門度過幾個月後，三人組的事可能找上門。還沒拜師的一定先拜師；門規與奪位的事排在他們前面 */
 export function stirCircle(save: LivingSave, rng: Rng, months: number): Story | undefined {
   const { life } = save;
+  if (stirCliff(save, rng, months) || stirUsurper(life, rng, months)) return undefined;
   const circle = circleOf(life);
   if (!circle || !isHome(life) || life.encounter || life.adventure || life.delve) return undefined;
   if (!mentorOf(life)) return begin(save, rng, byId(adventures, CHOOSE_MENTOR));

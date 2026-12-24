@@ -25,6 +25,7 @@ import rootsJson from '../data/roots.json';
 import trialsJson from '../data/sect-trials.json';
 import groundsJson from '../data/sect-grounds.json';
 import sectsJson from '../data/sects.json';
+import factionsJson from '../data/factions.json';
 import shopJson from '../data/shop.json';
 import skillsJson from '../data/skills.json';
 import talentsJson from '../data/talents.json';
@@ -717,6 +718,14 @@ export type Effect =
   | { type: 'recipe'; id?: string }
   | { type: 'ingredient'; value: number }
   | { type: 'elixir'; id: string }
+  /** 了結魔令並升階；infamy 是惡名的倍率，spared 為放過對方 */
+  | { type: 'writ'; infamy: number; feud: boolean; spared?: boolean }
+  /** 學得一門敵對陣營的技法 */
+  | { type: 'steal' }
+  /** 這一世的氣血與防禦提高的比例 */
+  | { type: 'body'; hp: number; defense: number }
+  /** 在思過崖受過罰，這筆帳就此了結 */
+  | { type: 'atone' }
   /** 叛出宗門 */
   | { type: 'leaveSect' };
 
@@ -747,7 +756,7 @@ export interface Aside {
   text: string;
 }
 
-export type Occasion = 'travel' | 'sit' | 'settle' | 'story' | 'crisis' | 'keepsake' | 'circle' | 'court';
+export type Occasion = 'travel' | 'sit' | 'settle' | 'story' | 'crisis' | 'keepsake' | 'circle' | 'court' | 'writ' | 'cliff';
 
 /** 奇遇。日常小奇遇只有 outcomes，其餘由玩家在 choices 中選擇 */
 export interface Adventure {
@@ -773,6 +782,7 @@ export interface Adventure {
   only?: string[];
   minRank?: number;
   maxRank?: number;
+  minInfamy?: number;
   /** 與三人組的情誼須落在範圍內 */
   bonds?: { who: CircleRole; min?: number; max?: number }[];
   minAge?: number;
@@ -1184,8 +1194,71 @@ export interface Mission {
   cultivation?: number;
   /** 途中改與同期的同門相爭的機率 */
   rivalChance?: number;
+  /** 只有這個陣營的宗門才有的差事 */
+  faction?: Faction;
+  /** 得勝後增加的惡名，與結下仇家的機率 */
+  infamy?: number;
+  feudChance?: number;
   fight?: { enemy: 'local' | 'rival'; strength: number; deadly: boolean; spoils?: string };
   text: string;
+}
+
+export interface WritTask {
+  id: string;
+  name: string;
+  /** 哪一階的弟子領得到 */
+  rank: number;
+  description: string;
+  strength: number;
+  deadly: boolean;
+  spoils?: string;
+  /** 得手後學會對方一門技法 */
+  steals?: boolean;
+  /** 失手的後果：遭追殺，或結下仇家 */
+  onFail?: 'pursuit' | 'feud';
+  text: string;
+}
+
+/** 完成魔令的手法 */
+export interface Approach {
+  id: string;
+  name: string;
+  description: string;
+  text: string;
+  renown?: number;
+  stones?: number;
+  strength?: number;
+  /** 偷襲得手時對手剩餘的氣血；被察覺的機率與自己剩餘的氣血 */
+  foeHealth?: number;
+  spotted?: number;
+  ownHealth?: number;
+  spottedText?: string;
+  /** 同門來搶功的機率 */
+  claimed?: number;
+}
+
+/** 正派與魔道各自的規矩 */
+export interface FactionRules {
+  infamy: { max: number; tiers: { at: number; name: string }[]; huntPerPoint: number; strengthPerPoint: number; rewardPerPoint: number };
+  feuds: { max: number; chance: number; strength: number; text: string; settledText: string };
+  /** strengths 與 texts 依目前的階級 */
+  bloodDuel: { cooldownMonths: number; strengths: number[]; renown: number; spoils: string; texts: string[]; winText: string };
+  usurpers: { minRank: number; gapMonths: number; monthlyChance: number; offset: number; strength: number; merit: number; renown: number; text: string; yieldText: string; lostText: string };
+  writs: {
+    months: number;
+    dropMerit: number;
+    infamy: number[];
+    tasks: WritTask[];
+    approaches: Approach[];
+    claim: { strength: number; merit: number; text: string; lostText: string };
+    spare: { caught: number; merit: number; renown: number; text: string };
+    takeText: string;
+    dropText: string;
+    failText: string;
+  };
+  stipend: { perMonth: number[]; capMonths: number; medicineEvery: number; medicineMonths: number; text: string };
+  refuge: { merit: number[]; text: string };
+  cliff: { monthlyChance: number; moodChance: number };
 }
 
 /** 十年一度的賽事 */
@@ -1280,6 +1353,7 @@ export const sectRules = sectsJson as unknown as {
   sects: Sect[];
 };
 export const { sects, ranks, missions } = sectRules;
+export const factionRules = factionsJson as unknown as FactionRules;
 export const { places: sectPlaces, facilities, commons, customs, grounds } = groundsJson as unknown as {
   places: { id: PlaceKind; name: string; text: string }[];
   facilities: Facility[];

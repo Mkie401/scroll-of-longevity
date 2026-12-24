@@ -1,4 +1,4 @@
-import { adventures, byId, names, sectRules } from './data';
+import { adventures, byId, names, sectRules, sects } from './data';
 import type { Rng } from './rng';
 import { realmIndex } from './stages';
 import type { Circle, CircleRole, Encounter, Life } from './types';
@@ -36,9 +36,11 @@ export function nameOf(life: Life, who: CircleRole): string {
   return circle?.names[who] ?? (who === 'rival' ? '同門' : '長老');
 }
 
-/** 把文案裡的 {mentor}、{rival} 等換成這一世的名字 */
+/** 把文案裡的 {mentor}、{rival} 等換成這一世的名字；{target}、{prey} 是魔令的目標與他的宗門 */
 export function fillNames(life: Life, text: string): string {
   if (!text.includes('{')) return text;
+  const writ = life.sect?.writ;
+  if (writ) text = text.replaceAll('{target}', writ.name).replaceAll('{prey}', byId(sects, writ.sect).name);
   return text.replace(/\{(mentor|rival|elder|hermit|magnate)\}/g, (_, key: string) =>
     (key === 'hermit' || key === 'magnate' ? circleOf(life)?.names[key] ?? '師父' : nameOf(life, key as CircleRole)));
 }

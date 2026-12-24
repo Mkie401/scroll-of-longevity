@@ -7,7 +7,7 @@
     "mismatchFactor": 0.25,
     "spareStones": 12,
     "find": { "calm": 0.05, "win": { "normal": 0.02, "deadly": 0.12 } },
-    "mission": { "archive": 0.02, "patrol": 0.03, "trek": 0.05, "hunt": 0.05, "strike": 0.2 }
+    "mission": { "archive": 0.02, "patrol": 0.03, "trek": 0.05, "hunt": 0.05, "raid": 0.06, "prey": 0.1, "seizeVein": 0.2, "strike": 0.2 }
   },
   "items": [
     {"id": "greenSteel", "name": "青鋼劍", "slot": "sword", "tier": 0, "passive": {"stats": {"attack": 0.06}}, "look": {"color": "#cfd9d6"}, "lore": "鎮上鐵匠最得意的一柄，賣了三年沒賣掉。"},

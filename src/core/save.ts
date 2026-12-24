@@ -1,6 +1,7 @@
 import { sectlessStart, startingKit, wanderingStart } from './birth';
 import {
   adventures, arts, balance, byId, clueEntries, consequences, elements, endings, enemies, expeditions, gearItems, gearRules, heirlooms, legacyPerks, legacyPhysiques, locations, map, origins, pages, perks, physiques, pills, plates, ranks, relicRules, relics, scenarios, sectRules, sects, sectTrials, skills, spoils, type BoonEffects, type LegacyPerk,
+  factionRules,
 } from './data';
 import { bareHands } from './gear';
 import { newSave } from './game';
@@ -293,7 +294,7 @@ function upgradeFromV15(save: Json): void {
 function upgradeFromV16(save: Json): void {
   if (save.phase === 'life') {
     const life = requireObject(save.life, 'life');
-    Object.assign(life, { plates: [], fragments: 0 });
+    Object.assign(life, { plates: [], fragments: 0, infamy: 0, feuds: [] });
     requireArrays(life, ['flags', 'adventures']);
     life.flags = (life.flags as string[]).filter((flag) => flag !== 'master' && flag !== 'sworn');
     if (life.sect !== null) {
@@ -306,18 +307,37 @@ function upgradeFromV16(save: Json): void {
   save.version = 17;
 }
 
-/** 第二批試玩檔的第 17 版還沒有宗門秘境，匯入時補上缺的欄位；那一版的靈石可能被扣成負數，一併歸零 */
+/** 前兩份試玩檔的第 17 版還沒有宗門秘境，或魔令、月俸與惡名，匯入時補上缺的欄位；那一版的靈石可能被扣成負數，一併歸零 */
 function patchStanding(save: Json): void {
   if (save.version !== 17 || save.phase !== 'life') return;
   const life = requireObject(save.life, 'life');
   life.stones = Math.max(0, Number(life.stones));
-  if ('plates' in life) return;
-  Object.assign(life, { plates: [], fragments: 0 });
-  if (life.sect !== null) life.sect = { ...freshStanding(), ...requireObject(life.sect, 'sect') };
+  save.life = { plates: [], fragments: 0, infamy: 0, feuds: [], ...life };
+  if (life.sect !== null) (save.life as Json).sect = { ...freshStanding(), ...requireObject(life.sect, 'sect') };
+}
+
+function checkFaction(life: Json): void {
+  requireNumbers(life, ['infamy']);
+  requireArrays(life, ['feuds']);
+  for (const entry of life.feuds as unknown[]) {
+    const feud = requireObject(entry, 'feuds');
+    byId(sects, String(feud.sect));
+    if (typeof feud.name !== 'string') throw new Error('存檔欄位有誤：feuds');
+  }
+}
+
+function checkWrit(value: unknown): void {
+  if (value === null) return;
+  const writ = requireObject(value, 'writ');
+  byId(factionRules.writs.tasks, String(writ.task));
+  byId(sects, String(writ.sect));
+  if (writ.approach !== null) byId(factionRules.writs.approaches, String(writ.approach));
+  if (typeof writ.name !== 'string') throw new Error('存檔欄位有誤：writ');
 }
 
 function checkCircle(sect: Json): void {
-  requireNumbers(sect, ['renown', 'lastQuota', 'lastTrial', 'marks']);
+  requireNumbers(sect, ['renown', 'lastQuota', 'lastTrial', 'marks', 'lastDuel', 'lastUsurped', 'lastStipend']);
+  checkWrit(sect.writ);
   if (typeof sect.pass !== 'boolean') throw new Error('存檔欄位有誤：sect');
   if (sect.quota !== null && sectRules.quota.strengths[sect.quota as number] === undefined) throw new Error('存檔欄位有誤：quota');
   if (sect.circle !== null) {
@@ -411,6 +431,7 @@ function checkSect(life: Json): void {
   requireArrays(life, ['formerSects']);
   (life.formerSects as string[]).forEach((id) => byId(sects, id));
   requireNumbers(life, ['lastTournament']);
+  checkFaction(life);
   const limits = requireObject(life.artLimits, 'artLimits');
   requireNumbers(limits, Object.keys(limits));
   if (life.sect !== null) {

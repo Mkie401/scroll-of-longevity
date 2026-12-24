@@ -16,13 +16,14 @@
 
 ## 結構
 
-- `src/data/*.json`：所有內容與數值（境界、出身、靈根、後果、技法、功法、靈根天賦、體質、輪迴樹、地圖、奇遇、秘境、坊市、破境丹藥、宗門、宗門秘傳、宗門內部地圖與設施、宗門秘境、陣盤、主線線索、劇情人物、召喚物、敵人、裝備、飾品、結局、成就、文案）
+- `src/data/*.json`：所有內容與數值（境界、出身、靈根、後果、技法、功法、靈根天賦、體質、輪迴樹、地圖、奇遇、秘境、坊市、破境丹藥、宗門、宗門秘傳、宗門內部地圖與設施、宗門秘境、陣盤、正魔規矩、主線線索、劇情人物、召喚物、敵人、裝備、飾品、結局、成就、文案）
 - `src/core/`：遊戲規則，不碰 DOM。`game.ts` 的 `act(save, action)` 是改變狀態的唯一入口；`battle.ts` 是不碰存檔的戰鬥模擬，`fighter.ts` 把角色整理成戰鬥單位，`travel.ts` 處理移動、遊歷、遇敵與坊市；`expedition.ts` 是秘境的入口；`adventure.ts` 處理奇遇的觸發與選擇；`rewards.ts` 的 `applyEffects` 統一套用奇遇、商品與戰利品的效果
 - 宗門（`sects.json`）：`sect.ts` 是身份、入門、晉升與離開，`sect-hall.ts` 是差事、兌換、大比與敵宗。鎮派功法用 `layers`，每層寫當時的完整效果；`arts.ts` 決定目前生效的功法與能用的技法。十八宗都已開放。新增宗門只加資料：宗門、地點、功法、三門技法、弟子、內部地圖，圖示在 `map-view.ts`，景色在 `sect-scenery.ts`
 - 宗門內部（`sect-grounds.json`）：`places` 是各宗共用的設施，`facilities` 是專屬設施，`customs` 是宗風，`grounds` 是十八宗的內部地圖。設施由 `facility.ts` 的 `applyFacility`（action `useFacility`）使用，宗風用 `training.ts` 的 `customOf` 讀取，成果記在 `life.training`，不跨世保留。目前只有七宗有專屬設施與宗風，其餘十一宗等使用者決定，不要自行補。清毒散（等丹毒）尚未生效，介面要照實標明。畫面在 `ground-view.ts`，各宗景色在 `sect-scenery.ts`，由 `life-view.ts` 與各州地圖切換，對話框在 `sect-view.ts`
 - 師門三人組（`circle.ts`、`circle-story.ts`、`sects.json` 的 `circle`）：升內門時由 `formCircle` 定下兩位可拜的師父、同期同門與掌權長老，記在 `life.sect.circle`（名字、情誼、隱脈師父出手過的大境界），關係走向記在 `life.flags`（`mentor:`、`rival:`、`elder:` 開頭），離宗一併清除。劇情放在 `adventures.json`，`during: "circle"`，只在自家山門度過時間後由 `stirCircle` 觸發，條件可用 `bonds`、`maxRank`；文案用 `{mentor}`、`{rival}`、`{elder}`、`{hermit}`、`{magnate}` 代名字，凡顯示都要經過 `fillNames`（提示文字 `hint` 不代換）。文案要正派魔道都通用。敵人加 `who` 就會顯示那個人的名字
-- 各階日常：差事用 `minRank`、`maxRank` 限定階級；傳功堂、靈脈等十八宗共用的設施寫在 `sect-grounds.json` 的 `commons`；晉升條件一律由 `sect.ts` 的 `promotionNeeds` 產生；真傳爭奪名額是 `sect-hall.ts` 的 `contendQuota`；長老的堂口在 `duty.ts`，案子是 `during: "court"` 的奇遇。魔道血鬥奪位、暗殺劫掠、真傳挑戰長老與正派月俸避禍屬第三批，還沒做
+- 各階日常：差事用 `minRank`、`maxRank` 限定階級；傳功堂、靈脈等十八宗共用的設施寫在 `sect-grounds.json` 的 `commons`；晉升條件一律由 `sect.ts` 的 `promotionNeeds` 產生；真傳爭奪名額是 `sect-hall.ts` 的 `contendQuota`；長老的堂口在 `duty.ts`，案子是 `during: "court"` 的奇遇
 - 宗門秘境（`sect-trials.json`、`sect-trial.ts`、`ui/trial-view.ts`）：十八宗共用三種模板 `arena`、`vein`、`stele`，各宗只寫 `ways`（每類一段專屬文案）、`final`、`drops` 與 `words`；進度也在 `life.delve`，不佔 `realmsVisited`，每十年一次（`life.sect.lastTrial`），保送記在 `life.sect.pass`。演武的剩餘氣血由 `Fighter.health` 帶進下一場。同門爭奪是 `delve.dispute`，滅口只有魔道能選。戰利品與四大秘境共用 `expeditions.json` 的 `loot`。祖師遺刻只埋懸念、不說破主線，讀過記在 `meta.pages`
+- 正派與魔道（`factions.json`、`demonic.ts`、`discipline.ts`）：魔道不能用貢獻直接晉升，只能血鬥（`challenge`，只看境界，死鬥）或魔令（`writ`，貢獻達標，記在 `life.sect.writ`），兩者最後都走 `sect.ts` 的 `raise`。目標倒下後由 `during: "writ"` 的奇遇決定下場，六個魔宗各一則（id 為 `writ_宗門`），第二個選項是該宗特色；文案用 `{target}`、`{prey}` 代目標與其宗門。惡名 `life.infamy`、仇家 `life.feuds` 離宗後仍在，奇遇可用 `minInfamy`。真傳以上由 `stirUsurper` 引來挑戰，讓位或落敗降一階。正派有月俸、`refuge` 退回山門，犯門規（`offenseOf`）者在山門會遇上 `during: "cliff"` 的思過崖。差事用 `faction` 分正魔
 - 陣盤（`plates.json`）：通用陣法系統完成前的暫行做法，只留這一世（`life.plates`），與陣法類秘傳共用 `loadout.formation`，能不能佈下一律用 `canLay`
 - 流派（`roots.json` 的 `schools`：體、丹、神識、魂、血、魅、屍、無相）：借用技法的 `element` 欄位但不是靈根，不參與相剋；流派技法學會就能用，只由宗門傳授。`anyRoot` 的技法不看靈根
 - 召喚物（`minions.json`）：丹靈、屍傀、怨魂，跟在主人之後出手；沒有 `ethereal` 的會替主人擋招。新增戰鬥效果要同時改 `battle.ts`、`mastery.ts` 的 `strengthen`、`skill-text.ts` 與 `choreography.ts`；會持續的效果還要在 `battle-status.ts` 的 `statusesOf` 加一項，並在 `status-icon.ts` 畫圖示，血條下方的狀態框才看得到
