@@ -1119,6 +1119,7 @@ button:disabled { cursor: not-allowed; }
 .tile b { width: 100%; overflow: hidden; background: var(--grade); color: var(--on-grade); font-size: 0.78rem; font-weight: normal; white-space: nowrap; text-align: center; }
 .tile i { position: absolute; top: 1px; right: 4px; font-size: 0.74rem; font-style: normal; color: var(--ink); }
 .tile i.pending { right: 0; top: 0; padding: 0 4px; background: var(--primary); color: var(--on-accent); }
+.slot .tile i.pending { padding: 0 2px; font-size: 0.72rem; white-space: nowrap; }
 /* 使用中的東西左上角折一個角 */
 .tile.worn::before { content: ''; position: absolute; top: 0; left: 0; border: 9px solid; border-color: var(--primary) transparent transparent var(--primary); }
 .tile:hover:not(:disabled, .blank) { background: var(--paper-hover); }

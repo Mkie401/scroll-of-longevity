@@ -14,6 +14,7 @@ import { redrawCost } from '../src/core/physique';
 import { specialOrigins } from '../src/core/origins';
 import { pillFor } from '../src/core/pills';
 import { isReachable, nextCost } from '../src/core/perks';
+import { canAttain } from '../src/core/mastery';
 import { LAST_STAGE } from '../src/core/stages';
 import { canStudy, canUseSkill, skillSlots } from '../src/core/arts';
 import { crippledOf } from '../src/core/crippled';
@@ -24,7 +25,7 @@ import { whyCannotVisit } from '../src/core/circle-story';
 import { dispatchLeft, stockOf, whyCannotDraw } from '../src/core/duty';
 import { hallOf } from '../src/core/circle';
 import { offersFor, tournamentSchedule, whyCannotContend } from '../src/core/sect-hall';
-import { estimateWinRate, whyCannotBuy } from '../src/core/travel';
+import { estimateWinRate, isCornered, whyCannotBuy } from '../src/core/travel';
 import { approachCost, canAscend, duelWait, holderOf, preyOf, whyNoWrit, writTask, writTasks } from '../src/core/demonic';
 import { canSeekRefuge, refugeCost, stipendOf } from '../src/core/discipline';
 import { checkChance, disputeWays, isTrial, trialOf, wayOf, whyCannotTry } from '../src/core/sect-trial';
@@ -247,7 +248,7 @@ function choose(save: LivingSave, wander: boolean): Action {
   if (life.encounter) {
     // 提審俘虜隨時可以重來，勝算不高就換一個
     const threshold = life.encounter.kind === 'prison' ? 0.92 : life.encounter.deadly ? 0.75 : 0.5;
-    if (estimateWinRate(life, life.encounter, 10) >= threshold) return { type: 'fight' };
+    if (isCornered(life) || estimateWinRate(life, life.encounter, 10) >= threshold) return { type: 'fight' };
     return { type: canSeekRefuge(life) && life.sect!.merit >= refugeCost(life) ? 'refuge' : 'avoid' };
   }
   if (life.delve) return inRealm(life, life.delve);
@@ -257,6 +258,9 @@ function choose(save: LivingSave, wander: boolean): Action {
     const item = byId(gearItems, id);
     if (item.tier > (wornItem(life, item.slot)?.tier ?? -1)) return { type: 'wear', slot: item.slot, id };
   }
+  // 練到五重就參悟化境，兩條輪流選
+  const attained = life.knownSkills.find((id) => canAttain(life, id));
+  if (attained) return { type: 'chooseMasteryBranch', skillId: attained, branchId: byId(skills, attained).branches![save.worldMonths % 2]!.id };
   const spare = life.knownSkills.find(
     (id) => !life.loadout.skills.includes(id) && canUseSkill(life, byId(skills, id)) && byId(skills, id).effects.some((e) => ATTACKING.includes(e.type)),
   );

@@ -16,7 +16,7 @@
 
 ## 結構
 
-- `src/data/*.json`：所有內容與數值（境界、出身、靈根、後果、技法、功法、靈根天賦、體質、輪迴樹、地圖、奇遇、秘境、坊市、破境丹藥、丹藥與丹毒、洞府與丹方、宗門、宗門秘傳、宗門內部地圖與設施、宗門秘境、陣盤、正魔規矩、主線線索、劇情人物、召喚物、敵人、裝備、飾品、結局、成就、文案）
+- `src/data/*.json`：所有內容與數值（境界、出身、靈根、後果、技法、功法、靈根天賦、體質、輪迴樹、地圖、奇遇、秘境、坊市、破境丹藥、丹藥與丹毒、洞府與丹方、宗門、宗門秘傳、宗門內部地圖與設施、宗門秘境、陣盤、正魔規矩、主線線索、劇情人物、召喚物、敵人、施放條件、裝備、飾品、結局、成就、文案）
 - `src/core/`：遊戲規則，不碰 DOM。`game.ts` 的 `act(save, action)` 是改變狀態的唯一入口；`battle.ts` 是不碰存檔的戰鬥模擬，`fighter.ts` 把角色整理成戰鬥單位，`travel.ts` 處理移動、遊歷、遇敵與坊市；`expedition.ts` 是秘境的入口；`adventure.ts` 處理奇遇的觸發與選擇；`rewards.ts` 的 `applyEffects` 統一套用奇遇、商品與戰利品的效果
 - 宗門（`sects.json`）：`sect.ts` 是身份、入門、晉升與離開，`sect-hall.ts` 是差事、兌換、大比與敵宗。鎮派功法用 `layers`，每層寫當時的完整效果；`arts.ts` 決定目前生效的功法與能用的技法。十八宗都已開放。新增宗門只加資料：宗門、地點、功法、三門技法、弟子、內部地圖，圖示在 `place-icons.ts`，景色在 `sect-scenery.ts` 與 `landmarks.ts`
 - 宗門內部（`sect-grounds.json`）：`places` 是各宗共用的設施，`facilities` 是專屬設施，`customs` 是宗風，`grounds` 是十八宗的內部地圖。設施由 `facility.ts` 的 `applyFacility`（action `useFacility`）使用，宗風用 `training.ts` 的 `customOf` 讀取，成果記在 `life.training`，不跨世保留。目前只有七宗有專屬設施與宗風，其餘十一宗等使用者決定，不要自行補。畫面在 `ground-view.ts`，各宗景色是同一套山水：`sect-scenery.ts` 是地勢與構圖，`landmarks.ts` 是一宗一座的巨大主景，`ink-land.ts` 是共用筆法（遠峰、浮岩、石柱、山崖、霧），太白劍宮的巨劍插山另在 `sword-peak.ts`（使用者決定的風格，不要飛劍、不要像十字架）；深淺兩套顏色是 `style.css` 的 `--t-*`，不用濾鏡壓暗。建築的樣子在 `ground-icons.ts`（住處各宗不同），建築避開畫面中央的主景，高度在六成以上的會自動墊浮岩或石柱，由 `life-view.ts` 與各州地圖切換，對話框在 `sect-view.ts`
@@ -36,6 +36,9 @@
 - 煉丹（`abode.json` 的 `recipes`、`alchemy.ts`）：洞府丹房或自家宗門的丹房（依階級）都能開爐，丹爐等級不夠時要有丹方（`life.recipes`）。煉成的收在 `life.medicines` 與 `life.pills`，其中極品另記在 `life.superb`，取出丹藥一律用 `takeOut`。靈材只有一種，記數量（`life.ingredients`），不做草藥背包。清單畫面 `alchemy-view.ts` 由洞府與宗門共用
 - 心魔戰（`inner-demon.ts`、`balance.innerDemon`）：大境界突破在閉關後先打一場，對手是自己的複製體，心境 5 時與本人相當，愈穩愈弱（雙方只差一成就幾乎分出勝負，調整時每次只動一兩個百分點）；輪迴樹的心魔強度是整體戰力，攤到六項屬性；打滿回合比剩餘氣血，平手算守住；落敗即突破失敗，大敗走火入魔。戰報放在突破結果的 `battle`，畫面先演戰鬥再揭曉
 - 金丹品級（`golden-core.ts`、`balance.goldenCore`）：百分制評分與五品由使用者寫定，效果到元嬰才生效。功法熟練度（`life.artMonths`、`balance.artYears`）依主修年月累積，目前只影響這項評分。聚靈陣每級 2 分，要在洞府裡結丹才算
+- 施放條件（`conditions.json`）：七種，每格一個，記在 `loadout.conditions`，沒寫就是就緒即放。`battle.ts` 的 `meetsCondition` 判定，不符就看下一格。敵人的技法不帶條件
+- 五重化境：每門技法在 `skills.json` 的 `branches` 各有兩條，`change` 依效果的 `type` 改既有欄位，`add` 附加新效果；新增技法一定要寫兩條，不能只是加傷害。選定記在 `life.masteryBranches`，本世不能改（`chooseMasteryBranch`），由 `masteredSkill` 併進技法。敵人沒有化境
+- 會花靈石的技法（散財陣雨）：戰鬥只回報 `stonesSpent`，由 `fighter.ts` 的 `payStones` 在戰後扣
 - 內門與真傳技法只由宗門傳授，`rank: "wander"` 的技法只由奇遇與秘境取得
 - 宗門秘傳（`heirlooms.json`、`heirloom.ts`）：每宗一件，取得條件寫在 `requires` 與 `trial`，物品本身依 `kind` 沿用陣法、技法（`rank: "secret"`）、功法或被動。只留這一世（`life.heirlooms`）。目前只有五宗有，其餘等使用者決定，不要自行補
 - 特殊出身（`origins.json` 有 `special` 的六種、`origins.ts`）：使用者寫定種類與代價，不要自行增減，也不放肉身詞條。投胎時以 `balance.specialOriginChance` 隨機，或用輪迴點指定下一世（`meta.destined`，投胎前可退）。長處與代價寫在 `effects`，與輪迴樹共用 `BoonEffects`；天生神通是 `innate`，與體質神通並存（`Fighter.innates`）；專屬奇遇用 `origins` 限定。`pending` 是尚未開放的部分（白尾）
