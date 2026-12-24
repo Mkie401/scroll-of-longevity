@@ -131,7 +131,8 @@ export function rollGear(life: Life, rng: Rng, slot?: GearSlot, better = false, 
   const { tierWeights, betterChance, mismatchFactor } = gearRules.rules;
   const fresh = gearItems.filter((item) => !life.gear.owned.includes(item.id) && (!slot || item.slot === slot) && (tier === undefined || item.tier === tier));
   if (tier !== undefined) return fresh.length ? rng.weighted(fresh, (item) => (suits(life, item) ? 1 : mismatchFactor)) : null;
-  const realm = realmIndex(life.stage);
+  // 品階到古寶為止，合體與大乘不再往上
+  const realm = Math.min(realmIndex(life.stage), gearRules.tiers.length - 1);
   const higher = fresh.filter((item) => item.tier === realm + 1);
   const pool = better && higher.length && rng.chance(betterChance) ? higher : fresh.filter((item) => item.tier <= realm);
   if (pool.length === 0) return null;

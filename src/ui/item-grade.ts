@@ -8,6 +8,8 @@ export const ART_GRADES = texts.grades;
 
 export const RANK_GRADES: Record<Skill['rank'], number> = { outer: 0, inner: 1, true: 2, wander: 3, secret: 3 };
 export const gradeOfArt = (art: Art): number => (art.secret ? 3 : art.sect ? 2 : art.basic ? 1 : 0);
-export const gradeOfPill = ({ target }: Pill): number => target === 'major' ? 3 : Math.max(0, realms.findIndex(({ id }) => id === target));
+/** 依衝擊的大境界，合體以上都算最高的一階 */
+export const gradeOfPill = ({ target }: Pill): number =>
+  target === 'major' ? 3 : Math.min(RELIC_GRADE - 1, Math.max(0, realms.findIndex(({ id }) => id === target)));
 /** 依丹方要求的丹房等級 */
 export const gradeOfElixir = ({ id }: Elixir): number => Math.min(3, Math.floor((abodeRules.recipes.find((recipe) => recipe.id === id)?.level ?? 0) / 2));

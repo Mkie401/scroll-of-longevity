@@ -67,7 +67,7 @@ describe('澄雲的選項與結果', () => {
 
   it('從相遇到約定，六段接得起來', () => {
     let save = pick(facing('cyMeet'), '沿河').save;
-    for (const [id, stage, label] of [['cyDesert', 3, '補齊舊圖'], ['cyHarbor', 9, '結為同行道侶'], ['cyVoid', 12, '同勘'], ['cyMarginBeat', 15, '留一句'], ['cyFinalBlank', 17, '下山歸隱']] as const) {
+    for (const [id, stage, label] of [['cyDesert', 3, '補齊舊圖'], ['cyHarbor', 9, '結為同行道侶'], ['cyVoid', 12, '同勘'], ['cyMarginBeat', 15, '留一句'], ['cyFinalBlank', 23, '下山歸隱']] as const) {
       Object.assign(save.life, { stage, maxStage: stage, encounter: null, adventures: save.life.adventures.concat(id === 'cyDesert' ? 'cyMeet' : []) });
       expect(nextBeat(save, chengyun)!.id).toBe(id);
       Object.assign(save.life, { location: chengyun.beats.find((b) => b.id === id)!.locations[0], lifespanMonths: save.life.ageMonths + 9000 });

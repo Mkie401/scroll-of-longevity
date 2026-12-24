@@ -78,8 +78,12 @@ export function canStudySecond(life: Life): boolean {
   return life.stage >= balance.secondArt.minStage || (realm > 0 && realmIndex(life.stage) >= realm - 1);
 }
 
+/** 合體之後兩門功法融為一體，輔修不再打折 */
+export const isWhole = (life: Pick<Life, 'stage'>): boolean => realmIndex(life.stage) >= balance.secondArt.wholeRealm;
+
 /** 輔修功法的效果。輪迴樹與共鳴各有各的折數，不疊加，取最高的一項 */
 export function secondFactor(life: Life, loadout: Loadout = life.loadout): number {
+  if (isWhole(life)) return 1;
   const echoes = activeResonances(life, loadout);
   const mature = life.stage >= balance.secondArt.minStage;
   return Math.max(

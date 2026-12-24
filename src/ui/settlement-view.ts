@@ -27,6 +27,7 @@ export function settlementView(
     h('p', { class: 'eyebrow' }, `${settlement.name}，${byId(origins, settlement.originId).name}，${rootName(settlement.roots)}`),
     h('h1', {}, ending.name),
     h('p', { class: 'lead' }, ending.text),
+    ...(ending.asides ?? []).filter(({ flag }) => settlement.asides.includes(flag)).map(({ text }) => h('p', { class: 'lead' }, text)),
     h('p', { class: 'summary' }, `享年${ageYears(settlement.ageMonths)}，止於${stageName(settlement.maxStage)}。`),
     h('h2', {}, '大事紀'),
     h(

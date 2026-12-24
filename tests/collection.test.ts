@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { takeElixir } from '../src/core/alchemy';
-import { byId, elixirs, goods, sects } from '../src/core/data';
+import { byId, elixirs, goods, pills, sects } from '../src/core/data';
 import { emptyCollection, isCollected } from '../src/core/collection';
 import { newSave } from '../src/core/game';
 import { Rng } from '../src/core/rng';
 import { parseSave } from '../src/core/save';
 import type { Save } from '../src/core/types';
+import { RELIC_GRADE, gradeOfPill } from '../src/ui/item-grade';
 import { born, living, run } from './helpers';
 
 describe('圖鑑', () => {
@@ -37,6 +38,12 @@ describe('圖鑑', () => {
     const save = born(1);
     save.life.heirlooms.push('crowEmber');
     expect(run(save, { type: 'retire' }).meta.collection.heirlooms).toEqual(['crowEmber']);
+  });
+});
+
+describe('品階', () => {
+  it('每一種丹藥都有品階的稱呼，且不與飾品混淆', () => {
+    for (const pill of pills) expect(gradeOfPill(pill)).toBeLessThan(RELIC_GRADE);
   });
 });
 
