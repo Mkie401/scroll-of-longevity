@@ -25,7 +25,6 @@ const PINE = 'M-4 0V-14H-22L-8 -30H-16L0 -58L16 -30H8L22 -14H4V0Z';
 const TREE = 'M-5 0V-22C-34 -20 -36 -46 -18 -50C-14 -72 16 -72 20 -50C38 -44 32 -20 5 -22V0Z';
 const ROCK = 'M-26 0L-20 -20L-4 -30L16 -24L27 0Z';
 const CLOUD = 'M-48 0C-62 -2 -58 -20 -40 -18C-36 -38 -4 -40 2 -24C18 -36 40 -28 38 -14C56 -14 54 0 44 0Z';
-const SWORD = 'M-3 0V-46H-12V-51H-3V-66H3V-51H12V-46H3V0Z';
 const HALL = 'M-34 0V-22H34V0ZM-46 -22Q-20 -28 0 -46Q20 -28 46 -22ZM-7 0V-14H7V0Z';
 
 const SCENERIES: Record<string, Scenery> = {
@@ -74,16 +73,6 @@ const SCENERIES: Record<string, Scenery> = {
     ],
     motifs: [{ d: PEAK, fill: '#a99264', scale: [0.8, 1.4] }, { d: ROCK, fill: '#94815a', scale: [0.8, 1.3] }],
   },
-  taibai: {
-    sky: '#dfe3dc', earth: '#c5cabd', ridge: '#7f8a88', count: 24,
-    features: [
-      { d: 'M740 720L755 140L800 -20L845 140L860 720Z', fill: '#aab4b0' },
-      { d: 'M800 -20V720M640 520L560 520L580 500H1020L1040 520L960 520Z', stroke: '#6d7977', width: 3 },
-      { d: 'M500 720L512 380L530 310L548 380L560 720ZM1060 720L1072 340L1092 260L1112 340L1124 720Z', fill: '#bcc4be' },
-      { d: 'M300 640C420 600 520 660 660 620S900 660 1040 610S1300 650 1420 610V720H300Z', fill: '#eef0e6', opacity: 0.85 },
-    ],
-    motifs: [{ d: SWORD, fill: '#d3dad6', scale: [0.8, 1.5] }, { d: CLOUD, fill: '#eff1e8', scale: [0.8, 1.6] }],
-  },
   wuxiang: {
     sky: '#c3bcb8', earth: '#a39b98', ridge: '#625866', count: 28,
     features: [
@@ -113,9 +102,9 @@ const SCENERIES: Record<string, Scenery> = {
     sky: '#ecd9ab', earth: '#cfb98a', ridge: '#94743e', count: 28,
     features: [
       { d: 'M700 480V400H900V480ZM660 400H940L900 360H700ZM720 360V290H880V360ZM684 290H916L880 252H720ZM740 252V190H860V252ZM706 190H894L856 154H744ZM758 154V104H842V154ZM726 104H874L800 40Z', fill: '#c48f4e' },
-      { d: 'M800 40V4M790 14H810', stroke: '#8a5a24', width: 5 },
+      { d: 'M800 40V30A9 9 0 0 1 800 12A9 9 0 0 1 800 30M800 12V2', fill: '#c48f4e', stroke: '#8a5a24', width: 4 },
     ],
-    motifs: [{ d: 'M-6 0V-44H6V0ZM-18 -34H18M-14 -22H14', fill: '#a97c48', scale: [0.8, 1.2] }, { d: TREE, fill: '#a8a65a', scale: [0.7, 1.1] }],
+    motifs: [{ d: 'M-14 0V-6H14V0ZM-10 -6V-16H10V-6ZM-16 -16H16L9 -23H-9ZM-7 -23V-31H7V-23ZM-12 -31H12L0 -46Z', fill: '#a97c48', scale: [0.8, 1.2] }, { d: TREE, fill: '#a8a65a', scale: [0.7, 1.1] }],
   },
   danding: {
     sky: '#ebd6b4', earth: '#c8b78a', ridge: '#8d7048', count: 30,
@@ -145,9 +134,9 @@ const SCENERIES: Record<string, Scenery> = {
     sky: '#cfc0ae', earth: '#a99680', ridge: '#655445', count: 40,
     features: [
       { d: 'M300 720L460 200L540 260L620 720ZM980 720L1070 240L1150 180L1310 720Z', fill: '#86735f' },
-      { d: 'M740 560L752 170L786 210L812 150L846 190L860 560ZM690 560H910V590H690ZM775 590H825V680H775Z', fill: '#b9b7b0' },
+      { d: 'M740 560L752 170L786 210L812 150L846 190L860 560ZM670 535Q730 572 800 562Q870 572 930 535L905 592Q800 612 695 592ZM775 600H825V672H775ZM800 672A20 20 0 0 1 800 712A20 20 0 0 1 800 672Z', fill: '#b9b7b0' },
     ],
-    motifs: [{ d: 'M-3 0V-30L3 -38L3 0ZM-11 -12H11', fill: '#c4c2ba', scale: [0.9, 1.5] }, { d: ROCK, fill: '#8d7a66', scale: [0.7, 1.2] }],
+    motifs: [{ d: ROCK, fill: '#8d7a66', scale: [0.7, 1.2] }],
   },
   wanhun: {
     sky: '#a7b0ab', earth: '#8f9a93', ridge: '#46564f', count: 40,
@@ -180,7 +169,7 @@ const SCENERIES: Record<string, Scenery> = {
       { d: 'M400 480Q420 90 800 70T1200 480H1080Q1060 200 800 190T520 480Z', fill: '#6c6856' },
       { d: 'M560 480Q580 210 800 200T1040 480Z', fill: '#3f3d34', opacity: 0.55 },
     ],
-    motifs: [{ d: 'M-12 0L-17 -40L-9 -54H9L17 -40L12 0ZM0 -46V-18M-7 -36H7', fill: '#7d6a50', scale: [0.8, 1.2] }, { d: 'M-14 0V-30Q0 -48 14 -30V0Z', fill: '#a5a28e', scale: [0.7, 1.1] }],
+    motifs: [{ d: 'M-12 0L-17 -40L-9 -54H9L17 -40L12 0ZM-13 -42H13M-14 -12H14M-4 -38H4V-18H-4Z', fill: '#7d6a50', scale: [0.8, 1.2] }, { d: 'M-14 0V-30Q0 -48 14 -30V0Z', fill: '#a5a28e', scale: [0.7, 1.1] }],
   },
 };
 

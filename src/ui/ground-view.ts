@@ -3,6 +3,7 @@ import { sectOf } from '../core/sect';
 import type { LivingSave } from '../core/types';
 import { h, svg } from './dom';
 import { sectScenery } from './sect-scenery';
+import { swordPeak } from './sword-peak';
 import { placeNote } from './sect-view';
 
 const WIDTH = 1600;
@@ -32,7 +33,7 @@ const FACILITY_ICONS: Record<string, string> = {
   tideCliff: 'M4 34V8L20 4L24 16L20 34ZM24 22Q31 14 37 20T46 20M24 29Q31 21 37 27T46 27M24 35Q31 28 37 34T46 34',
   firePool: 'M3 28C8 20 40 20 45 28C40 36 8 36 3 28ZM24 27C14 22 20 13 23 4C31 11 34 21 24 27ZM12 26L10 18M36 26L38 18',
   stoneArray: 'M4 33V20L10 16L15 20V33ZM19 33V9L25 4L30 9V33ZM34 33V20L39 16L45 20V33ZM15 20L19 9M30 9L34 20',
-  swordTomb: 'M3 34Q24 24 45 34ZM24 29V6M19 11H29M24 6V1M12 31L8 13M5 17L12 15M36 31L41 13M37 15L44 17',
+  swordTomb: 'M3 34Q24 24 45 34ZM21.4 22L21.4 7L24 1L26.6 7L26.6 22ZM18.5 24Q24 20 29.5 24M24 22L24 29M9.3 27.4L2.9 17.2L2.1 12L6.4 15L12.8 25.1ZM8.1 29.9Q10.2 24.9 15.6 25.3M11 26.3L14 31M35.2 25.1L41.6 15L45.9 12L45.1 17.2L38.7 27.4ZM32.4 25.3Q37.8 24.9 39.9 29.9M37 26.3L34 31',
   myriadPrison: 'M6 34V6H42V34ZM14 6V34M22 6V34M30 6V34M38 6V34M6 20H42M20 17H28V25H20Z',
 };
 
@@ -44,10 +45,12 @@ function scene(ground: SectGround): SVGSVGElement {
     ...Object.values(ground.at).map(spot),
     ...paths.flatMap(([from, to]) => [0.25, 0.5, 0.75].map((t) => ({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t }))),
   ];
+  const peak = ground.sect === 'taibai';
   return svg(
     'svg',
-    { viewBox: `0 0 ${WIDTH} ${HEIGHT}`, preserveAspectRatio: 'none', class: 'ground-art', 'aria-hidden': 'true' },
-    ...sectScenery(ground.sect, (x, y) => underHud(x, y) || kept.some((o) => Math.hypot((o.x - x) * 0.8, o.y - y) < 78)),
+    { viewBox: `0 0 ${WIDTH} ${HEIGHT}`, preserveAspectRatio: 'none', class: `ground-art${peak ? ' sword-peak' : ''}`, 'aria-hidden': 'true' },
+    ...(peak ? swordPeak(Object.values(ground.at).map(spot).filter(({ y }) => y < HEIGHT * 0.6))
+      : sectScenery(ground.sect, (x, y) => underHud(x, y) || kept.some((o) => Math.hypot((o.x - x) * 0.8, o.y - y) < 78))),
     ...paths.map(([from, to]) => svg('path', {
       d: `M${from.x} ${from.y}Q${(from.x + to.x) / 2} ${(from.y + to.y) / 2 + 18} ${to.x} ${to.y}`, class: 'ground-path',
     })),
