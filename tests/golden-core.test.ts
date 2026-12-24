@@ -19,7 +19,7 @@ const art = byId(sects, 'gengjin').art;
 function ready(stage: number, change: Partial<Life> = {}): LivingSave {
   const save = born(1, {
     stage, maxStage: stage, roots: ['metal'], originId: 'orphan', attributes: { insight: 5, mood: 5, luck: 5 }, lifespanMonths: 9000,
-    loadout: { art, second: null, formation: null, skills: [] }, knownArts: [art], ...change,
+    loadout: { art, second: null, formation: null, skills: [], conditions: {} }, knownArts: [art], ...change,
   });
   save.life.cultivation = requirementOf(save.life);
   return save;
@@ -33,7 +33,7 @@ const attempt = (save: LivingSave, wanted: (tried: Tried) => boolean, pill?: str
 
 describe('結丹評分', () => {
   it('依靈根、沉澱、主修功法與丹藥累計，各有上限', () => {
-    const total = (roots: string[]) => sumOf(coreParts(ready(5, { roots, loadout: { art: null, second: null, formation: null, skills: [] } }).life));
+    const total = (roots: string[]) => sumOf(coreParts(ready(5, { roots, loadout: { art: null, second: null, formation: null, skills: [], conditions: {} } }).life));
     expect([['fire'], ['sword'], ['fire', 'wood'], ['fire', 'wood', 'water'], ['fire', 'wood', 'water', 'metal'], ['fire', 'wood', 'water', 'metal', 'earth']].map(total)).toEqual([30, 28, 24, 18, 12, 8]);
     const values = (change: Partial<Life>, pill = false) => coreParts(ready(5, change).life, pill).map(({ value }) => value);
     expect(values({ settledMonths: 17, artMonths: { [art]: 25 * 12 } })).toEqual([30, 6, 6, 0, 0]);
@@ -64,7 +64,7 @@ describe('結丹評分', () => {
   });
 
   it('主修功法依年月累積重數，換了功法重新計算', () => {
-    let save = born(1, { stage: 3, maxStage: 3, loadout: { art, second: null, formation: null, skills: [] }, knownArts: [art], lifespanMonths: 9000 });
+    let save = born(1, { stage: 3, maxStage: 3, loadout: { art, second: null, formation: null, skills: [], conditions: {} }, knownArts: [art], lifespanMonths: 9000 });
     expect(artLevel(save.life, art)).toBe(1);
     save.life.artMonths[art] = 119;
     save = living(run(save, { type: 'sit', months: 1 }));
@@ -100,7 +100,7 @@ describe('心魔戰', () => {
   it('久戰不下時以剩餘氣血論勝負，不分高下算守住，落後也不算大敗', () => {
     // 木靈根回復綿長，最容易打成僵局
     const { life } = ready(5, { roots: ['wood'], attributes: { insight: 5, mood: 5, luck: 5 }, physique: 'evergreen',
-      knownArts: ['changqingArt'], loadout: { art: 'changqingArt', second: null, formation: null, skills: [] }, knownSkills: [] });
+      knownArts: ['changqingArt'], loadout: { art: 'changqingArt', second: null, formation: null, skills: [], conditions: {} }, knownSkills: [] });
     const fights = Array.from({ length: 60 }, (_, seed) => fightDemon(structuredClone(life), new Rng(seed)));
     const drawn = fights.filter(({ battle }) => battle.report.timeout);
     expect(drawn.length).toBeGreaterThan(0);
@@ -113,7 +113,7 @@ describe('心魔戰', () => {
 
   it('不會走火入魔的體質，大敗也不受心魔反噬', () => {
     const hard = ready(5, { scenarios: ['scn_inner_demon_master'], attributes: { insight: 5, mood: 1, luck: 5 }, physique: 'innateDao',
-      knownSkills: ['goldSlash', 'goldRend'], loadout: { art, second: null, formation: null, skills: ['goldSlash', 'goldRend'] } });
+      knownSkills: ['goldSlash', 'goldRend'], loadout: { art, second: null, formation: null, skills: ['goldSlash', 'goldRend'], conditions: {} } });
     let crushed = 0;
     for (let seed = 0; seed < 200; seed++) {
       if (fightDemon(structuredClone(hard.life), new Rng(seed)).crushed) crushed += 1;
@@ -141,7 +141,7 @@ describe('心魔戰', () => {
 });
 
 it('第 14 版進行中的弟子，鎮派功法的年月從入門算起', () => {
-  const save = born(1, { ageMonths: 600, sect: { id: 'gengjin', rank: 0, merit: 0, totalMerit: 0, joinedAge: 480, ...freshStanding() }, stage: 4, maxStage: 4, knownArts: [art], loadout: { art, second: null, formation: null, skills: [] } });
+  const save = born(1, { ageMonths: 600, sect: { id: 'gengjin', rank: 0, merit: 0, totalMerit: 0, joinedAge: 480, ...freshStanding() }, stage: 4, maxStage: 4, knownArts: [art], loadout: { art, second: null, formation: null, skills: [], conditions: {} } });
   const old = JSON.parse(JSON.stringify(save));
   old.version = 14;
   delete old.life.artMonths;

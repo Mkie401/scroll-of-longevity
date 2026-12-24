@@ -1,5 +1,6 @@
 import { balance, bodyConsequences, byId, consequences, elements, elixirRules, enemies, map, origins, pills, rootGrades, talents, texts, type Consequence, type Pill } from './data';
 import { abodeSite, facilityValue } from './abode';
+import { activeResonances } from './arts';
 import { crippledOf } from './crippled';
 import {
   PILL,
@@ -201,7 +202,7 @@ function rollConsequence(life: Life, rng: Rng, severity: Record<Tier, number>): 
   for (const tier of TIERS) {
     roll -= severity[tier];
     if (roll >= 0) continue;
-    const deviationFactor = (byId(origins, life.originId).deviationFactor ?? 1) * boonFactor(life, 'deviationFactor') * toxicDeviation(life) * (traitsOf(life).deviationFactor ?? 1);
+    const deviationFactor = (byId(origins, life.originId).deviationFactor ?? 1) * boonFactor(life, 'deviationFactor') * toxicDeviation(life) * (traitsOf(life).deviationFactor ?? 1) * activeResonances(life).reduce((product, resonance) => product * (resonance.deviationFactor ?? 1), 1);
     return rng.weighted(
       eligible(life, tier),
       (c) => c.weight * (c.id === 'deviation' ? deviationFactor : 1),

@@ -1,5 +1,5 @@
 import type { BattleLine, Side } from '../../core/battle';
-import { anySkill, innateSkills, type Skill } from '../../core/data';
+import { anySkill, innateSkills, type Skill, type SkillEffect } from '../../core/data';
 import { BEAST_FRONT } from './beasts';
 import type { Point } from './camera';
 import { ailmentStyle, minionStyle, styleOf, type EffectStyle } from './palette';
@@ -29,8 +29,14 @@ type Land = (ratio: number) => void;
 /** 真傳、秘傳與神通是大招 */
 const isGrand = ({ id, rank }: Skill): boolean => rank === 'true' || rank === 'secret' || innateSkills.some((innate) => innate.id === id);
 
-/** 把一行戰報演成一段動作，結束時雙方回到對峙位置（倒地者除外）。 */
+/** 演完一行戰報；反震一類的旁生傷害也可能讓人倒下，補上倒地的動作 */
 export async function perform(stage: Stage, line: BattleLine, index: number, onProgress: OnProgress): Promise<void> {
+  await act(stage, line, index, onProgress);
+  for (const actor of Object.values(stage.actors)) if (line.hp[actor.side] <= 0 && actor.breathing) await knockOut(stage, actor);
+}
+
+/** 把一行戰報演成一段動作，結束時雙方回到對峙位置（倒地者除外）。 */
+async function act(stage: Stage, line: BattleLine, index: number, onProgress: OnProgress): Promise<void> {
   const { action, side } = line;
   if (action.type === 'ailment') {
     const target = stage.actors[line.hit!.target];
@@ -45,6 +51,12 @@ export async function perform(stage: Stage, line: BattleLine, index: number, onP
   if (action.type === 'recover') {
     stage.muster(line);
     stage.aura(stage.actors[action.side], 'heal', 6);
+    onProgress(1);
+    await stage.wait(320);
+    return;
+  }
+  if (action.type === 'omen') {
+    stage.aura(stage.actors[action.side], action.lucky ? 'mind' : 'charm', 6);
     onProgress(1);
     await stage.wait(320);
     return;
@@ -253,11 +265,14 @@ async function castAttack(stage: Stage, actor: Actor, target: Actor, { style, hi
   await stage.wait(200);
 }
 
+/** 作用在對方身上的效果，其餘算作自身的增益 */
+const HOSTILE: SkillEffect['type'][] = ['control', 'poison', 'weaken', 'confuse', 'seal', 'dot', 'expose', 'drainQi', 'forbidArts', 'shiftAilment', 'shatterWard', 'mirrorArt'];
+
 /** 不造成傷害的技法：增益與回復作用在自己身上，控制與疊毒作用在對方身上 */
 async function castSupport(stage: Stage, actor: Actor, target: Actor, style: EffectStyle, skill: Skill): Promise<void> {
   const heals = skill.effects.some((effect) => effect.type === 'heal');
   const hostile = skill.effects.some(
-    (e) => ['control', 'poison', 'weaken', 'confuse'].includes(e.type) || e.type === 'seal' || (e.type === 'modifier' && e.target === 'enemy'),
+    (e) => HOSTILE.includes(e.type) || (e.type === 'modifier' && e.target === 'enemy'),
   );
   const { fx } = stage;
   await stage.pose(actor, hostile ? 'raise' : 'meditate', 200);

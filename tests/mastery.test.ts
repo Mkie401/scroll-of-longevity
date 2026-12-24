@@ -11,7 +11,7 @@ import { born, living, run } from './helpers';
 
 const weakling: Encounter = { enemyId: 'fox', stage: 0, strength: 0.1, deadly: false };
 const own = (change: Partial<Life>): Life => born(1, {
-  roots: ['fire'], knownSkills: ['fireball'], loadout: { art: null, second: null, formation: null, skills: ['fireball'] }, ...change,
+  roots: ['fire'], knownSkills: ['fireball'], loadout: { art: null, second: null, formation: null, skills: ['fireball'], conditions: {} }, ...change,
 }).life;
 
 describe('熟練度的層級', () => {

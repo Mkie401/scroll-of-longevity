@@ -147,6 +147,7 @@ export function crossMaze(save: LivingSave, rng: Rng, delve: MazeDelve, target: 
       rng.pick(fakes).exposed = true;
       notes.push('一座沒有影子的宮殿淡了下去');
     }
+    notes.push(...pack(delve.haul, [rng.weighted(rules.steleLoot, (l) => l.weight).id]));
     cell.kind = 'sand';
   } else if (!real && !exposed) {
     cell.exposed = true;

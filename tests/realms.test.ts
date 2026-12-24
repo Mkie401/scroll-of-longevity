@@ -45,7 +45,7 @@ describe('秘境', () => {
   it('行囊與飾品引用存在的資料，每張海圖線索都說得出最壞的情形', () => {
     const { tower, maze, voyage, loot } = expeditions;
     const ids = [
-      ...[...tower.rooms, ...tower.guardians].flatMap((room) => room.loot), ...[...maze.chestLoot, ...maze.campLoot].map(({ id }) => id),
+      ...[...tower.rooms, ...tower.guardians].flatMap((room) => room.loot), ...[...maze.steleLoot, ...maze.chestLoot, ...maze.campLoot].map(({ id }) => id),
       ...maze.boss.loot, ...voyage.boss.loot, ...voyage.headings.flatMap(({ events }) => events.flatMap((event) => event.loot ?? [])),
     ];
     ids.forEach((id) => byId(loot, id));

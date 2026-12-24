@@ -201,8 +201,8 @@ describe('遊歷', () => {
   it('整備只接受已習得且不超過欄位的配置', () => {
     const save = born(1, { knownSkills: ['fireball', 'earthSpike', 'swordQi'], knownArts: ['galeStep'], roots: ['fire', 'earth', 'metal'] });
     const equip = (list: string[], art: string | null = null) =>
-      living(act(save, { type: 'equip', loadout: { art, second: null, formation: null, skills: list } }).save).life.loadout;
-    expect(equip(['earthSpike', 'fireball'], 'galeStep')).toEqual({ art: 'galeStep', second: null, formation: null, skills: ['earthSpike', 'fireball'] });
+      living(act(save, { type: 'equip', loadout: { art, second: null, formation: null, skills: list, conditions: {} } }).save).life.loadout;
+    expect(equip(['earthSpike', 'fireball'], 'galeStep')).toEqual({ art: 'galeStep', second: null, formation: null, skills: ['earthSpike', 'fireball'], conditions: {} });
     expect(() => equip(['fireball', 'earthSpike', 'swordQi'])).toThrow();
     expect(() => equip(['fireball', 'fireball'])).toThrow();
     expect(() => equip(['petrify'])).toThrow();

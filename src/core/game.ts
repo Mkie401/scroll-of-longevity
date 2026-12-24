@@ -12,6 +12,8 @@ import { wear } from './gear';
 import { seekHeirloom } from './heirloom';
 import { addChronicle, addLog, clampAttribute, isAtCap, isFull, isRootless } from './life';
 import { mark } from './keepsake';
+import { chooseArtBranch } from './arts';
+import { chooseMasteryBranch } from './mastery';
 import { destineOrigin } from './origins';
 import { toggleScenario, unlockPerk, unlockScenario } from './perks';
 import { choosePhysique, redrawPhysiques } from './physique';
@@ -101,6 +103,9 @@ export type Action =
   | { type: 'fight'; burn?: boolean; /** 獻出壽元，發動祭命道體的神通 */ offer?: boolean }
   | { type: 'avoid' }
   | { type: 'equip'; loadout: Loadout }
+  /** 五重的技法二選一參悟化境 */
+  | { type: 'chooseMasteryBranch'; skillId: string; branchId: string }
+  | { type: 'chooseArtBranch'; artId: string; branchId: string }
   | { type: 'wear'; slot: GearSlot; id: string | null }
   | { type: 'awaitEnd' }
   | { type: 'retire' }
@@ -114,13 +119,13 @@ export interface ActionResult {
 }
 
 /** 遇敵、奇遇與秘境中也能做的事 */
-const ANYTIME: Action['type'][] = ['equip', 'wear', 'rename', 'choosePhysique', 'redrawPhysique'];
+const ANYTIME: Action['type'][] = ['equip', 'chooseMasteryBranch', 'chooseArtBranch', 'wear', 'rename', 'choosePhysique', 'redrawPhysique'];
 
 export const NAME_MAX = 8;
 
 export function newSave(seed: number): Save {
   return {
-    version: 20,
+    version: 23,
     rng: seed | 0,
     worldMonths: 0,
     phase: 'birth',
@@ -195,6 +200,12 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
   switch (action.type) {
     case 'equip':
       equip(life, action.loadout);
+      return { save };
+    case 'chooseArtBranch':
+      chooseArtBranch(life, action.artId, action.branchId);
+      return { save };
+    case 'chooseMasteryBranch':
+      chooseMasteryBranch(life, action.skillId, action.branchId);
       return { save };
     case 'choosePhysique':
       choosePhysique(life, action.id, meta);

@@ -2,8 +2,8 @@ import { simulateBattle, type Fighter } from './battle';
 import { begin, meetAdventure, meetFate, type Story } from './adventure';
 import { beatAt } from './characters';
 import { canStudy, canStudySecond, canUseSkill, skillSlots } from './arts';
-import { adventures, arts, balance, byId, enemies, gearRules, goods, sects, skills, talents, texts, type Art, type Passive, type Skill } from './data';
-import { payFate, playerFighter, profileOf, readyInnate, spareFate, type BattleResult } from './fighter';
+import { adventures, arts, balance, byId, enemies, gearRules, goods, sects, skillConditions, skills, talents, texts, type Art, type Passive, type Skill } from './data';
+import { payFate, payStones, playerFighter, profileOf, readyInnate, spareFate, type BattleResult } from './fighter';
 import { addChronicle, addLog, remainingMonths, stageStats, traitsOf } from './life';
 import { carryWounds } from './sect-trial';
 import { canLay, passTrial } from './heirloom';
@@ -339,7 +339,7 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false, offe
   if (burning) notes.push('燃去兩成餘壽');
   if (offered) notes.push(`獻去壽元 ${Math.round(offered / 12)} 年`);
   notes.push(...practise(life, report));
-  notes.push(...payFate(life, report));
+  notes.push(...payFate(life, report), ...payStones(life, report));
 
   if (report.winner === 'player') {
     const prison = encounter.kind === 'prison';
@@ -485,5 +485,10 @@ export function equip(life: Life, loadout: Loadout): void {
   if ([loadout.art, loadout.second].some((id) => id !== null && !canStudy(life, byId(arts, id)))) throw new Error('殘軀修不了這門功法');
   if (loadout.skills.some((id) => !canUseSkill(life, byId(skills, id), loadout))) throw new Error('靈根不合，無法施展這門技法');
   if (loadout.formation !== null && !canLay(life, loadout.formation)) throw new Error('不能佈下這個陣法');
-  life.loadout = { art: loadout.art, second: loadout.second, formation: loadout.formation, skills: [...loadout.skills] };
+  const conditions = Object.entries(loadout.conditions);
+  if (conditions.some(([id, condition]) => !life.knownSkills.includes(id) || !skillConditions.some((c) => c.id === condition))) throw new Error('施放條件不合法');
+  life.loadout = {
+    art: loadout.art, second: loadout.second, formation: loadout.formation, skills: [...loadout.skills],
+    conditions: Object.fromEntries(conditions.filter(([, condition]) => condition !== 'always')),
+  };
 }

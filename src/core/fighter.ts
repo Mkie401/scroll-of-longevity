@@ -1,4 +1,4 @@
-import { activeArts, canUseSkill, describeArt, skillSlots } from './arts';
+import { activeArts, activeResonances, canUseSkill, describeArt, skillSlots } from './arts';
 import type { BattleReport, Fighter } from './battle';
 import { boonFactor, boonPassives } from './boons';
 import { crippledOf } from './crippled';
@@ -6,7 +6,7 @@ import { byId, innateSkills, origins, skills, talents, type Innate, type Passive
 import { describePassive, wornGear, wornItem } from './gear';
 import { activeHeirlooms } from './heirloom';
 import { combatStats, remainingMonths, rootGrade } from './life';
-import { masteryLevel, ownSkill } from './mastery';
+import { activeBranch, masteryLevel, ownSkill } from './mastery';
 import { scalePassive } from './passive';
 import { physiqueOf, physiquePassive, physiquePassives } from './physique';
 import { realmIndex } from './stages';
@@ -27,7 +27,7 @@ export interface BattleResult {
   /** 開戰當下的配置；戰後習得的功法不算在內 */
   arts: { name: string; description: string }[];
   talents: { name: string; description: string }[];
-  skills: { id: string; mastery: number }[];
+  skills: { id: string; mastery: number; branch?: string }[];
   gear: string[];
   /** 陣法、異火與常伴的丹靈 */
   heirlooms: string[];
@@ -80,7 +80,7 @@ export function playerFighter(life: Life): Fighter {
   passives.push(...boonPassives(life));
   const crippled = crippledOf(life);
   if (crippled) passives.push(crippled.boon.passive);
-  passives.push(...activeArts(life).map(({ passive }) => passive), ...possessions(life), ...trainingPassives(life), ...toxicPassives(life));
+  passives.push(...activeArts(life).map(({ passive }) => passive), ...activeResonances(life).flatMap(({ passive }) => passive ?? []), ...possessions(life), ...trainingPassives(life), ...toxicPassives(life));
   return {
     name: life.name,
     // 演武時帶著上一場的傷
@@ -88,11 +88,16 @@ export function playerFighter(life: Life): Fighter {
     stats: combatStats(life),
     elements: life.roots,
     purity: rootGrade(life.roots).purity,
-    skills: usableSkills(life).map((id) => ownSkill(life, id)),
+    skills: usableSkills(life).map((id) => {
+      const condition = life.loadout.conditions[id];
+      return { ...ownSkill(life, id), ...(condition && { condition }) };
+    }),
     passives,
+    emptySlots: skillSlots(life) - usableSkills(life).length,
     realm: realmIndex(life.stage),
     stage: life.stage,
     luck: life.attributes.luck,
+    stones: life.stones,
     attackName: crippled?.bodiless ? '神念' : wornItem(life, 'sword')?.name ?? '拳掌',
     innates: innates.map(readyInnate),
   };
@@ -102,14 +107,22 @@ export function playerFighter(life: Life): Fighter {
 export const profileOf = (life: Life): Pick<BattleResult, 'arts' | 'talents' | 'skills' | 'gear' | 'heirlooms' | 'origin' | 'physique'> => ({
   arts: activeArts(life).map(({ art, second }) => ({
     name: second ? `${art.name}（輔修）` : art.name, description: describeArt(life, art),
-  })),
+  })).concat(activeResonances(life).map(({ name, description }) => ({ name: `共鳴．${name}`, description }))),
   talents: [...activeTalents(life), ...(crippledOf(life) ? [crippledOf(life)!.boon] : [])].map(({ name, passive }) => ({ name, description: describePassive(passive) })),
-  skills: usableSkills(life).map((id) => ({ id, mastery: masteryLevel(life, id) })),
+  skills: usableSkills(life).map((id) => ({ id, mastery: masteryLevel(life, id), branch: activeBranch(life, id)?.id })),
   gear: wornGear(life).map((item) => item.id),
   heirlooms: activeHeirlooms(life).map(({ id }) => id),
   origin: life.originId,
   physique: life.physique ? { id: life.physique, passive: physiquePassive(life)! } : null,
 });
+
+/** 戰鬥中灑出去的靈石 */
+export function payStones(life: Life, { stonesSpent }: BattleReport): string[] {
+  if (stonesSpent <= 0) return [];
+  const paid = Math.min(life.stones, stonesSpent);
+  life.stones -= paid;
+  return [`灑出靈石 ${paid}`];
+}
 
 /** 點到為止的比試傷不了性命，要付出壽元的替死也就不會發動 */
 export const spareFate = (fighter: Fighter): Fighter => ({ ...fighter, passives: fighter.passives.filter(({ fated }) => !fated) });

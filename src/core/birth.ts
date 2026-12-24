@@ -33,14 +33,16 @@ const BODY = { art: 'piledriving', skill: 'crushingFist' };
 
 export function startingKit(
   skillId: string,
-): Pick<Life, 'knownArts' | 'knownSkills' | 'mastery' | 'artMonths' | 'stolenTalents' | 'loadout' | 'encounter' | 'overcameRealm'> {
+): Pick<Life, 'knownArts' | 'knownSkills' | 'mastery' | 'masteryBranches' | 'artBranches' | 'artMonths' | 'stolenTalents' | 'loadout' | 'encounter' | 'overcameRealm'> {
   return {
     knownArts: [],
     knownSkills: [skillId],
     mastery: {},
+    masteryBranches: {},
+    artBranches: {},
     artMonths: {},
     stolenTalents: [],
-    loadout: { art: null, second: null, formation: null, skills: [skillId] },
+    loadout: { art: null, second: null, formation: null, skills: [skillId], conditions: {} },
     encounter: null,
     overcameRealm: false,
   };
@@ -80,7 +82,7 @@ function grantLegacy(life: Life, rng: Rng): void {
   if (origin.startingArts) {
     life.knownArts.push(...rng.sample(arts.filter((art) => !art.secret && !art.sect && !art.basic), origin.startingArts).map((art) => art.id));
   }
-  if (origin.startingSecret) life.knownArts.push(rng.pick(arts.filter(({ secret }) => secret)).id);
+  if (origin.startingSecret) life.knownArts.push(rng.pick(arts.filter(({ secret, lost }) => secret && !lost)).id);
   // 淬體的功法排在最前面，無靈根的人預設主修它
   if (isRootless(life) || boonSum(life, 'bodyManual')) life.knownArts.unshift(BODY.art);
   life.loadout.art = life.knownArts[0] ?? null;

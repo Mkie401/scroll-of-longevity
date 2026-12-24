@@ -1,6 +1,6 @@
 import { sectlessStart, startingKit, wanderingStart } from './birth';
 import {
-  abodeRules, adventures, arts, balance, byId, clueEntries, consequences, elements, elixirs, endings, enemies, expeditions, factionRules, gearItems, gearRules, heirlooms, legacyPerks, legacyPhysiques, locations, map, origins, pages, perks, physiques, pills, plates, ranks, relicRules, relics, renamedPhysiques, scenarios, sectRules, sects, sectTrials, skills, spoils, type BoonEffects, type LegacyPerk,
+  abodeRules, adventures, arts, balance, byId, clueEntries, consequences, elements, elixirs, endings, enemies, expeditions, factionRules, gearItems, gearRules, heirlooms, legacyPerks, legacyPhysiques, locations, map, origins, pages, perks, physiques, pills, plates, ranks, relicRules, relics, renamedPhysiques, scenarios, sectRules, sects, sectTrials, skillConditions, skills, spoils, type BoonEffects, type LegacyPerk,
 } from './data';
 import { bareHands } from './gear';
 import { newSave } from './game';
@@ -84,8 +84,17 @@ function checkCombat(life: Json): void {
   requireArrays(life, ['stolenTalents']);
   (life.stolenTalents as string[]).forEach((id) => byId(elements, id));
   if (!Object.keys(mastery).every((id) => knownSkills.includes(id))) throw new Error('存檔欄位有誤：mastery');
+  for (const [id, branch] of Object.entries(requireObject(life.masteryBranches, 'masteryBranches'))) {
+    if (!knownSkills.includes(id) || !byId(skills, id).branches?.some((b) => b.id === branch)) throw new Error('存檔欄位有誤：masteryBranches');
+  }
+  for (const [id, branch] of Object.entries(requireObject(life.artBranches, 'artBranches'))) {
+    if (!knownArts.includes(id) || !byId(arts, id).layers?.some(({ branches }) => branches?.some((b) => b.id === branch))) throw new Error('存檔欄位有誤：artBranches');
+  }
   const loadout = requireObject(life.loadout, 'loadout');
   requireArrays(loadout, ['skills']);
+  for (const [id, condition] of Object.entries(requireObject(loadout.conditions, 'conditions'))) {
+    if (!knownSkills.includes(id) || !skillConditions.some((c) => c.id === condition)) throw new Error('存檔欄位有誤：conditions');
+  }
   if (!(loadout.skills as string[]).every((id) => knownSkills.includes(id))) {
     throw new Error('存檔欄位有誤：loadout');
   }
@@ -407,6 +416,22 @@ function upgradeFromV19(save: Json): void {
   save.version = 20;
 }
 
+/** 第 23 版加入鎮派功法的道統；第 22 版的結構與第 21 版相同 */
+function upgradeFromV22(save: Json): void {
+  if (save.phase === 'life') requireObject(save.life, 'life').artBranches = {};
+  save.version = 23;
+}
+
+/** 第 21 版加入技法的施放條件與五重化境 */
+function upgradeFromV20(save: Json): void {
+  if (save.phase === 'life') {
+    const life = requireObject(save.life, 'life');
+    requireObject(life.loadout, 'loadout').conditions = {};
+    life.masteryBranches = {};
+  }
+  save.version = 21;
+}
+
 function checkDestined(value: unknown): void {
   if (value === null) return;
   const destined = requireObject(value, 'destined');
@@ -609,7 +634,10 @@ export function parseSave(text: string): Save {
   if (save.version === 17) upgradeFromV17(save);
   if (save.version === 18) upgradeFromV18(save);
   if (save.version === 19) upgradeFromV19(save);
-  if (save.version !== 20) throw new Error('不支援這個存檔版本');
+  if (save.version === 20) upgradeFromV20(save);
+  if (save.version === 21) save.version = 22;
+  if (save.version === 22) upgradeFromV22(save);
+  if (save.version !== 23) throw new Error('不支援這個存檔版本');
   requireNumbers(save, ['rng', 'worldMonths']);
 
   const meta = requireObject(save.meta, 'meta');
