@@ -516,9 +516,6 @@ const runs = [
   () => simulate(true, quick ? 80 : 150),
   () => simulate(true, quick ? 40 : 80, fullTree),
   () => simulate(true, quick ? 40 : 80, nothing, [], { array: 5, furnace: 5, chamber: 5 }),
+  ...(quick ? [] : [() => growTree(false, 200, 40), () => growTree(true, 20, 30)]),
 ];
 runs.forEach((run, index) => { if (!only || only === String(index)) run(); });
-if (!quick && !only) {
-  growTree(false, 200, 40);
-  growTree(true, 20, 30);
-}
