@@ -101,7 +101,7 @@ export function applyFacility(save: LivingSave, rng: Rng, id: string): boolean {
     }
     case 'antidote':
       training.antidotes += 1;
-      notes.push('得到清毒散一份（丹毒尚未開放，目前沒有作用）', addMerit(life, effect.merit));
+      notes.push('得到清毒散一份', addMerit(life, effect.merit));
       break;
     case 'mastery':
       notes.push(`裝備中的技法熟練度 +${Math.round(effect.points * boonFactor(life, 'masteryFactor'))}`, ...life.loadout.skills.flatMap((skill) => gainMastery(life, skill, effect.points)));

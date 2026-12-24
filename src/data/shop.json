@@ -1,7 +1,8 @@
 [
-  { "id": "gather", "pill": true, "name": "聚氣丹", "description": "練氣時約抵八個月打坐，境界愈高藥效愈長", "price": 25, "effects": [{ "type": "cultivation", "months": 8 }] },
-  { "id": "nourish", "pill": true, "name": "養元丹", "description": "治癒經脈受損與心神不寧", "price": 20, "effects": [{ "type": "heal" }] },
+  { "id": "gather", "elixir": true, "price": 25 },
+  { "id": "nourish", "elixir": true, "price": 20 },
+  { "id": "antidote", "name": "清毒散", "description": "服下化去 40 點丹毒，六個月內只能服一份。買下後收著", "price": 40, "effects": [{ "type": "antidote" }] },
   { "id": "skillScroll", "name": "技法殘卷", "description": "習得一門符合靈根的技法", "price": 50, "effects": [{ "type": "skill" }] },
   { "id": "artCopy", "name": "功法抄本", "description": "習得一門坊間流傳的功法", "price": 60, "effects": [{ "type": "art" }] },
-  { "id": "longevity", "pill": true, "name": "延壽丹", "description": "壽元 +3 年，每世只能服用一次", "price": 80, "once": true, "effects": [{ "type": "lifespan", "years": 3 }] }
+  { "id": "longevity", "elixir": true, "price": 80, "once": true }
 ]

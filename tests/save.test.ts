@@ -70,7 +70,7 @@ describe('舊版存檔', () => {
     save.meta.points = 77;
     const upgraded = parseSave(toV1(save));
     expect(upgraded).toMatchObject({
-      version: 17,
+      version: 18,
       meta: { points: 77, timesSlain: 0 },
       life: { cultivation: 42, knownSkills: ['rejuvenate'], loadout: { art: null, second: null, formation: null, skills: ['rejuvenate'] }, encounter: null },
     });
@@ -145,7 +145,7 @@ describe('舊版存檔', () => {
   });
 
   it('第 1 版的投胎與結算階段也能讀取', () => {
-    expect(parseSave(toV1(newSave(1))).version).toBe(17);
+    expect(parseSave(toV1(newSave(1))).version).toBe(18);
     expect(parseSave(toV1(run(born(1), { type: 'retire' }))).phase).toBe('settlement');
   });
 });
@@ -164,7 +164,7 @@ describe('第 7 版存檔', () => {
     const old = outdated(born(1), 7);
     delete old.life.mastery;
     const save = parseSave(JSON.stringify(old));
-    expect(save).toMatchObject({ version: 17, life: { mastery: {} } });
+    expect(save).toMatchObject({ version: 18, life: { mastery: {} } });
     expect(() => parseSave(JSON.stringify({ ...born(1), life: { ...born(1).life, knownSkills: [], loadout: { art: null, second: null, formation: null, skills: [] }, mastery: { fireball: 3 } } }))).toThrow('mastery');
   });
 });

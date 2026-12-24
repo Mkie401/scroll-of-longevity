@@ -1,7 +1,8 @@
 import { byId, pillRules, pills, realms, type Pill } from './data';
-import { PILL } from './life';
+import { PILL, remainingMonths } from './life';
 import type { Rng } from './rng';
 import { LAST_STAGE, isMajorStage, realmIndex } from './stages';
+import { addToxicity } from './toxicity';
 import type { Life } from './types';
 
 /** 進入某個小階段時用得上的丹藥 */
@@ -10,15 +11,22 @@ export function pillFor(targetStage: number): Pill {
   return pills.find((pill) => pill.target === target)!;
 }
 
+/** 下一次突破用得上的丹藥，尋常的在前 */
+export const pillsFor = (targetStage: number): Pill[] => {
+  const usual = pillFor(targetStage);
+  return isMajorStage(targetStage) ? [usual, ...pills.filter(({ target }) => target === 'major')] : [usual];
+};
+
 /** 破境丹藥的用途，例如「衝擊築基」 */
-export const describePill = ({ target, bonus }: Pill): string =>
-  `${target === 'minor' ? '小階段突破' : `衝擊${byId(realms, target).name}`}時服用，成功率 +${Math.round(bonus * 100)}%`;
+export const describePill = ({ target, bonus, lifespanCost }: Pill): string =>
+  `${target === 'minor' ? '小階段突破' : target === 'major' ? '衝擊任何大境界' : `衝擊${byId(realms, target).name}`}時服用，成功率 +${Math.round(bonus * 100)}%${lifespanCost ? `，折去剩餘壽元的 ${Math.round(lifespanCost * 100)}%` : ''}`;
 
 export const pillCount = (life: Life, id: string): number => life.pills.filter((held) => held === id).length;
 
 /** 這輩子往後是否還用得上；修為盡廢後重修也算 */
 export function isPillUseful(life: Life, pill: Pill): boolean {
   if (life.stage >= LAST_STAGE) return false;
+  if (pill.target === 'major') return realmIndex(life.stage) < realmIndex(LAST_STAGE);
   return pill.target === 'minor' || realms.findIndex((r) => r.id === pill.target) > realmIndex(life.stage);
 }
 
@@ -43,8 +51,22 @@ export function takePill(life: Life): void {
   if (!life.flags.includes(PILL)) life.flags.push(PILL);
 }
 
-/** 突破前服下一枚丹藥 */
+/** 手上這種丹藥有幾枚是極品 */
+export const superbCount = (life: Life, id: string): number => life.superb.filter((held) => held === id).length;
+
+/** 取出一枚丹藥，回傳是不是極品；服用先取極品，拿去換東西則先取尋常的 */
+export function takeOut(life: Life, held: string[], id: string, finest = true): boolean {
+  const superb = superbCount(life, id);
+  const chosen = superb > 0 && (finest || superb >= held.filter((other) => other === id).length);
+  held.splice(held.indexOf(id), 1);
+  if (chosen) life.superb.splice(life.superb.indexOf(id), 1);
+  return chosen;
+}
+
+/** 突破前服下一枚丹藥；極品不留丹毒 */
 export function swallow(life: Life, id: string): void {
-  life.pills.splice(life.pills.indexOf(id), 1);
+  const { toxicity, lifespanCost = 0 } = byId(pills, id);
+  if (!takeOut(life, life.pills, id)) addToxicity(life, toxicity);
+  life.lifespanMonths -= Math.floor(remainingMonths(life) * lifespanCost);
   takePill(life);
 }

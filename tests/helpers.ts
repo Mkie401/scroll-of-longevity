@@ -36,10 +36,10 @@ export function search<T>(attempt: (seed: number) => T | undefined, tries = 5000
 export function outdated(save: Save, version: number): any {
   const old = JSON.parse(JSON.stringify(save));
   old.version = version;
-  for (const key of ['upgrades', 'scenarios', 'scenariosOn', 'equipped', 'marked', 'destined', 'lastSkill']) delete old.meta[key];
+  for (const key of ['upgrades', 'scenarios', 'scenariosOn', 'equipped', 'marked', 'destined', 'lastSkill', 'abode']) delete old.meta[key];
   Object.assign(old.meta, { perks: [], perksOff: [] });
   if (old.life) {
-    for (const key of ['upgrades', 'scenarios', 'carried', 'remembered', 'crossSkill', 'artMonths', 'stolenTalents']) delete old.life[key];
+    for (const key of ['upgrades', 'scenarios', 'carried', 'remembered', 'crossSkill', 'artMonths', 'stolenTalents', 'medicines', 'toxicity', 'antidoteAge', 'superb', 'recipes', 'ingredients', 'abode']) delete old.life[key];
     old.life.perks = [];
   }
   return old;

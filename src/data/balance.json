@@ -59,6 +59,7 @@
     "settling": { "months": 6, "score": 3, "most": 5 },
     "artScore": 2,
     "bodyArt": { "art": "piledriving", "score": 6 },
+    "arrayScore": 2,
     "pillScore": 15,
     "demon": { "best": 20, "least": 5 },
     "grades": [

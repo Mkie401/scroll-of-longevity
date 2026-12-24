@@ -64,6 +64,7 @@ export function describeBoons(effects: BoonEffects): string {
   amounts.push(
     ['壽元', beyond(effects.lifespanFactor)],
     ['突破大境界成功率', share(effects.majorBonus)],
+    ['丹毒消退速度', beyond(effects.toxicityDecayFactor)],
     ['沉澱上限', share(effects.settleCap)],
     ['單、雙靈根機率權重', share(effects.highRoot)],
     ['高階體質機率權重', share(effects.highPhysique)],

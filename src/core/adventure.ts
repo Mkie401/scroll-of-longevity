@@ -2,6 +2,7 @@ import { adventures, balance, byId, clueEntries, clues, pages, sects, type Adven
 import { addChronicle, addLog } from './life';
 import { locationOf } from './map';
 import { fitsSect, sectOf, whyCannotJoin } from './sect';
+import { inAbode } from './abode';
 import { boonFactor, boonSum } from './boons';
 import { isComplete } from './clues';
 import { applyEffects, enrich, scaleStones } from './rewards';
@@ -30,7 +31,9 @@ export interface Setting {
 }
 
 export function isEligible({ life, meta }: LivingSave, adventure: Adventure, { during = 'travel', satMonths = 0 }: Setting = {}): boolean {
-  const { kind, region } = locationOf(life);
+  const { region, ...place } = locationOf(life);
+  // 在洞府裡打坐，遇不到野外的事
+  const kind = during !== 'travel' && inAbode(life) ? 'abode' : place.kind;
   const has = (flag: string) => life.flags.includes(flag);
   return (
     !(adventure.clue && meta.clues.includes(adventure.clue)) &&
@@ -54,8 +57,8 @@ export function isEligible({ life, meta }: LivingSave, adventure: Adventure, { d
   );
 }
 
-/** 無門無派的人在野外容易遇上的奇遇 */
-const ROGUE = ['legacy', 'treasure', 'people'];
+/** 避世清修的人容易遇上的奇遇 */
+const ROGUE = ['legacy', 'treasure', 'people', 'abode'];
 
 /** 會引人入哪幾個宗門；match 為靈根相合的，由 fitsSect 判斷 */
 const invites = ({ choices = [] }: Adventure): string[] =>

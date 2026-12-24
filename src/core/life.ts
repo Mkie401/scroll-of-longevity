@@ -1,3 +1,4 @@
+import { facilityValue } from './abode';
 import { isAttuned } from './arts';
 import { balance, byId, consequences, elements, locations, origins, physiques, ranks, rootGrades, sects, type RootGrade } from './data';
 import { boonCombat, boonFactor, boonSum } from './boons';
@@ -84,11 +85,11 @@ export function cultivationMultiplier(life: Life): number {
   );
 }
 
-/** 所在地的打坐倍率；在自家山門依階級另有加成，外人只能在山腳打坐。無靈根不吃靈氣，到哪裡都一樣 */
+/** 所在地的打坐倍率；洞府的聚靈陣另有加成；在自家山門依階級另有加成，外人只能在山腳打坐。無靈根不吃靈氣，到哪裡都一樣 */
 export function auraOf(life: Life): number {
   if (isRootless(life)) return 1;
   const { aura, kind, id } = byId(locations, life.location);
-  if (kind !== 'sect') return aura;
+  if (kind !== 'sect') return aura + facilityValue(life, 'array');
   if (!life.sect || byId(sects, life.sect.id).location !== id) return 1;
   return aura + ranks[life.sect.rank]!.aura;
 }

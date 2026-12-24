@@ -1,7 +1,8 @@
-import { byId, origins } from '../core/data';
+import { abodeRules, byId, origins } from '../core/data';
 import { NAME_MAX } from '../core/game';
 import { rootName } from '../core/life';
 import type { Life, Save } from '../core/types';
+import { abodeSummary } from './abode-view';
 import type { AppContext } from './app';
 import { h } from './dom';
 import { chineseNumber, duration } from './format';
@@ -26,6 +27,7 @@ export function birthView(save: Save, context: AppContext): HTMLElement {
     (!firstLife || meta.points > 0) && perkSummary(meta, context),
     (!firstLife || meta.points > 0) && originSummary(meta, context),
     relicSummary(meta, context),
+    meta.abode && h('p', { class: 'note' }, `${abodeRules.name}還留著一盞燈：${abodeSummary(meta.abode)}。`),
     h(
       'div',
       { class: 'row' },

@@ -446,12 +446,70 @@ button:disabled { cursor: not-allowed; }
 .ground-spot.special b { background: var(--selected); }
 .ground-spot.urgent b { outline: 2px solid var(--primary); }
 .ground-spot.urgent span { background: var(--primary); color: var(--on-accent); }
-.passage { position: absolute; right: 28px; top: 252px; }
+.passage { position: absolute; right: 196px; top: 126px; }
 :root[data-theme='dark'] .ground-art { --ink: #2a251d; --cinnabar: #a5321f; filter: brightness(0.3) saturate(0.4); }
 .sect .button:disabled { border-style: dashed; opacity: 0.55; }
 .sect .result { padding: 6px 14px; border-left: 4px solid var(--malachite-line); background: var(--paper-light); }
 .sect .result.bad { border-color: var(--cinnabar); }
 @media (max-width: 1100px) { .ground-spot { transform: translate(-50%, -60%) scale(0.84); } }
+
+/* 洞府：沿用宗門地圖的版面，深淺各一套顏料，全部平塗加墨線 */
+.abode {
+  --a-sky: #f2d5a4; --a-sun: #cf5a35; --a-far: #b7b594; --a-near: #7f9a80; --a-maple: #bb4a2d;
+  --a-wall: #a3967b; --a-shade: #84775e; --a-floor: #c4b38f; --a-light: #dccba2; --a-line: #3b3428;
+  --a-bronze: #56716a; --a-inlay: #d2b169; --a-flame: #d9622e; --a-ember: #f3c862; --a-jar: #ece2c8; --a-jar-2: #5f8597;
+  --a-dais: #cfc2a2; --a-rune: #2c6a83; --a-crystal: #7fc0c4; --a-mat: #b98f4e; --a-door: #6f4a2f; --a-frame: #8d8371; --a-plan: #efe6cd; --a-vine: #56724a;
+}
+:root[data-theme='dark'] .abode {
+  --a-sky: #3b3029; --a-sun: #7a4030; --a-far: #2f322c; --a-near: #252d28; --a-maple: #57302a;
+  --a-wall: #232322; --a-shade: #1a1a1a; --a-floor: #2b2a27; --a-light: #34312b; --a-line: #0d0d0d;
+  --a-bronze: #33413e; --a-inlay: #6d6040; --a-flame: #8a4529; --a-ember: #a98645; --a-jar: #55524a; --a-jar-2: #344650;
+  --a-dais: #33322e; --a-rune: #4a6d7b; --a-crystal: #4d7478; --a-mat: #54452f; --a-door: #382a20; --a-frame: #393733; --a-plan: #6b6860; --a-vine: #2f3d2c;
+}
+:root[data-theme='dark'] .abode .ground-art { filter: none; }
+.abode .ground-art :is(path, circle, ellipse) { stroke: var(--a-line); stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
+.abode .wall { fill: var(--a-wall); }
+.abode .sky { fill: var(--a-sky); }
+.abode .ground-art .sun { fill: var(--a-sun); stroke: none; }
+.abode .ground-art .far { fill: var(--a-far); stroke-width: 1.4; }
+.abode .ground-art .near { fill: var(--a-near); stroke-width: 1.4; }
+.abode .ground-art .maple { fill: var(--a-maple); stroke-width: 1.2; }
+.abode .ground-art :is(.shade, .light) { fill: var(--a-shade); stroke: none; }
+.abode .ground-art .light { fill: var(--a-light); }
+.abode .floor { fill: var(--a-floor); }
+.abode .fang { fill: var(--a-wall); }
+.abode .ground-art :is(.edge, .crack, .vine, .leg, .ring, .inlay, .fume, .rune, .plan) { fill: none; }
+.abode .ground-art .crack { stroke-width: 1.6; opacity: 0.6; }
+.abode .ground-art .edge { stroke-width: 3.4; }
+.abode .ground-art .vine { stroke: var(--a-vine); stroke-width: 5; }
+.abode .ground-art .leg { stroke-width: 8; }
+.abode .ground-art .ring { stroke-width: 5; }
+.abode .ground-art .inlay { stroke: var(--a-inlay); stroke-width: 4; }
+.abode .ground-art .fume { stroke: var(--a-plan); stroke-width: 4; }
+.abode .bronze { fill: var(--a-bronze); }
+.abode .ground-art .flame { fill: var(--a-flame); stroke-width: 1.6; }
+.abode .ground-art .ember { fill: var(--a-ember); stroke: none; }
+.abode .jar { fill: var(--a-jar); }
+.abode .jar.other { fill: var(--a-jar-2); }
+.abode .dais { fill: var(--a-dais); }
+.abode .ground-art .rune { stroke: var(--a-rune); stroke-width: 4; }
+.abode .ground-art .rune.thin { stroke-width: 1.8; }
+.abode .crystal { fill: var(--a-crystal); }
+.abode .mat { fill: var(--a-mat); }
+.abode .ground-art .mat.inner { fill: none; stroke-width: 1.6; }
+.abode .frame { fill: var(--a-frame); }
+.abode .door { fill: var(--a-door); }
+.abode .knob { fill: var(--a-inlay); }
+.abode .ground-art .plan { stroke: var(--a-plan); stroke-width: 3; stroke-dasharray: 9 9; }
+.abode-fire { transform-origin: 0 0; animation: abode-fire 1.1s steps(3) infinite alternate; }
+@keyframes abode-fire { to { transform: scale(0.94, 1.14); } }
+@media (prefers-reduced-motion: reduce) { .abode-fire { animation: none; } }
+.abode-spot { justify-content: flex-end; transform: none; }
+.abode-spot:focus-visible { outline-offset: -4px; }
+.recipes .icon { width: 40px; height: 40px; flex-shrink: 0; }
+.recipes li > div { flex: 1; }
+.recipes li.locked > :is(.icon, div) { opacity: 0.6; }
+@media (max-width: 1100px) { .abode-spot { transform: none; } }
 
 /* 秘境：左側是資源與行囊，右側是眼前的選擇。
    四座秘境各有深淺兩套顏料，遠景、玉簡與面板都取用這些變數，不另外壓暗 */
@@ -1340,7 +1398,7 @@ button:disabled { cursor: not-allowed; }
 .slip-choices { display: flex; flex-wrap: wrap; gap: 10px; }
 /* 內容長時按鈕留在底部，不必捲到最後 */
 .slip.breakthrough { width: min(620px, 100% - 48px); }
-.breakthrough .slip-choices { position: sticky; bottom: 0; margin: 0 -36px -28px; padding: 12px 36px 20px; background: var(--paper); }
+.breakthrough .slip-choices { position: sticky; bottom: -28px; margin: 0 -36px -28px; padding: 12px 36px 20px; background: var(--paper); }
 .slip .warning, .slip .effect { color: var(--cinnabar); }
 .slip .note { color: var(--ink-soft); font-size: 0.92rem; }
 .rate { display: flex; align-items: baseline; gap: 12px; }

@@ -1,5 +1,6 @@
+import { facilityLevel, inAbode } from './abode';
 import { artLevel } from './mastery';
-import { arts, balance, byId } from './data';
+import { abodeRules, arts, balance, byId } from './data';
 import { isRootless, rootGrade } from './life';
 import type { Life } from './types';
 
@@ -30,9 +31,10 @@ function foundationPart(life: Life): CorePart {
   return { label: '淬體根基', value: level * score, max, detail: `${byId(arts, art).name} ${level} 重` };
 }
 
-/** 突破前就能算出的評分；聚靈陣等洞府開放再算 */
+/** 突破前就能算出的評分。聚靈陣要在洞府裡結丹才算 */
 export function coreParts(life: Life, pill = false): CorePart[] {
-  const { settling, artScore, pillScore } = rules;
+  const { settling, artScore, arrayScore, pillScore } = rules;
+  const array = facilityLevel(life, 'array');
   const { art } = life.loadout;
   const [times, level] = [settledTimes(life), art ? artLevel(life, art) : 0];
   return [
@@ -40,6 +42,7 @@ export function coreParts(life: Life, pill = false): CorePart[] {
     { label: '沉澱', value: times * settling.score, max: settling.most * settling.score, detail: `${times}/${settling.most} 次` },
     { label: '主修功法', value: level * artScore, max: balance.mastery.levels.length * artScore, detail: art ? `${level} 重` : '沒有主修' },
     { label: '丹藥', value: pill ? pillScore : 0, max: pillScore },
+    { label: '聚靈陣', value: array * arrayScore, max: byId(abodeRules.facilities, 'array').costs.length * arrayScore, detail: inAbode(life) ? `${array} 級` : life.abode ? '不在洞府' : '沒有洞府' },
   ];
 }
 

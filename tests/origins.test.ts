@@ -63,9 +63,9 @@ describe('特殊出身的取得', () => {
     expect(originPrice(save.meta, byId(origins, 'reincarnator'))).toBe(28);
   });
 
-  it('第 16 版存檔補上欄位；指定的只能是特殊出身', () => {
+  it('第 17 版存檔補上欄位；指定的只能是特殊出身', () => {
     const old = JSON.parse(JSON.stringify(born(1)));
-    old.version = 16;
+    old.version = 17;
     delete old.meta.destined;
     expect(parseSave(JSON.stringify(old)).meta.destined).toBeNull();
     const save = newSave(1);
