@@ -50,7 +50,7 @@ export function sectTrialFile(save: LivingSave, lifeKeys: string[] = [], sectKey
 export function outdated(save: Save, version: number): any {
   const old = JSON.parse(JSON.stringify(save));
   old.version = version;
-  for (const key of ['upgrades', 'scenarios', 'scenariosOn', 'equipped', 'marked', 'destined', 'lastSkill', 'abode']) delete old.meta[key];
+  for (const key of ['upgrades', 'scenarios', 'scenariosOn', 'equipped', 'marked', 'destined', 'lastSkill', 'abode', 'lastCause', 'keptByPainter']) delete old.meta[key];
   Object.assign(old.meta, { perks: [], perksOff: [] });
   if (old.life) {
     for (const key of ['upgrades', 'scenarios', 'carried', 'remembered', 'crossSkill', 'artMonths', 'stolenTalents', ...ABODE_KEYS, 'plates', 'fragments', 'infamy', 'feuds']) delete old.life[key];

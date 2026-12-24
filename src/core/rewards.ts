@@ -12,6 +12,7 @@ import { gainGear, rollGear } from './gear';
 import { clampAttribute, embracesAll, isFull, isRootless, monthlyGain, requirementOf, traitsOf } from './life';
 import { gainMastery, MASTERY_MAX, masteryLevel, masteryName, masteryPoints } from './mastery';
 import { gainPill, rollPill } from './pills';
+import { keepItem, retrieveItem } from './companion';
 import { boonFactor, describeBoons } from './boons';
 import { physiqueOf } from './physique';
 import { claimRelic } from './relics';
@@ -377,6 +378,17 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
         const known = marked.kind === 'gear' ? life.gear.owned : life.knownSkills;
         if (known.includes(marked.id)) cultivate(balance.adventure.fallbackMonths);
         else notes.push(marked.kind === 'gear' ? gainGear(life, byId(gearItems, marked.id)) : learnSkill(life, byId(skills, marked.id)));
+        break;
+      }
+      case 'keepItem': {
+        const note = keepItem(save);
+        if (note) notes.push(note);
+        break;
+      }
+      case 'retrieveKeptItem': {
+        const note = retrieveItem(life, save.meta, (id) => learnSkill(life, byId(skills, id)));
+        if (note) notes.push(note);
+        else if (note === null) cultivate(balance.adventure.fallbackMonths);
         break;
       }
       case 'joinSect': {

@@ -1,6 +1,7 @@
 import { activeArts, activeResonances, canUseSkill, describeArt, skillSlots } from './arts';
 import type { BattleReport, Fighter } from './battle';
 import { boonFactor, boonPassives } from './boons';
+import { scrollOf } from './companion';
 import { crippledOf } from './crippled';
 import { domainOf } from './domains';
 import { byId, innateSkills, origins, skills, talents, type Innate, type Passive, type Talent } from './data';
@@ -81,6 +82,8 @@ export function playerFighter(life: Life): Fighter {
   passives.push(...boonPassives(life));
   const crippled = crippledOf(life);
   if (crippled) passives.push(crippled.boon.passive);
+  const scroll = scrollOf(life);
+  if (scroll) passives.push(scroll.passive);
   passives.push(...activeArts(life).map(({ passive }) => passive), ...activeResonances(life).flatMap(({ passive }) => passive ?? []), ...possessions(life), ...trainingPassives(life), ...toxicPassives(life));
   return {
     name: life.name,

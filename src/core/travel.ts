@@ -14,6 +14,7 @@ import { whyRefusesElixir } from './toxicity';
 import { locationOf, travelMonths } from './map';
 import { enemyMastery, masteryLevel, practise, refineSkill } from './mastery';
 import { escapeMentor, foeName, isGuarded, spendGuard } from './circle';
+import { COMPANION, hasCompanion, spendCompanion } from './companion';
 import { takeElixir } from './alchemy';
 import { boonFactor, boonSum } from './boons';
 import { applyEffects, gainCultivation, inflict, learnArt, learnSkill, learnableArts, learnableSkills, priceOf, spoilEffects, whyUseless } from './rewards';
@@ -429,7 +430,7 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false, offe
   }
 
   const inRealm = life.delve !== null;
-  const helped = !inRealm && (life.flags.includes(ALLY) || isGuarded(life));
+  const helped = !inRealm && (life.flags.includes(ALLY) || isGuarded(life) || hasCompanion(life));
   if (deadly && !helped && canRewind(life)) {
     notes.push(...rewindDeath(life));
     life.encounter = encounter;
@@ -469,6 +470,15 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false, offe
     Object.assign(result, { rescued: true, rescuer });
     addLog(life, `${rescuer}不知何時擋在了你的身前。他沒有回頭，只說：回去吃飯。${notes.join('，')}。`, 'bad');
     addChronicle(life, `死鬥中敗於${foe}，為師父所救。`, 'milestone');
+    return result;
+  }
+  if (deadly && !inRealm && hasCompanion(life)) {
+    spendCompanion(life);
+    notes.push(...applyEffects(save, rng, [{ type: 'loseCultivation', ratio: balance.adventure.rescueCultivationLoss }]).notes);
+    Object.assign(result, { rescued: true, rescuer: COMPANION });
+    addLog(life, `${texts.chengyun.guardDuel}${notes.length ? `${notes.join('，')}。` : ''}`, 'bad');
+    addChronicle(life, `死鬥中敗於${foe}，為${COMPANION}所救。`, 'milestone');
+    notes.push(...leaveMentor(life, encounter));
     return result;
   }
   if (deadly) {

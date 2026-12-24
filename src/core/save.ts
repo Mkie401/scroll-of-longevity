@@ -454,6 +454,21 @@ function upgradeFromV23(save: Json): void {
   save.version = 24;
 }
 
+/** 第 25 版記下上一世怎麼結束，以及託澄雲保管的東西 */
+function upgradeFromV24(save: Json): void {
+  Object.assign(requireObject(save.meta, 'meta'), { lastCause: null, keptByPainter: null });
+  save.version = 25;
+}
+
+function checkPastLife({ lastCause, keptByPainter }: Json): void {
+  if (lastCause !== null && !endings.some(({ flag, cause }) => lastCause === (flag ?? cause))) throw new Error('存檔欄位有誤：lastCause');
+  if (keptByPainter === null) return;
+  const { kind, id } = requireObject(keptByPainter, 'keptByPainter');
+  const shelf = ({ gear: gearItems, pill: pills, skill: skills } as Record<string, { id: string }[]>)[String(kind)];
+  if (!shelf) throw new Error('存檔欄位有誤：keptByPainter');
+  byId(shelf, String(id));
+}
+
 function checkDestined(value: unknown): void {
   if (value === null) return;
   const destined = requireObject(value, 'destined');
@@ -669,7 +684,8 @@ export function parseSave(text: string): Save {
   if (save.version === 21) save.version = 22;
   if (save.version === 22) upgradeFromV22(save);
   if (save.version === 23) upgradeFromV23(save);
-  if (save.version !== 24) throw new Error('不支援這個存檔版本');
+  if (save.version === 24) upgradeFromV24(save);
+  if (save.version !== 25) throw new Error('不支援這個存檔版本');
   requireNumbers(save, ['rng', 'worldMonths']);
 
   const meta = requireObject(save.meta, 'meta');
@@ -684,6 +700,7 @@ export function parseSave(text: string): Save {
   if (meta.lastSkill !== null) byId(skills, String(meta.lastSkill));
   if (meta.marked !== null) checkKeepsake(meta.marked);
   checkDestined(meta.destined);
+  checkPastLife(meta);
   checkClues(meta);
   checkAbode(meta);
   requireArrays(meta, ['pages', 'echoes']);
