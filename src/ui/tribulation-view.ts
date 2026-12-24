@@ -37,8 +37,8 @@ function trialsScene(life: Life & { delve: TribulationDelve }): Node[] {
       h('i', {}, chineseNumber(index + 1)),
       h('div', {},
         h('p', {}, h('b', {}, step.name), h('span', {}, step.lawCycle ? `法則每${chineseNumber(step.lawCycle)}回合輪替一條` : '法則同時生效')),
-        h('p', { class: 'step-text' }, step.text),
-        h('ul', {}, ...rulesOf(life, step))),
+        state === 'next' && h('p', { class: 'step-text' }, step.text),
+        state !== 'climbed' && h('ul', {}, ...rulesOf(life, step))),
       h('em', {}, state === 'climbed' ? '已過' : state === 'next' ? `勝算約 ${percent(estimateWinRate(life, tribulationEncounter(life)))}` : '未至'));
   });
   return [h('div', { class: 'choices' },

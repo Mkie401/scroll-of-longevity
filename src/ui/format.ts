@@ -39,9 +39,13 @@ export function ageYears(months: number): string {
 }
 
 /** 剩餘時間，例如「十二年三個月」 */
+/** 六位數以上改以萬計，圓滿之前不進位 */
+export const bigNumber = (value: number): string => (value < 100_000 ? String(Math.floor(value)) : `${(Math.floor(value / 1000) / 10).toFixed(1)} 萬`);
+
 export function duration(months: number): string {
   const years = Math.floor(months / 12);
-  const rest = months % 12;
+  // 上千年的光陰，不再計較幾個月
+  const rest = years < 1000 ? months % 12 : 0;
   const count = (value: number) => (value === 2 ? '兩' : chineseNumber(value));
   if (years === 0) return `${count(rest)}個月`;
   return `${count(years)}年${rest ? `${count(rest)}個月` : ''}`;

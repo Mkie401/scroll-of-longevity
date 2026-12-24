@@ -800,6 +800,8 @@ export interface Resonance {
   passive?: Passive;
   /** 輔修效果至少提高到這個比例 */
   secondFactor?: number;
+  /** 合體之後輔修完整生效，改用這段說明 */
+  whole?: string;
   /** 走火入魔的權重倍率 */
   deviationFactor?: number;
 }
