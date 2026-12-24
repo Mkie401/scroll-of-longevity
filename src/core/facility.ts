@@ -1,8 +1,8 @@
 import { boonFactor } from './boons';
 import { bodyAllowsSkill } from './crippled';
-import { byId, enemies, facilities, ranks, sects, skills, type Facility, type FacilityOption, type Skill } from './data';
+import { byId, commons, enemies, facilities, ranks, sects, skills, type Facility, type FacilityOption, type Skill } from './data';
 import { wornItem } from './gear';
-import { addChronicle, addLog, isFull, remainingMonths } from './life';
+import { addChronicle, addLog, clampAttribute, isFull, monthlyGain, remainingMonths, requirementOf } from './life';
 import { MASTERY_MAX, gainMastery, masteryLevel } from './mastery';
 import { gainCultivation, inflict, learnSkill, scaleStones } from './rewards';
 import type { Rng } from './rng';
@@ -39,8 +39,10 @@ export function whyCannotUse(life: Life, option: FacilityOption): string | null 
   const facility = facilityOf(life);
   if (!isHome(life)) return '須回到自家山門';
   if (facility?.options.includes(option) && life.sect!.rank < facility.minRank) return `須為${ranks[facility.minRank]!.name}`;
+  if (life.sect!.rank < (option.minRank ?? 0)) return `須為${ranks[option.minRank!]!.name}`;
   if (usesLeft(life, option) === 0) return option.limit!.per === 'realm' ? '此境界已不能再用' : '已至極限';
   if (scaleStones(life, option.stones) > life.stones) return '靈石不足';
+  if ((option.merit ?? 0) > life.sect!.merit) return '貢獻不足';
   const { effect } = option;
   const { training } = life;
   switch (effect.type) {
@@ -50,7 +52,10 @@ export function whyCannotUse(life: Life, option: FacilityOption): string | null 
     case 'fire':
       if (isFull(life)) return '修為已滿';
       return life.afflictions.some(({ id }) => id === 'meridian') ? '經脈未癒' : null;
-    case 'burden': return isFull(life) ? '修為已滿' : null;
+    case 'burden':
+    case 'lecture':
+    case 'vein': return isFull(life) ? '修為已滿' : null;
+    case 'comprehend': return clampAttribute(life.attributes.insight + 1) === life.attributes.insight ? '悟性已至極致' : null;
     case 'swordInsight':
       return training.insights.length === effect.talents.length && training.pursuit >= effect.maxPursuit ? '殘劍已盡數悟透' : null;
     case 'prison': return captives(life).length ? null : '牢中已無可奪之技';
@@ -66,11 +71,11 @@ export function insightChance(life: Life, { effect }: FacilityOption): number | 
   return Math.min(1, Math.max(0.05, effect.base + (life.attributes.insight - 5) * effect.perInsight));
 }
 
-/** 使用專屬設施或血祭，回傳壽元是否在途中耗盡 */
+/** 使用共用設施、專屬設施或血祭，回傳壽元是否在途中耗盡 */
 export function applyFacility(save: LivingSave, rng: Rng, id: string): boolean {
   const { life } = save;
   requireHall(life);
-  const option = [...(facilityOf(life)?.options ?? []), ...(customOf(life)?.sacrifices ?? [])].find((o) => o.id === id);
+  const option = [...commons, ...(facilityOf(life)?.options ?? []), ...(customOf(life)?.sacrifices ?? [])].find((o) => o.id === id);
   if (!option) throw new Error('宗門裡沒有這件事');
   const reason = whyCannotUse(life, option);
   if (reason) throw new Error(reason);
@@ -78,8 +83,10 @@ export function applyFacility(save: LivingSave, rng: Rng, id: string): boolean {
   const { training } = life;
   const key = usesKey(life, option);
   life.stones -= scaleStones(life, option.stones);
+  life.sect!.merit -= option.merit ?? 0;
+  const before = life.cultivation;
   for (let i = 0; i < months; i++) {
-    if (effect.type === 'burden' ? advanceMonth(save, rng, 'burden', effect.sitFactor) : advanceMonth(save, rng, 'travel')) return true;
+    if (effect.type === 'burden' || effect.type === 'vein' ? advanceMonth(save, rng, 'burden', effect.sitFactor) : advanceMonth(save, rng, 'travel')) return true;
   }
 
   const notes: (string | undefined)[] = [];
@@ -113,6 +120,20 @@ export function applyFacility(save: LivingSave, rng: Rng, id: string): boolean {
     }
     case 'burden':
       notes.push(...growBody(life, key, { ...effect, max: option.limit!.count }));
+      break;
+    case 'vein':
+      notes.push(`修為增加 ${(life.cultivation - before).toFixed(1)}`, `貢獻 -${option.merit}`);
+      break;
+    case 'lecture':
+      // 講的是基礎，不像遊歷所得那樣隨大境界放大
+      life.cultivation = Math.min(requirementOf(life), life.cultivation + monthlyGain(life) * effect.gainMonths);
+      notes.push(`修為增加 ${(life.cultivation - before).toFixed(1)}`);
+      break;
+    case 'comprehend':
+      failed = !rng.chance(effect.chance);
+      if (failed) break;
+      life.attributes.insight = clampAttribute(life.attributes.insight + 1);
+      notes.push('悟性 +1');
       break;
     case 'swordInsight': {
       failed = !rng.chance(insightChance(life, option)!);

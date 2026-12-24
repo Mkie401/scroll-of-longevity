@@ -1,6 +1,6 @@
 /** 以固定策略自動玩大量輪迴，檢查數值平衡：npm run simulate */
 import { choiceCost } from '../src/core/adventure';
-import { adventures, arts, balance, byId, expeditions, gearItems, heirlooms, locations, missions, perks, physiqueGrades, physiques, rootGrades, scenarios, sects, skills, type Location } from '../src/core/data';
+import { adventures, arts, balance, byId, commons, expeditions, gearItems, heirlooms, locations, missions, perks, physiqueGrades, physiques, rootGrades, scenarios, sects, skills, type Location } from '../src/core/data';
 import { wornItem } from '../src/core/gear';
 import { act, canSitThrough, newSave, type Action } from '../src/core/game';
 import { isAtCap, isFull, rootGrade } from '../src/core/life';
@@ -19,9 +19,12 @@ import { crippledOf } from '../src/core/crippled';
 import { conditionsOf, heirloomOf, trialEncounter } from '../src/core/heirloom';
 import { canPromote, sectOf, whyCannotJoin } from '../src/core/sect';
 import { facilityOf, whyCannotUse } from '../src/core/facility';
-import { offersFor, tournamentSchedule } from '../src/core/sect-hall';
+import { whyCannotVisit } from '../src/core/circle-story';
+import { dispatchLeft, stockOf, whyCannotDraw } from '../src/core/duty';
+import { hallOf } from '../src/core/circle';
+import { offersFor, tournamentSchedule, whyCannotContend } from '../src/core/sect-hall';
 import { estimateWinRate, whyCannotBuy } from '../src/core/travel';
-import type { Delve, Life, LivingSave, Save } from '../src/core/types';
+import type { CircleRole, Delve, Life, LivingSave, Save } from '../src/core/types';
 
 
 interface Row {
@@ -77,6 +80,7 @@ function roaming(save: LivingSave): Action | undefined {
       if (offer) return { type: 'exchange', id: offer.id };
       const { open, edition } = tournamentSchedule(save.worldMonths);
       if (open && life.lastTournament !== edition) return { type: 'tournament' };
+      if (whyCannotContend(save) === null) return { type: 'quota' };
       const heirloom = heirloomOf(life);
       // 秘傳要獻丹時，另外多換幾枚
       if (heirloom?.cost.pills && life.sect!.rank >= 2 && !life.heirlooms.includes(heirloom.id) && life.pills.length <= heirloom.cost.pills) {
@@ -87,6 +91,13 @@ function roaming(save: LivingSave): Action | undefined {
         const guardian = trialEncounter(life, heirloom);
         if (!guardian || estimateWinRate(life, guardian, 10) >= 0.6) return { type: 'seekHeirloom' };
       }
+      const duty = elderDuty(life);
+      if (duty) return duty;
+      const company = (['mentor', 'rival', 'elder'] as CircleRole[]).find((who) => whyCannotVisit(save, who) === null);
+      if (company && !isFull(life) && Math.floor(save.worldMonths / 12) % 2 === 0) return { type: 'visit', who: company };
+      // 貢獻留夠換秘笈，多的才拿去靈脈閉關
+      const common = commons.find((o) => o.effect.type !== 'comprehend' && whyCannotUse(life, o) === null && (o.merit ?? 0) * 15 <= life.sect!.merit);
+      if (common && !isFull(life)) return { type: 'useFacility', option: common.id };
       // 與差事輪流使用專屬設施；開鋒等效果快退了才補
       const option = facilityOf(life)?.options.find((o) => whyCannotUse(life, o) === null && o.effect.type !== 'antidote' &&
         // 奪來的技法夠用就不再冒險
@@ -94,14 +105,28 @@ function roaming(save: LivingSave): Action | undefined {
         !(o.effect.type === 'temper' && life.training.tempered.some(({ id }) => byId(gearItems, id).slot === (o.effect as { slot: string }).slot)));
       if (option && !isFull(life) && Math.floor(save.worldMonths / 6) % 2 === 0) return { type: 'useFacility', option: option.id };
       if (!isFull(life) && !life.afflictions.some((a) => a.id === 'meridian')) {
-        const mission = missions.filter((m) => m.minRank <= life.sect!.rank && !m.fight?.deadly).at(-1)!;
-        return { type: 'mission', id: mission.id };
+        const mission = missions.filter((m) => m.minRank <= life.sect!.rank && m.maxRank >= life.sect!.rank && !m.fight?.deadly).at(-1);
+        return mission ? { type: 'mission', id: mission.id } : { type: 'sit', months: 12 };
       }
       return undefined;
     }
   }
   if (life.stage >= 3 && life.stones >= 300) return go('city');
   return go(hunt(life));
+}
+
+/** 長老依姓名分散到三個堂口，有事就處理 */
+function elderDuty(life: Life): Action | undefined {
+  const { rank, duty } = life.sect!;
+  if (rank < 3) return undefined;
+  if (!duty) return { type: 'takeHall', hall: (['elixir', 'justice', 'affairs'] as const)[life.name.charCodeAt(0) % 3]! };
+  if (duty.hall === 'justice') return stockOf(life, duty) >= 1 ? { type: 'judge' } : undefined;
+  if (duty.hall === 'elixir') {
+    const share = hallOf('elixir').shares!.find((item) => item.id !== 'antidote' && whyCannotDraw(life, item) === null);
+    return share && stockOf(life, duty) >= 6 ? { type: 'drawShare', id: share.id } : undefined;
+  }
+  const left = dispatchLeft(life);
+  return left === null ? { type: 'dispatch', id: 'mine' } : left === 0 ? { type: 'collect' } : undefined;
 }
 
 /** 有合用的丹藥就服下再突破 */

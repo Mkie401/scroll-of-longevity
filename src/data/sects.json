@@ -6,11 +6,59 @@
     { "id": "elder", "name": "長老", "minStage": 9, "merit": 1500, "aura": 0.15 }
   ],
   "missions": [
-    { "id": "archive", "name": "整理藏經閣", "description": "三個月，平安無事，順道讀幾頁書", "months": 3, "minRank": 0, "merit": 8, "cultivation": 3, "text": "你把散落的竹簡一卷卷歸位，偶爾停下來讀上幾行。" },
-    { "id": "patrol", "name": "巡守山門", "description": "三個月，會遇上闖山的妖獸", "months": 3, "minRank": 0, "merit": 18, "fight": { "enemy": "local", "strength": 0.95, "deadly": false }, "text": "夜半，山門外的警鈴響了三聲。" },
-    { "id": "hunt", "name": "下山除患", "description": "六個月，對手較強，另有靈石酬勞", "months": 6, "minRank": 1, "merit": 40, "fight": { "enemy": "local", "strength": 1.08, "deadly": false, "spoils": "bounty" }, "text": "你循著求援信上的地名找去，先看見的是一地凌亂的爪痕。" },
-    { "id": "strike", "name": "討伐敵宗", "description": "六個月，死鬥，貢獻最多", "months": 6, "minRank": 2, "merit": 90, "fight": { "enemy": "rival", "strength": 1, "deadly": true }, "text": "密報上的據點亮著燈。你剛踏進院子，燈就滅了。" }
+    { "id": "archive", "name": "整理藏經閣", "description": "三個月，平安無事，順道讀幾頁書", "months": 3, "minRank": 0, "maxRank": 1, "merit": 8, "stones": 3, "cultivation": 3, "text": "你把散落的竹簡一卷卷歸位，偶爾停下來讀上幾行。" },
+    { "id": "patrol", "name": "巡守山門", "description": "三個月，會遇上闖山的妖獸", "months": 3, "minRank": 0, "maxRank": 1, "merit": 18, "fight": { "enemy": "local", "strength": 0.95, "deadly": false, "spoils": "patrolPay" }, "text": "夜半，山門外的警鈴響了三聲。" },
+    { "id": "trek", "name": "外出歷練", "description": "六個月，隨隊在外行走，常與同門同行或相爭", "months": 6, "minRank": 1, "maxRank": 2, "merit": 28, "rivalChance": 0.3, "fight": { "enemy": "local", "strength": 1, "deadly": false, "spoils": "trek" }, "text": "山路走到第三個月，乾糧袋見了底，前頭的草叢卻動了一下。" },
+    { "id": "hunt", "name": "下山除患", "description": "六個月，對手較強，另有靈石酬勞", "months": 6, "minRank": 1, "maxRank": 2, "merit": 40, "rivalChance": 0.15, "fight": { "enemy": "local", "strength": 1.08, "deadly": false, "spoils": "bounty" }, "text": "你循著求援信上的地名找去，先看見的是一地凌亂的爪痕。" },
+    { "id": "strike", "name": "討伐敵宗", "description": "六個月，死鬥，貢獻最多", "months": 6, "minRank": 2, "maxRank": 2, "merit": 90, "fight": { "enemy": "rival", "strength": 1, "deadly": true }, "text": "密報上的據點亮著燈。你剛踏進院子，燈就滅了。" }
   ],
+  "promotion": { "mentorBond": 40, "bouts": 2 },
+  "circle": {
+    "monthlyChance": 0.06,
+    "gapMonths": 24,
+    "bondLimit": 100,
+    "visit": {
+      "months": 3,
+      "everyMonths": 12,
+      "bond": 8,
+      "hermit": { "text": "你替師父劈了三個月的柴。他偶爾停下來說一句什麼，總要過好幾天，你才想明白。", "effects": [{ "type": "cultivation", "months": 5 }] },
+      "magnate": { "text": "師父在燈下考校你的功課，臨走時照例讓人包了一份東西。", "effects": [{ "type": "stones", "value": 15 }, { "type": "cultivation", "months": 3 }] },
+      "rival": { "text": "你與{rival}拆了三個月的招，誰也不肯先說累。", "effects": [{ "type": "cultivation", "months": 4 }] },
+      "elder": { "text": "你陪{elder}巡視各堂，聽他說起每一塊匾額的來歷。", "effects": [{ "type": "merit", "value": 15 }] }
+    },
+    "rivalStrength": 1.02,
+    "rivalText": "懸賞的木牌前，{rival}已經先到一步。他把木牌往你這邊推了推：老規矩，誰站到最後，誰去領。",
+    "renowned": 30
+  },
+  "quota": { "periodMonths": 120, "openMonths": 24, "offsetMonths": 0, "minRank": 2, "strengths": [1, 1.06], "merit": [10, 40, 120], "winnerEffects": [{ "type": "pill", "major": true }, { "type": "gear", "slot": "treasure", "better": true }, { "type": "cultivation", "months": 12 }] },
+  "duties": {
+    "seasonMonths": 3,
+    "termMonths": 120,
+    "influenceFactor": 1.5,
+    "halls": [
+      {
+        "id": "elixir", "name": "丹堂", "cap": 12, "unit": "份例", "description": "每一季抽成一份，存滿十二份為止。份例可換清毒散與丹藥",
+        "shares": [
+          { "id": "antidote", "label": "清毒散", "cost": 2, "effects": [{ "type": "antidote", "count": 1 }] },
+          { "id": "elixir", "label": "聚氣丹", "cost": 3, "effects": [{ "type": "cultivation", "months": 8 }] },
+          { "id": "barrier", "label": "破境丹藥", "cost": 4, "effects": [{ "type": "pill" }] },
+          { "id": "sell", "label": "折成靈石", "cost": 1, "effects": [{ "type": "stones", "value": 15 }] }
+        ]
+      },
+      { "id": "justice", "name": "執法堂", "cap": 4, "unit": "案子", "description": "每一季有一件違規送到案前，積滿四件為止。秉公可得聲望，通融可得靈石與法寶", "judgeMonths": 1 },
+      {
+        "id": "affairs", "name": "外務堂", "cap": 0, "unit": "", "description": "指派外門弟子下山搜刮靈石與材料，一年後回報。風險愈高，所得與傷亡愈多",
+        "dispatches": [
+          { "id": "near", "label": "近郊收租", "months": 12, "stones": 40, "gearChance": 0.05, "lossChance": 0.05 },
+          { "id": "mine", "label": "探查舊礦", "months": 12, "stones": 85, "gearChance": 0.2, "lossChance": 0.25 },
+          { "id": "frontier", "label": "深入敵境", "months": 12, "stones": 160, "gearChance": 0.45, "lossChance": 0.5 }
+        ],
+        "loss": { "stonesFactor": 0.4, "merit": -30, "renown": -6 },
+        "returnText": "派出去的弟子回來了，一個不少。他們把袋子倒在桌上，爭著說路上的事。",
+        "lossText": "派出去的弟子回來了，人數卻對不上。帶隊的人跪在階下，遞上幾塊名牌。"
+      }
+    ]
+  },
   "adventureChance": 0.35,
   "juniorMerit": 0.4,
   "donation": { "stones": 20, "merit": 15 },

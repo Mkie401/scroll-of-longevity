@@ -1,0 +1,49 @@
+import { begin, isEligible, meetAdventure, type Story } from './adventure';
+import { addBond, circleOf, fillNames, isAround, mentorOf, visitWait } from './circle';
+import { adventures, byId, sectRules } from './data';
+import { addLog } from './life';
+import { applyEffects } from './rewards';
+import type { Rng } from './rng';
+import { requireHall } from './sect-hall';
+import { advanceMonth } from './time';
+import { isHome } from './training';
+import type { CircleRole, LivingSave } from './types';
+
+const CHOOSE_MENTOR = 'chooseMentor';
+
+/** 在自家山門度過幾個月後，三人組的事可能找上門。還沒拜師的一定先拜師 */
+export function stirCircle(save: LivingSave, rng: Rng, months: number): Story | undefined {
+  const { life } = save;
+  const circle = circleOf(life);
+  if (!circle || !isHome(life) || life.encounter || life.adventure || life.delve) return undefined;
+  if (!mentorOf(life)) return begin(save, rng, byId(adventures, CHOOSE_MENTOR));
+  const { monthlyChance, gapMonths } = sectRules.circle;
+  if (life.ageMonths - circle.lastMet < gapMonths || !adventures.some((a) => isEligible(save, a, { during: 'circle' }) && a.id !== CHOOSE_MENTOR)) return undefined;
+  if (!rng.chance(1 - (1 - monthlyChance) ** months)) return undefined;
+  circle.lastMet = life.ageMonths;
+  return meetAdventure(save, rng, undefined, { during: 'circle' });
+}
+
+export function whyCannotVisit(save: LivingSave, who: CircleRole): string | null {
+  const { life } = save;
+  if (!isHome(life)) return '須回到自家山門';
+  if (!isAround(life, who)) return '人已不在';
+  return visitWait(life, who) ? '不久前才去過' : null;
+}
+
+/** 探望三人組其中一位，回傳壽元是否在途中耗盡 */
+export function visit(save: LivingSave, rng: Rng, who: CircleRole): boolean {
+  const { life } = save;
+  requireHall(life);
+  const reason = whyCannotVisit(save, who);
+  if (reason) throw new Error(reason);
+  const rules = sectRules.circle.visit;
+  for (let i = 0; i < rules.months; i++) {
+    if (advanceMonth(save, rng, 'travel')) return true;
+  }
+  circleOf(life)!.visited[who] = life.ageMonths;
+  const { text, effects } = rules[who === 'mentor' ? mentorOf(life)! : who];
+  const notes = [...applyEffects(save, rng, effects).notes, addBond(life, who, rules.bond)].filter(Boolean);
+  addLog(life, `${fillNames(life, text)}${notes.length ? `${notes.join('，')}。` : ''}`, 'good');
+  return false;
+}

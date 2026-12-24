@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { freshStanding } from '../src/core/sect';
 import { isEligible } from '../src/core/adventure';
 import { adventures, byId, locations, map, type Adventure } from '../src/core/data';
 import { act } from '../src/core/game';
@@ -10,7 +11,7 @@ const at = (location: string, change: Partial<Life> = {}, seed = 1) =>
   born(seed, { attributes: { insight: 5, mood: 5, luck: 5 }, birthMood: 5, lifespanMonths: 12000, location, ...change });
 const events = adventures.filter(({ during }) => during);
 const sitting = (id: string): Adventure => byId(adventures, id);
-const member = { id: 'lieyang', rank: 0, merit: 0, totalMerit: 0, joinedAge: 200 };
+const member = { id: 'lieyang', rank: 0, merit: 0, totalMerit: 0, joinedAge: 200, ...freshStanding() };
 
 describe('打坐時的事件', () => {
   it('遊歷不會遇到打坐的事件，打坐也不會遇到遊歷的奇遇', () => {

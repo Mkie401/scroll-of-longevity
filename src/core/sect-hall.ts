@@ -2,8 +2,9 @@ import { canStudy } from './arts';
 import { boonSum } from './boons';
 import { bodyAllowsSkill } from './crippled';
 import { meetAdventure, type Story } from './adventure';
-import { arts, balance, byId, enemies, gearRules, goods, missions, pills as breakPills, ranks, sectRules, skills, texts, type Mission } from './data';
-import { addLog } from './life';
+import { fillNames, isAround } from './circle';
+import { arts, balance, byId, enemies, gearRules, goods, missions, pills as breakPills, ranks, sectRules, skills, texts, type Contest, type Mission } from './data';
+import { addChronicle, addLog } from './life';
 import { locationOf } from './map';
 import { applyEffects, gainCultivation, learnArt, learnSkill, scaleStones, whyUseless } from './rewards';
 import { gainPill, isPillUseful, takePill } from './pills';
@@ -34,11 +35,19 @@ export function doMission(save: LivingSave, rng: Rng, id: string): MissionResult
   const { life } = save;
   const sect = requireHall(life);
   const mission: Mission = byId(missions, id);
-  if (life.sect!.rank < mission.minRank) throw new Error(`須為${ranks[mission.minRank]!.name}`);
+  const { rank } = life.sect!;
+  if (rank < mission.minRank) throw new Error(`須為${ranks[mission.minRank]!.name}`);
+  if (rank > mission.maxRank) throw new Error('這件差事已不必由你去做');
   for (let i = 0; i < mission.months; i++) {
     if (advanceMonth(save, rng, 'travel')) return { died: true };
   }
   const gearChance = gearRules.rules.mission[mission.id] ?? 0;
+  if (mission.rivalChance && isAround(life, 'rival') && rng.chance(mission.rivalChance)) {
+    const { rivalStrength, rivalText } = sectRules.circle;
+    life.encounter = { ...sparWith(life, rivalStrength), gearChance, merit: missionMerit(life, mission), ...(mission.fight?.spoils && { spoils: mission.fight.spoils }) };
+    addLog(life, fillNames(life, rivalText));
+    return { died: false };
+  }
   if (mission.fight) {
     const { enemy, strength, deadly, spoils } = mission.fight;
     const locals = locationOf(life).enemies.map((e) => byId(enemies, e)).filter((e) => e.minRealm <= realmIndex(life.stage));
@@ -51,7 +60,8 @@ export function doMission(save: LivingSave, rng: Rng, id: string): MissionResult
   }
   const gained = gainCultivation(life, mission.cultivation ?? 0);
   const found = rng.chance(gearChance) ? applyEffects(save, rng, [{ type: 'gear' }]).notes : [];
-  const notes = [addMerit(life, missionMerit(life, mission)), gained >= 0.05 && `修為增加 ${gained.toFixed(1)}`, ...found].filter(Boolean);
+  const paid = mission.stones ? applyEffects(save, rng, [{ type: 'stones', value: mission.stones }]).notes : [];
+  const notes = [addMerit(life, missionMerit(life, mission)), ...paid, gained >= 0.05 && `修為增加 ${gained.toFixed(1)}`, ...found].filter(Boolean);
   addLog(life, `${mission.text}${texts.sectCalm}${notes.join('，')}。`);
   // 平靜的差事裡，才有餘裕遇上宗門裡的人與事
   if (!rng.chance(sectRules.adventureChance)) return { died: false };
@@ -126,20 +136,63 @@ export interface TournamentSchedule {
   months: number;
 }
 
-export function tournamentSchedule(worldMonths: number): TournamentSchedule {
-  const { periodMonths, openMonths, offsetMonths } = sectRules.tournament;
+function scheduleOf({ periodMonths, openMonths, offsetMonths }: Contest, worldMonths: number): TournamentSchedule {
   const shifted = worldMonths + periodMonths - offsetMonths;
   const phase = shifted % periodMonths;
   const open = phase < openMonths;
   return { edition: Math.floor(shifted / periodMonths), open, months: (open ? openMonths : periodMonths) - phase };
 }
 
+export const tournamentSchedule = (worldMonths: number): TournamentSchedule => scheduleOf(sectRules.tournament, worldMonths);
+export const quotaSchedule = (worldMonths: number): TournamentSchedule => scheduleOf(sectRules.quota, worldMonths);
+
+/** 與同門交手；同期的那個人還在，就是他 */
+const sparWith = (life: Life, strength: number): Encounter => ({
+  enemyId: sectOf(life)!.disciple, stage: life.stage, strength, deadly: false, ...(isAround(life, 'rival') && { who: 'rival' as const }),
+});
+
 function nextBout(life: Life, round: number): void {
+  const { strengths } = sectRules.tournament;
   life.tournament = round;
-  life.encounter = {
-    enemyId: sectOf(life)!.disciple, stage: life.stage,
-    strength: sectRules.tournament.strengths[round]!, deadly: false, kind: 'tournament',
-  };
+  const { who, ...bout } = sparWith(life, strengths[round]!);
+  // 走到最後一場，臺上等著的總是他
+  life.encounter = { ...bout, ...(who && round === strengths.length - 1 && { who }), kind: 'tournament' };
+}
+
+export function whyCannotContend(save: LivingSave): string | null {
+  const { life, worldMonths } = save;
+  const { open, edition } = quotaSchedule(worldMonths);
+  if (life.sect?.rank !== sectRules.quota.minRank) return `須為${ranks[sectRules.quota.minRank]!.name}`;
+  if (!open) return '尚未開始';
+  return life.sect.lastQuota === edition ? '這一屆已經比過' : null;
+}
+
+/** 代表宗門爭奪秘境名額：先勝過同門，再勝過敵宗弟子 */
+export function contendQuota(save: LivingSave): void {
+  const { life } = save;
+  requireHall(life);
+  const reason = whyCannotContend(save);
+  if (reason) throw new Error(reason);
+  Object.assign(life.sect!, { lastQuota: quotaSchedule(save.worldMonths).edition, quota: 0 });
+  life.encounter = { ...sparWith(life, sectRules.quota.strengths[0]!), kind: 'quota' };
+  addLog(life, '名額只有一個。執事把香插進爐中，說：先定下由誰代表本宗。');
+}
+
+export function finishQuota(save: LivingSave, rng: Rng, won: boolean): string[] {
+  const { life } = save;
+  const { strengths, merit, winnerEffects } = sectRules.quota;
+  const wins = life.sect!.quota! + (won ? 1 : 0);
+  if (won && wins < strengths.length) {
+    life.sect!.quota = wins;
+    life.encounter = {
+      enemyId: rng.pick(rivalsOf(sectOf(life)!)).disciple, stage: life.stage, strength: strengths[wins]!, deadly: false, kind: 'quota',
+    };
+    return ['由你代表本宗，迎戰敵宗弟子'];
+  }
+  life.sect!.quota = null;
+  const taken = wins === strengths.length;
+  if (taken) addChronicle(life, `為${sectOf(life)!.name}奪得秘境名額。`, 'milestone');
+  return [taken ? '奪得秘境名額' : '與秘境名額擦身而過', addMerit(life, merit[wins]!) ?? '', ...(taken ? applyEffects(save, rng, winnerEffects).notes : [])].filter(Boolean);
 }
 
 export function enterTournament(save: LivingSave): void {

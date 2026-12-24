@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { freshStanding } from '../src/core/sect';
 import { attemptBreakthrough, previewBreakthrough, settlingMonthsLeft, type BreakthroughOutcome } from '../src/core/breakthrough';
 import { balance, byId, sects } from '../src/core/data';
 import { act } from '../src/core/game';
@@ -140,7 +141,7 @@ describe('心魔戰', () => {
 });
 
 it('第 14 版進行中的弟子，鎮派功法的年月從入門算起', () => {
-  const save = born(1, { ageMonths: 600, sect: { id: 'gengjin', rank: 0, merit: 0, totalMerit: 0, joinedAge: 480 }, stage: 4, maxStage: 4, knownArts: [art], loadout: { art, second: null, formation: null, skills: [] } });
+  const save = born(1, { ageMonths: 600, sect: { id: 'gengjin', rank: 0, merit: 0, totalMerit: 0, joinedAge: 480, ...freshStanding() }, stage: 4, maxStage: 4, knownArts: [art], loadout: { art, second: null, formation: null, skills: [] } });
   const old = JSON.parse(JSON.stringify(save));
   old.version = 14;
   delete old.life.artMonths;

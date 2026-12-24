@@ -8,7 +8,7 @@ import { combatStats, monthlyGain, rootMultiplier, stageStats } from '../src/cor
 import { masteryLevel } from '../src/core/mastery';
 import { learnableArts, learnableSkills } from '../src/core/rewards';
 import { Rng } from '../src/core/rng';
-import { addMerit } from '../src/core/sect';
+import { addMerit, freshStanding } from '../src/core/sect';
 import { offersFor } from '../src/core/sect-hall';
 import { requiredCultivation } from '../src/core/stages';
 import { playerFighter } from '../src/core/fighter';
@@ -70,7 +70,7 @@ describe('單靈根與特殊靈根', () => {
 
   it('毒靈根在千蠱門以外的正派少得貢獻，花用不受影響', () => {
     const gain = (id: string, value: number, root = 'poison') => {
-      const life = single(root, { stage: 3, sect: { id, rank: 0, merit: 50, totalMerit: 50, joinedAge: 200 } });
+      const life = single(root, { stage: 3, sect: { id, rank: 0, merit: 50, totalMerit: 50, joinedAge: 200, ...freshStanding() } });
       addMerit(life, value);
       return life.sect!.merit - 50;
     };
@@ -139,7 +139,7 @@ describe('癱瘓與筋脈俱損', () => {
     expect(() => act(save, { type: 'equip', loadout: holding('taibaiArt') })).toThrow('殘軀修不了');
     expect(() => act(save, { type: 'equip', loadout: holding('piledriving', ['swordQi']) })).toThrow();
     expect([...learnableArts(life), ...learnableSkills(life)]).toEqual([]);
-    const member = { ...life, sect: { id: 'taibai', rank: 2, merit: 999, totalMerit: 999, joinedAge: 200 } };
+    const member = { ...life, sect: { id: 'taibai', rank: 2, merit: 999, totalMerit: 999, joinedAge: 200, ...freshStanding() } };
     expect(offersFor(member).find(({ id }) => id === 'oneSword')!.blocked).toBe('殘軀無法修習');
   });
 

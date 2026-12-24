@@ -8,7 +8,7 @@ import { stageStats } from '../src/core/life';
 import { learnableArts, learnableSkills } from '../src/core/rewards';
 import { Rng } from '../src/core/rng';
 import { parseSave } from '../src/core/save';
-import { championFlag } from '../src/core/sect';
+import { championFlag, freshStanding } from '../src/core/sect';
 import { playerFighter } from '../src/core/fighter';
 import type { Life, LivingSave } from '../src/core/types';
 import { born, living, outdated, search } from './helpers';
@@ -28,7 +28,7 @@ function ready(sectId: string, change: Partial<Life> = {}, seed = 1): LivingSave
   const sect = byId(sects, sectId);
   return born(seed, {
     roots: [sect.element ?? 'fire'], stage: 7, maxStage: 7, location: sect.location, ageMonths: 1200, lifespanMonths: 6000,
-    sect: { id: sectId, rank: 2, merit: 0, totalMerit: 500, joinedAge: 200 },
+    sect: { id: sectId, rank: 2, merit: 0, totalMerit: 500, joinedAge: 200, ...freshStanding() },
     knownSkills: [...sect.skills], mastery: { [sect.skills[2]!]: 200 }, loadout: { art: null, second: null, formation: null, skills: [] },
     flags: [championFlag(sectId)], pills: ['barrier', 'goldenPill', 'nascentPill'], stones: 9999, ...change,
   });
@@ -110,9 +110,9 @@ describe('求取秘傳', () => {
   it('缺任何一項條件都不能求取，也不能在別處求取', () => {
     const lacking: [string, Partial<Life>][] = [
       ['taibai', { mastery: { oneSword: 59 } }], ['lieyang', { knownSkills: ['fireball'] }], ['gengjin', { flags: [] }],
-      ['changqing', { sect: { id: 'changqing', rank: 2, merit: 0, totalMerit: 500, joinedAge: 1000 } }],
+      ['changqing', { sect: { id: 'changqing', rank: 2, merit: 0, totalMerit: 500, joinedAge: 1000, ...freshStanding() } }],
       ['danding', { pills: ['barrier'] }], ['danding', { stones: 0 }],
-      ['taibai', { sect: { id: 'taibai', rank: 1, merit: 0, totalMerit: 500, joinedAge: 200 } }],
+      ['taibai', { sect: { id: 'taibai', rank: 1, merit: 0, totalMerit: 500, joinedAge: 200, ...freshStanding() } }],
     ];
     for (const [id, change] of lacking) expect(() => act(ready(id, change), { type: 'seekHeirloom' })).toThrow('條件未足');
     for (const { sect } of heirlooms) expect(conditionsOf(ready(sect).life, heirloomOf(ready(sect).life)!).every(({ met }) => met)).toBe(true);
@@ -250,9 +250,9 @@ describe('陣法欄位與存檔', () => {
     delete old.life.sect.joinedAge;
     const upgraded = living(parseSave(JSON.stringify(old)));
     expect(upgraded).toMatchObject({
-      version: 16, meta: { clues: [] },
-      life: { heirlooms: [], clues: [], loadout: { formation: null }, sect: { joinedAge: 640 }, flags: [championFlag('gengjin')] },
+      version: 17, meta: { clues: [] },
+      life: { heirlooms: [], clues: [], loadout: { formation: null }, sect: { joinedAge: 640 }, flags: expect.arrayContaining([championFlag('gengjin')]) },
     });
-    expect(() => parseSave(JSON.stringify({ ...save, life: { ...save.life, loadout: { ...save.life.loadout, formation: 'swordArray' } } }))).toThrow('loadout');
+    expect(() => parseSave(JSON.stringify({ ...upgraded, life: { ...upgraded.life, loadout: { ...upgraded.life.loadout, formation: 'swordArray' } } }))).toThrow('loadout');
   });
 });

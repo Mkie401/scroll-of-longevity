@@ -2,10 +2,12 @@ import { arts, byId, map, ranks, sectRules, sects, skills, type Adventure, type 
 import { addChronicle, addLog, rootDrawback } from './life';
 import { artLayer, canUseSkill } from './arts';
 import { boonSum } from './boons';
+import { SEAT, circleOf, dissolveCircle, formCircle, isAround } from './circle';
 import { isOpenTo, locationOf } from './map';
 import { customOf } from './training';
 import type { Rng } from './rng';
-import type { Life, Meta } from './types';
+import { stageName } from './stages';
+import type { Life, Membership, Meta } from './types';
 
 /** 叛出魔宗後留下的線頭，活到壽終可得「叛門者」結局 */
 export const BETRAYER = 'betrayer';
@@ -38,22 +40,29 @@ export const matchingSects = (life: Life): Sect[] =>
   sects.filter((sect) => sect.element && sect.faction === 'righteous' && whyCannotJoin(life, sect) === null);
 
 /** 奇遇對宗門身份的要求 */
-export function fitsSect(life: Life, { sect: need, minRank = 0, only }: Adventure): boolean {
+export function fitsSect(life: Life, { sect: need, minRank = 0, maxRank = Infinity, bonds, only }: Adventure): boolean {
   if (only && !only.includes(life.sect?.id ?? '')) return false;
   if (!need) return true;
   if (need === 'none') return !life.sect;
   // 練氣時就能被看中，因此只看靈根，不看境界
   if (need === 'recruitable') return !life.sect && matchingSects({ ...life, stage: Math.max(life.stage, ranks[0]!.minStage) }).length > 0;
   const own = sectOf(life);
-  return own !== null && life.sect!.rank >= minRank && (need === 'member' || own.faction === need);
+  return own !== null && life.sect!.rank >= minRank && life.sect!.rank <= maxRank && (bonds ?? []).every(({ who, min = -Infinity, max = Infinity }) => {
+    const bond = circleOf(life)?.bond[who];
+    return bond !== undefined && bond >= min && bond <= max;
+  }) && (need === 'member' || own.faction === need);
 }
+
+/** 剛入門的弟子還沒有的東西 */
+export const freshStanding = (): Pick<Membership, 'circle' | 'renown' | 'duty' | 'quota' | 'lastQuota'> =>
+  ({ circle: null, renown: 0, duty: null, quota: null, lastQuota: -1 });
 
 /** 入門：傳授鎮派功法之外的外門技法，功法須以貢獻兌換 */
 export function enterSect(life: Life, meta: Meta, sect: Sect, rng: Rng): string[] {
   const notes = [`拜入${sect.name}`];
   const merit = life.flags.includes(NOTICED) ? sectRules.noticedMerit : 0;
   life.flags = life.flags.filter((flag) => flag !== NOTICED);
-  life.sect = { id: sect.id, rank: 0, merit, totalMerit: merit, joinedAge: life.ageMonths };
+  life.sect = { id: sect.id, rank: 0, merit, totalMerit: merit, joinedAge: life.ageMonths, ...freshStanding() };
   if (!meta.sectsJoined.includes(sect.id)) meta.sectsJoined.push(sect.id);
   const first = byId(skills, sect.skills[0]!);
   if (!life.knownSkills.includes(first.id)) {
@@ -117,15 +126,45 @@ export const nextRank = (life: Life): Rank | null => (life.sect ? ranks[life.sec
 export const boutsNeeded = (life: Life): number => (life.sect && customOf(life)?.promotionBouts?.[life.sect.rank + 1]) || 0;
 export const boutsWon = (life: Life): number => (life.sect && life.training.bouts[life.sect.id]) || 0;
 
-export function canPromote(life: Life): boolean {
-  const next = nextRank(life);
-  return next !== null && life.stage >= next.minStage && life.sect!.totalMerit >= next.merit && boutsWon(life) >= boutsNeeded(life);
+export interface PromotionNeed {
+  text: string;
+  met: boolean;
 }
 
-export function promote(life: Life): void {
+/** 晉升下一階的條件。正派的內門可憑外門大比奪魁，真傳則須有人舉薦；魔道目前只看貢獻，血鬥奪位尚未開放 */
+export function promotionNeeds(life: Life): PromotionNeed[] {
+  const next = nextRank(life);
+  if (!next) return [];
+  const { totalMerit, rank } = life.sect!;
+  const righteous = sectOf(life)!.faction === 'righteous';
+  const { mentorBond, bouts } = sectRules.promotion;
+  const champion = righteous && rank === 0;
+  const needs = [
+    { text: `達到${stageName(next.minStage)}`, met: life.stage >= next.minStage },
+    {
+      text: `累計貢獻 ${next.merit}（現有 ${totalMerit}）${champion ? '，或在宗門大比奪魁' : ''}`,
+      met: totalMerit >= next.merit || (champion && life.flags.includes(championFlag(life.sect!.id))),
+    },
+  ];
+  if (righteous && rank === 1) {
+    const bond = circleOf(life)?.bond.mentor ?? 0;
+    needs.push({
+      text: `師父舉薦（情誼 ${mentorBond}，現為 ${bond}），或單屆大比勝 ${bouts} 場（最多曾勝 ${boutsWon(life)} 場），或贏得推舉名額`,
+      met: (isAround(life, 'mentor') && bond >= mentorBond) || boutsWon(life) >= bouts || life.flags.includes(SEAT),
+    });
+  }
+  const required = boutsNeeded(life);
+  if (required) needs.push({ text: `宗風所定，單屆大比勝 ${required} 場（最多曾勝 ${boutsWon(life)} 場）`, met: boutsWon(life) >= required });
+  return needs;
+}
+
+export const canPromote = (life: Life): boolean => nextRank(life) !== null && promotionNeeds(life).every(({ met }) => met);
+
+export function promote(life: Life, rng: Rng): void {
   const next = nextRank(life);
   if (!next || !canPromote(life)) throw new Error('還不能晉升');
   life.sect!.rank += 1;
+  if (life.sect!.rank === 1) formCircle(life, rng);
   addLog(life, `鐘聲三響，你自今日起是${sectOf(life)!.name}的${next.name}。`, 'good');
   addChronicle(life, `晉升${sectOf(life)!.name}${next.name}。`, 'milestone');
 }
@@ -138,6 +177,7 @@ export function departSect(life: Life, betrayed: boolean): void {
   if (life.knownArts.includes(art.id)) life.artLimits[art.id] = Math.max(1, artLayer(life, art));
   life.formerSects.push(sect.id);
   life.sect = null;
+  dissolveCircle(life);
   life.tournament = null;
   // 修為不足以在中洲行走的人，離開後只能回到飛舟停靠的地方
   if (!isOpenTo(life, locationOf(life))) life.location = map.ferry.from;

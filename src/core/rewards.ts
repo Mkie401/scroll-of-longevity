@@ -1,6 +1,7 @@
 import { applyConsequence, settledBonus, settlingMonthsLeft } from './breakthrough';
 import { arts, balance, byId, consequences, elements, gearItems, gearRules, origins, pills, relicRules, sects, skills, spoils, type Art, type Effect, type Skill } from './data';
 import { canStudy, canUseSkill, skillSlots } from './arts';
+import { addBond, addRenown } from './circle';
 import { gainClue } from './clues';
 import { bodyAllowsSkill } from './crippled';
 import { meetEnemy } from './foes';
@@ -12,7 +13,7 @@ import { boonFactor, describeBoons } from './boons';
 import { physiqueOf } from './physique';
 import { claimRelic } from './relics';
 import type { Rng } from './rng';
-import { addMerit, enterSect, matchingSects, rivalsOf, sectOf, whyCannotJoin } from './sect';
+import { addMerit, departSect, enterSect, matchingSects, rivalsOf, sectOf, whyCannotJoin } from './sect';
 import { LAST_STAGE, realmIndex } from './stages';
 import { advanceMonth } from './time';
 import type { AttributeId, Life, LivingSave } from './types';
@@ -245,6 +246,24 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
         if (note) notes.push(note);
         break;
       }
+      case 'bond': {
+        const note = addBond(life, effect.who, effect.value);
+        if (note) notes.push(note);
+        break;
+      }
+      case 'renown': {
+        const note = addRenown(life, effect.value);
+        if (note) notes.push(note);
+        break;
+      }
+      case 'antidote':
+        life.training.antidotes += effect.count;
+        notes.push(`得到清毒散 ${effect.count} 份`);
+        break;
+      case 'leaveSect':
+        notes.push(`叛出${sectOf(life)!.name}，從此被追殺`);
+        departSect(life, true);
+        break;
       case 'gear': {
         const item = rollGear(life, rng, effect.slot, effect.better);
         if (item) notes.push(gainGear(life, item));
@@ -289,6 +308,7 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
           deadly: effect.deadly,
           ...(effect.spoils && { spoils: effect.spoils }),
           ...(effect.kind && { kind: effect.kind }),
+          ...(effect.who && { who: effect.who }),
         };
         break;
     }

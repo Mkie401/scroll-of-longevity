@@ -10,8 +10,9 @@ import { drawPhysiques } from './physique';
 import { swordInsights, untrained } from './training';
 import { Rng } from './rng';
 import { LAST_STAGE } from './stages';
-import { championFlag } from './sect';
-import type { Entry, Save } from './types';
+import { formCircle } from './circle';
+import { championFlag, freshStanding } from './sect';
+import type { Entry, Life, Save } from './types';
 
 export const SAVE_KEY = 'scroll-of-longevity.save';
 
@@ -286,6 +287,45 @@ function upgradeFromV15(save: Json): void {
   save.version = 16;
 }
 
+/** 第 17 版加入師門三人組與長老堂口：內門以上補上三個人，下次在山門時可拜師；舊的師徒與結義線頭改由三人組接手 */
+function upgradeFromV16(save: Json): void {
+  if (save.phase === 'life') {
+    const life = requireObject(save.life, 'life');
+    requireArrays(life, ['flags', 'adventures']);
+    life.flags = (life.flags as string[]).filter((flag) => flag !== 'master' && flag !== 'sworn');
+    if (life.sect !== null) {
+      const sect = requireObject(life.sect, 'sect');
+      Object.assign(sect, freshStanding());
+      // 另起一組亂數，不影響這一世原本的走向
+      if (Number(sect.rank) >= 1) formCircle(life as unknown as Life, new Rng(Number(save.rng) ^ 0x2545f491));
+    }
+  }
+  save.version = 17;
+}
+
+function checkCircle(sect: Json): void {
+  requireNumbers(sect, ['renown', 'lastQuota']);
+  if (sect.quota !== null && sectRules.quota.strengths[sect.quota as number] === undefined) throw new Error('存檔欄位有誤：quota');
+  if (sect.circle !== null) {
+    const circle = requireObject(sect.circle, 'circle');
+    const people = requireObject(circle.names, 'circle');
+    if (!['hermit', 'magnate', 'rival', 'elder'].every((who) => typeof people[who] === 'string')) throw new Error('存檔欄位有誤：circle');
+    requireNumbers(requireObject(circle.bond, 'circle'), ['mentor', 'rival', 'elder']);
+    requireNumbers(circle, ['lastMet']);
+    const visited = requireObject(circle.visited, 'circle');
+    requireNumbers(visited, Object.keys(visited));
+    requireArrays(circle, ['guarded']);
+  } else if (Number(sect.rank) >= 1) throw new Error('存檔欄位有誤：circle');
+  if (sect.duty === null) return;
+  const duty = requireObject(sect.duty, 'duty');
+  const { dispatches = [] } = byId(sectRules.duties.halls, String(duty.hall));
+  requireNumbers(duty, ['since', 'countedAt', 'stock']);
+  if (duty.dispatch === null) return;
+  const dispatch = requireObject(duty.dispatch, 'duty');
+  byId(dispatches, String(dispatch.id));
+  requireNumbers(dispatch, ['sentAt']);
+}
+
 /** 宗門試玩檔的第 16 版沒有經過第 15 版，匯入時補上缺的欄位 */
 function patchTrial(save: Json): void {
   if (save.phase !== 'life' || 'artMonths' in requireObject(save.life, 'life')) return;
@@ -362,6 +402,7 @@ function checkSect(life: Json): void {
     byId(sects, String(sect.id));
     requireNumbers(sect, ['merit', 'totalMerit', 'joinedAge']);
     if (!ranks[sect.rank as number]) throw new Error('存檔欄位有誤：sect');
+    checkCircle(sect);
   }
   if (life.pursuit !== null) {
     const pursuit = requireObject(life.pursuit, 'pursuit');
@@ -460,8 +501,11 @@ export function parseSave(text: string): Save {
   if (save.version === 13) upgradeFromV13(save);
   if (save.version === 14) upgradeFromV14(save);
   if (save.version === 15) upgradeFromV15(save);
-  if (save.version === 16) patchTrial(save);
-  if (save.version !== 16) throw new Error('不支援這個存檔版本');
+  if (save.version === 16) {
+    patchTrial(save);
+    upgradeFromV16(save);
+  }
+  if (save.version !== 17) throw new Error('不支援這個存檔版本');
   requireNumbers(save, ['rng', 'worldMonths']);
 
   const meta = requireObject(save.meta, 'meta');

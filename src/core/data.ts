@@ -27,7 +27,7 @@ import shopJson from '../data/shop.json';
 import skillsJson from '../data/skills.json';
 import talentsJson from '../data/talents.json';
 import texts from '../data/texts.json';
-import type { AttributeId, CombatId, DeathCause, EncounterKind, EnemyKind, GearSlot, Tier } from './types';
+import type { AttributeId, CircleRole, CombatId, DeathCause, EncounterKind, EnemyKind, GearSlot, HallId, Tier } from './types';
 
 export interface Realm {
   id: string;
@@ -696,7 +696,15 @@ export type Effect =
   /** match 為靈根相合的宗門 */
   | { type: 'joinSect'; sect: string }
   /** enemyId 可用 @own 或 @rival 指同門或敵宗弟子，@local 指所在地的敵人 */
-  | { type: 'fight'; enemyId: string; offset: number; strength: number; deadly: boolean; spoils?: string; kind?: EncounterKind };
+  | { type: 'fight'; enemyId: string; offset: number; strength: number; deadly: boolean; spoils?: string; kind?: EncounterKind; who?: CircleRole }
+  /** 與三人組某一位的情誼，負數為交惡 */
+  | { type: 'bond'; who: CircleRole; value: number }
+  /** 在門中的聲望 */
+  | { type: 'renown'; value: number }
+  /** 清毒散 */
+  | { type: 'antidote'; count: number }
+  /** 叛出宗門 */
+  | { type: 'leaveSect' };
 
 export interface Outcome {
   weight?: number;
@@ -725,7 +733,7 @@ export interface Aside {
   text: string;
 }
 
-export type Occasion = 'travel' | 'sit' | 'settle' | 'story' | 'crisis' | 'keepsake';
+export type Occasion = 'travel' | 'sit' | 'settle' | 'story' | 'crisis' | 'keepsake' | 'circle' | 'court';
 
 /** 奇遇。日常小奇遇只有 outcomes，其餘由玩家在 choices 中選擇 */
 export interface Adventure {
@@ -733,7 +741,7 @@ export interface Adventure {
   name: string;
   category: string;
   weight: number;
-  /** 在什麼時候遇到：遊歷（預設）、打坐、修為滿後的沉澱、人物劇情，或重度後果的當下 */
+  /** 在什麼時候遇到：遊歷（預設）、打坐、修為滿後的沉澱、人物劇情，重度後果的當下，或在自家山門與三人組相處、在執法堂審案 */
   during?: Occasion;
   /** 同一世可重複出現 */
   repeat?: boolean;
@@ -750,6 +758,9 @@ export interface Adventure {
   /** 只發生在特定宗門的門下 */
   only?: string[];
   minRank?: number;
+  maxRank?: number;
+  /** 與三人組的情誼須落在範圍內 */
+  bonds?: { who: CircleRole; min?: number; max?: number }[];
   minAge?: number;
   /** 至少經歷過幾世 */
   minLives?: number;
@@ -991,7 +1002,7 @@ export interface Sect {
 }
 
 /** 宗門地圖上的一處：共用設施、住處，或該宗專屬的設施 */
-export type PlaceKind = 'gate' | 'hall' | 'missions' | 'library' | 'pills' | 'arena' | 'ancestral' | 'room' | 'facility';
+export type PlaceKind = 'gate' | 'hall' | 'missions' | 'library' | 'pills' | 'arena' | 'ancestral' | 'lecture' | 'mentor' | 'vein' | 'room' | 'facility';
 
 export type FacilityEffect =
   /** 暫時放大一件裝備的效果 */
@@ -1007,6 +1018,11 @@ export type FacilityEffect =
   | { type: 'burden'; sitFactor: number; hp: number; defense: number }
   | { type: 'swordInsight'; base: number; perInsight: number; talentChance: number; pursuit: number; maxPursuit: number; talents: { id: string; name: string; passive: Passive }[] }
   | { type: 'prison'; strength: number }
+  /** 旁聽講道，修為以同樣境界打坐的月數計 */
+  | { type: 'lecture'; gainMonths: number }
+  | { type: 'comprehend'; chance: number }
+  /** 在核心靈脈打坐 */
+  | { type: 'vein'; sitFactor: number }
   | { type: 'sacrifice'; hp?: number; years?: number; merit: number };
 
 export interface FacilityOption {
@@ -1018,8 +1034,14 @@ export interface FacilityOption {
   text: string;
   failText?: string;
   limit?: { count: number; per: 'realm' | 'life' };
+  /** 須付出的貢獻 */
+  merit?: number;
+  minRank?: number;
   effect: FacilityEffect;
 }
+
+/** 十八宗都有的設施 */
+export type CommonOption = FacilityOption & { place: PlaceKind };
 
 /** 一宗一處的專屬設施 */
 export interface Facility {
@@ -1078,10 +1100,64 @@ export interface Mission {
   description: string;
   months: number;
   minRank: number;
+  /** 高於此階就不必再做 */
+  maxRank: number;
   merit: number;
+  stones?: number;
   cultivation?: number;
+  /** 途中改與同期的同門相爭的機率 */
+  rivalChance?: number;
   fight?: { enemy: 'local' | 'rival'; strength: number; deadly: boolean; spoils?: string };
   text: string;
+}
+
+/** 十年一度的賽事 */
+export interface Contest {
+  periodMonths: number;
+  openMonths: number;
+  offsetMonths: number;
+  strengths: number[];
+  /** 依勝場數給予的貢獻 */
+  merit: number[];
+}
+
+interface VisitResult {
+  text: string;
+  effects: Effect[];
+}
+
+/** 丹堂份例可換的東西 */
+export interface Share {
+  id: string;
+  label: string;
+  cost: number;
+  effects: Effect[];
+}
+
+export interface Dispatch {
+  id: string;
+  label: string;
+  months: number;
+  stones: number;
+  gearChance: number;
+  /** 弟子傷亡的機率 */
+  lossChance: number;
+}
+
+/** 長老三選一的堂口 */
+export interface Hall {
+  id: HallId;
+  name: string;
+  description: string;
+  /** 份例或案子最多積到多少，沒有的為 0 */
+  cap: number;
+  unit: string;
+  shares?: Share[];
+  judgeMonths?: number;
+  dispatches?: Dispatch[];
+  loss?: { stonesFactor: number; merit: number; renown: number };
+  returnText?: string;
+  lossText?: string;
 }
 
 export { balance, names, texts };
@@ -1094,12 +1170,29 @@ export const sectRules = sectsJson as unknown as {
   donation: { stones: number; merit: number };
   prices: Record<'art' | 'inner' | 'true', number>;
   pills: { good: string; merit: number; minRank: number }[];
-  tournament: {
-    periodMonths: number; openMonths: number; offsetMonths: number;
-    strengths: number[];
-    /** 依勝場數給予的貢獻 */
-    merit: number[];
-    championEffects: Effect[];
+  tournament: Contest & { championEffects: Effect[] };
+  /** 正派內門升真傳的門路：師父舉薦所需的情誼，或單屆大比勝場 */
+  promotion: { mentorBond: number; bouts: number };
+  circle: {
+    /** 在自家山門每過一個月，三人組有事發生的機率，與兩次之間至少相隔的月數 */
+    monthlyChance: number;
+    gapMonths: number;
+    bondLimit: number;
+    visit: { months: number; everyMonths: number; bond: number } & Record<'hermit' | 'magnate' | 'rival' | 'elder', VisitResult>;
+    rivalStrength: number;
+    rivalText: string;
+    /** 聲望達到多少算是眾望所歸 */
+    renowned: number;
+  };
+  /** 真傳代表宗門爭奪秘境名額 */
+  quota: Contest & { minRank: number; winnerEffects: Effect[] };
+  duties: {
+    seasonMonths: number;
+    /** 接掌一處堂口後，多久才能改換 */
+    termMonths: number;
+    /** 成為左右手或架空長老後，堂口所得的倍率 */
+    influenceFactor: number;
+    halls: Hall[];
   };
   leaving: { stones: number; duelStrength: number };
   pursuit: { chance: number; hunters: number; strength: number };
@@ -1110,9 +1203,10 @@ export const sectRules = sectsJson as unknown as {
   sects: Sect[];
 };
 export const { sects, ranks, missions } = sectRules;
-export const { places: sectPlaces, facilities, customs, grounds } = groundsJson as unknown as {
+export const { places: sectPlaces, facilities, commons, customs, grounds } = groundsJson as unknown as {
   places: { id: PlaceKind; name: string; text: string }[];
   facilities: Facility[];
+  commons: CommonOption[];
   customs: SectCustom[];
   grounds: SectGround[];
 };

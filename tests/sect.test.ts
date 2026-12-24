@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { freshStanding } from '../src/core/sect';
 import { isEligible } from '../src/core/adventure';
 import { activeArts, artLayer, canUseSkill } from '../src/core/arts';
 import { simulateBattle, type Fighter } from '../src/core/battle';
@@ -17,7 +18,7 @@ import { born, living, run, search } from './helpers';
 const calm = { attributes: { insight: 5, mood: 5, luck: 5 }, birthMood: 5, lifespanMonths: 60000, originId: 'martial', flags: [] };
 const at = (location: string, change: Partial<Life> = {}, seed = 1): LivingSave =>
   born(seed, { ...calm, roots: ['fire'], stage: 3, maxStage: 3, knownSkills: ['fireball'], loadout: { art: null, second: null, formation: null, skills: ['fireball'] }, sect: null, knownArts: [], ...change, location });
-const membership = (id = 'lieyang', change: Partial<Membership> = {}): Membership => ({ id, rank: 0, merit: 0, totalMerit: 0, joinedAge: 200, ...change });
+const membership = (id = 'lieyang', change: Partial<Membership> = {}): Membership => ({ id, rank: 0, merit: 0, totalMerit: 0, joinedAge: 200, ...freshStanding(), ...change });
 const inSect = (change: Partial<Life> = {}, seed = 1, member = membership()) =>
   at(byId(sects, member.id).location, { sect: member, ...change }, seed);
 const win = (save: LivingSave) => {

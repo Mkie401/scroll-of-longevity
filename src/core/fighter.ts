@@ -17,6 +17,8 @@ export interface BattleResult {
   report: BattleReport;
   /** 心魔戰的對手是自己，為 null */
   enemyId: string | null;
+  /** 對手是認識的人時，他的名字 */
+  enemyName?: string;
   enemyStage: number;
   playerName: string;
   playerStage: number;
@@ -36,6 +38,8 @@ export interface BattleResult {
   slainBy?: DeathCause;
   /** 死鬥落敗但被救過的道友救下 */
   rescued?: boolean;
+  /** 出手相救的師父；省略為柳青禾 */
+  rescuer?: string;
 }
 
 export function activeTalents(life: Life): Talent[] {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { freshStanding } from '../src/core/sect';
 import { simulateBattle, type Fighter } from '../src/core/battle';
 import { adventures, gearItems, gearRules, missions, spoils, type Effect, type Passive } from '../src/core/data';
 import { describePassive, rollGear } from '../src/core/gear';
@@ -88,9 +89,9 @@ describe('取得與穿戴', () => {
   });
 
   it('宗門差事可能帶回裝備，戰鬥差事把機率帶進遇敵', () => {
-    const sect = { id: 'lieyang', rank: 2, merit: 0, totalMerit: 0, joinedAge: 200 };
-    const at = (seed: number) => born(seed, { stage: 6, maxStage: 6, location: 'lieyang', sect: { ...sect } });
-    search((seed) => living(run(at(seed), { type: 'mission', id: 'archive' })).life.gear.owned.length || undefined);
+    const sect = { id: 'lieyang', rank: 2, merit: 0, totalMerit: 0, joinedAge: 200, ...freshStanding() };
+    const at = (seed: number, rank = 2) => born(seed, { stage: 6, maxStage: 6, location: 'lieyang', sect: { ...sect, rank } });
+    search((seed) => living(run(at(seed, 0), { type: 'mission', id: 'archive' })).life.gear.owned.length || undefined);
     expect(living(run(at(1), { type: 'mission', id: 'strike' })).life.encounter?.gearChance).toBe(gearRules.rules.mission.strike);
   });
 

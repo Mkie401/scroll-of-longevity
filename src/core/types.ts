@@ -26,7 +26,10 @@ export interface Affliction {
 
 /** 遊歷遇上、尚未決定迎戰或避開的敵人 */
 /** 宗門帶來的戰鬥：戰爭、大比、離宗比試與追殺 */
-export type EncounterKind = 'war' | 'tournament' | 'leaving' | 'pursuit' | 'heirloom' | 'prison';
+export type EncounterKind = 'war' | 'tournament' | 'leaving' | 'pursuit' | 'heirloom' | 'prison' | 'quota';
+
+/** 師門三人組：師父、同期的同門、掌權長老 */
+export type CircleRole = 'mentor' | 'rival' | 'elder';
 
 export interface Encounter {
   enemyId: string;
@@ -42,6 +45,33 @@ export interface Encounter {
   merit?: number;
   /** 得勝後找到裝備的機率 */
   gearChance?: number;
+  /** 對手是三人組的哪一位，顯示他的名字 */
+  who?: CircleRole;
+}
+
+/** 進內門時定下、這段宗門歲月都圍繞著他們的三個人。關係的走向另記在 life.flags */
+export interface Circle {
+  /** 可拜的兩位師父都先有名字，選定後看 flags */
+  names: { hermit: string; magnate: string; rival: string; elder: string };
+  bond: Record<CircleRole, number>;
+  /** 上次與他們有事發生、以及上次探望各人時的年齡（月） */
+  lastMet: number;
+  visited: Partial<Record<CircleRole, number>>;
+  /** 隱脈師父出過手的大境界，每個境界只有一次 */
+  guarded: number[];
+}
+
+export type HallId = 'elixir' | 'justice' | 'affairs';
+
+/** 長老執掌的堂口 */
+export interface Duty {
+  hall: HallId;
+  /** 接掌與上次結算季數時的年齡（月） */
+  since: number;
+  countedAt: number;
+  /** 丹堂的份例，或執法堂積下的案子 */
+  stock: number;
+  dispatch: { id: string; sentAt: number } | null;
 }
 
 export interface Membership {
@@ -54,6 +84,14 @@ export interface Membership {
   totalMerit: number;
   /** 入門時的年齡（月） */
   joinedAge: number;
+  /** 還是外門時為 null */
+  circle: Circle | null;
+  /** 在門中的聲望 */
+  renown: number;
+  duty: Duty | null;
+  /** 秘境名額之爭進行到第幾場，與最近一次參加的屆數（沒參加過為 -1） */
+  quota: number | null;
+  lastQuota: number;
 }
 
 /** 在宗門的設施裡練出來、這一世有效的東西 */
@@ -299,7 +337,7 @@ export interface Meta {
 }
 
 interface SaveBase {
-  version: 16;
+  version: 17;
   /** 亂數狀態一併存檔，重新整理也無法改變結果 */
   rng: number;
   worldMonths: number;
