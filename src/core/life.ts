@@ -114,12 +114,12 @@ export function auraOf(life: Life): number {
 /** 打坐一個月的平均修為 */
 export function monthlyGain(life: Life): number {
   const realm = realmOf(life.stage);
-  const sit = realm.sitGain * (byId(origins, life.originId).sitMultiplier ?? 1) * (traitsOf(life).sitFactor ?? 1);
+  const sit = realm.sitGain * (byId(origins, life.originId).sitMultiplier ?? 1);
   return (sit * auraOf(life) + realm.passiveGain) * cultivationMultiplier(life);
 }
 
-/** 打坐一個月的平均修為；情境只影響打坐，不影響以打坐月數計算的其他收穫 */
-export const sittingGain = (life: Life): number => monthlyGain(life) * boonFactor(life, 'sitFactor');
+/** 打坐一個月的平均修為；情境與體質的倍率只影響打坐，不影響以打坐月數計算的其他收穫 */
+export const sittingGain = (life: Life): number => monthlyGain(life) * boonFactor(life, 'sitFactor') * (traitsOf(life).sitFactor ?? 1);
 
 export function remainingMonths(life: Life): number {
   return Math.max(0, life.lifespanMonths - life.ageMonths);

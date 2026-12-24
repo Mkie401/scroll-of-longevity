@@ -107,7 +107,7 @@
     "overflowShield": 0.3,
     "equalizeGap": 0.15,
     "diceLuck": 0.08, "maxPursuitChain": 3, "maxPierce": 0.9,
-    "bloodReserve": { "attack": 0.12, "support": 0.45 },
+    "bloodReserve": { "attack": 0.12, "support": 0.45, "qi": 0.3 },
     "maxRounds": 30,
     "variance": 0.15,
     "formVariance": 0.12,
