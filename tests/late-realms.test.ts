@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { boostedStats } from '../src/core/battle';
-import { balance, byId, enemies, gearItems, gearRules, locations, map, pills, realms, texts } from '../src/core/data';
+import { balance, byId, enemies, facilities, gearItems, gearRules, locations, map, pills, realms, texts } from '../src/core/data';
 import { probe } from '../src/core/divine-sense';
 import { playerFighter } from '../src/core/fighter';
 import { act } from '../src/core/game';
@@ -20,14 +20,15 @@ const at = (stage: number, change: Partial<Life> = {}, seed = 1) => born(seed, {
 const foe = (change: Partial<Encounter> = {}): Encounter => ({ enemyId: 'gatePuppet', stage: 11, strength: 1, deadly: false, ...change });
 
 describe('化神與煉虛', () => {
-  it('六境十八階，依境界索引的數值都補齊了', () => {
-    expect(LAST_STAGE).toBe(17);
+  it('八境二十四階，依境界索引的數值都補齊了', () => {
+    expect(LAST_STAGE).toBe(23);
     expect([12, 15].map(stageName)).toEqual(['化神前期', '煉虛前期']);
-    for (const values of [balance.travel.gainByRealm, balance.travel.strengthByRealm, balance.sitting.eventChance, balance.stones.realmScale, balance.mastery.enemyLevels, balance.tempering, balance.relearn.floor]) {
+    const herb = facilities.flatMap(({ options }) => options).map(({ effect }) => effect).find((effect) => effect.type === 'herb')!;
+    if (herb.type !== 'herb') throw new Error('沒有延壽草');
+    for (const values of [balance.travel.gainByRealm, balance.travel.strengthByRealm, balance.sitting.eventChance, balance.stones.realmScale, balance.mastery.enemyLevels, balance.tempering, balance.relearn.floor, herb.years]) {
       expect(values).toHaveLength(realms.length);
     }
     expect(Object.keys(balance.points.firstRealmByRoot)).toEqual(realms.slice(1).map(({ id }) => id));
-    expect(gearRules.tiers).toHaveLength(realms.length);
     for (const tier of [4, 5]) for (const { id } of gearRules.slots) expect(gearItems.filter((item) => item.tier === tier && item.slot === id)).toHaveLength(3);
   });
 

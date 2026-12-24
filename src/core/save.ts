@@ -1,6 +1,6 @@
 import { sectlessStart, startingKit, wanderingStart } from './birth';
 import {
-  abodeRules, adventures, arts, balance, bosses, byId, clueEntries, consequences, domains, elements, elixirs, endings, enemies, expeditions, factionRules, gearItems, gearRules, heirlooms, laws, legacyPerks, legacyPhysiques, locations, map, origins, pages, perks, physiques, pills, plates, ranks, realms, relicRules, relics, renamedPhysiques, scenarios, sectRules, sects, sectTrials, skillConditions, skills, spoils, type BoonEffects, type LegacyPerk,
+  abodeRules, adventures, arts, balance, bosses, byId, clueEntries, consequences, domains, elements, elixirs, endings, enemies, expeditions, factionRules, gearItems, gearRules, heirlooms, laws, legacyPerks, legacyPhysiques, locations, map, origins, pages, perks, physiques, pills, plates, ranks, realms, relicRules, relics, renamedPhysiques, scenarios, sectRules, sects, sectTrials, skillConditions, skills, spoils, tribulation, type BoonEffects, type LegacyPerk,
 } from './data';
 import { bareHands } from './gear';
 import { newSave } from './game';
@@ -21,6 +21,8 @@ export const SAVE_KEY = 'scroll-of-longevity.save';
 
 /** 第 21 版以前的盡頭：元嬰後期 */
 const FORMER_LAST_STAGE = 11;
+/** 第 25 版以前的盡頭：煉虛後期 */
+const VOID_LAST_STAGE = 17;
 
 type Json = Record<string, unknown>;
 
@@ -441,22 +443,14 @@ function upgradeFromV20(save: Json): void {
   save.version = 21;
 }
 
-/** 第 22 版開放化神與煉虛。從前走到元嬰圓滿便到了盡頭，如今還能往前走 */
-function upgradeFromV21(save: Json): void {
+/** 第 24 版開放化神與煉虛，加入領域、道標強敵與道韻。從前走到元嬰圓滿便到了盡頭，如今還能往前走 */
+function upgradeFromV23(save: Json): void {
   if (save.phase === 'life') {
     const life = requireObject(save.life, 'life');
     if (life.stage === FORMER_LAST_STAGE) {
       requireArrays(life, ['log']);
       (life.log as Entry[]).push({ age: Number(life.ageMonths), text: '元嬰之後的書頁不再空白。化神之道，如今走得通了。', kind: 'milestone' });
     }
-  }
-  save.version = 22;
-}
-
-/** 加入領域、道標強敵與道韻 */
-function upgradeFromV23(save: Json): void {
-  if (save.phase === 'life') {
-    const life = requireObject(save.life, 'life');
     requireObject(life.loadout, 'loadout').domain = null;
     Object.assign(life, { defeatedBosses: [], rhymes: [] });
   }
@@ -467,6 +461,19 @@ function upgradeFromV23(save: Json): void {
 function upgradeFromV24(save: Json): void {
   Object.assign(requireObject(save.meta, 'meta'), { lastCause: null, keptByPainter: null });
   save.version = 25;
+}
+
+/** 第 26 版開放合體、大乘與渡劫。停在煉虛圓滿的人還能往前走 */
+function upgradeFromV25(save: Json): void {
+  if (save.phase === 'settlement') requireObject(save.settlement, 'settlement').asides = [];
+  if (save.phase === 'life') {
+    const life = requireObject(save.life, 'life');
+    if (life.stage === VOID_LAST_STAGE) {
+      requireArrays(life, ['log']);
+      (life.log as Entry[]).push({ age: Number(life.ageMonths), text: '煉虛之後的書頁有人續寫了。合體之道，就在前頭。', kind: 'milestone' });
+    }
+  }
+  save.version = 26;
 }
 
 /** 第 27 版：輪迴樹的中後期節點要看歷世到過哪裡、得過什麼 */
@@ -626,6 +633,13 @@ function checkDelve(delve: Json, life: Json): void {
     if (!map.secretRealm.floors[delve.floor as number]) throw wrong();
     return;
   }
+  if (delve.kind === 'tribulation') {
+    requireNumbers(delve, ['step', 'health', 'qi']);
+    const ratios = [delve.health, delve.qi] as number[];
+    if (!tribulation.steps[(delve.step as number) - 1] || ratios.some((ratio) => ratio < 0 || ratio > 1) || life.stage !== LAST_STAGE) throw wrong();
+    if (delve.deciding !== undefined && (typeof delve.deciding !== 'boolean' || delve.step !== tribulation.steps.length)) throw wrong();
+    return;
+  }
   requireArrays(delve, ['haul']);
   (delve.haul as string[]).forEach((id) => byId(loot, id));
   const fight = delve.fight ? requireObject(delve.fight, 'delve') : null;
@@ -714,12 +728,11 @@ export function parseSave(text: string): Save {
   if (save.version === 18) upgradeFromV18(save);
   if (save.version === 19) upgradeFromV19(save);
   if (save.version === 20) upgradeFromV20(save);
-  if (save.version === 21) upgradeFromV21(save);
+  if (save.version === 21) save.version = 22;
   if (save.version === 22) upgradeFromV22(save);
   if (save.version === 23) upgradeFromV23(save);
   if (save.version === 24) upgradeFromV24(save);
-  // 第 26 版由合體與大乘的分支補上
-  if (save.version === 25) save.version = 26;
+  if (save.version === 25) upgradeFromV25(save);
   if (save.version === 26) upgradeFromV26(save);
   if (save.version !== 27) throw new Error('不支援這個存檔版本');
   requireNumbers(save, ['rng', 'worldMonths']);
@@ -774,7 +787,7 @@ export function parseSave(text: string): Save {
     checkCharacter(settlement);
     byId(endings, String(settlement.endingId));
     requireNumbers(settlement, ['total']);
-    requireArrays(settlement, ['lines']);
+    requireArrays(settlement, ['lines', 'asides']);
   } else if (save.phase !== 'birth') {
     throw new Error('存檔欄位有誤：phase');
   }

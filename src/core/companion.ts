@@ -1,5 +1,5 @@
 import { inAbode } from './abode';
-import { balance, byId, gearItems, pills, realms, skills, texts, type Passive } from './data';
+import { balance, byId, gearItems, gearRules, pills, realms, skills, texts, type Passive } from './data';
 import { gainGear } from './gear';
 import { isWorldly } from './keepsake';
 import { addLog } from './life';
@@ -41,10 +41,11 @@ export function leaveNote(life: Life, rng: Rng, months: number): void {
   addLog(life, text, 'good');
 }
 
-/** 最多用到第幾個大境界，與裝備的品階相比 */
+/** 最多用到第幾個大境界，與裝備的品階相比；裝備止於古寶，更高境界的丹藥只比它略低 */
 function pillTier(id: string): number {
   const { target } = byId(pills, id);
-  return target === 'major' ? realms.length - 1 : Math.max(0, realms.findIndex((realm) => realm.id === target));
+  const realm = target === 'major' ? realms.length - 1 : Math.max(0, realms.findIndex(({ id: name }) => name === target));
+  return Math.min(realm, gearRules.tiers.length - 1) + realm / 100;
 }
 
 /** 身上最高階的裝備或破境丹，同階先取穿戴著的裝備；都沒有時取最熟練的一門流傳在外的技法 */

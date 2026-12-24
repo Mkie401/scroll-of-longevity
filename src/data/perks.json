@@ -236,7 +236,7 @@
     },
     {
       "id": "tribulationBuffer", "name": "劫前餘裕", "branch": "finale", "tier": 2, "prerequisites": ["burnLifespanGrace", "daoEchoKeep"], "prereqMode": "any", "maxLevel": 1, "costs": [80], "requireTribulationSeen": true,
-      "description": "引動天劫時，第一劫與第二劫之間回復四成氣血與靈力。",
+      "description": "引動天劫時，第一劫與第二劫之間另外回復四成氣血與靈力。",
       "effects": [{ "type": "tribulation_respite", "valuesByLevel": [0.4] }]
     }
   ],

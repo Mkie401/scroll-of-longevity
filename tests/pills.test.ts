@@ -63,7 +63,9 @@ describe('破境丹藥', () => {
     expect(got(2)).toEqual(new Set(['foundationPill']));
     expect(got(9)).toEqual(new Set(['barrier', 'soulPill']));
     expect(got(14)).toEqual(new Set(['voidPill']));
-    expect(got(15)).toEqual(new Set(['barrier']));
+    expect(got(15)).toEqual(new Set(['barrier', 'integrationPill']));
+    expect(got(20)).toEqual(new Set(['mahayanaPill']));
+    expect(got(21)).toEqual(new Set(['barrier']));
     expect(got(LAST_STAGE)).toEqual(new Set([undefined]));
     const save = ready(0);
     applyEffects(save, rng, [{ type: 'pill', id: 'barrier' }]);

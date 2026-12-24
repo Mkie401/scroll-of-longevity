@@ -415,6 +415,7 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
           ...(effect.spoils && { spoils: effect.spoils }),
           ...(effect.kind && { kind: effect.kind }),
           ...(effect.who && { who: effect.who }),
+          ...(effect.laws && { laws: effect.laws }),
         };
         break;
     }

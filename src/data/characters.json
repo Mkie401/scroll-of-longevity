@@ -106,7 +106,7 @@
           {"text": "她提著筆停了很久，終究把筆擱回硯台。她沒有問為什麼，只把剛落成的《定界殘圖》推到你面前：也好。那這一世，便盡力走完這一世的路。", "effects": [{"type": "page", "id": "cyMarginFinal"}, {"type": "flag", "id": "cyDomainScroll"}, {"type": "cultivation", "months": 12}]}
         ]}
       ]},
-      {"id": "cyFinalBlank", "name": "最後一寸留白", "locations": ["voidPost", "reedFerry"], "minStage": 17, "flags": ["cyMet"], "speaker": "澄雲", "reminder": "修為將至絕巔時，回古域驛站或蘆葦渡口再見澄雲一面。", "text": "整卷素絹已經畫到盡頭，只剩下最頂端的一寸空白。澄雲站在風裡，神色與多年前蘆葦渡初見時一樣平靜。", "asides": [
+      {"id": "cyFinalBlank", "name": "最後一寸留白", "locations": ["voidPost", "reedFerry"], "minStage": 23, "flags": ["cyMet"], "speaker": "澄雲", "reminder": "修為將至絕巔時，回古域驛站或蘆葦渡口再見澄雲一面。", "text": "整卷素絹已經畫到盡頭，只剩下最頂端的一寸空白。澄雲站在風裡，神色與多年前蘆葦渡初見時一樣平靜。", "asides": [
         {"flags": ["cyDaoMate"], "text": "她看著那寸沒有落筆的素絹，輕聲問你：上頭是空是實，我們都快看見了。若是厭了這場沒有盡頭的輪迴，挑一座無名小山把這最後一寸留到老，也未嘗不可。"},
         {"without": ["cyKnown"], "text": "她把畫卷收進布囊，朝你拱了拱手：九州我都畫完了。你比我走得遠，若上面真有東西，代我多看一眼。"}
       ], "choices": [

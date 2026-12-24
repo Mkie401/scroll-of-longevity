@@ -39,7 +39,7 @@
 - 施放條件（`conditions.json`）：七種，每格一個，記在 `loadout.conditions`，沒寫就是就緒即放。`battle.ts` 的 `meetsCondition` 判定，不符就看下一格。敵人的技法不帶條件
 - 五重化境：每門技法在 `skills.json` 的 `branches` 各有兩條，`change` 依效果的 `type` 改既有欄位，`add` 附加新效果；新增技法一定要寫兩條，不能只是加傷害。選定記在 `life.masteryBranches`，本世不能改（`chooseMasteryBranch`），由 `masteredSkill` 併進技法。敵人沒有化境
 - 雙道統（`arts.json` 第三層的 `branches`、`arts.ts` 的 `artBranch`）：十八宗鎮派功法修到第三層二選一，記在 `life.artBranches`，本世不能改（`chooseArtBranch`）。`passive` 寫完整效果並取代第三層，沒選之前、敵人與被壓回低層的人用原本那一層。輔修照樣折算
-- 主輔共鳴（`resonances.json`）：功法各有 `tags`，主修與輔修各佔一邊就生效，`sect` 代表任何鎮派功法。一律用 `activeResonances` 讀取；共鳴的被動不折算。輔修係數只由 `arts.ts` 的 `secondFactor` 決定：五成、道心不移、共鳴相生、散道歸元取最高的一項，不相乘也不相加
+- 主輔共鳴（`resonances.json`）：功法各有 `tags`，主修與輔修各佔一邊就生效，`sect` 代表任何鎮派功法。一律用 `activeResonances` 讀取；共鳴的被動不折算。輔修係數只由 `arts.ts` 的 `secondFactor` 決定：五成、道心不移、共鳴相生、散道歸元取最高的一項，不相乘也不相加；合體起固定為 1
 - 失傳功法（`arts.json` 有 `lost` 的六門）：不屬宗門、不看靈根，只由秘境與奇遇取得，帶著秘卷的出身也抽不到。學過的再遇上會化為修為
 - 道統、共鳴與失傳功法專用的戰鬥被動在 `art-rules.ts`，說明寫在 JSON 的 `description`，改數值要連說明一起改。門檻用 `under`，輔修折算時不縮放（`passive.ts` 的 `COUNTS`）。負面狀態落定的地方都要呼叫 `battle.ts` 的 `reflect`，鑑心鏡法才映得回去
 - 會花靈石的技法（散財陣雨）：戰鬥只回報 `stonesSpent`，由 `fighter.ts` 的 `payStones` 在戰後扣
@@ -67,6 +67,7 @@
 - 輪迴樹（`perks.json`、`perks.ts`）：內容是使用者寫定的，不要自行增減或改價格。`upgrades` 是強化節點，`valuesByLevel` 每一項是該級的總值，不逐級相加；`scenarios` 是情境，解鎖後每世選擇開關，結算點數加成在 `pointBonusPct`。資料的效果 `type` 由 `perks.ts` 翻譯成 `BoonEffects`。`note` 是補充說明，`pending` 是部分效果未開放，`unavailable` 是整個不能買、也不擋後面的節點；系統做好後拿掉並補上翻譯。投胎時鎖定到 `life.upgrades`、`life.scenarios`，之後的調整只影響下一世。介面上「天賦」專指戰鬥中的靈根天賦，不要用來稱呼輪迴樹節點
 - 輪迴樹的「道途」頁（`perks.json` 的 `pages`、分支的 `page`）：十三個中後期節點，種類與效果由使用者寫定，價格是 Claude 先定。`minStageReached` 對 `meta.highestStageReached`、`requireTribulationSeen` 對 `meta.tribulationSeen`，未達成的由 `isRevealed` 判定，畫面只畫剪影，不能透露名稱與效果；`requireUnlocked` 是看得到但還不能買
 - 野外功法與技法（`wild.ts`）：不屬宗門、不是秘傳的功法與 `rank: "wander"` 的技法，結算時併入 `meta.unlockedWildArts`、`unlockedWildSkills`；偏門承緒選定的記在 `meta.heirArt`，投胎時由 `inheritWild` 帶上。「殘卷眼力」要加權的奇遇與戰利品由 `lore.ts` 的 `isLore` 判斷，秘境戰利品的權重經過 `haul.ts` 的 `lootFavor`。`lore.ts` 不能引用其他規則模組，否則會循環載入
+- 劫前餘裕：渡劫的劫後回復一律用 `tribulation.ts` 的 `recoveryAfter`，它在原有三成之外再加，只加在第一劫之後；引動天劫時由 `startTribulation` 記下 `meta.tribulationSeen`
 - 化境重參：`mastery.ts` 的 `recast` 是唯一能改掉已定化境或道統的地方，每世一次，記在 `life.recastUsed`
 - 改版前的輪迴樹（`perks-v13.json`）：只用來替舊存檔退還點數，以及讓當時進行中的一世保有加成（`life.carried`），不要刪
 - 前塵遺物（`keepsake.ts`）：結算時刻印一件裝備或非宗門技法，記在 `meta.marked`，下一世以 `during: "keepsake"` 的奇遇取回
