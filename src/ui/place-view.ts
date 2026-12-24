@@ -1,4 +1,4 @@
-import { abodeRules, byId, enemies, goods, locations, map, type Location } from '../core/data';
+import { abodeRules, byId, enemies, goods, locations, map, tribulation, type Location } from '../core/data';
 import { ferryHome, foesMet, isOpenTo, locationOf, threatOf, travelMonths } from '../core/map';
 import { bossAt, describeRhyme, whyCannotChallenge } from '../core/bosses';
 import { canEnterRealm } from '../core/expedition';
@@ -9,6 +9,7 @@ import { priceOf } from '../core/rewards';
 import { sectAt } from '../core/sect';
 import { stageName, stageRange } from '../core/stages';
 import { whyCannotBuy } from '../core/travel';
+import { guardStones, offersGuard, whyCannotGuard } from '../core/tribulation';
 import type { Life, LivingSave } from '../core/types';
 import type { Story } from '../core/adventure';
 import { beatAt, isAwaited } from '../core/characters';
@@ -56,6 +57,8 @@ export function openPlace(location: Location, save: LivingSave, { dispatch }: Ap
   const blocked = here ? '你正在這裡。'
     : !isOpenTo(life, location) ? `修為達${stageName(location.minStage)}才能前往。`
     : busy ? '眼前的事還沒了結，不能離開。' : null;
+  const guard = here && offersGuard(life, 'array') ? tribulation.guards.ways.find(({ id }) => id === 'array') : undefined;
+  const barred = guard && whyCannotGuard(life, 'array');
   const refusal = boss && whyCannotChallenge(life, boss);
   const canChallenge = boss && !busy && !refusal;
   openDialog({
@@ -68,10 +71,14 @@ export function openPlace(location: Location, save: LivingSave, { dispatch }: Ap
       ...(boss ? [h('div', { class: 'landmark-foe' },
         h('p', {}, boss.text),
         h('p', { class: 'note' }, `這是死鬥，動手之前隨時能退。勝者${describeRhyme(boss)}。${refusal && here ? `${refusal}。` : ''}`))] : []),
+      ...(guard ? [h('div', { class: 'landmark-foe' },
+        h('p', {}, `驛站角落的老匠人專刻${guard.name}。${guard.description}。`),
+        h('p', { class: 'note' }, `需 ${guardStones(life, guard)} 靈石，現有 ${life.stones}。${barred ? `${barred}。` : ''}`))] : []),
       ...(blocked ? [h('p', { class: 'note' }, blocked)] : []),
     ],
     choices: blocked || !months
-      ? canChallenge ? [{ label: boss.challenge, primary: true, onChoose: () => dispatch({ type: 'challengeBoss', id: boss.id }) }, { label: '關閉' }]
+      ? guard && !barred && !busy ? [{ label: `煉製${guard.name}`, primary: true, onChoose: () => dispatch({ type: 'prepareGuard', way: 'array' }) }, { label: '關閉' }]
+      : canChallenge ? [{ label: boss.challenge, primary: true, onChoose: () => dispatch({ type: 'challengeBoss', id: boss.id }) }, { label: '關閉' }]
       : [{ label: '關閉', primary: true }]
       : [
         { label: `前往（${duration(months)}）`, primary: true, onChoose: () => dispatch({ type: 'move', to: location.id }) },

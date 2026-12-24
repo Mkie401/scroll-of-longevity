@@ -22,7 +22,7 @@ import type { DeathCause, Life, Meta, PointLine, Settlement } from './types';
 export function chooseEnding(life: Life, cause: DeathCause): Ending {
   const matched = endings.filter(
     (ending) =>
-      ending.cause === cause && (!ending.flag || life.flags.includes(ending.flag)) && life.ageMonths >= life.lifespanMonths * (ending.minLifeRatio ?? 0),
+      ending.cause === cause && life.stage >= (ending.minStage ?? 0) && (!ending.flag || life.flags.includes(ending.flag)) && life.ageMonths >= life.lifespanMonths * (ending.minLifeRatio ?? 0),
   );
   const best = matched.sort((a, b) => b.points - a.points)[0];
   if (!best) throw new Error(`沒有對應的結局：${cause}`);
@@ -81,7 +81,7 @@ export function settle(life: Life, meta: Meta, cause: DeathCause): Settlement {
   meta.lives += 1;
   meta.echoes = characters.flatMap(({ echoes }) => echoes).filter((id) => life.flags.includes(id));
   meta.lastCause = ending.flag ?? cause;
-  if (cause === 'beast' || cause === 'human' || cause === 'secretRealm' || cause === 'sectWar') meta.timesSlain += 1;
+  if (cause === 'beast' || cause === 'human' || cause === 'secretRealm' || cause === 'sectWar' || cause === 'tribulation') meta.timesSlain += 1;
   const [skill] = Object.entries(life.mastery).sort(([, a], [, b]) => b - a);
   if (skill) [meta.lastSkill] = skill;
   meta.originCounts[life.originId] = (meta.originCounts[life.originId] ?? 0) + 1;
@@ -121,6 +121,7 @@ export function settle(life: Life, meta: Meta, cause: DeathCause): Settlement {
     ageMonths: life.ageMonths,
     maxStage: life.maxStage,
     endingId: ending.id,
+    asides: (ending.asides ?? []).filter(({ flag }) => life.flags.includes(flag)).map(({ flag }) => flag),
     lines,
     total,
     chronicle: life.chronicle,

@@ -29,6 +29,7 @@ import { realmIndex, stageName } from './stages';
 import { advanceMonth } from './time';
 import { customOf } from './training';
 import { defeatBoss } from './bosses';
+import { passTribulation } from './tribulation';
 import { canUnfold } from './domains';
 import { seizeSkill } from './facility';
 import type { Encounter, Life, LivingSave, Loadout } from './types';
@@ -36,7 +37,7 @@ import type { Encounter, Life, LivingSave, Loadout } from './types';
 /** 救下柳青禾後得到的信符 */
 export const ALLY = 'ally';
 
-export function enemyFighter({ enemyId, stage, strength, foeHealth, domain, laws }: Encounter): Fighter {
+export function enemyFighter({ enemyId, stage, strength, foeHealth, domain, laws, lawCycle, prologue }: Encounter): Fighter {
   const enemy = byId(enemies, enemyId);
   const passives = talents.filter((t) => t.root === enemy.element).map((t) => t.passive);
   let known = enemy.skills;
@@ -61,6 +62,8 @@ export function enemyFighter({ enemyId, stage, strength, foeHealth, domain, laws
     ...(foeHealth && { health: foeHealth }),
     ...(domain && { domain }),
     ...(laws && { laws }),
+    ...(lawCycle && { lawCycle }),
+    ...(prologue && { prologue }),
   };
 }
 
@@ -247,6 +250,7 @@ export function avoidEncounter(save: LivingSave, rng: Rng): boolean {
   const { life } = save;
   const encounter = requireEncounter(life);
   const { deadly, kind } = encounter;
+  if (kind === 'tribulation') throw new Error('天劫當前，退無可退');
   if (isCornered(life)) throw new Error('躲不開眼前的敵人');
   life.encounter = null;
   const cost = life.delve && retreatInRealm(save, rng, true);
@@ -371,6 +375,11 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false, offe
   if (offered) notes.push(`獻去壽元 ${Math.round(offered / 12)} 年`);
   notes.push(...practise(life, report));
   notes.push(...payFate(life, report), ...payStones(life, report));
+  if (encounter.kind === 'tribulation') {
+    // 劫雷之下沒有戰利品，也沒有人攔得住
+    if (!passTribulation(life, report)) result.slainBy = 'tribulation';
+    return result;
+  }
 
   if (report.winner === 'player') {
     const prison = encounter.kind === 'prison';

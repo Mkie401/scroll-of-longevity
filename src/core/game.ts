@@ -34,7 +34,8 @@ import { realmIndex, realmOf } from './stages';
 import type { BattleResult } from './fighter';
 import { avoidEncounter, buy, equip, fightEncounter, intimidateEncounter, luckFactor, moveTo, travel } from './travel';
 import { advanceMonth } from './time';
-import type { AbodeFacilityId, CircleRole, DeathCause, GearSlot, HallId, Keepsake, Life, LivingSave, Loadout, Save } from './types';
+import { chooseFinal, faceTribulation, inTribulation, prepareGuard, startTribulation, withdrawTribulation } from './tribulation';
+import type { AbodeFacilityId, CircleRole, DeathCause, FinalChoice, GearSlot, GuardWay, HallId, Keepsake, Life, LivingSave, Loadout, Save } from './types';
 import { takeAntidote } from './toxicity';
 
 export type Action =
@@ -113,6 +114,16 @@ export type Action =
   | { type: 'chooseMasteryBranch'; skillId: string; branchId: string }
   | { type: 'chooseArtBranch'; artId: string; branchId: string }
   | { type: 'wear'; slot: GearSlot; id: string | null }
+  /** 大乘期籌備護道底蘊 */
+  | { type: 'prepareGuard'; way: GuardWay }
+  /** 大乘圓滿，引動天劫 */
+  | { type: 'startTribulation' }
+  /** 迎戰眼前這一劫；可燃壽，也可發動祭命道體的神通 */
+  | { type: 'advanceTribulation'; burn?: boolean; offer?: boolean }
+  /** 第三劫前自斬修為，退回人間 */
+  | { type: 'withdrawTribulation' }
+  /** 斷橋前擇定終局 */
+  | { type: 'chooseFinalEnding'; id: FinalChoice }
   | { type: 'awaitEnd' }
   | { type: 'retire' }
   | { type: 'nextLife' };
@@ -131,7 +142,7 @@ export const NAME_MAX = 8;
 
 export function newSave(seed: number): Save {
   return {
-    version: 25,
+    version: 26,
     rng: seed | 0,
     worldMonths: 0,
     phase: 'birth',
@@ -202,7 +213,10 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
     throw new Error('敵人當前，須先決定迎戰或避開');
   }
   if (life.adventure && !['choose', ...ANYTIME].includes(action.type)) throw new Error('奇遇當前，須先做出選擇');
-  if (life.delve && !life.encounter && !['explore', 'kindle', 'leaveRealm', ...ANYTIME].includes(action.type)) {
+  if (inTribulation(life) && !['advanceTribulation', 'withdrawTribulation', 'chooseFinalEnding', ...ANYTIME].includes(action.type)) {
+    throw new Error('天劫當前，沒有別的事可做');
+  }
+  if (life.delve && !inTribulation(life) && !life.encounter && !['explore', 'kindle', 'leaveRealm', ...ANYTIME].includes(action.type)) {
     throw new Error('身在秘境，須先決定深入或離開');
   }
   switch (action.type) {
@@ -441,6 +455,23 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
       const cause = outcome.consequence ? 'daoDeath' : 'lifespan';
       return { ...end(save, cause), outcome };
     }
+    case 'prepareGuard':
+      prepareGuard(life, action.way);
+      return { save };
+    case 'startTribulation':
+      startTribulation(life);
+      return { save };
+    case 'advanceTribulation': {
+      faceTribulation(life);
+      const battle = fightEncounter(save, rng, action.burn, action.offer);
+      return battle.slainBy ? { ...end(save, battle.slainBy), battle } : { save, battle };
+    }
+    case 'withdrawTribulation':
+      withdrawTribulation(life);
+      return end(save, 'retire');
+    case 'chooseFinalEnding':
+      chooseFinal(life, meta, action.id);
+      return end(save, action.id);
     case 'awaitEnd': {
       if (!isAtCap(life)) throw new Error('修行尚未圓滿');
       while (!advanceMonth(save, rng, 'rest'));

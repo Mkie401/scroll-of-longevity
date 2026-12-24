@@ -7,6 +7,8 @@
     { "id": "nascentPill", "name": "化嬰丹", "color": "#c98a8a", "target": "nascent", "bonus": 0.1, "toxicity": 18, "merit": 320, "minRank": 2, "lore": "湊近耳邊，聽得見很輕的呼吸聲。" },
     { "id": "soulPill", "name": "化神丹", "color": "#8c86ad", "target": "soulFormation", "bonus": 0.1, "toxicity": 20, "merit": 650, "minRank": 3, "lore": "擱在桌上，影子比丹藥先動。" },
     { "id": "voidPill", "name": "煉虛丹", "color": "#6f8f98", "target": "voidRefining", "bonus": 0.08, "toxicity": 22, "merit": 1200, "minRank": 3, "lore": "拿在手裡沒有重量。放回匣中，匣子卻沉了。" },
+    { "id": "integrationPill", "name": "合體丹", "color": "#a08c5e", "target": "bodyIntegration", "bonus": 0.07, "toxicity": 24, "merit": 2200, "minRank": 3, "lore": "兩色丹衣繞著同一顆芯。看久了，分不出是哪一色先來的。" },
+    { "id": "mahayanaPill", "name": "大乘丹", "color": "#d9d3bd", "target": "mahayana", "bonus": 0.06, "toxicity": 26, "merit": 3600, "minRank": 3, "lore": "沒有氣味，也沒有光。開匣的人多半要愣一會，以為匣子是空的。" },
     { "id": "bloodPill", "name": "燃血破境丹", "color": "#a53a2c", "target": "major", "bonus": 0.2, "toxicity": 20, "lifespanCost": 0.05, "lore": "丹成時爐火是冷的，熱的是煉丹的人。" }
   ]
 }

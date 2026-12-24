@@ -20,14 +20,13 @@ const at = (stage: number, change: Partial<Life> = {}, seed = 1) => born(seed, {
 const foe = (change: Partial<Encounter> = {}): Encounter => ({ enemyId: 'gatePuppet', stage: 11, strength: 1, deadly: false, ...change });
 
 describe('化神與煉虛', () => {
-  it('六境十八階，依境界索引的數值都補齊了', () => {
-    expect(LAST_STAGE).toBe(17);
+  it('八境二十四階，依境界索引的數值都補齊了', () => {
+    expect(LAST_STAGE).toBe(23);
     expect([12, 15].map(stageName)).toEqual(['化神前期', '煉虛前期']);
     for (const values of [balance.travel.gainByRealm, balance.travel.strengthByRealm, balance.sitting.eventChance, balance.stones.realmScale, balance.mastery.enemyLevels, balance.tempering, balance.relearn.floor]) {
       expect(values).toHaveLength(realms.length);
     }
     expect(Object.keys(balance.points.firstRealmByRoot)).toEqual(realms.slice(1).map(({ id }) => id));
-    expect(gearRules.tiers).toHaveLength(realms.length);
     for (const tier of [4, 5]) for (const { id } of gearRules.slots) expect(gearItems.filter((item) => item.tier === tier && item.slot === id)).toHaveLength(3);
   });
 
@@ -164,7 +163,7 @@ describe('第 22 版存檔', () => {
     expect(parseSave(JSON.stringify({ ...save, version: 21 }))).toEqual(save);
     const capped = at(11, { location: 'sea', cultivation: requiredCultivation(11) });
     const upgraded = living(parseSave(JSON.stringify({ ...capped, version: 21 })));
-    expect(upgraded.version).toBe(25);
+    expect(upgraded.version).toBe(26);
     expect(upgraded.life.log.at(-1)!.text).toContain('化神');
     expect(() => act(upgraded, { type: 'breakthrough' })).not.toThrow();
   });

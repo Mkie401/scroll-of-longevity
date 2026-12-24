@@ -1,0 +1,55 @@
+{
+  "stage": 23,
+  "recover": 0.3,
+  "guards": {
+    "minStage": 21,
+    "ways": [
+      { "id": "sect", "flag": "sectGuard", "name": "宗門護道", "place": "hall", "minRank": 2, "merit": 6000,
+        "description": "全宗立下護道大陣，引劫時替你撐住第一劫的靈氣斷流",
+        "text": "鐘聲傳遍山門。長老們各自走到陣眼上，沒有人問你有幾成把握，只問你打算哪一天走。護道大陣就此立下。",
+        "chronicle": "宗門為你立下護道大陣。" },
+      { "id": "array", "flag": "arrayGuard", "name": "避雷陣盤", "location": "voidPost", "stones": 30,
+        "description": "無門無派的人自備的後路，引劫時代你擋下第一劫的靈氣斷流",
+        "text": "驛站的老匠人替你刻了九十九天，收了錢，又把刻刀一併送你：這東西我刻過十幾塊，沒有一塊拿回來修過。",
+        "chronicle": "在古域驛站煉成一塊避雷陣盤。" }
+    ]
+  },
+  "steps": [
+    { "name": "清道", "enemy": "tribulationSweeper", "strength": 1, "laws": ["thunderCountdown", "qiDrought"],
+      "text": "清道的雷先到。它要掃的，是這片天底下所有借過靈氣的東西。",
+      "wards": [
+        { "flag": "sectGuard", "spent": true, "laws": ["qiDrought"], "text": "千里之外鐘聲齊鳴，護道大陣一層層亮起，把整座宗門的靈脈接到你腳下。斷流被大陣擋在外頭，陣光隨即暗去。" },
+        { "flag": "arrayGuard", "spent": true, "laws": ["qiDrought"], "text": "懷中的避雷陣盤自行浮起，迎著雷光轉了一圈，應聲碎裂。它替你擋下斷流，碎片落了一地，還是溫的。" }
+      ] },
+    { "name": "斷靈", "enemy": "tribulationSevering", "strength": 1, "domain": "silenceDomain", "laws": ["karmaMirror", "decayingLife"],
+      "text": "斷靈的雷沒有聲音。它一落下，便把這一方天地從九州裁了出去。",
+      "wards": [
+        { "flag": "cyFinalCompanion", "domain": true, "laws": ["decayingLife"], "text": "澄雲展卷，山河落定。她站在你身側，沒有回頭。" }
+      ] },
+    { "name": "處決", "enemy": "boundaryExecutor", "strength": 1, "laws": ["thunderCountdown", "karmaMirror", "qiDrought"], "lawCycle": 3,
+      "text": "雲後露出了界壁。陣紋逐一亮起，法則每三回合輪轉一次。這是它最後一道工序。",
+      "wards": [
+        { "flag": "arrayGuard", "spent": true, "laws": ["qiDrought"], "text": "懷中僅剩的陣盤自行碎開，輪轉的斷流就此缺了一環。" }
+      ] }
+  ],
+  "texts": {
+    "start": "你解開壓了多年的氣息，往上看了一眼。雲從四面八方聚攏過來，沒有風。",
+    "startChronicle": "大乘圓滿，引動天劫。",
+    "passed": ["雷光散去。地上掃得很乾淨，只剩你還站著。", "寂靜裂開一道縫，風聲重新灌了進來。你還有一次回頭的機會。", "陣紋一道接一道暗下去。舉起的那隻手停在半空，再也沒有落下。"],
+    "chronicle": "勝過第{step}劫「{name}」。",
+    "defeat": "雷光落盡。雲在原處停了片刻，便各自散了。",
+    "defeatChronicle": "敗於第{step}劫「{name}」，道消劫下。",
+    "withdraw": "你收劍入鞘，當著那道牆自斬修為。雲等了一會，找不到要找的人，便散了。",
+    "withdrawChronicle": "第三劫前收劍，自斬修為，退回人間。",
+    "bridge": [
+      "雲開了。",
+      "橋就在眼前。橋面寬得能走百人，石欄上刻滿名字，磨得幾乎認不出來。橋只有半截。斷口齊整，再往前什麼也沒有，連黑都算不上。",
+      "橋頭懸著一枚陣核，還在一下一下地轉。它不知道處決已經停了，正等著下一個人。"
+    ],
+    "locked": "須集齊全部主線線索，才看得懂陣核該從哪裡斬起"
+  },
+  "choices": [
+    { "id": "breakBound", "name": "破界", "label": "斬碎陣核", "note": "讓這座陣永遠停下", "chronicle": "於斷橋前斬碎陣核。", "clues": true },
+    { "id": "carveNight", "name": "刻舟長夜", "label": "以身卡陣，留標後世", "note": "留在界壁裡，替後來的人把路刻出來", "chronicle": "於斷橋前以身卡陣，留標後世。" }
+  ]
+}

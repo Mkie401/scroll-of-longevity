@@ -4,7 +4,11 @@ export type AttributeId = 'insight' | 'mood' | 'luck';
 export type CombatId = 'hp' | 'qi' | 'attack' | 'defense' | 'speed' | 'spirit';
 export type Tier = 'light' | 'medium' | 'severe';
 export type EnemyKind = 'beast' | 'human';
-export type DeathCause = 'lifespan' | 'daoDeath' | 'retire' | 'secretRealm' | 'sectWar' | EnemyKind;
+export type DeathCause = 'lifespan' | 'daoDeath' | 'retire' | 'secretRealm' | 'sectWar' | 'tribulation' | FinalChoice | EnemyKind;
+/** 擊碎處決陣靈後，在斷橋前的抉擇 */
+export type FinalChoice = 'breakBound' | 'carveNight';
+/** 大乘期籌備護道的兩條路 */
+export type GuardWay = 'sect' | 'array';
 export type EntryKind = 'normal' | 'good' | 'bad' | 'milestone';
 
 export interface Entry {
@@ -26,7 +30,7 @@ export interface Affliction {
 
 /** 遊歷遇上、尚未決定迎戰或避開的敵人 */
 /** 宗門帶來的戰鬥：戰爭、大比、離宗比試與追殺 */
-export type EncounterKind = 'war' | 'tournament' | 'leaving' | 'pursuit' | 'heirloom' | 'prison' | 'quota' | 'blood' | 'usurper' | 'writ' | 'writClaim' | 'feud' | 'boss';
+export type EncounterKind = 'war' | 'tournament' | 'leaving' | 'pursuit' | 'heirloom' | 'prison' | 'quota' | 'blood' | 'usurper' | 'writ' | 'writClaim' | 'feud' | 'boss' | 'tribulation';
 
 /** 師門三人組：師父、同期的同門、掌權長老 */
 export type CircleRole = 'mentor' | 'rival' | 'elder';
@@ -58,6 +62,10 @@ export interface Encounter {
   /** 對手展開的領域，與這個地方的殘界法則 */
   domain?: DomainId;
   laws?: LawId[];
+  /** 法則不同時生效，每滿幾回合輪到下一條 */
+  lawCycle?: number;
+  /** 開場的第一條戰報 */
+  prologue?: string;
 }
 
 /** 魔令：升階前要完成的一件事 */
@@ -260,7 +268,19 @@ export interface PalaceDelve {
   haul: string[];
 }
 
-export type Delve = CaveDelve | TowerDelve | MazeDelve | VoyageDelve | PalaceDelve | TrialDelve;
+/** 渡劫：三劫連戰，敗於任何一劫這一世便到此為止 */
+export interface TribulationDelve {
+  kind: 'tribulation';
+  /** 眼前是第幾劫 */
+  step: 1 | 2 | 3;
+  /** 帶進下一劫的氣血與靈力，都是比例 */
+  health: number;
+  qi: number;
+  /** 處決陣靈已碎，等著在斷橋前作出抉擇 */
+  deciding?: boolean;
+}
+
+export type Delve = CaveDelve | TowerDelve | MazeDelve | VoyageDelve | PalaceDelve | TrialDelve | TribulationDelve;
 
 export interface Loadout {
   art: string | null;
@@ -434,6 +454,8 @@ export interface Settlement {
   ageMonths: number;
   maxStage: number;
   endingId: string;
+  /** 結局文字後面補上的段落，記的是對應的線頭 */
+  asides: string[];
   lines: PointLine[];
   total: number;
   chronicle: Entry[];
@@ -484,7 +506,7 @@ export interface Meta {
 }
 
 interface SaveBase {
-  version: 25;
+  version: 26;
   /** 亂數狀態一併存檔，重新整理也無法改變結果 */
   rng: number;
   worldMonths: number;
