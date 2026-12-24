@@ -42,7 +42,7 @@ const LANDS: Record<string, Land> = {
 };
 
 /** 空中零星的飄落物 */
-function drifting(rng: Rng, kind: Land['drift'], x: number): SVGElement[] {
+export function drifting(rng: Rng, kind: Land['drift'], x: number): SVGElement[] {
   if (kind === 'none') return [];
   if (kind === 'shards') {
     return shards(rng, Array.from({ length: 16 }, (_, i): [number, number, number] => [x + (i % 2 ? 1 : -1) * rng.range(150, 250), 150 + i * 21, rng.range(6, 20)]));
