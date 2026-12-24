@@ -245,12 +245,24 @@ button:disabled { cursor: not-allowed; }
 /* 地點：徽章在上，名牌壓住下緣 */
 .place { position: absolute; display: flex; flex-direction: column; align-items: center; padding: 0 2px; transform: translate(-50%, -48%); border: 0; background: none; line-height: 1.3; }
 .place:is(:hover, :focus-visible) { z-index: 2; }
-.badge { position: relative; width: 56px; height: 56px; }
+.badge { position: relative; width: 60px; height: 60px; }
 .place-icon { position: relative; display: block; width: 100%; height: 100%; overflow: visible; }
-.plate { fill: var(--m-plate); stroke: var(--m-plaque-line); stroke-width: 1.6; }
-.trim { fill: none; stroke: var(--m-plaque-line); stroke-width: 1; opacity: 0.8; }
-.glyph { fill: none; stroke: var(--m-plaque-ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.place:hover .plate { stroke: var(--m-near-road); stroke-width: 2.6; }
+/* 小景裡器物的顏色，山水的顏色沿用該州的 --t-* */
+.place-icon {
+  --t-lit: #f8f3dd; --t-accent: #3f7f78; --t-water: #6ea3b2; --t-water-light: #dcf0f0;
+  --t-roof: color-mix(in srgb, #41636a 62%, var(--t-near)); --t-thatch: #b08d55; --t-wall: #f3e6c6; --t-wood: #8a5c3a; --t-red: #bc5440; --t-blood: #a63c3a; --t-fire: #e4793c; --t-gold: #cfa04a;
+  --t-bronze: #8d7a4c; --t-iron: #8b9aa3; --t-violet: #8a73a4; --t-rose: #d99a98; --t-bone: #efe5c8; --t-snow: #fafcfb; --t-spirit: #58bfae; --t-sand: #ecd9a8; --t-skin: #f0cfa8; --t-earth: #8a6a48;
+}
+:root[data-theme='dark'] .place-icon {
+  --t-lit: #a2a68e; --t-accent: #2b5953; --t-water: #1d4652; --t-water-light: #6d99a0;
+  --t-roof: color-mix(in srgb, #345259 70%, var(--t-near)); --t-thatch: #66522f; --t-wall: #8f866c; --t-wood: #50351f; --t-red: #7c3427; --t-blood: #74282a; --t-fire: #b6592a; --t-gold: #8f6d30;
+  --t-bronze: #5e5130; --t-iron: #55636b; --t-violet: #55456a; --t-rose: #86595b; --t-bone: #a39c82; --t-snow: #93a7b1; --t-spirit: #3a8a7d; --t-sand: #7d7049; --t-skin: #a58763; --t-earth: #4b3826;
+}
+/* 外圈是紙色的鑲邊，中間一道細線才是分類的顏色 */
+.plate { fill: none; stroke: var(--m-plaque); stroke-width: 5; }
+.trim { fill: none; stroke: var(--m-plaque-line); stroke-width: 1.8; }
+.veil { fill: var(--t-mist); opacity: 0; }
+.place:hover .trim { stroke: var(--m-near-road); stroke-width: 2.8; }
 .plaque { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 64px; margin-top: -9px; border: 1px solid var(--m-plaque-line); border-radius: 2px; background: var(--m-plaque); box-shadow: 0 1px 3px var(--m-shadow); color: var(--m-plaque-ink); white-space: nowrap; }
 .plaque b { padding: 0 9px; font-weight: normal; }
 .plaque .foes { display: flex; align-items: center; gap: 4px; align-self: stretch; justify-content: center; padding: 0 5px 1px; border-top: 1px solid var(--line); font-size: 0.74rem; }
@@ -263,25 +275,25 @@ button:disabled { cursor: not-allowed; }
 .foes[data-threat='deadly'] { --threat: var(--threat-4); }
 .tag { margin-top: 2px; padding: 0 7px; border-radius: 8px; background: var(--m-plaque); color: var(--m-plaque-ink); font-size: 0.74rem; white-space: nowrap; }
 
-.place[data-kind='sect'] :is(.plate, .trim) { stroke: var(--m-sect-line); }
+.place[data-kind='sect'] .trim { stroke: var(--m-sect-line); }
 .place[data-kind='sect'] .plaque { border-color: var(--m-sect); background: var(--m-sect); color: var(--m-sect-ink); }
-.place.mine :is(.plate, .trim) { stroke: var(--m-gold); }
+.place.mine .trim { stroke: var(--m-gold); }
 .place.mine .badge::before { content: ''; position: absolute; inset: -5px; border: 2px solid var(--m-jade); border-radius: 50%; outline: 1px solid var(--m-gold); outline-offset: 2px; }
 .place.mine .plaque { border-color: var(--m-gold); }
 .place.mine .tag { background: var(--m-jade); color: var(--m-plate); }
 
-.place[data-kind='secretRealm'] :is(.plate, .trim) { stroke: var(--m-spirit); }
-.spirit-array { position: absolute; inset: -8px; width: 72px; height: 72px; fill: none; stroke: var(--m-spirit); stroke-width: 1.8; animation: pulse 3.4s ease-in-out infinite; }
+.place[data-kind='secretRealm'] .trim { stroke: var(--m-spirit); }
+.spirit-array { position: absolute; inset: -8px; width: 76px; height: 76px; fill: none; stroke: var(--m-spirit); stroke-width: 1.8; animation: pulse 3.4s ease-in-out infinite; }
 .spirit-array circle { stroke-dasharray: 5 4; }
 .place.awake .tag { background: var(--m-spirit); color: var(--m-plate); }
-.place.spent .badge { opacity: 0.55; }
-.place.spent :is(.plate, .trim) { stroke: var(--ink-soft); }
+.place.spent .veil { opacity: 0.5; }
+.place.spent .trim { stroke: var(--ink-soft); }
 .place.spent :is(.plaque, .tag) { color: var(--ink-soft); }
 @keyframes pulse { 0%, 100% { transform: scale(0.96) rotate(0deg); opacity: 0.45; } 50% { transform: scale(1.06) rotate(12deg); opacity: 1; } }
 
-.place.sealed .plate { fill-opacity: 0.75; stroke: var(--ink-soft); stroke-dasharray: 4 4; }
-.place.sealed .trim { display: none; }
-.place.sealed .badge { opacity: 0.6; }
+/* 還不能去的地點隱在霧裡 */
+.place.sealed .veil { opacity: 0.5; }
+.place.sealed .trim { stroke: var(--ink-soft); stroke-dasharray: 4 4; }
 .place.sealed .plaque { border: 1px dashed var(--ink-soft); background: color-mix(in srgb, var(--m-plaque) 90%, transparent); box-shadow: none; color: var(--ink-soft); }
 .place.sealed .tag { background: color-mix(in srgb, var(--m-plaque) 70%, transparent); color: var(--ink-soft); }
 .place.sealed .foes i { opacity: 0.7; }
@@ -294,7 +306,7 @@ button:disabled { cursor: not-allowed; }
 .months { position: absolute; bottom: calc(100% + 3px); left: 50%; padding: 0 8px; transform: translate(-50%, 4px); border-radius: 2px; background: var(--m-near-road); color: var(--m-casing); font-size: 0.76rem; font-style: normal; white-space: nowrap; opacity: 0; transition: opacity 160ms, transform 160ms; }
 .place:is(:hover, :focus-visible) .months { opacity: 1; transform: translate(-50%, 0); }
 
-.place.here .plate { stroke: var(--m-seal); stroke-width: 2.4; }
+.place.here .trim { stroke: var(--m-seal); stroke-width: 2.8; }
 .place.here .plaque { border-color: var(--m-seal); background: var(--m-seal); color: var(--m-seal-ink); }
 .traveler { position: absolute; top: -25px; left: 50%; width: 27px; height: 35px; margin-left: -13px; fill: var(--m-seal); stroke: var(--m-plate); stroke-width: 1.3; stroke-linejoin: round; }
 .traveler .hat { fill: var(--m-gold); }
@@ -337,12 +349,12 @@ button:disabled { cursor: not-allowed; }
   flex-direction: column;
   align-items: center;
   padding: 2px 4px;
-  transform: translate(-50%, -60%);
+  transform: translate(-50%, -68%);
   border: 0;
   background: none;
   line-height: 1.3;
 }
-.ground-spot svg { width: 54px; height: 40px; overflow: visible; fill: var(--paper); stroke: var(--ink); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.ground-spot svg { width: 76px; height: 64px; margin-bottom: -4px; }
 .ground-spot b { padding: 1px 10px; background: var(--malachite); color: var(--on-accent); font-weight: normal; white-space: nowrap; }
 .ground-spot span { margin-top: 2px; padding: 0 6px; background: var(--paper-veil); font-size: 0.78rem; white-space: nowrap; }
 .ground-spot:hover b { outline: 2px solid var(--ink); }
@@ -447,7 +459,7 @@ button:disabled { cursor: not-allowed; }
 .sect .button:disabled { border-style: dashed; opacity: 0.55; }
 .sect .result { padding: 6px 14px; border-left: 4px solid var(--malachite-line); background: var(--paper-light); }
 .sect .result.bad { border-color: var(--cinnabar); }
-@media (max-width: 1100px) { .ground-spot { transform: translate(-50%, -60%) scale(0.84); } }
+@media (max-width: 1100px) { .ground-spot { transform: translate(-50%, -66%) scale(0.84); } .ground-spot svg { width: 58px; height: 49px; } }
 
 /* 洞府：沿用宗門地圖的版面，深淺各一套顏料，全部平塗加墨線 */
 .abode {
