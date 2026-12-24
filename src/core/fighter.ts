@@ -111,6 +111,9 @@ export const profileOf = (life: Life): Pick<BattleResult, 'arts' | 'talents' | '
   physique: life.physique ? { id: life.physique, passive: physiquePassive(life)! } : null,
 });
 
+/** 點到為止的比試傷不了性命，要付出壽元的替死也就不會發動 */
+export const spareFate = (fighter: Fighter): Fighter => ({ ...fighter, passives: fighter.passives.filter(({ fated }) => !fated) });
+
 /** 靠付出代價的方式重生過一次，戰後折去壽元 */
 export function payFate(life: Life, report: BattleReport): string[] {
   if (!report.fated) return [];

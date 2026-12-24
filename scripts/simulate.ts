@@ -256,10 +256,16 @@ function choose(save: LivingSave, wander: boolean): Action {
     // 提審俘虜隨時可以重來，勝算不高就換一個
     const threshold = life.encounter.kind === 'prison' ? 0.92 : life.encounter.deadly ? 0.75 : 0.5;
     if (estimateWinRate(life, life.encounter, 10) >= threshold || isCornered(life)) return { type: 'fight' };
-    if (offerCost(life) !== null && life.encounter.stage >= life.stage && estimateWinRate(life, life.encounter, 10, true) >= Math.max(threshold, 0.75)) return { type: 'fight', offer: true };
+    if (offerCost(life) !== null && life.encounter.deadly && estimateWinRate(life, life.encounter, 10, true) >= Math.max(threshold, 0.75)) return { type: 'fight', offer: true };
     return { type: canSeekRefuge(life) && life.sect!.merit >= refugeCost(life) ? 'refuge' : 'avoid' };
   }
   if (life.delve) return inRealm(life, life.delve);
+  // 噬道之體快挨餓時，放下別的事去找對手
+  const { hungerMonthsLimit } = traitsOf(life);
+  if (hungerMonthsLimit && life.bodyState.hungry > hungerMonthsLimit / 2 && !life.afflictions.some((a) => a.id === 'meridian')) {
+    const ground = hunt(life);
+    return life.location === ground || travelMonths(life, ground) === null ? { type: 'travel' } : { type: 'move', to: ground };
+  }
   if (locationOf(life).kind === 'sect' && isFull(life) && wander && life.stage % 3 !== 2) return advance(life);
   // 每個欄位都換上階級最高的一件
   for (const id of traitsOf(life).noGear ? [] : life.gear.owned) {
@@ -270,7 +276,7 @@ function choose(save: LivingSave, wander: boolean): Action {
     (id) => !life.loadout.skills.includes(id) && canUseSkill(life, byId(skills, id)) && byId(skills, id).effects.some((e) => ATTACKING.includes(e.type)),
   );
   if (spare && life.loadout.skills.length < skillSlots(life)) {
-    return { type: 'equip', loadout: { ...life.loadout, skills: [...life.loadout.skills, spare] } };
+    return { type: 'equip', loadout: { ...life.loadout, skills: [...life.loadout.skills.filter((id) => canUseSkill(life, byId(skills, id))), spare] } };
   }
   // 秘傳要求某門技法的熟練度時，把它放在第一格來練
   const trained = heirloomOf(life)?.requires.find((r) => r.type === 'mastery');
