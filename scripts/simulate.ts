@@ -20,7 +20,7 @@ import { canEnterRealm } from '../src/core/expedition';
 import { choosePhysique, offerCost, redrawCost } from '../src/core/physique';
 import { specialOrigins } from '../src/core/origins';
 import { pillFor } from '../src/core/pills';
-import { isReachable, nextCost } from '../src/core/perks';
+import { nextCost, whyLocked } from '../src/core/perks';
 import { canAttain } from '../src/core/mastery';
 import { LAST_STAGE } from '../src/core/stages';
 import { canSettleArt, canStudy, canStudySecond, canUseSkill, resonancesOf, skillSlots } from '../src/core/arts';
@@ -37,6 +37,7 @@ import { approachCost, canAscend, duelWait, holderOf, preyOf, whyNoWrit, writTas
 import { canSeekRefuge, refugeCost, stipendOf } from '../src/core/discipline';
 import { checkChance, disputeWays, isTrial, trialOf, wayOf, whyCannotTry } from '../src/core/sect-trial';
 import type { Abode, CircleRole, Delve, Life, LivingSave, Save, TrialDelve } from '../src/core/types';
+import { heirArts } from '../src/core/wild';
 import { guardsOf, inTribulation, tribulationEncounter, whyCannotChoose, whyCannotGuard } from '../src/core/tribulation';
 import { whyCannotDetox } from '../src/core/toxicity';
 import { inAbode } from '../src/core/abode';
@@ -563,7 +564,7 @@ function growTree(wander: boolean, players: number, lives: number): void {
       for (;;) {
         const { meta }: Save = save;
         const next = perks
-          .filter((perk) => !perk.unavailable && isReachable(meta, perk))
+          .filter((perk) => whyLocked(meta, perk) === null)
           .flatMap((perk) => ({ id: perk.id, cost: nextCost(meta, perk) ?? Infinity }))
           .sort((a, b) => a.cost - b.cost)[0]!;
         if (next.cost > meta.points) break;
@@ -575,6 +576,8 @@ function growTree(wander: boolean, players: number, lives: number): void {
         done = true;
         finished.push(save.meta.lives);
       }
+      const heir = heirArts(save.meta).at(-1);
+      if (heir) save = act(save, { type: 'chooseHeirArt', id: heir.id }).save;
       save = act(save, { type: 'reincarnate' }).save;
       let capped = false;
       while (save.phase === 'life') {
