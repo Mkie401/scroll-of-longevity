@@ -4,11 +4,11 @@ import type { Action } from '../core/game';
 import { describeArt } from '../core/arts';
 import { facilityOf, insightChance, usesLeft, whyCannotUse } from '../core/facility';
 import { describePassive, wornItem } from '../core/gear';
-import { auraOf, isFull, monthlyGain } from '../core/life';
+import { auraOf, isFull, isRootless, monthlyGain } from '../core/life';
 import { conditionsOf, heirloomOf, trialEncounter, trialRate } from '../core/heirloom';
 import { describePill } from '../core/pills';
 import { scaleStones } from '../core/rewards';
-import { boutsNeeded, boutsWon, canPromote, nextRank, rankOf, rivalsOf, sectAt, sectOf, whyCannotJoin } from '../core/sect';
+import { boutsNeeded, boutsWon, canPromote, nextRank, rankMerit, rankOf, rankStage, rivalsOf, sectAt, sectOf, whyCannotJoin } from '../core/sect';
 import { missionMerit, offersFor, tournamentSchedule, type Offer } from '../core/sect-hall';
 import { realmIndex, stageName } from '../core/stages';
 import { estimateWinRate } from '../core/travel';
@@ -150,7 +150,7 @@ export function openGround(context: AppContext, place: PlaceKind): void {
         h('h3', {}, '身份'),
         h('ul', {},
           next
-            ? row(`晉升${next.name}`, `須達${stageName(next.minStage)}，累計貢獻 ${next.merit}${bouts ? `，單屆大比勝過 ${bouts} 場（最多曾勝 ${boutsWon(life)} 場）` : ''}`, button('晉升', stayWith({ type: 'promote' }), !canPromote(life)))
+            ? row(`晉升${next.name}`, `須達${stageName(rankStage(life, sect, next))}，累計貢獻 ${rankMerit(life, sect, next)}${bouts ? `，單屆大比勝過 ${bouts} 場（最多曾勝 ${boutsWon(life)} 場）` : ''}`, button('晉升', stayWith({ type: 'promote' }), !canPromote(life)))
             : row('宗主之位', '須大乘修為，此卷尚未寫到那一頁'),
           row('上繳靈石', `繳 ${cost} 靈石，貢獻 +${sectRules.donation.merit}。現有 ${life.stones}`, button('上繳', stayWith({ type: 'donate' }), life.stones < cost)),
           ...(custom?.sacrifices ?? []).map((option) => optionRow(life, option))),
@@ -183,7 +183,7 @@ export function openGround(context: AppContext, place: PlaceKind): void {
       const { life } = save;
       const full = isFull(life);
       return [
-        h('p', {}, `此處打坐倍率 ${+auraOf(life).toFixed(2)}，每月約得 ${monthlyGain(life).toFixed(2)} 修為。`),
+        h('p', {}, `${isRootless(life) ? '無靈根吃不到此處的靈脈' : `此處打坐倍率 ${+auraOf(life).toFixed(2)}`}，每月約得 ${monthlyGain(life).toFixed(2)} 修為。`),
         h('ul', {},
           row('打坐一年', full ? '修為已滿，沉澱與突破請用下方的行動' : '在自己的屋裡，不必提防誰', button('打坐', leaveWith({ type: 'sit', months: 12 }), full)),
           row('靜養半年', `回復心境、療傷${customOf(life)?.meridianRest ? '。宗風所致，經脈受損的恢復時間減半' : ''}`, button('靜養', stayWith({ type: 'rest' })))),

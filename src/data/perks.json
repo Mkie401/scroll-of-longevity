@@ -142,7 +142,6 @@
     {
       "id": "upg_broad_destiny", "name": "觸類旁通", "branch": "destiny", "tier": 3, "prerequisites": ["upg_lasting_blessing"], "prereqMode": "all", "maxLevel": 2, "costs": [25, 40],
       "description": "特殊出身的隨機出現機率提高，且輪迴點直購特殊出身享折扣。",
-      "unavailable": "特殊出身尚未開放。這個節點暫時不能點，後面的節點可以直接越過它。",
       "effects": [
         { "type": "special_origin_chance_pct", "valuesByLevel": [0.15, 0.35] },
         { "type": "special_origin_buy_discount_pct", "valuesByLevel": [0.15, 0.3] }
@@ -176,7 +175,6 @@
     {
       "id": "scn_mortal_body", "name": "凡軀求道", "category": "origin_build", "unlockCost": 20, "pointBonusPct": 0.15, "mutuallyExclusiveWith": ["scn_heavenly_talent", "scn_five_elements"],
       "description": "開局鎖定為無靈根，免費自帶體修基礎功法，專走凡人證道路線。",
-      "unavailable": "無靈根尚未開放。",
       "modifiers": [
         { "type": "force_root_pool", "value": "none" },
         { "type": "grant_starting_manual", "value": "manual_body_basic" }

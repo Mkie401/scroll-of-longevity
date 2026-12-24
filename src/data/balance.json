@@ -48,6 +48,9 @@
     "defeat": { "cultivationLoss": 0.05, "injuryChance": 0.4 },
     "escapeDeadly": { "cultivationLoss": 0.15 }
   },
+  "specialOriginChance": 0.08,
+  "tempering": [1.1, 1.3, 1.6, 1.8],
+  "fate": { "perTravel": 0.25, "perMonth": 0.03 },
   "clues": { "breakthroughChance": 0.5 },
   "sitting": { "eventChance": [0.035, 0.018, 0.009, 0.006], "settleChance": 0.05 },
   "stones": { "realmScale": [1, 2.5, 6, 15], "win": { "normal": [1, 5], "deadly": [8, 15] } },
@@ -55,6 +58,7 @@
   "goldenCore": {
     "settling": { "months": 6, "score": 3, "most": 5 },
     "artScore": 2,
+    "bodyArt": { "art": "piledriving", "score": 6 },
     "pillScore": 15,
     "demon": { "best": 20, "least": 5 },
     "grades": [

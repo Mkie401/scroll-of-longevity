@@ -293,6 +293,19 @@ function patchTrial(save: Json): void {
   save.version = 16;
 }
 
+/** 第 17 版加入特殊出身，可以輪迴點指定下一世 */
+function upgradeFromV16(save: Json): void {
+  requireObject(save.meta, 'meta').destined = null;
+  save.version = 17;
+}
+
+function checkDestined(value: unknown): void {
+  if (value === null) return;
+  const destined = requireObject(value, 'destined');
+  requireNumbers(destined, ['paid']);
+  if (!byId(origins, String(destined.id)).special) throw new Error('存檔欄位有誤：destined');
+}
+
 function checkTraining(life: Json): void {
   const training = requireObject(life.training, 'training');
   requireArrays(training, ['tempered', 'insights']);
@@ -461,7 +474,8 @@ export function parseSave(text: string): Save {
   if (save.version === 14) upgradeFromV14(save);
   if (save.version === 15) upgradeFromV15(save);
   if (save.version === 16) patchTrial(save);
-  if (save.version !== 16) throw new Error('不支援這個存檔版本');
+  if (save.version === 16) upgradeFromV16(save);
+  if (save.version !== 17) throw new Error('不支援這個存檔版本');
   requireNumbers(save, ['rng', 'worldMonths']);
 
   const meta = requireObject(save.meta, 'meta');
@@ -475,6 +489,7 @@ export function parseSave(text: string): Save {
   if (!(meta.scenariosOn as string[]).every((id) => (meta.scenarios as string[]).includes(id))) throw new Error('存檔欄位有誤：scenariosOn');
   if (meta.lastSkill !== null) byId(skills, String(meta.lastSkill));
   if (meta.marked !== null) checkKeepsake(meta.marked);
+  checkDestined(meta.destined);
   checkClues(meta);
   requireArrays(meta, ['pages', 'echoes']);
   (meta.pages as string[]).forEach((id) => byId(pages, id));

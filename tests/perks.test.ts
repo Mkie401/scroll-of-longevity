@@ -33,17 +33,16 @@ const birth = (save: Save): Life => reborn(save).life;
 const blessed = (upgrades: Record<string, number>, active: string[] = [], change: Partial<Life> = {}) => born(1, { upgrades, scenarios: active, ...change });
 
 describe('輪迴樹', () => {
-  it('開放的節點都能從起點走到並點滿，尚未開放的不能買也不擋路', () => {
+  it('開放的節點都能從起點走到並點滿，前置沒點亮就走不到', () => {
     const save = newSave(1);
     save.meta.points = perks.reduce((sum, perk) => sum + (perk.unavailable ? 0 : perk.costs.reduce((a, b) => a + b, 0)), 0);
     const open = perks.filter((perk) => !perk.unavailable);
     const all = run(save, ...open.flatMap((perk) => perk.costs.map(() => unlock(perk.id))));
     expect(all.meta.points).toBe(0);
     expect(all.meta.upgrades).toEqual(Object.fromEntries(open.map((perk) => [perk.id, perk.maxLevel])));
-    save.meta.points = 9999;
-    expect(() => act(save, unlock('upg_broad_destiny'))).toThrow('尚未開放');
-    expect(isReachable(save.meta, byId(perks, 'upg_unfinished_karma'))).toBe(false);
     save.meta.upgrades = { upg_lasting_blessing: 1 };
+    expect(isReachable(save.meta, byId(perks, 'upg_unfinished_karma'))).toBe(false);
+    save.meta.upgrades.upg_broad_destiny = 1;
     expect(isReachable(save.meta, byId(perks, 'upg_unfinished_karma'))).toBe(true);
   });
 
@@ -184,7 +183,7 @@ describe('情境', () => {
     const save = newSave(1);
     save.meta.points = 100;
     expect(() => act(save, toggle('scn_five_elements'))).toThrow('尚未解鎖');
-    expect(() => act(save, { type: 'unlockScenario', id: 'scn_mortal_body' })).toThrow('尚未開放');
+    expect(() => act(save, { type: 'unlockScenario', id: 'scn_old_acquaintance' })).toThrow('尚未開放');
     const both = run(save, { type: 'unlockScenario', id: 'scn_five_elements' }, { type: 'unlockScenario', id: 'scn_heavenly_talent' });
     expect(both.meta).toMatchObject({ points: 55, scenariosOn: [] });
     expect(run(both, toggle('scn_five_elements'), toggle('scn_heavenly_talent')).meta.scenariosOn).toEqual(['scn_heavenly_talent']);

@@ -1,12 +1,13 @@
 import type { BattleLine, Side } from '../core/battle';
 import type { BattleStatus } from '../core/battle-status';
-import { byId, elements, enemies, gearItems, heirlooms, physiques, schools, skills } from '../core/data';
+import { byId, elements, enemies, gearItems, heirlooms, origins, physiques, schools, skills } from '../core/data';
 import { describePassive, slotName } from '../core/gear';
 import { masteryName, refineSkill } from '../core/mastery';
 import { stageName } from '../core/stages';
 import type { BattleResult } from '../core/fighter';
 import { h } from './dom';
 import { chineseNumber } from './format';
+import { innateNote } from './origin-view';
 import { innateText, physiqueGrade } from './physique-view';
 import { describeSkill } from './skill-text';
 import { statusIcon } from './status-icon';
@@ -125,6 +126,12 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
     const innate = skillCard(divine.name, 'none', '神通', innateText(born));
     learned.push(innate);
     if (born.innate) skillChips.set(born.innate.id, innate);
+  }
+  const { innate: mutation } = byId(origins, result.origin);
+  if (mutation) {
+    const burst = skillCard(mutation.name, 'none', '異變', innateNote(mutation));
+    learned.push(burst);
+    skillChips.set(mutation.id, burst);
   }
   const gear = result.gear.map((id) => byId(gearItems, id))
     .map((item) => chip(item.name, `${slotName(item.slot)}，${describePassive(item.passive)}`));

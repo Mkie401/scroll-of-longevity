@@ -1,4 +1,4 @@
-import { byId, relics, type BoonEffects, type Passive } from './data';
+import { byId, origins, relics, type BoonEffects, type Passive } from './data';
 import { STAT_NAMES } from './gear';
 import { treeEffects } from './perks';
 import type { AttributeId, CombatId, Life } from './types';
@@ -7,16 +7,17 @@ type NumberKey = { [K in keyof BoonEffects]-?: BoonEffects[K] extends number | u
 type FactorKey = Extract<NumberKey, `${string}Factor`>;
 type SumKey = Exclude<NumberKey, FactorKey>;
 
-/** 跨世帶來的加成：輪迴樹的節點與情境、飾品，以及改版前投胎時的加成 */
-export type Boons = Partial<Pick<Life, 'upgrades' | 'scenarios' | 'relics' | 'carried'>>;
+/** 跨世帶來的加成：輪迴樹的節點與情境、飾品、特殊出身，以及改版前投胎時的加成 */
+export type Boons = Partial<Pick<Life, 'upgrades' | 'scenarios' | 'relics' | 'carried' | 'originId'>>;
 
 const effectsOf = (boons: Boons): BoonEffects[] => [
   ...treeEffects(boons),
   ...(boons.carried ?? []),
   ...(boons.relics ?? []).map((id) => byId(relics, id).effects),
+  ...(boons.originId ? [byId(origins, boons.originId).effects ?? {}] : []),
 ];
 
-/** 只看輪迴樹，不含飾品 */
+/** 只看輪迴樹，不含飾品與出身 */
 export const treeOnly = ({ upgrades, scenarios, carried }: Boons): Boons => ({ upgrades, scenarios, carried });
 
 export const boonSum = (boons: Boons, key: SumKey): number =>
@@ -70,11 +71,12 @@ export function describeBoons(effects: BoonEffects): string {
     ['體質免費重抽', effects.freeRedraws && `${effects.freeRedraws} 次`],
     ['體質選項', effects.extraChoices],
     ['飾品欄位', effects.relicSlots],
+    ['特殊出身機率', beyond(effects.specialOriginFactor)],
     ['再入秘境', effects.extraRealms && `${effects.extraRealms} 次`],
   );
   const parts = amounts.flatMap(([name, value]) => (value ? [`${name} +${value}`] : []));
   if (effects.deadlyFactor && effects.deadlyFactor < 1) parts.push(`死鬥機率 -${share(1 - effects.deadlyFactor)}`);
-  const lowered: [string, number | undefined][] = [['走火入魔機率', effects.deviationFactor], ['心魔強度', effects.demonFactor], ['輕、中度後果機率', effects.mildFactor], ['坊市價格', effects.priceFactor]];
+  const lowered: [string, number | undefined][] = [['走火入魔機率', effects.deviationFactor], ['心魔強度', effects.demonFactor], ['輕、中度後果機率', effects.mildFactor], ['坊市價格', effects.priceFactor], ['指定特殊出身的花費', effects.originPriceFactor]];
   for (const [name, factor] of lowered) if (factor) parts.push(`${name} -${share(1 - factor)}`);
   if (effects.batchSit) parts.push('練氣期可坐至瓶頸');
   if (effects.secondRealm) parts.push('金丹起可輔修，效果五折');

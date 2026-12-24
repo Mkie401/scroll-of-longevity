@@ -1,4 +1,4 @@
-import { byId, consequences, innateSkills, physiqueGrades, physiqueRules, physiques, routes, type Physique } from '../core/data';
+import { byId, consequences, physiqueGrades, physiqueRules, physiques, routes, type Physique } from '../core/data';
 import { describePassive } from '../core/gear';
 import { freeRedrawsLeft, isMatched, physiqueOdds, physiqueOf, physiquePassive, redrawCost } from '../core/physique';
 import type { Life } from '../core/types';
@@ -6,7 +6,7 @@ import type { AppContext } from './app';
 import { h } from './dom';
 import { openDialog } from './dialog';
 import { percent } from './format';
-import { describeEffects } from './skill-text';
+import { innateNote } from './origin-view';
 
 export const physiqueGrade = (physique: Physique): string => byId(physiqueGrades, physique.grade).name;
 
@@ -39,9 +39,7 @@ function costText({ majorRequirement, earlySitFactor, trait }: Physique): string
 
 export function innateText({ innate, trait }: Physique): string {
   if (trait) return `「${trait.name}」${describePassive(trait.passive)}`;
-  if (!innate) return '無';
-  const timing = innate.when === 'opening' ? '開戰時' : `氣血低於 ${percent(innate.below!)} 時`;
-  return `「${innate.name}」${timing}自動施展：${describeEffects(byId(innateSkills, innate.id))}。每場一次`;
+  return innate ? innateNote(innate) : '無';
 }
 
 /** 命格裡的說明，加成為目前實際生效的數值 */

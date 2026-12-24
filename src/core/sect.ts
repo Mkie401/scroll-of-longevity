@@ -1,10 +1,11 @@
 import { arts, byId, map, ranks, sectRules, sects, skills, type Adventure, type Rank, type Sect } from './data';
-import { addChronicle, addLog, rootDrawback } from './life';
+import { addChronicle, addLog, isRootless, rootDrawback } from './life';
 import { artLayer, canUseSkill } from './arts';
-import { boonSum } from './boons';
+import { boonFactor, boonSum } from './boons';
 import { isOpenTo, locationOf } from './map';
 import { customOf } from './training';
 import type { Rng } from './rng';
+import { LAST_STAGE, stageName } from './stages';
 import type { Life, Meta } from './types';
 
 /** 叛出魔宗後留下的線頭，活到壽終可得「叛門者」結局 */
@@ -23,12 +24,21 @@ export const sectAt = (location: string): Sect | undefined => sects.find((sect) 
 /** 敵對關係：正派與魔道互為敵手 */
 export const rivalsOf = (sect: Sect): Sect[] => sects.filter((other) => other.faction !== sect.faction);
 
+/** 入門或晉升須有的修為；正派對異類另眼相看 */
+export const rankStage = (life: Life, { faction }: Sect, { minStage }: Rank): number =>
+  Math.min(LAST_STAGE, minStage + (faction === 'righteous' ? boonSum(life, 'righteousStages') : 0));
+
+/** 晉升所需的累計貢獻 */
+export const rankMerit = (life: Life, { faction }: Sect, { merit }: Rank): number =>
+  Math.round(merit * (faction === 'righteous' ? boonFactor(life, 'righteousMeritFactor') : 1));
+
 export function whyCannotJoin(life: Life, sect: Sect): string | null {
   if (boonSum(life, 'hermit')) return '這一世避世清修，不入宗門';
   if (life.sect) return life.sect.id === sect.id ? '你已是門下弟子' : '須先離開原本的宗門';
   if (life.formerSects.includes(sect.id)) return '離開過的宗門不再收留';
   if (life.stage < ranks[0]!.minStage) return '築基後才能拜入宗門';
-  if (sect.element && !life.roots.includes(sect.element)) return '靈根不合';
+  if (sect.element && !life.roots.includes(sect.element)) return isRootless(life) ? '須有靈根' : '靈根不合';
+  if (life.stage < rankStage(life, sect, ranks[0]!)) return `正派對你有所戒備，須達${stageName(rankStage(life, sect, ranks[0]!))}`;
   if (sect.faction === 'righteous' && life.flags.includes(TAINTED)) return '你身帶魔氣，正派不收';
   return null;
 }
@@ -43,7 +53,7 @@ export function fitsSect(life: Life, { sect: need, minRank = 0, only }: Adventur
   if (!need) return true;
   if (need === 'none') return !life.sect;
   // 練氣時就能被看中，因此只看靈根，不看境界
-  if (need === 'recruitable') return !life.sect && matchingSects({ ...life, stage: Math.max(life.stage, ranks[0]!.minStage) }).length > 0;
+  if (need === 'recruitable') return !life.sect && matchingSects({ ...life, stage: life.stage < ranks[0]!.minStage ? LAST_STAGE : life.stage }).length > 0;
   const own = sectOf(life);
   return own !== null && life.sect!.rank >= minRank && (need === 'member' || own.faction === need);
 }
@@ -119,7 +129,8 @@ export const boutsWon = (life: Life): number => (life.sect && life.training.bout
 
 export function canPromote(life: Life): boolean {
   const next = nextRank(life);
-  return next !== null && life.stage >= next.minStage && life.sect!.totalMerit >= next.merit && boutsWon(life) >= boutsNeeded(life);
+  const sect = sectOf(life);
+  return next !== null && sect !== null && life.stage >= rankStage(life, sect, next) && life.sect!.totalMerit >= rankMerit(life, sect, next) && boutsWon(life) >= boutsNeeded(life);
 }
 
 export function promote(life: Life): void {

@@ -937,6 +937,12 @@ button:disabled { cursor: not-allowed; }
 .odds { display: flex; align-items: baseline; gap: 10px; }
 .odds b { font-size: 1.4rem; font-weight: normal; color: var(--azurite); }
 .warning { color: var(--cinnabar); }
+.foresight { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; padding: 8px 0; border-block: 1px solid var(--line); font-size: 0.92rem; }
+.foresight table { width: 100%; border-collapse: collapse; text-align: right; }
+.foresight th { font-weight: normal; color: var(--ink-soft); }
+.foresight :is(thead th:first-child, tbody th) { text-align: left; }
+.foresight ul { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; line-height: 1.5; }
+.foresight li b { margin-right: 8px; font-weight: normal; color: var(--azurite); }
 
 .slip.loadout { width: min(720px, 100% - 48px); }
 .loadout h3 { margin: 0; font-size: 1.1rem; font-weight: normal; color: var(--ink-soft); }

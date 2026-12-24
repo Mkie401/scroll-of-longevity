@@ -1,6 +1,6 @@
 import { artLevel } from './mastery';
-import { balance, byId } from './data';
-import { rootGrade } from './life';
+import { arts, balance, byId } from './data';
+import { isRootless, rootGrade } from './life';
 import type { Life } from './types';
 
 /** 衝擊這個階段時結丹 */
@@ -21,13 +21,22 @@ const settledTimes = (life: Life): number => Math.min(rules.settling.most, Math.
 /** 打磨根基還差幾個月才滿分 */
 export const polishingLeft = ({ settledMonths }: Life): number => Math.max(0, rules.settling.most * rules.settling.months - settledMonths);
 
+/** 靈根底蘊；無靈根改看體修基礎功法練到幾重 */
+function foundationPart(life: Life): CorePart {
+  const { art, score } = rules.bodyArt;
+  const max = balance.mastery.levels.length * score;
+  if (!isRootless(life)) return { label: '靈根底蘊', value: rootGrade(life.roots).coreScore, max };
+  const level = life.knownArts.includes(art) ? artLevel(life, art) : 0;
+  return { label: '淬體根基', value: level * score, max, detail: `${byId(arts, art).name} ${level} 重` };
+}
+
 /** 突破前就能算出的評分；聚靈陣等洞府開放再算 */
 export function coreParts(life: Life, pill = false): CorePart[] {
   const { settling, artScore, pillScore } = rules;
   const { art } = life.loadout;
   const [times, level] = [settledTimes(life), art ? artLevel(life, art) : 0];
   return [
-    { label: '靈根底蘊', value: rootGrade(life.roots).coreScore, max: 30 },
+    foundationPart(life),
     { label: '沉澱', value: times * settling.score, max: settling.most * settling.score, detail: `${times}/${settling.most} 次` },
     { label: '主修功法', value: level * artScore, max: balance.mastery.levels.length * artScore, detail: art ? `${level} 重` : '沒有主修' },
     { label: '丹藥', value: pill ? pillScore : 0, max: pillScore },

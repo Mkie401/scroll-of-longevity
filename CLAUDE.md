@@ -12,7 +12,7 @@
 - `npm test`：測試；單檔用 `npx vitest run tests/game.test.ts`
 - `npm run typecheck`：型別檢查
 - `npm run build`：產生單一檔案 `dist/index.html`，雙擊即可玩
-- `npm run simulate`：自動玩數千世，改數值後用它檢查平衡
+- `npm run simulate`：自動玩數千世，改數值後用它檢查平衡；加 `-- --origins` 只跑無靈根與六個特殊出身
 
 ## 結構
 
@@ -30,7 +30,10 @@
 - 金丹品級（`golden-core.ts`、`balance.goldenCore`）：百分制評分與五品由使用者寫定，效果到元嬰才生效。功法熟練度（`life.artMonths`、`balance.artYears`）依主修年月累積，目前只影響這項評分。聚靈陣的 10 分等洞府開放再補，在那之前最高 90 分，無瑕只能靠「心魔為師」跳升
 - 內門與真傳技法只由宗門傳授，`rank: "wander"` 的技法只由奇遇與秘境取得
 - 宗門秘傳（`heirlooms.json`、`heirloom.ts`）：每宗一件，取得條件寫在 `requires` 與 `trial`，物品本身依 `kind` 沿用陣法、技法（`rank: "secret"`）、功法或被動。只留這一世（`life.heirlooms`）。目前只有五宗有，其餘等使用者決定，不要自行補
-- 主線線索（`clues.json`、`clues.ts`）：共五條，記在 `meta.clues` 永久保留，每條只給一次輪迴點，一律用 `gainClue` 取得。`fragments` 是拆開分別取得的碎片（五宗秘傳各一片，`meta.clues` 記的是碎片 id），湊齊才顯示全文。文本是使用者寫定的，不要改字；第六到八條等開放化神以上再做
+- 特殊出身（`origins.json` 有 `special` 的六種、`origins.ts`）：使用者寫定種類與代價，不要自行增減，也不放肉身詞條。投胎時以 `balance.specialOriginChance` 隨機，或用輪迴點指定下一世（`meta.destined`，投胎前可退）。長處與代價寫在 `effects`，與輪迴樹共用 `BoonEffects`；天生神通是 `innate`，與體質神通並存（`Fighter.innates`）；專屬奇遇用 `origins` 限定。`pending` 是尚未開放的部分（白尾）
+- 特殊出身的奇遇 `during`：`fate` 前世仇家（遊歷與打坐都可能找上門，機率在 `balance.fate`）、`delve` 踏入秘境時的遺骨敘事、`kin` 人妖混血遇上妖獸。地點的 `ruin` 標記傳說時代遺跡，上古遺族在那裡的奇遇檢定放寬
+- 無靈根：`life.roots` 是空陣列，一律用 `life.ts` 的 `isRootless` 判斷，讀 `roots[0]` 前要先想到它。修練倍率用 `balance.tempering`（依大境界），`auraOf` 固定為 1；技法只能用 `anyRoot` 與流派的，宗門只收 `element: null` 的；不受相剋所制，也不會靈根受損
+- 主線線索（`clues.json`、`clues.ts`）：共六條，記在 `meta.clues` 永久保留，每條只給一次輪迴點，一律用 `gainClue` 取得。`fragments` 是拆開分別取得的碎片（五宗秘傳各一片，`meta.clues` 記的是碎片 id），湊齊才顯示全文。文本是使用者寫定的，不要改字；「凡軀之證」（文件第七條）已提前開放：無靈根結嬰必得，上古遺族另有元嬰奇遇；其餘兩條等開放化神以上再做
 - 劇情人物（`characters.json`、`characters.ts`）：每個人有數段 `beats`，條件與選項沿用奇遇的格式並併入 `adventures`（`during: "story"`），抵達或遊歷到 `locations` 且境界、`flags` 符合就必定發生，過了 `maxStage` 就錯過。`asides` 依先前選擇補句子，結果可用 `flags`／`without` 分支；`pages` 是人物留下的文字，讀過記在 `meta.pages`。`echoes` 列出會帶到下一世的重大選擇，只能改台詞，不能影響劇情。新增人物只加資料。手稿原文由使用者撰寫，不要改字
 - 陣法是 `loadout.formation` 的獨立欄位，不佔技法格，出手在主人之後
 - 地圖分州（`regions`），每州對應一個大境界（`realm`），州內的 `foes` 與門檻都落在其中；例外是宗門與寒關城，築基就能去。道路第三項是月數。遊歷的地點用 `foes` 寫敵人境界的上下限，敵人以玩家修為加減後不超出它（`map.ts` 的 `foeStage`），地圖標籤與難易也由此而來；打太弱的對手所得遞減（`balance.travel.gapReward`）。新增地點要有自己的敵人、奇遇，圖示在 `map-view.ts`、州的底圖在 `map-terrain.ts`（深淺顏料都是 `style.css` 的 `--m-*` 變數），且 `foes` 下限的境界至少要有一種敵人出得來

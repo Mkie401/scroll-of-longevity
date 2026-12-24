@@ -6,8 +6,8 @@ export function born(seed = 1, change: Partial<Life> = {}): LivingSave {
   const { save } = act(newSave(seed), { type: 'reincarnate' });
   if (save.phase !== 'life') throw new Error('投胎失敗');
   // 自帶宗門、靈石、功法或仇家的出身會干擾其他測試，換一個種子重抽
-  const { bornInSect, startingArts, stones, flags } = byId(origins, save.life.originId);
-  if (bornInSect || startingArts || stones || flags) return born(seed + 100_003, change);
+  const { bornInSect, startingArts, stones, flags, special } = byId(origins, save.life.originId);
+  if (bornInSect || startingArts || stones || flags || special || save.life.roots.length === 0) return born(seed + 100_003, change);
   // 體質的加成也會干擾，需要時由測試自己指定
   save.life.physiqueDraw = null;
   Object.assign(save.life, change);
@@ -36,7 +36,7 @@ export function search<T>(attempt: (seed: number) => T | undefined, tries = 5000
 export function outdated(save: Save, version: number): any {
   const old = JSON.parse(JSON.stringify(save));
   old.version = version;
-  for (const key of ['upgrades', 'scenarios', 'scenariosOn', 'equipped', 'marked', 'lastSkill']) delete old.meta[key];
+  for (const key of ['upgrades', 'scenarios', 'scenariosOn', 'equipped', 'marked', 'destined', 'lastSkill']) delete old.meta[key];
   Object.assign(old.meta, { perks: [], perksOff: [] });
   if (old.life) {
     for (const key of ['upgrades', 'scenarios', 'carried', 'remembered', 'crossSkill', 'artMonths', 'stolenTalents']) delete old.life[key];

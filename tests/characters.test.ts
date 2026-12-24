@@ -130,8 +130,8 @@ describe('醫者一脈', () => {
 });
 
 describe('主線線索', () => {
-  it('五條線索，碎片湊齊才顯示全文', () => {
-    expect(clues.map(({ name }) => name)).toEqual(['斷代史籍', '殘缺碑文', '正派秘辛', '魔道殘卷', '問壽錄終頁']);
+  it('六條線索，碎片湊齊才顯示全文', () => {
+    expect(clues.map(({ name }) => name)).toEqual(['斷代史籍', '殘缺碑文', '正派秘辛', '魔道殘卷', '問壽錄終頁', '凡軀之證']);
     const letter = byId(clues, 'righteous');
     expect(letter.text).toContain(letter.fragments!.map(({ text }) => text).join(''));
     const { meta } = at('village');
@@ -144,8 +144,8 @@ describe('主線線索', () => {
   });
 
   it('每一條都有取得的地方，得到過就不再出現', () => {
-    for (const { id, clue, minStage, sect, minRank, locations: places } of adventures.filter((a) => a.clue)) {
-      const save = at(places?.[0] ?? 'wuxiang', { stage: minStage ?? 0, ...(sect && { sect: { id: 'wuxiang', rank: minRank!, merit: 0, totalMerit: 0, joinedAge: 200 } }) });
+    for (const { id, clue, minStage, sect, minRank, origins: born, locations: places } of adventures.filter((a) => a.clue)) {
+      const save = at(places?.[0] ?? 'wuxiang', { stage: minStage ?? 0, ...(born && { originId: born[0]! }), ...(sect && { sect: { id: 'wuxiang', rank: minRank!, merit: 0, totalMerit: 0, joinedAge: 200 } }) });
       expect(isEligible(save, byId(adventures, id)), id).toBe(true);
       const { save: after, story } = pick({ ...save, life: { ...save.life, adventure: id } }, 0);
       expect(after.meta.clues).toEqual([clue]);
@@ -176,7 +176,7 @@ describe('主線線索', () => {
     delete old.meta.pages;
     delete old.meta.echoes;
     const save = living(parseSave(JSON.stringify(old)));
-    expect(save).toMatchObject({ version: 16, meta: { clues: ['taibai', 'danding'], pages: [], echoes: [] }, life: { clues: ['danding'] } });
+    expect(save).toMatchObject({ version: 17, meta: { clues: ['taibai', 'danding'], pages: [], echoes: [] }, life: { clues: ['danding'] } });
     expect(save.meta.clues.map((id) => byId(clueEntries, id).name)).toEqual(['正派秘辛．其一', '正派秘辛．其五']);
     expect(pages.length).toBeGreaterThan(0);
   });
