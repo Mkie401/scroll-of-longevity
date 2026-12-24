@@ -251,7 +251,7 @@ describe('第 26 版存檔', () => {
   it('第 25 版停在煉虛圓滿的人多一則提示，之後能衝擊合體', () => {
     const capped = at(17, { cultivation: requiredCultivation(17) });
     const upgraded = living(parseSave(JSON.stringify({ ...capped, version: 25 })));
-    expect(upgraded.version).toBe(27);
+    expect(upgraded.version).toBe(28);
     expect(upgraded.life.log.at(-1)!.text).toContain('合體');
     expect(() => act(upgraded, { type: 'breakthrough' })).not.toThrow();
   });

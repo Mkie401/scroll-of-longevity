@@ -11,7 +11,7 @@ import { formCircle } from '../src/core/circle';
 import { missionMerit, rollSectEnemy } from '../src/core/sect-hall';
 import { estimateWinRate } from '../src/core/travel';
 import type { Life, LivingSave } from '../src/core/types';
-import { born, living, search, sectTrialFile } from './helpers';
+import { born, collectionOf, living, search, sectTrialFile } from './helpers';
 
 const demons = sects.filter(({ faction }) => faction === 'demonic');
 
@@ -297,7 +297,7 @@ describe('正派的門規與庇護', () => {
 
   it('前兩份試玩檔的存檔補上缺的欄位', () => {
     const save = member('wanhun', 1);
-    expect(living(parseSave(sectTrialFile(save, ['infamy', 'feuds'], ['writ', 'lastDuel', 'lastUsurped', 'lastStipend'])))).toEqual(save);
+    expect(living(parseSave(sectTrialFile(save, ['infamy', 'feuds'], ['writ', 'lastDuel', 'lastUsurped', 'lastStipend'])))).toEqual({ ...save, meta: { ...save.meta, collection: collectionOf(save.life) } });
     save.life.sect!.writ = { task: 'nothing', sect: 'taibai', name: '甲', approach: null };
     expect(() => parseSave(JSON.stringify(save))).toThrow('nothing');
   });

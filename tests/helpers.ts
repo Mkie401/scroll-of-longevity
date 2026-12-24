@@ -1,3 +1,4 @@
+import { emptyCollection, recordCollection } from '../src/core/collection';
 import { byId, origins } from '../src/core/data';
 import { act, newSave, type Action } from '../src/core/game';
 import type { Life, LivingSave, Save } from '../src/core/types';
@@ -46,8 +47,8 @@ export function sectTrialFile(save: LivingSave, lifeKeys: string[] = [], sectKey
   return JSON.stringify(old);
 }
 
-/** 第 27 版才有的跨世欄位 */
-export const LEGACY_KEYS = ['highestStageReached', 'unlockedWildArts', 'unlockedWildSkills', 'tribulationSeen', 'heirArt'];
+/** 第 27、28 版才有的跨世欄位 */
+export const LEGACY_KEYS = ['highestStageReached', 'unlockedWildArts', 'unlockedWildSkills', 'tribulationSeen', 'heirArt', 'collection'];
 
 /** 改寫成第 13 版以前的內容：沒有新輪迴樹、飾品選帶與功法熟練度 */
 export function outdated(save: Save, version: number): any {
@@ -61,3 +62,10 @@ export function outdated(save: Save, version: number): any {
   }
   return old;
 }
+
+/** 只從這一世的持有物補起的圖鑑 */
+export const collectionOf = (life: Life) => {
+  const collection = emptyCollection();
+  recordCollection({ collection }, life);
+  return collection;
+};

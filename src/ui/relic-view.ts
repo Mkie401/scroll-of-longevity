@@ -7,13 +7,6 @@ import type { AppContext } from './app';
 import { h } from './dom';
 import { relicIcon } from './item-icon';
 
-/** 得到過的飾品與效果 */
-export const relicList = ({ relics: held }: Meta): HTMLElement =>
-  h('ul', { class: 'relics' }, ...held.map((id) => {
-    const relic = byId(relics, id);
-    return h('li', { title: relic.lore }, relicIcon(relic), h('div', {}, h('b', {}, relic.name), h('span', {}, describeBoons(relic.effects))));
-  }));
-
 /** 投胎與結算畫面上，選擇下一世要帶的飾品 */
 export function relicSummary(meta: Meta, { dispatch }: AppContext): HTMLElement | false {
   if (meta.relics.length === 0) return false;

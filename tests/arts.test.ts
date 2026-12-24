@@ -9,7 +9,7 @@ import { Rng } from '../src/core/rng';
 import { parseSave } from '../src/core/save';
 import type { Life } from '../src/core/types';
 import { hasStatusIcon } from '../src/ui/status-icon';
-import { born, living, search } from './helpers';
+import { born, collectionOf, living, search } from './helpers';
 
 const LONG = { hp: 1e6, qi: 1e6, attack: 100, defense: 100, speed: 20, spirit: 20 };
 const fighter = (change: Partial<Fighter> = {}): Fighter => ({
@@ -302,7 +302,7 @@ describe('第 23 版存檔', () => {
     const save = born(1, { knownArts: ['lieyangArt'] });
     const old = JSON.parse(JSON.stringify({ ...save, version: 21 }));
     delete old.life.artBranches;
-    expect(parseSave(JSON.stringify(old))).toEqual({ ...save, version: 27 });
+    expect(parseSave(JSON.stringify(old))).toEqual({ ...save, version: 28, meta: { ...save.meta, collection: collectionOf(save.life) } });
     const broken = (artBranches: Record<string, string>) => () => parseSave(JSON.stringify({ ...save, life: { ...save.life, artBranches } }));
     expect(broken({ lieyangArt: 'nothing' })).toThrow('artBranches');
     expect(broken({ taibaiArt: 'swordRain' })).toThrow('artBranches');
