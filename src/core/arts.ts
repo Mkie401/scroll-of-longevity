@@ -78,9 +78,12 @@ export function canStudySecond(life: Life): boolean {
   return life.stage >= balance.secondArt.minStage || (realm > 0 && realmIndex(life.stage) >= realm - 1);
 }
 
+/** 合體之後兩門功法融為一體，輔修不再打折 */
+export const isWhole = (life: Pick<Life, 'stage'>): boolean => realmIndex(life.stage) >= balance.secondArt.wholeRealm;
+
 /** 輔修功法的效果 */
 export const secondFactor = (life: Life, loadout: Loadout = life.loadout): number =>
-  Math.max((life.stage >= balance.secondArt.minStage && boonSum(life, 'secondRatio')) || balance.secondArt.factor, ...activeResonances(life, loadout).map((resonance) => resonance.secondFactor ?? 0));
+  isWhole(life) ? 1 : Math.max((life.stage >= balance.secondArt.minStage && boonSum(life, 'secondRatio')) || balance.secondArt.factor, ...activeResonances(life, loadout).map((resonance) => resonance.secondFactor ?? 0));
 
 export const skillSlots = (life: Life): number => (boonSum(life, 'skillSlots') || realmOf(life.stage).skillSlots) + (traitsOf(life).extraSkillSlots ?? 0);
 

@@ -3,7 +3,7 @@ import { freshStanding } from '../src/core/sect';
 import { describeAdventure, isEligible, readClue } from '../src/core/adventure';
 import { beatAt, isAwaited, nextBeat } from '../src/core/characters';
 import { isComplete } from '../src/core/clues';
-import { adventures, balance, byId, characters, clueEntries, clues, locations, pages } from '../src/core/data';
+import { adventures, balance, byId, characters, clueEntries, clues, locations, mainClues, pages } from '../src/core/data';
 import { act } from '../src/core/game';
 import { inflict } from '../src/core/rewards';
 import { Rng } from '../src/core/rng';
@@ -131,8 +131,10 @@ describe('醫者一脈', () => {
 });
 
 describe('主線線索', () => {
-  it('八條線索，碎片湊齊才顯示全文', () => {
-    expect(clues.map(({ name }) => name)).toEqual(['斷代史籍', '殘缺碑文', '正派秘辛', '魔道殘卷', '問壽錄終頁', '凡軀之證', '高空餘響', '墜落者遺骨']);
+  it('八條主線與一條旁證，碎片湊齊才顯示全文', () => {
+    expect(clues.map(({ name }) => name)).toEqual(['斷代史籍', '殘缺碑文', '正派秘辛', '魔道殘卷', '問壽錄終頁', '凡軀之證', '高空餘響', '墜落者遺骨', '斷橋之證']);
+    expect(mainClues).toHaveLength(8);
+    expect(clues.filter(({ side }) => side).map(({ id }) => id)).toEqual(['mortal']);
     const letter = byId(clues, 'righteous');
     expect(letter.text).toContain(letter.fragments!.map(({ text }) => text).join(''));
     const { meta } = at('village');
@@ -145,7 +147,7 @@ describe('主線線索', () => {
   });
 
   it('每一條都有取得的地方，得到過就不再出現', () => {
-    for (const { id, clue, minStage, sect, minRank, origins: born, locations: places } of adventures.filter((a) => a.clue)) {
+    for (const { id, clue, minStage, sect, minRank, origins: born, locations: places } of adventures.filter((a) => a.clue && a.during !== 'story')) {
       const save = at(places?.[0] ?? 'wuxiang', { stage: minStage ?? 0, ...(born && { originId: born[0]! }), ...(sect && { sect: { id: 'wuxiang', rank: minRank!, merit: 0, totalMerit: 0, joinedAge: 200, ...freshStanding() } }) });
       expect(isEligible(save, byId(adventures, id)), id).toBe(true);
       const { save: after, story } = pick({ ...save, life: { ...save.life, adventure: id } }, 0);
@@ -177,7 +179,7 @@ describe('主線線索', () => {
     delete old.meta.pages;
     delete old.meta.echoes;
     const save = living(parseSave(JSON.stringify(old)));
-    expect(save).toMatchObject({ version: 24, meta: { clues: ['taibai', 'danding'], pages: [], echoes: [] }, life: { clues: ['danding'] } });
+    expect(save).toMatchObject({ version: 26, meta: { clues: ['taibai', 'danding'], pages: [], echoes: [] }, life: { clues: ['danding'] } });
     expect(save.meta.clues.map((id) => byId(clueEntries, id).name)).toEqual(['正派秘辛．其一', '正派秘辛．其五']);
     expect(pages.length).toBeGreaterThan(0);
   });

@@ -1,6 +1,6 @@
 /** 以固定策略自動玩大量輪迴，檢查數值平衡：npm run simulate */
-import { choiceCost } from '../src/core/adventure';
-import { abodeRules, adventures, arts, balance, bosses, byId, commons, domains, elixirs, expeditions, factionRules, gearItems, heirlooms, locations, missions, origins, perks, physiqueGrades, physiques, rootGrades, routes, scenarios, sects, sectTrials, skills, type Location } from '../src/core/data';
+import { choiceCost, openChoices } from '../src/core/adventure';
+import { abodeRules, adventures, arts, balance, bosses, byId, commons, domains, elixirs, expeditions, endings, factionRules, gearItems, heirlooms, locations, missions, origins, perks, physiqueGrades, physiques, rootGrades, routes, scenarios, sects, sectTrials, skills, type Location } from '../src/core/data';
 import { wornItem } from '../src/core/gear';
 import { simulateBattle } from '../src/core/battle';
 import { createLife } from '../src/core/birth';
@@ -37,6 +37,7 @@ import { approachCost, canAscend, duelWait, holderOf, preyOf, whyNoWrit, writTas
 import { canSeekRefuge, refugeCost, stipendOf } from '../src/core/discipline';
 import { checkChance, disputeWays, isTrial, trialOf, wayOf, whyCannotTry } from '../src/core/sect-trial';
 import type { Abode, CircleRole, Delve, Life, LivingSave, Save, TrialDelve } from '../src/core/types';
+import { guardsOf, inTribulation, tribulationEncounter, whyCannotChoose, whyCannotGuard } from '../src/core/tribulation';
 import { whyCannotDetox } from '../src/core/toxicity';
 import { inAbode } from '../src/core/abode';
 import { furnaceLevel, whyCannotBrew, whyCannotTake } from '../src/core/alchemy';
@@ -46,7 +47,7 @@ const forced = process.argv.find((arg) => arg.startsWith('--physique='))?.slice(
 
 
 interface Row {
-  lives: number; foundation: number; golden: number; nascent: number; soulFormation: number; voidRefining: number; intimidated: number; cap: number; actions: number; rank: number; daoDeath: number; slain: number;
+  lives: number; foundation: number; golden: number; nascent: number; soulFormation: number; voidRefining: number; bodyIntegration: number; mahayana: number; intimidated: number; cap: number; actions: number; rank: number; daoDeath: number; slain: number;
   ageAtFoundation: number; points: number; adventures: number; fights: number; wins: number; skills: number; gear: number; crippled: number; unbroken: number;
 }
 
@@ -55,8 +56,8 @@ const ATTACKING = ['damage', 'summon', 'poison', 'detonate', 'burst'];
 
 /** 還合適就留在原地，否則挑走得到、敵人與自己相當的野外，路近的優先 */
 function hunt(life: Life): string {
-  // 煉虛後期沒有同階的對手，退而求其次
-  const matched = ['even', 'easy'].find((threat) => locations.some((place) => place.kind === 'wild' && threatOf(life, place) === threat && travelMonths(life, place.id) !== null));
+  // 煉虛後期沒有同階的對手，退而求其次；合體以上只剩太弱的
+  const matched = ['even', 'easy', 'trivial'].find((threat) => locations.some((place) => place.kind === 'wild' && threatOf(life, place) === threat && travelMonths(life, place.id) !== null));
   const suits = (place: Location) => place.kind === 'wild' && threatOf(life, place) === matched;
   if (suits(locationOf(life))) return life.location;
   const near = locations.filter(suits)
@@ -219,7 +220,7 @@ function inTrial(life: Life, delve: TrialDelve): Action {
 }
 
 /** 謹慎但不膽小的走法：挑勝算高的路，資源見底就撤 */
-function inRealm(life: Life, delve: Delve): Action {
+function inRealm(life: Life, delve: Exclude<Delve, { kind: 'tribulation' }>): Action {
   if (isTrial(delve)) return inTrial(life, delve);
   const best = (scores: number[]): Action => ({ type: 'explore', index: scores.indexOf(Math.max(...scores)) });
   switch (delve.kind) {
@@ -253,13 +254,21 @@ function inRealm(life: Life, delve: Delve): Action {
 }
 
 /** 強敵與守關者有法則要應付時，逐一試過五座領域；差距明顯才換，免得來回改 */
-function tuneDomain(life: Life): Action | undefined {
-  const encounter = life.encounter!;
+function tuneDomain(life: Life, encounter = life.encounter!): Action | undefined {
   if (!canUnfold(life) || !encounter.laws?.length) return undefined;
   const rate = (domain: Life['loadout']['domain']) => estimateWinRate({ ...life, loadout: { ...life.loadout, domain } }, encounter, 60);
   const now = domainOf(life)!.id;
   const best = domains.map(({ id }) => ({ id, rate: rate(id) })).reduce((a, b) => (b.rate > a.rate ? b : a));
   return best.id !== now && best.rate > rate(now) + 0.05 ? { type: 'equip', loadout: { ...life.loadout, domain: best.id } } : undefined;
+}
+
+/** 圓滿之後先備一道護道：有宗門的回山立大陣，散修去驛站煉陣盤；籌不出來就直接引劫 */
+function beforeTribulation(life: Life): Action {
+  if (guardsOf(life).length) return { type: 'startTribulation' };
+  const way = life.sect ? 'sect' : 'array';
+  const place = way === 'sect' ? sectOf(life)!.location : 'voidPost';
+  if (life.location !== place && travelMonths(life, place) !== null) return { type: 'move', to: place };
+  return whyCannotGuard(life, way) === null ? { type: 'prepareGuard', way } : { type: 'startTribulation' };
 }
 
 /** 只打坐的保守玩法，與能遊歷就遊歷、看勝算決定迎戰的玩法 */
@@ -274,7 +283,7 @@ function choose(save: LivingSave, wander: boolean): Action {
   }
   if (life.adventure) {
     // 在付得起的選項中輪流挑，讓每種結果都有機會出現
-    const options = byId(adventures, life.adventure).choices!.flatMap((choice, i) => (choiceCost(save, choice) <= life.stones ? [i] : []));
+    const options = openChoices(save, byId(adventures, life.adventure)).flatMap(({ choice, index }) => (choiceCost(save, choice) <= life.stones ? [index] : []));
     return { type: 'choose', index: options[save.worldMonths % options.length]! };
   }
   if (life.encounter) {
@@ -290,7 +299,11 @@ function choose(save: LivingSave, wander: boolean): Action {
     if (offerCost(life) !== null && life.encounter.deadly && estimateWinRate(life, life.encounter, 10, true) >= Math.max(threshold, 0.75)) return { type: 'fight', offer: true };
     return { type: canSeekRefuge(life) && life.sect!.merit >= refugeCost(life) ? 'refuge' : 'avoid' };
   }
-  if (life.delve) return inRealm(life, life.delve);
+  if (inTribulation(life)) {
+    if (life.delve.deciding) return { type: 'chooseFinalEnding', id: whyCannotChoose(save.meta, 'breakBound') === null ? 'breakBound' : 'carveNight' };
+    return tuneDomain(life, tribulationEncounter(life)) ?? { type: 'advanceTribulation' };
+  }
+  if (life.delve) return inRealm(life, life.delve as Exclude<Delve, { kind: 'tribulation' }>);
   // 噬道之體快挨餓時，放下別的事去找對手
   const { hungerMonthsLimit } = traitsOf(life);
   if (hungerMonthsLimit && life.bodyState.hungry > hungerMonthsLimit / 2 && !life.afflictions.some((a) => a.id === 'meridian')) {
@@ -333,7 +346,7 @@ function choose(save: LivingSave, wander: boolean): Action {
     const loadout = { ...life.loadout, art: sectArt, second: null };
     return { type: 'equip', loadout: { ...loadout, skills: loadout.skills.filter((id) => canUseSkill(life, byId(skills, id), loadout)).slice(0, skillSlots(life)) } };
   }
-  if (isAtCap(life)) return { type: 'awaitEnd' };
+  if (isAtCap(life)) return beforeTribulation(life);
   // 有洞府的人，衝擊大境界前先回洞府
   const retreating = life.abode !== null && isFull(life) && life.stage % 3 === 2;
   if (retreating && !inAbode(life) && travelMonths(life, abodeRules.site) !== null) return { type: 'move', to: abodeRules.site };
@@ -365,6 +378,9 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
   const demons = { player: 0, enemy: 0 };
   const trials = Object.fromEntries(Object.keys(sectTrials.templates).map((kind) => [kind, { 進入: 0, 走完: 0, 力竭: 0 }]));
   const landmarks = Object.fromEntries(bosses.map(({ enemy }) => [enemy.name, { 交手: 0, 勝: 0 }]));
+  const steps = Object.fromEntries(['第一劫', '第二劫', '第三劫'].map((name) => [name, { 交手: 0, 勝: 0 }]));
+  const finals = new Map<string, number>();
+  let guarded = 0;
   const palace = { 進入: 0, 走完: 0, 敗退: 0, 自行離開: 0 };
   const chosen = new Map<string, number>();
   const paths = Object.fromEntries((['righteous', 'demonic'] as const).map((id) => [id, { 世數: 0, 圓滿: 0, 死鬥身亡: 0, 內門: 0, 真傳: 0, 長老: 0, 惡名: 0, 血鬥勝: 0, 血鬥敗: 0, 魔令勝: 0, 魔令敗: 0, 尋仇: 0, 奪位: 0, 避禍: 0 }]));
@@ -382,7 +398,7 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
     if (forced === '') save.life.physiqueDraw = null;
     const grade = rootGrade(save.life.roots).id;
     const row = rows.get(grade) ?? {
-      lives: 0, foundation: 0, golden: 0, nascent: 0, soulFormation: 0, voidRefining: 0, intimidated: 0, cap: 0, actions: 0, rank: 0, daoDeath: 0, slain: 0,
+      lives: 0, foundation: 0, golden: 0, nascent: 0, soulFormation: 0, voidRefining: 0, bodyIntegration: 0, mahayana: 0, intimidated: 0, cap: 0, actions: 0, rank: 0, daoDeath: 0, slain: 0,
       ageAtFoundation: 0, points: 0, adventures: 0, fights: 0, wins: 0, skills: 0, gear: 0, crippled: 0, unbroken: 0,
     };
     rows.set(grade, row);
@@ -412,7 +428,7 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
       const realm = Math.floor(life.stage / 3);
       if (realm > reached) {
         reached = realm;
-        row[(['foundation', 'golden', 'nascent', 'soulFormation', 'voidRefining'] as const)[realm - 1]!] += 1;
+        row[(['foundation', 'golden', 'nascent', 'soulFormation', 'voidRefining', 'bodyIntegration', 'mahayana'] as const)[realm - 1]!] += 1;
         if (realm === 1) row.ageAtFoundation += life.ageMonths / 12;
       }
       if (!capped && isAtCap(life)) {
@@ -437,6 +453,12 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
         record.進入 += 1;
         if (text.startsWith('走完')) record.走完 += 1;
         if (text.includes('力竭')) record.力竭 += 1;
+      }
+      if (action.type === 'startTribulation' && guardsOf(life).length) guarded += 1;
+      if (action.type === 'advanceTribulation' && inTribulation(life)) {
+        const record = Object.values(steps)[life.delve.step - 1]!;
+        record.交手 += 1;
+        if (result.battle!.report.winner === 'player') record.勝 += 1;
       }
       if (met === 'boss' && result.battle) {
         const record = landmarks[byId(bosses, life.encounter!.enemyId).enemy.name]!;
@@ -482,6 +504,8 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
     }
     if (save.phase !== 'settlement') continue;
     row.points += save.settlement.total;
+    const { name: final } = byId(endings, save.settlement.endingId);
+    if (capped) finals.set(final, (finals.get(final) ?? 0) + 1);
     if (core) cores.set(core, (cores.get(core) ?? 0) + 1);
     if (save.settlement.endingId === 'deviationDeath') row.daoDeath += 1;
     if (save.settlement.endingId.endsWith('Slain')) row.slain += 1;
@@ -498,7 +522,7 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
   console.table(rootGrades.flatMap(({ id, name }) => {
     const r = rows.get(id);
     return r ? [{
-      靈根: name, 世數: r.lives, 築基: percent(r.foundation, r.lives), 金丹: percent(r.golden, r.lives), 元嬰: percent(r.nascent, r.lives), 化神: percent(r.soulFormation, r.lives), 煉虛: percent(r.voidRefining, r.lives), 圓滿: percent(r.cap, r.lives),
+      靈根: name, 世數: r.lives, 築基: percent(r.foundation, r.lives), 金丹: percent(r.golden, r.lives), 元嬰: percent(r.nascent, r.lives), 化神: percent(r.soulFormation, r.lives), 煉虛: percent(r.voidRefining, r.lives), 合體: percent(r.bodyIntegration, r.lives), 大乘: percent(r.mahayana, r.lives), 圓滿: percent(r.cap, r.lives),
       身死道消: percent(r.daoDeath, r.lives), 死鬥身亡: percent(r.slain, r.lives), 殘軀: r.crippled, 殘軀圓滿: r.unbroken,
       築基年齡: (r.ageAtFoundation / r.foundation).toFixed(0), 平均點數: (r.points / r.lives).toFixed(0),
       每世奇遇: (r.adventures / r.lives).toFixed(0), 每世戰鬥: (r.fights / r.lives).toFixed(0), 勝率: percent(r.wins, r.fights), 每世威壓: (r.intimidated / r.lives).toFixed(1), 所學: (r.skills / r.lives).toFixed(1), 裝備: (r.gear / r.lives).toFixed(1),
@@ -506,6 +530,10 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
     }] : [];
   }));
   console.log(`心魔戰 勝 ${demons.player} 敗 ${demons.enemy}。金丹 ${balance.goldenCore.grades.map(({ id, name }) => `${name} ${cores.get(id) ?? 0}`).join('，')}`);
+  if (finals.size) {
+    console.log(`渡劫：備妥護道 ${guarded}。圓滿之後的結局 ${[...finals].map(([name, count]) => `${name} ${count}`).join('，')}`);
+    console.table(steps);
+  }
   if (wander) {
     console.log('道標強敵');
     console.table(landmarks);

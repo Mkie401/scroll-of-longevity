@@ -1,6 +1,6 @@
-import type { BattleLine, Side } from '../core/battle';
+import { lawsAt, type BattleLine, type Side } from '../core/battle';
 import type { BattleStatus } from '../core/battle-status';
-import { byId, domains, elements, enemies, gearItems, heirlooms, laws, origins, physiques, plates, schools } from '../core/data';
+import { byId, domains, elements, enemies, gearItems, heirlooms, laws, origins, physiques, plates, schools, tribulation } from '../core/data';
 import { describePassive, slotName } from '../core/gear';
 import { masteredSkill, masteryName } from '../core/mastery';
 import { stageName } from '../core/stages';
@@ -93,7 +93,7 @@ function chipGroup(label: string, chips: HTMLElement[]): HTMLElement {
 export function showBattle(result: BattleResult, onClose: () => void): void {
   const { report, deadly, notes } = result;
   const enemy = result.enemyId ? byId(enemies, result.enemyId) : { name: '心魔', look: demonLook(result.gear) };
-  const title = !result.enemyId ? '心魔' : deadly ? '死鬥' : '交鋒';
+  const title = !result.enemyId ? '心魔' : tribulation.steps.some((step) => step.enemy === result.enemyId) ? '天劫' : deadly ? '死鬥' : '交鋒';
   const stage = new Stage({ player: playerLook(result.gear), enemy: enemy.look }, deadly);
   const lines = report.rounds.flatMap((round) =>
     round.lines.map((line, index) => ({ line, round: index === 0 ? round.number : null })));
@@ -109,8 +109,17 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
     ...report.field.domains.map((id) => ({ ...byId(domains, id), kind: '領域' })),
     ...report.field.laws.map((id) => ({ ...byId(laws, id), kind: '法則' })),
   ];
-  const field = h('ul', { class: 'field-rules', 'aria-label': '領域與殘界法則' }, ...rules.map(({ name, kind, description }) =>
-    h('li', { class: kind === '領域' ? 'domain' : 'law', tabindex: 0 }, name, h('div', { class: 'status-tip' }, h('b', {}, `${kind}．${name}`), h('span', {}, description)))));
+  const { lawCycle } = report.field;
+  const ruleItems = new Map(rules.map(({ id, name, kind, description }) =>
+    [id, h('li', { class: kind === '領域' ? 'domain' : 'law', tabindex: 0 }, name, h('div', { class: 'status-tip' }, h('b', {}, `${kind}．${name}`), h('span', {}, description),
+      ...(lawCycle && kind === '法則' ? [h('span', {}, `每${chineseNumber(lawCycle)}回合輪替，亮起的才在生效`)] : [])))]));
+  const field = h('ul', { class: 'field-rules', 'aria-label': '領域與殘界法則' }, ...ruleItems.values());
+  /** 輪替的法則只亮起此刻生效的一條 */
+  function showLaws(round: number): void {
+    if (!lawCycle) return;
+    const active = lawsAt(report.field.laws, lawCycle, round);
+    for (const id of report.field.laws) ruleItems.get(id)!.classList.toggle('resting', !active.includes(id));
+  }
   const reportBox = h('div', { class: 'report-lines', tabindex: 0, role: 'log', 'aria-label': '戰報' });
   const verdict = h('p', { class: 'verdict' });
   const main = h('button', { type: 'button', class: 'button primary' }, '直接看結果');
@@ -173,7 +182,7 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
     const statuses = h('ul', { class: 'statuses', 'aria-label': '狀態' });
     return {
       element: h('section', { class: `gauge ${side}` },
-        h('div', { class: 'gauge-name' }, h('b', {}, name), h('span', {}, stageLabel), value), meters, statuses),
+        h('div', { class: name.length > 5 ? 'gauge-name long' : 'gauge-name' }, h('b', {}, name), h('span', {}, stageLabel), value), meters, statuses),
       setHp: (current: number) => {
         const ratio = current / report.maxHp[side];
         value.textContent = `${Math.round(current)} / ${report.maxHp[side]}`;
@@ -222,6 +231,7 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
     if (round !== null) {
       if (!finished && round > 1) pulse(roundNumber, [{ opacity: 0.2 }, { opacity: 1 }], 320, stage.speed);
       roundNumber.textContent = chineseNumber(round);
+      showLaws(round);
     }
     reportBox.append(h('p', { class: line.side ?? undefined }, line.text));
   }
@@ -304,6 +314,7 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
     scrollToEnd();
   }
 
+  showLaws(1);
   showStatuses(report.opening);
   for (const side of ['player', 'enemy'] as const) gauges[side].setHp(report.maxHp[side]);
   stage.muster(report.opening);
