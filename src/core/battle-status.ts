@@ -76,7 +76,7 @@ export const ascendBonus = ({ ascension, passives }: Unit): number =>
 
 /** 此刻身上所有的增益與減益，增益在前 */
 export function statusesOf(unit: Unit): BattleStatus[] {
-  const { control, poison, confused, seals, wards, freeCasts, empowered, guarding, steady, goesFirst, formation, rebirths, skills, shield, sanctity, nullify, ascension } = unit;
+  const { control, poison, confused, seals, wards, freeCasts, empowered, guarding, steady, goesFirst, formation, passives, rebirths, skills, shield, sanctity, nullify, ascension, thrifty, hasty, composed, uphill } = unit;
   const list: BattleStatus[] = [...modifierStatuses(unit), ...dotStatuses(unit)];
   // 每一行戰報都要拍一次快照，沒有的狀態不組字
   const add = (active: unknown, status: () => BattleStatus) => {
@@ -85,7 +85,7 @@ export function statusesOf(unit: Unit): BattleStatus[] {
   add(formation, () => ({ id: 'formation', good: true, name: `${formation?.rule.name}．${formation?.blades}劍`, detail: '每回合隨你出手，劍數逐回合增加', count: formation?.blades }));
   const [rebirth] = rebirths;
   add(rebirth, () => ({ id: 'undying', good: true, name: rebirths.length > 1 ? `生機不絕 x${rebirths.length}` : '生機不絕', detail: `氣血耗盡時重生一次，回復 ${percent(rebirth!.ratio)} 氣血` }));
-  add(shield.amount, () => ({ id: 'shield', good: true, name: '劍氣護盾', detail: `還能承受 ${shield.amount} 點傷害，被擊破時反擊一次`, count: shield.amount }));
+  add(shield.amount, () => ({ id: 'shield', good: true, name: shield.reflect ? '劍氣護盾' : '靈力護盾', detail: `還能承受 ${shield.amount} 點傷害${shield.reflect ? '，被擊破時反擊一次' : ''}`, count: shield.amount }));
   add(sanctity, () => ({ id: 'sanctity', good: true, name: '道心清明', detail: '免疫一切負面狀態', rounds: sanctity }));
   add(nullify?.wait === 0, () => ({ id: 'nullify', good: true, name: '萬法不侵', detail: '化去下一次敵方技法的傷害' }));
   add(ascension, () => ({ id: 'ascend', good: true, name: `不朽 x${ascension}`, detail: `防禦與回復效果 +${percent(ascendBonus(unit))}`, count: ascension }));
@@ -94,6 +94,10 @@ export function statusesOf(unit: Unit): BattleStatus[] {
     id: 'defiance', good: true, name: '向死而生', detail: [damage && `所有傷害 ${signed(damage)}`, spirit && `神識 ${signed(spirit)}`].filter(Boolean).join('，'),
   }));
   add(guarding.value, () => ({ id: 'guard', good: true, name: `減傷 ${percent(guarding.value)}`, detail: '受到的攻擊傷害降低', rounds: guarding.roundsLeft }));
+  add(thrifty.value, () => ({ id: 'thrift', good: true, name: `耗靈 -${percent(thrifty.value)}`, detail: '技法所耗的靈力減少', rounds: thrifty.roundsLeft }));
+  add(hasty.value, () => ({ id: 'hasty', good: true, name: '催法', detail: `技法冷卻 -${hasty.value} 回合，至少 1 回合`, rounds: hasty.roundsLeft }));
+  add(composed, () => ({ id: 'composed', good: true, name: '定念', detail: '免去下一次控制或迷亂' }));
+  add(uphill, () => ({ id: 'uphill', good: true, name: `逆壓 x${uphill}`, detail: `對手高出 ${uphill} 個小階段，傷害與減傷都因此提高，也不受境界壓制`, count: uphill }));
   add(wards, () => ({ id: 'ward', good: true, name: wards > 1 ? `護身 x${wards}` : '護身', detail: `抵擋接下來 ${wards} 次攻擊`, count: wards }));
   add(steady, () => ({ id: 'steady', good: true, name: '不受控制', detail: '免疫暈眩、石化、凍結等控制', rounds: steady }));
   add(goesFirst, () => ({ id: 'initiative', good: true, name: '先手', detail: '下回合必定先出手' }));
@@ -102,6 +106,8 @@ export function statusesOf(unit: Unit): BattleStatus[] {
   add(control, () => ({ id: controlId(control?.name), good: false, name: control?.name ?? '', detail: '輪到自己時無法行動', rounds: control?.turns }));
   const sha = unit.passives.find((passive) => passive.sha);
   add(sha, () => ({ id: 'sha', good: false, name: '藥煞', detail: `所有傷害 ${signed(sha!.damage ?? 0)}，每回合結束流失 ${percent(sha!.sha!)} 氣血，不會因此倒下` }));
+  const bleeding = passives.reduce((sum, { selfBleedPerRound = 0 }) => sum + selfBleedPerRound, 0);
+  add(bleeding, () => ({ id: 'frenzy', good: false, name: '血煞', detail: `氣血愈低傷害愈高，每回合結束自損 ${percent(bleeding)} 氣血，不會因此倒下` }));
   add(poison.stacks, () => ({
     id: 'poison', good: false, name: `中毒 x${poison.stacks}`, detail: `每回合結束損失約 ${Math.max(1, Math.round(poison.stacks * poison.amount))} 點氣血，不會自行消退`, count: poison.stacks,
   }));

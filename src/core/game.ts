@@ -98,7 +98,7 @@ export type Action =
   | { type: 'takeMedicine'; id: string }
   | { type: 'takeAntidote' }
   | { type: 'leaveSect'; way: LeavingWay }
-  | { type: 'fight'; burn?: boolean }
+  | { type: 'fight'; burn?: boolean; /** 獻出壽元，發動祭命道體的神通 */ offer?: boolean }
   | { type: 'avoid' }
   | { type: 'equip'; loadout: Loadout }
   | { type: 'wear'; slot: GearSlot; id: string | null }
@@ -120,7 +120,7 @@ export const NAME_MAX = 8;
 
 export function newSave(seed: number): Save {
   return {
-    version: 19,
+    version: 20,
     rng: seed | 0,
     worldMonths: 0,
     phase: 'birth',
@@ -197,7 +197,7 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
       equip(life, action.loadout);
       return { save };
     case 'choosePhysique':
-      choosePhysique(life, action.id);
+      choosePhysique(life, action.id, meta);
       return { save };
     case 'redrawPhysique':
       redrawPhysiques(life, meta, rng);
@@ -375,7 +375,7 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
       return avoidEncounter(save, rng) ? end(save, 'secretRealm') : { save };
     case 'fight': {
       const wasFull = isFull(life);
-      const battle = fightEncounter(save, rng, action.burn);
+      const battle = fightEncounter(save, rng, action.burn, action.offer);
       if (battle.slainBy) return { ...end(save, battle.slainBy), battle };
       if (!wasFull) announceFull(life);
       greetMentor(save, rng);

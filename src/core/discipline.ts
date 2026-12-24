@@ -1,6 +1,6 @@
 import { begin } from './adventure';
 import { adventures, arts, byId, enemies, factionRules, sects, skills } from './data';
-import { addLog, clampAttribute } from './life';
+import { addLog, clampAttribute, traitsOf } from './life';
 import { applyEffects, scaleStones } from './rewards';
 import type { Rng } from './rng';
 import { addMerit, sectOf } from './sect';
@@ -50,7 +50,7 @@ export const refugeCost = (life: Life): number => refuge.merit[life.sect!.rank]!
 /** 被仇家或魔修追殺時，正派弟子可以退回山門；不適用時為 null */
 export function canSeekRefuge(life: Life): boolean {
   const { encounter } = life;
-  if (!encounter?.deadly || life.delve || !isRighteous(life) || isHome(life)) return false;
+  if (!encounter?.deadly || traitsOf(life).cannotFlee || life.delve || !isRighteous(life) || isHome(life)) return false;
   return encounter.kind === 'pursuit' || encounter.kind === 'feud' || (encounter.kind === undefined && fromDemons(encounter));
 }
 
@@ -74,9 +74,10 @@ export function seekRefuge(life: Life): void {
 
 /** 裝著的功法與技法中屬於魔宗的；正魔雙修暗中習得的那一門另有代價，不算在內 */
 function forbidden(life: Life): string[] {
+  if (traitsOf(life).ignoreAlignmentSkillLimit) return [];
   const { art, second, skills: equipped } = life.loadout;
   const taught = sects.filter(({ faction }) => faction === 'demonic').flatMap((sect) => [sect.art, ...sect.skills]);
-  return [art, second, ...equipped].filter((id): id is string => id !== null && taught.includes(id) && id !== life.crossSkill);
+  return [art, second, ...equipped].filter((id): id is string => id !== null && taught.includes(id) && id !== life.crossSkill && id !== life.bodyState.inherited);
 }
 
 /** 犯了哪一條門規，沒有為 null */

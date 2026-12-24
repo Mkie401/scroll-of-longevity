@@ -3,7 +3,7 @@ import { gainClue } from './clues';
 import { bareHands, gainGear, rollGear } from './gear';
 import { addChronicle, addLog, clampAttribute, isRootless, rootName } from './life';
 import { rollOrigin } from './origins';
-import { drawPhysiques } from './physique';
+import { drawPhysiques, freshBody } from './physique';
 import type { Rng } from './rng';
 import { enterSect } from './sect';
 import { untrained } from './training';
@@ -143,6 +143,7 @@ export function createLife(rng: Rng, meta: Meta): Life {
     gear: bareHands(),
     physique: null,
     physiqueDraw: null,
+    bodyState: freshBody(),
     afflictions: [],
     lifespanWarned: false,
     ...startingKit(roots.length ? rng.pick(skills.filter((s) => s.starter && roots.includes(s.element))).id : BODY.skill),

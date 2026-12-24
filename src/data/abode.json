@@ -19,7 +19,7 @@
     { "id": "splendor", "level": 5, "kind": "medicine", "batch": 2, "stones": 100, "months": 4, "rate": 0.55 }
   ],
   "brewing": {
-    "insightPerPoint": 0.02, "physique": 0.05, "minRate": 0.1, "maxRate": 0.95, "superbShare": 0.15,
+    "insightPerPoint": 0.02, "physique": 0.05, "gifted": ["evergreen", "myriadAntidote"], "minRate": 0.1, "maxRate": 0.95, "superbShare": 0.15,
     "ingredient": { "rate": 0.1, "superbFactor": 2 },
     "rare": { "id": "bloodPill", "fromLevel": 3, "chance": 0.3 },
     "mishap": { "toxicity": 10, "injury": "meridian", "injuryShare": 0.35 }

@@ -8,7 +8,8 @@
   "homemade": 0.8,
   "superb": 1.3,
   "sha": { "bleed": 0.04, "damage": 0.4 },
-  "venom": { "perStack": 20 },
+  "venom": { "perStack": 20, "physiques": ["myriadAntidote"] },
+  "tolerant": { "physiques": ["primordialImmaculate"], "factor": 0.5 },
   "elixirs": [
     { "id": "gather", "name": "聚氣丹", "color": "#86a7a0", "description": "練氣時約抵八個月打坐，境界愈高藥效愈長", "toxicity": 15, "lore": "入腹是一團溫吞的霧，要散很久。", "effects": [{ "type": "cultivation", "months": 8 }] },
     { "id": "nourish", "name": "養元丹", "color": "#a8926a", "description": "治癒經脈受損與心神不寧", "toxicity": 8, "lore": "藥鋪掌櫃說它治百病，卻從不說是哪一百種。", "effects": [{ "type": "heal" }] },

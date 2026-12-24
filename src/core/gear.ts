@@ -1,5 +1,6 @@
 import { byId, elementName, gearItems, gearRules, minions, type GearItem, type Passive } from './data';
 import { scalePassive } from './passive';
+import { traitsOf } from './life';
 import { temperFactor } from './training';
 import type { Rng } from './rng';
 import { realmIndex } from './stages';
@@ -14,7 +15,7 @@ export const bareHands = (): Gear => ({ owned: [], worn: { sword: null, robe: nu
 
 export function wornItem(life: Life, slot: GearSlot): GearItem | null {
   const id = life.gear.worn[slot];
-  return id ? byId(gearItems, id) : null;
+  return id && !traitsOf(life).noGear ? byId(gearItems, id) : null;
 }
 
 /** 依劍、衣服、靈寶的順序；開過鋒的裝備效果較強 */
@@ -78,7 +79,44 @@ export function describePassive(passive: Passive): string {
   if (passive.reversed) parts.push(`五行受制時不減傷；受剋制的技法所傷時，反彈 ${signed(passive.reversed.reflect).slice(1)} 傷害並回復 ${signed(passive.reversed.qi).slice(1)} 靈力`);
   if (passive.steadfast) parts.push(`${signed(passive.steadfast).slice(1)} 機率抵抗控制與迷亂`);
   if (passive.ward) parts.push('開戰時抵擋對方第一次攻擊');
+  parts.push(...describeBody(passive));
   return parts.join('，');
+}
+
+/** 體質才有的效果與代價 */
+function describeBody(passive: Passive): string[] {
+  const percent = (value: number) => `${+(Math.abs(value) * 100).toFixed(1)}%`;
+  const { retaliateSlow: slow, minionStats: minion, reverseSuppression: reverse, elementVulnerability, rage, rageCap, qiCostFactor = 1, healingReceivedFactor = 1, leechFactor = 1 } = passive;
+  const weak = Object.entries(elementVulnerability ?? {});
+  const immune = [passive.freezeImmune && '凍結與寒氣', passive.slowImmune && '減速', passive.burnImmune && '灼燒'].filter(Boolean);
+  return [
+    passive.qiRegen && `每回合回復 ${percent(passive.qiRegen)} 靈力`,
+    passive.dodge && `${percent(passive.dodge)} 機率完全閃過一擊`,
+    immune.length > 0 && `免疫${immune.join('、')}`,
+    slow && `受到攻擊時 ${percent(slow.chance)} 機率使對方速度 -${percent(slow.value)}，持續 ${slow.rounds} 回合`,
+    minion?.hp && `召喚物氣血 +${percent(minion.hp)}`,
+    minion?.attack && `召喚物攻擊 +${percent(minion.attack)}`,
+    passive.minionPower && `召喚物傷害 +${percent(passive.minionPower)}`,
+    passive.formationPower && `陣法效果 +${percent(passive.formationPower)}`,
+    passive.ignoreDefense && `所有攻擊無視 ${percent(passive.ignoreDefense)} 防禦`,
+    passive.swift && `技法冷卻 -${passive.swift} 回合（至少 1 回合）`,
+    rage && `每損失一成氣血，傷害 +${percent(rage)}`,
+    rageCap && `煞氣的傷害加成最高 +${percent(rageCap)}`,
+    passive.anyElement && '不拘靈根都能施展技法',
+    passive.alternate && `連續施放不同屬性的技法時，傷害 +${percent(passive.alternate)}`,
+    passive.alternateQiRestore && `每次切換屬性回復 ${percent(passive.alternateQiRestore)} 靈力`,
+    passive.ignoreElementDisadvantage && '不受五行剋制',
+    reverse && `對手每高一個小階段，傷害 +${percent(reverse.damagePerStage)}、受到的傷害 -${percent(reverse.guardPerStage)}，最多算 ${reverse.maxStages} 階，且不受境界壓制`,
+    passive.castWithHpWhenOom && '靈力不足時以等額比例的氣血補上',
+    weak.length > 0 && `受到的${weak.map(([id]) => (id === 'burn' ? '灼燒' : `${elementName(id)}屬性`)).join('、')}傷害 +${percent(weak[0]![1])}`,
+    qiCostFactor !== 1 && `技法靈力消耗 +${percent(qiCostFactor - 1)}`,
+    passive.noNaturalQiRegen && '不會自行回復靈力',
+    passive.selfBleedPerRound && `每回合結束自損 ${percent(passive.selfBleedPerRound)} 氣血，至少留 1 點`,
+    healingReceivedFactor !== 1 && `受到的回復 -${percent(1 - healingReceivedFactor)}`,
+    leechFactor !== 1 && `吸血 -${percent(1 - leechFactor)}`,
+    passive.noShield && '護盾與護身都附不上身',
+    passive.noWoodHeal && '木屬性技法的回復無效',
+  ].filter((text): text is string => Boolean(text));
 }
 
 /** 這件裝備的屬性加成是否用得上 */
@@ -105,12 +143,14 @@ export function rollGear(life: Life, rng: Rng, slot?: GearSlot, better = false):
 /** 收下裝備；欄位空著就直接穿上，否則留給玩家決定 */
 export function gainGear(life: Life, item: GearItem): string {
   life.gear.owned.push(item.id);
+  if (traitsOf(life).noGear) return `得到${slotName(item.slot)}「${item.name}」（${tierName(item)}），只是體質留不住外物`;
   const empty = life.gear.worn[item.slot] === null;
   if (empty) life.gear.worn[item.slot] = item.id;
   return `得到${slotName(item.slot)}「${item.name}」（${tierName(item)}），${empty ? '已裝備' : '可在整備中換上'}`;
 }
 
 export function wear(life: Life, slot: GearSlot, id: string | null): void {
+  if (id !== null && traitsOf(life).noGear) throw new Error('體質留不住外物');
   if (id !== null && (!life.gear.owned.includes(id) || byId(gearItems, id).slot !== slot)) throw new Error('不能裝備這件東西');
   life.gear.worn[slot] = id;
 }

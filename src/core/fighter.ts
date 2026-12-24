@@ -2,7 +2,7 @@ import { activeArts, canUseSkill, describeArt, skillSlots } from './arts';
 import type { BattleReport, Fighter } from './battle';
 import { boonFactor, boonPassives } from './boons';
 import { crippledOf } from './crippled';
-import { byId, innateSkills, origins, skills, talents, type Passive, type Talent } from './data';
+import { byId, innateSkills, origins, skills, talents, type Innate, type Passive, type Talent } from './data';
 import { describePassive, wornGear, wornItem } from './gear';
 import { activeHeirlooms } from './heirloom';
 import { combatStats, remainingMonths, rootGrade } from './life';
@@ -41,6 +41,8 @@ export interface BattleResult {
   slainBy?: DeathCause;
   /** 死鬥落敗但被救過的道友救下 */
   rescued?: boolean;
+  /** 死劫被回溯，敵人還在眼前 */
+  rewound?: boolean;
   /** 出手相救的師父；省略為柳青禾 */
   rescuer?: string;
 }
@@ -58,12 +60,16 @@ const heritage = (passive: Passive, factor: number): Passive => (factor === 1 ? 
 /** 身上裝備與秘傳的效果 */
 const possessions = (life: Life): Passive[] => [
   ...wornGear(life).map(({ slot, passive }) => heritage(passive, slot === 'treasure' ? boonFactor(life, 'treasureFactor') : 1)),
-  ...activeHeirlooms(life).flatMap(({ id, passive }) => (passive ? [heritage(passive, id === life.loadout.formation ? boonFactor(life, 'formationFactor') : 1)] : [])),
+  ...activeHeirlooms(life).flatMap(({ id, passive }) => (passive ? [heritage(passive, id === life.loadout.formation ? boonFactor(life, 'formationFactor') * (1 + (physiquePassive(life)?.formationPower ?? 0)) : 1)] : [])),
 ];
 
 /** 欄位內且目前功法駕馭得了的技法 */
 const usableSkills = (life: Life): string[] =>
   life.loadout.skills.slice(0, skillSlots(life)).filter((id) => canUseSkill(life, byId(skills, id)));
+
+/** 把神通整理成戰鬥單位用的樣子 */
+export const readyInnate = ({ id, when, below, interval, stacks }: Innate): NonNullable<Fighter['innates']>[number] =>
+  ({ skill: byId(innateSkills, id), when, below, interval, stacks });
 
 export function playerFighter(life: Life): Fighter {
   const passives = activeTalents(life).map((talent) => talent.passive);
@@ -85,9 +91,10 @@ export function playerFighter(life: Life): Fighter {
     skills: usableSkills(life).map((id) => ownSkill(life, id)),
     passives,
     realm: realmIndex(life.stage),
+    stage: life.stage,
     luck: life.attributes.luck,
     attackName: crippled?.bodiless ? '神念' : wornItem(life, 'sword')?.name ?? '拳掌',
-    innates: innates.map(({ id, when, below }) => ({ skill: byId(innateSkills, id), when, below })),
+    innates: innates.map(readyInnate),
   };
 }
 

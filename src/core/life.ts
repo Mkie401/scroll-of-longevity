@@ -2,6 +2,7 @@ import { facilityValue } from './abode';
 import { isAttuned } from './arts';
 import { balance, byId, consequences, elements, locations, origins, physiques, ranks, rootGrades, sects, type RootGrade } from './data';
 import { boonCombat, boonFactor, boonSum } from './boons';
+import type { Physique, PhysiqueTraits } from './physique-rules';
 import { LAST_STAGE, isMajorStage, realmIndex, realmOf, requiredCultivation, subMultiplier } from './stages';
 import type { CombatId, EntryKind, Life } from './types';
 
@@ -21,6 +22,14 @@ export function rootGrade(roots: string[]): RootGrade {
   return grade;
 }
 
+const bodyOf = (life: Pick<Life, 'physique'>): Physique | null => (life.physique ? byId(physiques, life.physique) : null);
+
+/** 體質帶來的修行規則 */
+export const traitsOf = (life: Pick<Life, 'physique'>): PhysiqueTraits => bodyOf(life)?.traits ?? {};
+
+/** 體質能駕馭任何靈根的技法 */
+export const embracesAll = (life: Pick<Life, 'physique'>): boolean => bodyOf(life)?.passive.anyElement ?? false;
+
 /** 生來沒有靈根，走淬體一途 */
 export const isRootless = ({ roots }: Pick<Life, 'roots'>): boolean => roots.length === 0;
 
@@ -29,6 +38,8 @@ export const rootDrawback = ({ roots }: Life) => (roots[0] ? byId(elements, root
 
 /** 靈根的修練倍率；特殊靈根要主修相合的功法才快，無靈根依淬體的固定曲線 */
 export function rootMultiplier(life: Life): number {
+  const { lockRootMultiplier } = traitsOf(life);
+  if (lockRootMultiplier) return lockRootMultiplier;
   if (isRootless(life)) return balance.tempering[realmIndex(life.stage)]!;
   const { multiplier, matchedMultiplier } = rootGrade(life.roots);
   return matchedMultiplier && isAttuned(life) ? matchedMultiplier : multiplier;
@@ -46,10 +57,16 @@ export const goldenCoreOf = (life: Life) =>
 /** 金丹的潛力到元嬰才顯現 */
 const potentialOf = (life: Life) => (life.stage >= balance.secondArt.minStage ? goldenCoreOf(life) : null);
 
+/** 噬道之體吞噬對手累積的全屬性加成 */
+export function devouredBonus(life: Life): number {
+  const { deadlyWinPermanentAllStats: growth = 0, deadlyWinMaxStats: most = Infinity } = traitsOf(life);
+  return Math.min(most, growth * life.bodyState.devoured);
+}
+
 export function combatStats(life: Life): Record<CombatId, number> {
   const factors = boonCombat(life, byId(origins, life.originId).combat);
   for (const [id, factor] of Object.entries(rootDrawback(life)?.combat ?? {})) factors[id as CombatId] = (factors[id as CombatId] ?? 1) * factor;
-  return stageStats(life.stage, factors, potentialOf(life)?.combat);
+  return stageStats(life.stage, factors, (potentialOf(life)?.combat ?? 1) * (1 + devouredBonus(life)));
 }
 
 /** 某階段的基礎戰鬥屬性，乘上各項倍率 */
@@ -85,9 +102,9 @@ export function cultivationMultiplier(life: Life): number {
   );
 }
 
-/** 所在地的打坐倍率；洞府的聚靈陣另有加成；在自家山門依階級另有加成，外人只能在山腳打坐。無靈根不吃靈氣，到哪裡都一樣 */
+/** 所在地的打坐倍率；洞府的聚靈陣另有加成；在自家山門依階級另有加成，外人只能在山腳打坐。無靈根與聚不住靈氣的體質，到哪裡都一樣 */
 export function auraOf(life: Life): number {
-  if (isRootless(life)) return 1;
+  if (isRootless(life) || traitsOf(life).ignoreAura) return 1;
   const { aura, kind, id } = byId(locations, life.location);
   if (kind !== 'sect') return aura + facilityValue(life, 'array');
   if (!life.sect || byId(sects, life.sect.id).location !== id) return 1;
@@ -97,8 +114,7 @@ export function auraOf(life: Life): number {
 /** 打坐一個月的平均修為 */
 export function monthlyGain(life: Life): number {
   const realm = realmOf(life.stage);
-  const early = realmIndex(life.stage) <= 1 ? bodyOf(life)?.earlySitFactor ?? 1 : 1;
-  const sit = realm.sitGain * (byId(origins, life.originId).sitMultiplier ?? 1) * early;
+  const sit = realm.sitGain * (byId(origins, life.originId).sitMultiplier ?? 1) * (traitsOf(life).sitFactor ?? 1);
   return (sit * auraOf(life) + realm.passiveGain) * cultivationMultiplier(life);
 }
 
@@ -109,12 +125,11 @@ export function remainingMonths(life: Life): number {
   return Math.max(0, life.lifespanMonths - life.ageMonths);
 }
 
-const bodyOf = (life: Life) => (life.physique ? byId(physiques, life.physique) : null);
-
 /** 這一階圓滿所需的修為；有些體質衝擊大境界前要積累更多 */
 export function requirementOf(life: Life): number {
   const upcoming = life.stage < LAST_STAGE && isMajorStage(life.stage + 1);
-  return Math.round(requiredCultivation(life.stage) * (1 + (upcoming ? (bodyOf(life)?.majorRequirement ?? 0) + boonSum(life, 'majorRequirement') : 0)));
+  const { cultivationReqFactor = 1, majorCultivationReqFactor = 1 } = traitsOf(life);
+  return Math.round(requiredCultivation(life.stage) * cultivationReqFactor * (upcoming ? majorCultivationReqFactor + boonSum(life, 'majorRequirement') : 1));
 }
 
 export function isFull(life: Life): boolean {
