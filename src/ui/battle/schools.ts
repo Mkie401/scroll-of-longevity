@@ -171,44 +171,109 @@ export function launch(fx: Vfx, from: Point, to: Point, style: EffectStyle, dura
 
 // ---- 斬擊 ----
 
-/** 一筆弧形刀光：外側墨色飛白，內藏一線月白鋒芒 */
+/** 一筆弧形刀光：濃墨為骨，外緣乾筆飛白，內藏一線月白鋒芒 */
 export function slash(fx: Vfx, at: Point, facing: Facing, index: number): void {
+  const { rng } = fx;
   const { deep, light, core } = fx.tone('slash');
   const tilt = [-0.35, 0.5, 0.05, -0.75, 0.8][index % 5]!;
   const flip = index % 2 ? -1 : 1;
-  // 飛白：外緣幾道斷續的渴筆
-  const bristles = Array.from({ length: 5 }, (_, i) => {
-    const start = fx.rng.range(0.05, 0.4);
-    return { offset: 5 + i * 2.6, start, end: start + fx.rng.range(0.25, 0.5), width: fx.rng.range(0.6, 1.3) };
+  const RADIUS = 98;
+  const angleAt = (s: number) => -1.25 + s * 2.4;
+  // 筆毛：愈靠外緣起筆愈晚、收筆愈早，墨也愈乾
+  const bristles = Array.from({ length: 13 }, (_, i) => {
+    const dry = i / 12;
+    return {
+      radius: RADIUS + 2 + dry * 15 + rng.range(-0.8, 0.8), width: rng.range(0.6, 2) * (1.15 - dry * 0.5),
+      start: dry * 0.34 + rng.range(0, 0.12), end: 1 - dry * 0.24 - rng.range(0, 0.14), opacity: rng.range(0.4, 0.8) * (1 - dry * 0.45),
+    };
   });
-  const arc = (radius: number, from: number, to: number): Point[] =>
+  const spine = (radius: number, from: number, to: number): Point[] =>
     [0, 0.25, 0.5, 0.75, 1].map((s) => {
-      const angle = -1.25 + (from + (to - from) * s) * 2.4;
+      const angle = angleAt(from + (to - from) * s);
       return pt(Math.cos(angle) * radius - 58, Math.sin(angle) * radius);
     });
-  fx.add(230, (ctx, t) => {
-    const head = easeOut(Math.min(1, t * 3.2));
-    // 筆尾快速跟上筆頭，不留殘影
-    const tail = Math.max(0, t - 0.32) ** 1.3 * 1.5;
+  // 起筆即見大半，頓幀時停在完整的一筆上
+  fx.add(290, (ctx, t) => {
+    const head = easeOut(Math.min(1, t * 3.4));
+    const tail = Math.max(0, t - 0.36) ** 1.3 * 1.7;
     if (tail >= head - 0.04) return;
+    const fade = Math.min(1, (1 - t) * 2.2);
     ctx.translate(at.x, at.y);
     ctx.scale(facing, flip);
     ctx.rotate(tilt);
-    ctx.globalAlpha = Math.min(1, (1 - t) * 2.4);
+    ctx.globalAlpha = fade;
     ctx.fillStyle = deep;
-    ctx.fill(tube(arc(98, tail, head), [0.2, 3.4, 5.6, 4.2, 0.3]));
-    for (const { offset, start, end, width } of bristles) {
-      const [a, b] = [Math.max(tail, start), Math.min(head, end)];
-      if (b - a < 0.05) continue;
-      ctx.globalAlpha = Math.min(1, (1 - t) * 2) * 0.55;
-      ctx.fill(tube(arc(98 + offset, a, b), [0.1, width, width, width, 0.1]));
+    ctx.fill(tube(spine(RADIUS, tail, head), [0.2, 3.6, 6.4, 4.4, 0.3]));
+    ctx.strokeStyle = deep;
+    ctx.lineCap = 'round';
+    for (const { radius, width, start, end, opacity } of bristles) {
+      const [a, b] = [Math.max(tail * 1.15, start), Math.min(head, end)];
+      if (b - a < 0.04) continue;
+      ctx.globalAlpha = fade * opacity;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.arc(-58, 0, radius + t * 5, angleAt(a), angleAt(b));
+      ctx.stroke();
     }
-    ctx.globalAlpha = Math.min(1, (1 - t) * 2.4);
+    ctx.globalAlpha = fade;
     ctx.fillStyle = light;
-    ctx.fill(tube(arc(95, tail, head), [0.1, 1.4, 2.2, 1.6, 0.1]));
+    ctx.fill(tube(spine(95, tail, head), [0.1, 1.4, 2.2, 1.6, 0.1]));
     ctx.fillStyle = core;
-    ctx.fill(tube(arc(94.4, tail, head), [0.1, 0.5, 0.9, 0.7, 0.1]));
-  });
+    ctx.fill(tube(spine(94.4, tail, head), [0.1, 0.5, 0.9, 0.7, 0.1]));
+  }, 'front', -60);
+}
+
+/** 爪痕：三道略彎的枯筆，由上而下掠過 */
+export function rake(fx: Vfx, at: Point, facing: Facing): void {
+  const { deep, main } = fx.tone('spark');
+  fx.add(270, (ctx, t) => {
+    ctx.translate(at.x, at.y);
+    ctx.scale(facing, 1);
+    ctx.rotate(0.42);
+    ctx.globalAlpha = Math.min(1, (1 - t) * 2);
+    [-1, 0, 1].forEach((i) => {
+      const go = easeOut(Math.max(0, Math.min(1, t * 4.5 - (i + 1) * 0.12)));
+      const reach = 70 - Math.abs(i) * 14;
+      const points = [-1, -0.4, 0.2, 1].map((s) => pt(i * 14 + 7 * (1 - s * s), -reach / 2 + (reach * (Math.min(s, go * 2 - 1) + 1)) / 2));
+      fx.brush(ctx, points, 5.4 * (1 - t * 0.5), i ? deep : main);
+    });
+  }, 'front', -50);
+}
+
+/** 蓄力：幾縷墨氣由四周旋繞著收向掌中，愈近愈細；focus 隨人物移動 */
+export function gather(fx: Vfx, focus: () => Point, style: EffectStyle, duration: number, count: number): void {
+  const { rng } = fx;
+  const { deep, main } = fx.tone(style);
+  const turn = rng.range(0, TAU);
+  for (let i = 0; i < count; i++) {
+    const [angle, reach] = [turn + (i / count) * TAU + rng.range(-0.3, 0.3), rng.range(50, 78)];
+    const life = duration * 0.62;
+    fx.add(life, (ctx, t) => {
+      const { x, y } = focus();
+      const points = [0, 0.33, 0.66, 1].map((back) => {
+        const s = Math.min(1, t * 1.25 - back * 0.25);
+        const radius = reach * (1 - Math.max(0, s) ** 1.6);
+        const around = angle + s * 1.5;
+        return pt(x + Math.cos(around) * radius, y + Math.sin(around) * radius * 0.8);
+      });
+      ctx.globalAlpha = Math.min(1, t * 4, (1 - t) * 5) * 0.62;
+      fx.brush(ctx, points, 3, i % 2 ? deep : main);
+    }, i % 2 ? 'back' : 'front', (i / count) * duration * 0.38);
+  }
+}
+
+/** 蹬地而出：腳後掃起兩筆塵痕 */
+export function kickOff(fx: Vfx, x: number, facing: Facing): void {
+  const { deep } = fx.tone('spark');
+  const y = STAGE.ground + 4;
+  fx.add(300, (ctx, t) => {
+    ctx.globalAlpha = (1 - t) * 0.4;
+    for (const i of [0, 1]) {
+      const near = 10 + i * 12 + easeOut(t) * 22;
+      const far = near + (34 - i * 8) * easeOut(Math.min(1, t * 2.4)) + 1;
+      fx.brush(ctx, [pt(x - facing * near, y - i * 3), pt(x - facing * (near + far) * 0.5, y - 4 - i * 4), pt(x - facing * far, y - 9 - i * 6)], 3.4, deep);
+    }
+  }, 'ground');
 }
 
 /** 收招後留在身上的一道細痕 */
@@ -466,6 +531,7 @@ const IMPACTS: Partial<Record<EffectStyle, (fx: Vfx, hit: Hit) => void>> = {
 export function impact(fx: Vfx, at: Point, style: EffectStyle, facing: Facing, heavy: boolean): void {
   fx.splash(at, style, heavy ? 62 : 42, heavy ? 9 : 6);
   fx.spray('streak', style, at, heavy ? 7 : 4, { direction: facing > 0 ? 0 : Math.PI, spread: 2, speed: [0.12, 0.42], size: [1.5, 3] });
+  if (heavy) fx.bleed(at, style, 118);
   IMPACTS[style]?.(fx, { at, heavy, facing });
 }
 

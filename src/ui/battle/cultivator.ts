@@ -1,5 +1,6 @@
 import type { Look } from '../../core/data';
 import type { Point } from './camera';
+import { hang, type Cloth } from './cloth';
 import { between, clamp, mix, shift, tube, type Ink } from './ink';
 import type { Colors, Limb, Skeleton } from './rig';
 
@@ -15,6 +16,7 @@ interface Cultivator {
   weapon?: 'sword' | 'blade';
   wrist: number;
   time: number;
+  cloth?: Cloth;
 }
 
 const direction = (from: Point, to: Point): Point => {
@@ -27,36 +29,36 @@ const move = (p: Point, along: Point, length: number): Point => ({ x: p.x + alon
  * 身著道袍的修士，座標以髖部為原點、朝前為 +x。
  * 由後往前疊：後袖、內襯與雲履、長袍下裳、上衣、腰封、垂髮、頭、兵刃、前袖。
  */
-export function drawCultivator(ink: Ink, { bones, look, colors, weapon, wrist, time }: Cultivator): { hand: Point; chest: Point; tip: Point } {
+export function drawCultivator(ink: Ink, { bones, look, colors, weapon, wrist, time, cloth }: Cultivator): { hand: Point; chest: Point; tip: Point } {
   const { body, floor, armF, armB } = bones;
   const sway = Math.sin(time / 680);
   const above = (p: Point, margin = 2): Point => ({ x: p.x, y: Math.min(p.y, floor - margin) });
 
-  drawSleeve(ink, armB, { look, colors, floor, back: true, sign: !weapon || armB.tip.y < 0 });
-  drawSkirt(ink, bones, look, colors, sway);
+  drawSleeve(ink, armB, { look, colors, floor, cloth, back: true, sign: !weapon || armB.tip.y < 0 });
+  drawSkirt(ink, bones, look, colors, sway, cloth);
   drawTorso(ink, bones, look, colors);
 
   // 腰間兩條長帶
   const knot = body(2, 4);
   [[-3, 46, 0], [4, 38, 0.9]].forEach(([x, length, phase]) => {
     const drift = Math.sin(time / 560 + phase!) * 4;
-    const points = [knot, shift(knot, x! * 0.6 + 1, length! * 0.35), shift(knot, x! - 1 + drift * 0.6, length! * 0.7), shift(knot, x! - 3 + drift, length!)].map((p) => above(p));
+    const points = hang(cloth, `sash${x}`, [knot, shift(knot, x! * 0.6 + 1, length! * 0.35), shift(knot, x! - 1 + drift * 0.6, length! * 0.7), shift(knot, x! - 3 + drift, length!)], 1.1).map((p) => above(p));
     ink.shape(tube(points, [0.9, 1.5, 1.7, 0.9]), colors.trim, 0.7);
   });
 
-  drawHair(ink, bones, colors, time);
-  drawHead(ink, bones, look, colors, time);
+  drawHair(ink, bones, colors, time, cloth);
+  drawHead(ink, bones, look, colors, time, cloth);
 
   const grip = armF.tip;
   let tip = move(grip, direction(armF.joint, grip), 8);
-  if (weapon) tip = drawWeapon(ink, { grip, from: armF.joint, wrist, floor, kind: weapon, look, colors, time });
-  drawSleeve(ink, armF, { look, colors, floor, back: false, sign: !weapon });
+  if (weapon) tip = drawWeapon(ink, { grip, from: armF.joint, wrist, floor, kind: weapon, look, colors, time, cloth });
+  drawSleeve(ink, armF, { look, colors, floor, cloth, back: false, sign: !weapon });
   return { hand: grip, chest: body(30, 2), tip };
 }
 
 /** 廣袖：上緣沿著手臂，下緣自袖口垂落，再收回腋下 */
-function drawSleeve(ink: Ink, { root, joint, tip }: Limb, { look, colors, floor, back, sign }: {
-  look: Look; colors: Colors; floor: number; back: boolean; /** 捏劍訣 */ sign: boolean;
+function drawSleeve(ink: Ink, { root, joint, tip }: Limb, { look, colors, floor, cloth, back, sign }: {
+  look: Look; colors: Colors; floor: number; cloth?: Cloth; back: boolean; /** 捏劍訣 */ sign: boolean;
 }): void {
   const { ctx } = ink;
   const upper = direction(root, joint);
@@ -65,7 +67,7 @@ function drawSleeve(ink: Ink, { root, joint, tip }: Limb, { look, colors, floor,
   const under = (d: Point): Point => ({ x: -d.y, y: d.x });
   const [u, f] = [under(upper), under(fore)];
   const lift = Math.max(0, -fore.y);
-  const hang = direction({ x: 0, y: 0 }, { x: f.x * (1 - lift * 0.6) - fore.x * lift * 0.5, y: Math.max(0, f.y) + 0.5 + lift * 0.7 });
+  const fall = direction({ x: 0, y: 0 }, { x: f.x * (1 - lift * 0.6) - fore.x * lift * 0.5, y: Math.max(0, f.y) + 0.5 + lift * 0.7 });
   const wide = 8 * Math.sqrt(look.bulk);
 
   // 手
@@ -77,19 +79,19 @@ function drawSleeve(ink: Ink, { root, joint, tip }: Limb, { look, colors, floor,
   }
 
   const cuffTop = move(move(tip, f, -4), fore, -2);
-  const corner = move(move(tip, hang, 25 + look.bulk * 3), fore, -5);
+  const corner = hang(cloth, back ? 'sleeveB' : 'sleeveF', [cuffTop, move(move(tip, fall, 25 + look.bulk * 3), fore, -5)], 0.8)[1]!;
   corner.y = Math.min(corner.y, floor - 2);
   const outer = move(root, u, -wide);
   const armpit = move(move(root, u, wide * 1.1), upper, 5);
   const elbow = move(joint, { x: u.x + f.x, y: u.y + f.y }, -3.6);
-  const belly = move(between(joint, corner, 0.5), hang, 8);
+  const belly = move(between(joint, corner, 0.5), fall, 8);
   belly.y = Math.min(belly.y, floor - 2);
   const sleeve = new Path2D();
   sleeve.moveTo(outer.x, outer.y);
   sleeve.quadraticCurveTo(elbow.x, elbow.y, cuffTop.x, cuffTop.y);
   const cuffBow = move(between(cuffTop, corner, 0.5), fore, 4);
   sleeve.quadraticCurveTo(cuffBow.x, cuffBow.y, corner.x, corner.y);
-  sleeve.bezierCurveTo(belly.x, belly.y, mix(joint.x, armpit.x, 0.4) + hang.x * 9, mix(joint.y, armpit.y, 0.4) + hang.y * 9, armpit.x, armpit.y);
+  sleeve.bezierCurveTo(belly.x, belly.y, mix(joint.x, armpit.x, 0.4) + fall.x * 9, mix(joint.y, armpit.y, 0.4) + fall.y * 9, armpit.x, armpit.y);
   const cap = move(root, upper, -wide * 0.9);
   sleeve.quadraticCurveTo(cap.x, cap.y, outer.x, outer.y);
   sleeve.closePath();
@@ -102,7 +104,7 @@ function drawSleeve(ink: Ink, { root, joint, tip }: Limb, { look, colors, floor,
     ctx.fill(sleeve);
     ctx.restore();
   }
-  ink.wash(sleeve, corner, move(corner, hang, -24), 0.3);
+  ink.wash(sleeve, corner, move(corner, fall, -24), 0.3);
 
   ctx.save();
   ctx.clip(sleeve);
@@ -118,7 +120,7 @@ function drawSleeve(ink: Ink, { root, joint, tip }: Limb, { look, colors, floor,
   ink.stroke([move(root, upper, 9), between(root, belly, 0.55), between(joint, belly, 0.85)], 0.9, 0.45);
 }
 
-function drawSkirt(ink: Ink, { body, legF, legB, floor }: Skeleton, look: Look, colors: Colors, sway: number): void {
+function drawSkirt(ink: Ink, { body, legF, legB, floor }: Skeleton, look: Look, colors: Colors, sway: number, cloth?: Cloth): void {
   const { ctx } = ink;
   const b = Math.sqrt(look.bulk);
   // 雲履與中衣
@@ -130,8 +132,10 @@ function drawSkirt(ink: Ink, { body, legF, legB, floor }: Skeleton, look: Look, 
   }
 
   const reach = (leg: Limb) => 0.95 - 0.42 * clamp((Math.abs(leg.joint.x - leg.root.x) - 16) / 26);
-  const front = shift(between(legF.joint, legF.tip, reach(legF)), 8, 0);
-  const back = shift(between(legB.joint, legB.tip, reach(legB)), -11 + sway * 2.5, 1);
+  // 後襬最鬆，前襬貼著腿
+  const waist = body(5, 0);
+  const front = hang(cloth, 'hemF', [waist, shift(between(legF.joint, legF.tip, reach(legF)), 8, 0)], 0.16)[1]!;
+  const back = hang(cloth, 'hemB', [waist, shift(between(legB.joint, legB.tip, reach(legB)), -11 + sway * 2.5, 1)], 0.42)[1]!;
   if (front.x < back.x + 16) front.x = back.x + 16;
   front.y = Math.min(front.y, floor - 5);
   back.y = Math.min(back.y, floor - 3);
@@ -225,21 +229,21 @@ const onHead = ({ head, tilt }: Skeleton) => (x: number, y: number): Point => ({
 });
 
 /** 垂落肩後的長髮，受重力牽引，不跟著頭轉 */
-function drawHair(ink: Ink, bones: Skeleton, colors: Colors, time: number): void {
+function drawHair(ink: Ink, bones: Skeleton, colors: Colors, time: number, cloth?: Cloth): void {
   const at = onHead(bones);
   const root = at(-6.5, -1);
   const drift = Math.sin(time / 620) * 2.4;
   const away = -0.32 * bones.body(50, 0).x;
   const strand = (x: number, length: number, phase: number): Point[] => {
     const wave = Math.sin(time / 520 + phase) * 1.6;
-    return [root, shift(root, x - 3 + away * 0.2, length * 0.3), shift(root, x - 5 + drift + wave + away * 0.6, length * 0.68), shift(root, x - 9 + drift * 2 + wave * 2 + away, length)]
+    return hang(cloth, `hair${x}`, [root, shift(root, x - 3 + away * 0.2, length * 0.3), shift(root, x - 5 + drift + wave + away * 0.6, length * 0.68), shift(root, x - 9 + drift * 2 + wave * 2 + away, length)])
       .map((p) => ({ x: p.x, y: Math.min(p.y, bones.floor - 2) }));
   };
   ink.shape([tube(strand(0, 60, 0), [4.6, 5.2, 3.8, 0.4]), tube(strand(-3, 48, 1.2), [3.6, 4, 2.6, 0.3]), tube(strand(3, 52, 2.1), [3, 3.4, 2, 0.3])], colors.ink, 0.8);
   for (const x of [-2, 2]) ink.stroke(strand(x, 50, 0.4), 0.8, 0.5, '#6f7376');
 }
 
-function drawHead(ink: Ink, bones: Skeleton, look: Look, colors: Colors, time: number): void {
+function drawHead(ink: Ink, bones: Skeleton, look: Look, colors: Colors, time: number, cloth?: Cloth): void {
   const { ctx } = ink;
   const { head, tilt, body } = bones;
   const chin = onHead(bones)(-1.5, 8);
@@ -282,13 +286,13 @@ function drawHead(ink: Ink, bones: Skeleton, look: Look, colors: Colors, time: n
   const tie = onHead(bones)(-8, -14);
   for (const [x, length, phase] of [[-13, 30, 0], [-9, 38, 1.4]] as const) {
     const drift = Math.sin(time / 440 + phase) * 3;
-    const points = [tie, shift(tie, x * 0.6, length * 0.25), shift(tie, x + drift * 0.5, length * 0.65), shift(tie, x - 2 + drift, length)].map((p) => ({ x: p.x, y: Math.min(p.y, bones.floor - 2) }));
+    const points = hang(cloth, `tie${x}`, [tie, shift(tie, x * 0.6, length * 0.25), shift(tie, x + drift * 0.5, length * 0.65), shift(tie, x - 2 + drift, length)], 1.2).map((p) => ({ x: p.x, y: Math.min(p.y, bones.floor - 2) }));
     ink.shape(tube(points, [0.7, 1.1, 1.1, 0.8]), colors.trim, 0.6);
   }
 }
 
-function drawWeapon(ink: Ink, { grip, from, wrist, floor, kind, look, colors, time }: {
-  grip: Point; from: Point; wrist: number; floor: number; kind: 'sword' | 'blade'; look: Look; colors: Colors; time: number;
+function drawWeapon(ink: Ink, { grip, from, wrist, floor, kind, look, colors, time, cloth }: {
+  grip: Point; from: Point; wrist: number; floor: number; kind: 'sword' | 'blade'; look: Look; colors: Colors; time: number; cloth?: Cloth;
 }): Point {
   const { ctx } = ink;
   const length = kind === 'sword' ? 76 : 70;
@@ -303,7 +307,7 @@ function drawWeapon(ink: Ink, { grip, from, wrist, floor, kind, look, colors, ti
   // 劍穗與環首的繫帶受重力垂下
   const pommel = move(grip, { x: Math.sin(angle), y: Math.cos(angle) }, -10);
   const swing = Math.sin(time / 460) * 2.4;
-  const cord = [pommel, shift(pommel, -2 + swing * 0.3, 5), shift(pommel, -3 + swing, 11)];
+  const cord = hang(cloth, 'tassel', [pommel, shift(pommel, -2 + swing * 0.3, 5), shift(pommel, -3 + swing, 11)], 1.3);
   ink.stroke([...cord].reverse(), 1.2, 1, colors.trim);
   ink.shape(tube([cord[2]!, shift(cord[2]!, swing * 0.4, 5), shift(cord[2]!, swing, 11)], [0.8, 1.7, 2]), colors.trim, 0.7);
 

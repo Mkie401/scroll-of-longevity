@@ -3,11 +3,12 @@ import type { Look } from '../../core/data';
 import { Rng } from '../../core/rng';
 import { h } from '../dom';
 import { Camera, type Point } from './camera';
+import { Cloth } from './cloth';
 import { banner, callout, damageNumber, type BannerKind, type Lettering } from './lettering';
 import { minionStyle, scenePalette, type EffectStyle } from './palette';
-import { POSES, blend, drawFigure, type Figure, type Pose, type PoseName } from './rig';
+import { POSES, blend, drawFigure, flow, type Figure, type Pose, type PoseName } from './rig';
 import { STAGE, Scene } from './scene';
-import { tube } from './ink';
+import { between, tube } from './ink';
 import * as schools from './schools';
 import { alpha, surface } from './sprites';
 import { Vfx, easeOut } from './vfx';
@@ -43,11 +44,19 @@ export interface Actor extends Figure {
   chest: Point;
   hand: Point;
   tip: Point;
+  cloth?: Cloth;
 }
 
 /** 數字跳出的位置：身後的肩膀旁，避開上方血條、狀態與正面的特效 */
 const beside = (actor: Actor, row: number): Point => ({ x: actor.x - actor.facing * 62, y: 236 + row * 32 });
 const easeIn = (t: number) => t * t;
+const easeInOut = (t: number) => t * t * (3 - 2 * t);
+/** 出手收勢時略微過頭再回正 */
+const easeSnap = (t: number) => 1 + 1.9 * (t - 1) ** 3 + 0.9 * (t - 1) ** 2;
+/** settle 平順落定、gather 緩緩蓄勢、snap 一放即收 */
+const EASES = { settle: easeOut, gather: easeInOut, snap: easeSnap };
+/** 頓幀時人物停住，墨跡與衣料仍慢慢化開的速度 */
+const HELD_PACE = 0.35;
 
 /**
  * 戰鬥舞台。所有動作都掛在同一個時鐘上，倍速、慢動作、頓幀與停止因此只需調整時鐘。
@@ -73,6 +82,10 @@ export class Stage {
   private frame = 0;
   private slow = 1;
   private frozen = 0;
+  /** 頓幀期間受擊的一方細微震顫 */
+  private struck: { actor: Actor; power: number } | null = null;
+  /** 衣料自己的時鐘，頓幀時也不全停 */
+  private drift = 0;
   /** 雙方場上的召喚物 */
   private minions: Roster = { player: [], enemy: [] };
   /** 雙方劍陣的劍數 */
@@ -94,7 +107,7 @@ export class Stage {
       return {
         side, look: looks[side], home: HOME[side], x: HOME[side], lift: 0, facing: side === 'player' ? 1 : -1,
         pose: POSES.idle as Pose, flash: 0, opacity: 1, breathing: true, dashing: false, weapon: looks[side].weapon, shadow: false,
-        chest: at(), hand: at(), tip: at(),
+        chest: at(), hand: at(), tip: at(), ...(!this.calm && { cloth: new Cloth() }),
       };
     };
     this.actors = { player: actor('player'), enemy: actor('enemy') };
@@ -183,11 +196,13 @@ export class Stage {
     this.letters = [];
     this.slow = 1;
     this.frozen = 0;
+    this.struck = null;
     this.fx.clear();
     this.camera.reset();
     for (const side of SIDES) {
       const actor = this.actors[side];
       actor.dashing = false;
+      if (actor.cloth) actor.cloth.billow = 0;
       this.ghosts[side] = [];
     }
   }
@@ -202,12 +217,35 @@ export class Stage {
     return this.tween(duration, () => {});
   }
 
-  pose(actor: Actor, name: PoseName, duration = 90): Promise<void> {
+  pose(actor: Actor, name: PoseName, duration = 90, ease: keyof typeof EASES = 'settle'): Promise<void> {
     const from = actor.pose;
     const to: Pose = POSES[name] as Pose;
     actor.breathing = name === 'idle';
     return this.tween(duration, (t) => {
-      actor.pose = blend(from, to, easeOut(t));
+      actor.pose = flow(from, to, t, EASES[ease]);
+    });
+  }
+
+  /** 接觸的一瞬就已被打得變形，頓幀才停在有力的一格 */
+  buckle(actor: Actor, name: PoseName, amount: number): void {
+    actor.breathing = false;
+    actor.pose = blend(actor.pose, POSES[name] as Pose, amount);
+  }
+
+  /** 衣袂鼓起或落下 */
+  async billow(actor: Actor, to: number, duration: number): Promise<void> {
+    const { cloth } = actor;
+    if (!cloth) return;
+    const from = cloth.billow;
+    await this.tween(duration, (t) => {
+      cloth.billow = from + (to - from) * easeInOut(t);
+    });
+  }
+
+  /** 躍起再落下，與 move 同時進行 */
+  leap(actor: Actor, height: number, duration: number): Promise<void> {
+    return this.tween(duration, (t) => {
+      actor.lift = Math.sin(t * Math.PI) * height;
     });
   }
 
@@ -230,11 +268,12 @@ export class Stage {
     this.camera.shake(power, direction);
   }
 
-  /** 命中頓幀，並把鏡頭拉近到命中處 */
-  hitstop(at: Point, duration: number, zoom: number): void {
+  /** 命中頓幀：雙方停在接觸的一刻，受擊者細微震顫；zoom 大於 1 時鏡頭略略拉近 */
+  hitstop(target: Actor, duration: number, zoom = 1): void {
     if (this.calm) return;
     this.frozen = Math.max(this.frozen, duration);
-    this.camera.punch({ x: at.x, y: at.y + 20 }, zoom, duration + 150);
+    this.struck = { actor: target, power: Math.min(3, duration / 28) };
+    if (zoom > 1) this.camera.punch({ x: target.chest.x, y: target.chest.y + 20 }, zoom, duration + 150);
   }
 
   /** 決定性一擊的慢動作 */
@@ -252,6 +291,12 @@ export class Stage {
 
   aura(actor: Actor, style: EffectStyle, count: number): void {
     schools.aura(this.fx, actor, style, count);
+  }
+
+  /** 出招前的蓄力：衣袂鼓起，幾縷墨氣收向手中或劍上 */
+  async gather(actor: Actor, style: EffectStyle, duration: number, count: number): Promise<void> {
+    schools.gather(this.fx, () => (actor.weapon && style === 'slash' ? between(actor.hand, actor.tip, 0.55) : actor.hand), style, duration, count);
+    await this.billow(actor, 1, duration);
   }
 
   async projectile(from: Point, to: Point, style: EffectStyle, duration = 260): Promise<void> {
@@ -296,7 +341,11 @@ export class Stage {
     this.camera.advance(real);
     const held = Math.min(real, this.frozen);
     this.frozen -= held;
-    this.update((real - held) * this.slow);
+    if (held > 0) this.fx.advance(held * HELD_PACE);
+    if (this.frozen <= 0) this.struck = null;
+    const step = (real - held) * this.slow;
+    this.drift += step + held * HELD_PACE;
+    this.update(step);
     this.render();
   }
 
@@ -371,18 +420,19 @@ export class Stage {
       ? { ...actor.pose, lean: actor.pose.lean + breath * 0.7, armF: [actor.pose.armF[0] + breath * 1.6, actor.pose.armF[1]], armB: [actor.pose.armB[0] + breath * 1.2, actor.pose.armB[1]] }
       : actor.pose;
 
+    const tremor = this.struck?.actor === actor ? Math.sin(this.frozen / 5) * this.struck.power : 0;
     const left = actor.x - FRAME.x;
     const top = STAGE.ground - FRAME.y;
     body.setTransform(1, 0, 0, 1, 0, 0);
     body.clearRect(0, 0, body.canvas.width, body.canvas.height);
     const scale = QUALITY[this.quality]!;
     body.setTransform(scale, 0, 0, scale, -left * scale, -top * scale);
-    Object.assign(actor, drawFigure(body, { ...actor, pose, line: palette.line }, STAGE.ground, this.time));
+    Object.assign(actor, drawFigure(body, { ...actor, x: actor.x + tremor, pose, line: palette.line }, STAGE.ground, this.drift));
 
     body.save();
     body.globalCompositeOperation = 'source-atop';
     // 命中的瞬間淡淡一白，隨後泛起赭紅；全身都不刺眼
-    const pale = Math.max(0, (actor.flash - 0.7) / 0.3) * 0.35;
+    const pale = Math.max(0, (actor.flash - 0.7) / 0.3) * 0.16;
     for (const [color, strength] of [palette.veil, ['#f4efe0', pale]] as const) {
       if (strength <= 0) continue;
       body.fillStyle = alpha(color, strength);

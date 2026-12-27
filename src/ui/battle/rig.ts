@@ -1,6 +1,7 @@
 import type { Look } from '../../core/data';
 import { drawBeast } from './beasts';
 import type { Point } from './camera';
+import type { Cloth } from './cloth';
 import { drawCultivator } from './cultivator';
 import { Ink, clamp, mix } from './ink';
 import { drawTreasure } from './treasure';
@@ -21,6 +22,8 @@ export interface Pose {
   wrist?: number;
   /** 伏低的程度，0 到 1；妖獸倒地時整個身軀跟著塌下 */
   sink?: number;
+  /** 異獸伏身蓄勢，0 到 1；修士以腿部的角度表現，不看這一項 */
+  crouch?: number;
 }
 
 /** 動作幅度收斂，靠衣袖與步法傳達氣勢 */
@@ -34,6 +37,15 @@ export const POSES = {
   jab: { rot: 0, lean: 11, head: -3, armF: [86, 2], armB: [-22, 64], legF: [28, -22], legB: [-28, -4] },
   cross: { rot: 0, lean: 14, head: -4, armF: [-10, 78], armB: [88, 0], legF: [30, -24], legB: [-30, -4] },
   kick: { rot: 0, lean: -11, head: 6, armF: [30, 50], armB: [-34, 30], legF: [64, -6], legB: [-6, -10] },
+  // 沉身斂劍於後，力蓄在後腿
+  coil: { rot: 0, lean: 7, head: -6, armF: [-52, 34], armB: [52, 62], legF: [34, -44], legB: [-22, -40], wrist: -52, crouch: 1 },
+  // 舉劍過頂，身形後引
+  loom: { rot: 0, lean: -9, head: 4, armF: [148, 42], armB: [64, 26], legF: [24, -34], legB: [-20, -28], wrist: 34, crouch: 0.6 },
+  // 劍勢走盡，身隨劍去
+  followDown: { rot: 0, lean: 21, head: -8, armF: [16, -2], armB: [-62, 22], legF: [44, -46], legB: [-40, -6], wrist: -26 },
+  followUp: { rot: 0, lean: -8, head: -5, armF: [150, 24], armB: [-50, 24], legF: [22, -16], legB: [-28, -8], wrist: 40 },
+  // 異獸撲擊
+  pounce: { rot: 0, lean: 19, head: 2, armF: [92, 8], armB: [70, 10], legF: [34, -26], legB: [-32, -6] },
   // 雙手合攏掐訣
   charge: { rot: 0, lean: -1, head: 5, armF: [38, 86], armB: [30, 96], legF: [12, -9], legB: [-13, -7], wrist: 40 },
   // 劍指點出，後袖拂開
@@ -44,6 +56,8 @@ export const POSES = {
   slashUp: { rot: 0, lean: -4, head: -2, armF: [128, 16], armB: [-38, 30], legF: [20, -16], legB: [-24, -10], wrist: 14 },
   slashDown: { rot: 0, lean: 15, head: -5, armF: [60, -4], armB: [-46, 28], legF: [34, -32], legB: [-32, -4], wrist: 10 },
   hurt: { rot: -4, lean: -13, head: -10, armF: [44, 18], armB: [-44, 12], legF: [14, -8], legB: [-22, -14], wrist: 30 },
+  // 重擊之下弓身後仰
+  reel: { rot: -7, lean: -22, head: -16, armF: [66, 22], armB: [-62, 16], legF: [30, -14], legB: [-26, -30], wrist: 40 },
   // 以手扶額，身形微晃
   dizzy: { rot: 0, lean: 9, head: 16, armF: [48, 104], armB: [-8, 16], legF: [9, -14], legB: [-12, -14], wrist: 60, sink: 0.12 },
   fall: { rot: -20, lean: -14, head: -12, armF: [78, 14], armB: [52, 18], legF: [38, -36], legB: [6, -40], wrist: 30, sink: 0.45 },
@@ -57,15 +71,25 @@ export type PoseName = keyof typeof POSES;
 
 const WRIST = 18;
 
-export function blend(a: Pose, b: Pose, t: number): Pose {
-  const pair = (p: [number, number], q: [number, number]): [number, number] => [mix(p[0], q[0], t), mix(p[1], q[1], t)];
+/** 依序發力：腿與腰先動，再到肩、肘，最後才是手腕。數字是各部位晚起步的比例 */
+const LAG = { hips: 0, head: 0.08, shoulder: 0.1, elbow: 0.18, wrist: 0.28 };
+
+/** 由 a 過渡到 b；ease 把 0 到 1 的時間換成各部位的進度 */
+export function flow(a: Pose, b: Pose, t: number, ease: (t: number) => number): Pose {
+  const at = (lag: number) => ease(clamp((t - lag) / (1 - LAG.wrist)));
+  const [hips, head, shoulder, elbow, wrist] = [at(LAG.hips), at(LAG.head), at(LAG.shoulder), at(LAG.elbow), at(LAG.wrist)];
+  const pair = (p: [number, number], q: [number, number], first: number, second: number): [number, number] => [mix(p[0], q[0], first), mix(p[1], q[1], second)];
   return {
-    rot: mix(a.rot, b.rot, t), lean: mix(a.lean, b.lean, t), head: mix(a.head, b.head, t),
-    armF: pair(a.armF, b.armF), armB: pair(a.armB, b.armB),
-    legF: pair(a.legF, b.legF), legB: pair(a.legB, b.legB),
-    wrist: mix(a.wrist ?? WRIST, b.wrist ?? WRIST, t), sink: mix(a.sink ?? 0, b.sink ?? 0, t),
+    rot: mix(a.rot, b.rot, hips), lean: mix(a.lean, b.lean, hips), head: mix(a.head, b.head, head),
+    armF: pair(a.armF, b.armF, shoulder, elbow), armB: pair(a.armB, b.armB, shoulder, elbow),
+    legF: pair(a.legF, b.legF, hips, hips), legB: pair(a.legB, b.legB, hips, hips),
+    wrist: mix(a.wrist ?? WRIST, b.wrist ?? WRIST, wrist), sink: mix(a.sink ?? 0, b.sink ?? 0, hips),
+    crouch: mix(a.crouch ?? 0, b.crouch ?? 0, hips),
   };
 }
+
+/** 全身停在 a 與 b 之間的同一個進度 */
+export const blend = (a: Pose, b: Pose, amount: number): Pose => flow(a, b, 1, (t) => t * amount);
 
 /** 身形約七頭身：頭小、衣長 */
 const BONES = { torso: 52, neck: 17, upperArm: 29, forearm: 28, thigh: 48, shin: 47, head: 13 };
@@ -88,6 +112,8 @@ export interface Figure {
   shadow?: boolean;
   /** 勾勒的線色，預設為墨；夜色中改用月白 */
   line?: string;
+  /** 衣料的慣性；省略時衣料只隨時間輕晃 */
+  cloth?: Cloth;
 }
 
 function tint(hex: string, amount: number): string {
@@ -151,6 +177,8 @@ export function drawFigure(ctx: CanvasRenderingContext2D, figure: Figure, ground
   // 異獸以腳下為原點，修士以髖部為原點
   const origin: Point = { x: figure.x, y: ground - figure.lift - (human ? bones.floor * s : 0) };
 
+  figure.cloth?.begin({ x: origin.x / s, y: origin.y / s }, facing, time);
+
   ctx.save();
   if (figure.shadow !== false) {
     ctx.globalAlpha = figure.opacity * 0.22;
@@ -175,8 +203,8 @@ export function drawFigure(ctx: CanvasRenderingContext2D, figure: Figure, ground
     ctx.restore();
   }
   const spots = human
-    ? drawCultivator(ink, { bones, look, colors, weapon: figure.weapon, wrist: pose.wrist ?? WRIST, time: beat })
-    : drawBeast(ink, { pose, look, colors, time: beat });
+    ? drawCultivator(ink, { bones, look, colors, weapon: figure.weapon, wrist: pose.wrist ?? WRIST, time: beat, cloth: figure.cloth })
+    : drawBeast(ink, { pose, look, colors, time: beat, lift: figure.lift / s, cloth: figure.cloth });
   ctx.restore();
 
   const world = (p: Point): Point => ({ x: origin.x + p.x * facing * s, y: origin.y + p.y * s });

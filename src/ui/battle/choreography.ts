@@ -16,6 +16,9 @@ const reachOf = (actor: Actor, target: Actor): number => {
   return (reach * actor.look.scale + (frontOf(target) * 0.8 + 10) * target.look.scale) * FIGURE_SCALE;
 };
 const other = (side: Side): Side => (side === 'player' ? 'enemy' : 'player');
+const isBeast = (actor: Actor): boolean => frontOf(actor) > 0;
+/** 撲擊時躍起的高度；其餘異獸仍是貼地衝近 */
+const LEAP: Partial<Record<Actor['look']['feature'], number>> = { fox: 40 };
 const MELEE: PoseName[] = ['jab', 'kick', 'cross'];
 /** 連擊到這個段數以上，最後一段當作終結技 */
 const FINISHER_HITS = 3;
@@ -146,18 +149,28 @@ async function act(stage: Stage, line: BattleLine, index: number, onProgress: On
   };
 
   if (action.type === 'attack') {
-    await approach(stage, actor, target);
-    if (actor.weapon) {
-      // 持兵刃時改以劈砍與上撩交替
-      const [ready, swing]: [PoseName, PoseName] = index % 2 ? ['slashUp', 'slashDown'] : ['windup', 'slashUp'];
-      await stage.pose(actor, ready, 130);
-      await stage.pose(actor, swing, 80);
-      schools.slash(stage.fx, target.chest, actor.facing, index);
-      land(1, 'slash', action.critical);
+    // 先蓄勢再近身，暴擊蓄得更久
+    const brace = action.critical ? 260 : 170;
+    if (isBeast(actor)) {
+      await stage.pose(actor, 'coil', brace, 'gather');
+      await stage.wait(50);
+      await approach(stage, actor, target, 'pounce');
+      schools.rake(stage.fx, target.chest, actor.facing);
+      land(1, 'spark', action.critical);
+      await stage.wait(60);
+    } else if (actor.weapon) {
+      // 上撩與劈落交替
+      const rising = index % 2 === 0;
+      await stage.pose(actor, 'coil', brace, 'gather');
+      await approach(stage, actor, target);
+      await stage.pose(actor, rising ? 'coil' : 'loom', 90);
+      await swing(stage, actor, target, rising, index, () => land(1, 'slash', action.critical));
     } else {
       const move = MELEE[index % MELEE.length] ?? 'jab';
-      await stage.pose(actor, 'windup', 120);
-      await stage.pose(actor, move, 80);
+      await stage.pose(actor, 'coil', brace, 'gather');
+      await approach(stage, actor, target);
+      await stage.pose(actor, 'windup', 90);
+      await stage.pose(actor, move, 80, 'snap');
       schools.fistWind(stage.fx, actor.hand, actor.facing);
       land(1, 'spark', action.critical);
     }
@@ -190,7 +203,10 @@ async function act(stage: Stage, line: BattleLine, index: number, onProgress: On
   await Promise.all([
     stage.pose(actor, 'idle', 200),
     stage.move(actor, actor.home, 240),
-    stage.pose(target, 'idle', 220),
+    // 收招輕退一步，離原位愈遠躍得愈明顯
+    stage.leap(actor, Math.min(12, Math.abs(actor.x - actor.home) / 16), 220),
+    stage.billow(actor, 0, 200),
+    stage.pose(target, 'idle', 260),
     stage.move(target, target.home, 240),
   ]);
   await stage.wait(90);
@@ -215,22 +231,49 @@ async function formationAttack(stage: Stage, actor: Actor, target: Actor, blades
   schools.scar(stage.fx, target.chest, 'slash', 72, 0.5);
 }
 
-/** 俐落的短距滑步 */
-async function approach(stage: Stage, actor: Actor, target: Actor): Promise<void> {
+/** 俐落的短距滑步；會撲擊的異獸則一躍而至，落地時招式已出 */
+async function approach(stage: Stage, actor: Actor, target: Actor, arrive?: PoseName): Promise<void> {
+  const height = LEAP[actor.look.feature] ?? 0;
+  const duration = height ? 230 : 190;
+  // 撲擊時身軀前探，落點要留得遠一些
+  const gap = reachOf(actor, target) + (arrive ? 20 : 0);
+  schools.kickOff(stage.fx, actor.x, actor.facing);
   void stage.pose(actor, 'dash', 90);
   actor.dashing = true;
-  await stage.move(actor, target.x - actor.facing * reachOf(actor, target), 190, true);
+  await Promise.all([
+    stage.move(actor, target.x - actor.facing * gap, duration, true),
+    height > 0 && stage.leap(actor, height, duration),
+    arrive && stage.wait(duration - 90).then(() => stage.pose(actor, arrive, 90, 'snap')),
+  ]);
   actor.dashing = false;
 }
 
+/** 一劍：出手、命中，再順勢把劍走完 */
+async function swing(stage: Stage, actor: Actor, target: Actor, rising: boolean, index: number, land: () => void): Promise<void> {
+  await stage.pose(actor, rising ? 'slashUp' : 'slashDown', 80, 'snap');
+  schools.slash(stage.fx, target.chest, actor.facing, index);
+  land();
+  await stage.pose(actor, rising ? 'followUp' : 'followDown', 110);
+}
+
+/** 命中時停頓多久（毫秒）、鏡頭晃動與拉近的程度 */
+const BLOW: Record<Weight, { hold: number; shake: number; zoom: number; push: number }> = {
+  light: { hold: 38, shake: 2, zoom: 1, push: 12 },
+  finisher: { hold: 72, shake: 3.5, zoom: 1, push: 26 },
+  critical: { hold: 105, shake: 5.5, zoom: 1.03, push: 32 },
+};
+
 function strike(stage: Stage, target: Actor, style: EffectStyle, weight: Weight): void {
+  const { hold, shake, zoom, push } = BLOW[weight];
   const heavy = weight !== 'light';
+  const pose: PoseName = heavy ? 'reel' : 'hurt';
   stage.impact(target, style, heavy);
   stage.flash(target);
-  stage.shake({ light: 2.5, finisher: 4, critical: 7 }[weight], { x: -target.facing, y: 0.2 });
-  if (weight === 'critical') stage.hitstop(target.chest, 55, 1.03);
-  void stage.pose(target, 'hurt', 90);
-  void stage.move(target, target.x - target.facing * (heavy ? 26 : 12), 160);
+  stage.shake(shake, { x: -target.facing, y: 0.2 });
+  stage.buckle(target, pose, 0.6);
+  stage.hitstop(target, hold, zoom);
+  void stage.pose(target, pose, 110);
+  void stage.move(target, target.x - target.facing * push, 180);
 }
 
 interface Cast { style: EffectStyle; hits: number; heavy: boolean; /** 體修以拳腳近身 */ brawl: boolean }
@@ -238,41 +281,44 @@ interface Cast { style: EffectStyle; hits: number; heavy: boolean; /** 體修以
 async function castAttack(stage: Stage, actor: Actor, target: Actor, { style, hits, heavy, brawl }: Cast, land: Land): Promise<void> {
   const { fx } = stage;
 
+  /** 大招與暴擊蓄得更久，墨氣也多幾縷 */
+  const brace = heavy ? 460 : 320;
+  const gather = (pose: PoseName) => Promise.all([stage.pose(actor, pose, brace * 0.8, 'gather'), stage.gather(actor, style, brace, heavy ? 7 : 5)]);
+
   // 持劍者近身出劍；徒手的劍修則留在原地，以劍訣御劍
   if (style === 'slash' && actor.weapon) {
-    await stage.pose(actor, 'charge', 180);
-    await stage.wait(80);
+    await gather('coil');
+    void stage.billow(actor, 0, 260);
     await approach(stage, actor, target);
     for (let i = 0; i < hits; i++) {
-      await stage.pose(actor, i % 2 ? 'slashUp' : 'slashDown', 90);
-      schools.slash(fx, target.chest, actor.facing, i);
-      land((i + 1) / hits);
-      await stage.wait(100);
+      const rising = i % 2 === 1;
+      if (i === 0) await stage.pose(actor, 'loom', 80);
+      await swing(stage, actor, target, rising, i, () => land((i + 1) / hits));
     }
-    await stage.wait(140);
+    await stage.wait(150);
     return;
   }
 
   if (brawl) {
-    await stage.pose(actor, 'windup', 200);
+    await gather('coil');
+    void stage.billow(actor, 0, 260);
     await approach(stage, actor, target);
     for (let i = 0; i < hits; i++) {
-      await stage.pose(actor, 'windup', 70);
-      await stage.pose(actor, i % 2 ? 'jab' : 'cross', 60);
+      await stage.pose(actor, 'windup', 80);
+      await stage.pose(actor, i % 2 ? 'jab' : 'cross', 60, 'snap');
       schools.fistWind(fx, actor.hand, actor.facing);
       land((i + 1) / hits);
-      await stage.wait(110);
+      await stage.wait(100);
     }
     await stage.wait(110);
     return;
   }
 
-  stage.aura(actor, style, 5);
   if (style === 'bolt' || style === 'spike' || style === 'vine') {
-    await stage.pose(actor, 'raise', 260);
-    await stage.wait(140);
+    await gather('raise');
+    void stage.billow(actor, 0, 260);
     for (let i = 0; i < hits; i++) {
-      await stage.pose(actor, 'slam', 90);
+      await stage.pose(actor, 'slam', 90, 'snap');
       if (style === 'bolt') schools.lightning(fx, target, heavy);
       else if (style === 'spike') schools.pillars(fx, target, heavy);
       else schools.vines(fx, target, heavy);
@@ -283,9 +329,9 @@ async function castAttack(stage: Stage, actor: Actor, target: Actor, { style, hi
     return;
   }
 
-  await stage.pose(actor, 'charge', 240);
-  await stage.wait(160);
-  await stage.pose(actor, 'release', 90);
+  await gather(isBeast(actor) ? 'coil' : 'charge');
+  void stage.billow(actor, 0, 260);
+  await stage.pose(actor, 'release', 90, 'snap');
   await Promise.all(Array.from({ length: hits }, async (_, i) => {
     await stage.wait(i * 130);
     await stage.projectile({ ...actor.hand }, { ...target.chest }, style, 280);
@@ -322,8 +368,8 @@ async function castSupport(stage: Stage, actor: Actor, target: Actor, style: Eff
 async function knockOut(stage: Stage, target: Actor): Promise<void> {
   target.breathing = false;
   stage.disperse(target.side);
-  stage.hitstop(target.chest, 80, 1.05);
-  stage.shake(8, { x: -target.facing, y: 0.3 });
+  stage.hitstop(target, 130, 1.05);
+  stage.shake(6, { x: -target.facing, y: 0.3 });
   void stage.slowMotion(620);
   void stage.pose(target, 'fall', 180);
   const from = target.x;
