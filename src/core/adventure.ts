@@ -34,7 +34,7 @@ export interface Setting {
 
 export function isEligible({ life, meta }: LivingSave, adventure: Adventure, { during = 'travel', satMonths = 0 }: Setting = {}): boolean {
   // 場合不同的占大多數，先篩掉；長時間閉關會逐月判定上千次
-  if ((adventure.during ?? 'travel') !== during) return false;
+  if (adventure.paused || (adventure.during ?? 'travel') !== during) return false;
   const { region, ...place } = locationOf(life);
   // 在洞府裡打坐，遇不到野外的事
   const kind = during !== 'travel' && inAbode(life) ? 'abode' : place.kind;

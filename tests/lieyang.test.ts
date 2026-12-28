@@ -57,7 +57,7 @@ describe('篝火搶徒', () => {
 
 describe('掌心火種', () => {
   it('只在築基中期到元嬰後期的烈陽谷弟子身上發生，可以重複', () => {
-    const can = (stage: number, sect?: string) => isEligible(disciple(0, { stage, maxStage: stage, adventures: [SEED] }, sect), byId(adventures, SEED));
+    const can = (stage: number, sect?: string) => isEligible(disciple(0, { stage, maxStage: stage, adventures: [SEED] }, sect), byId(adventures, SEED), { during: 'sit' });
     expect([3, 4, 11, 12].map((stage) => can(stage))).toEqual([false, true, true, false]);
     expect(can(4, 'zhenyue')).toBe(false);
   });
@@ -90,7 +90,7 @@ describe('赤陽真人', () => {
   it('元嬰真傳才會在槐樹下認出他，兩個選項都能走完', () => {
     const own = byId(adventures, 'leaderLieyang');
     const at = (rank: number, stage: number, sect?: string) => disciple(rank, { stage, maxStage: stage }, sect);
-    expect([at(2, 9), at(2, 8), at(1, 9), at(2, 9, 'zhenyue')].map((save) => isEligible(save, own))).toEqual([true, false, false, false]);
+    expect([at(2, 9), at(2, 8), at(1, 9), at(2, 9, 'zhenyue')].map((save) => isEligible(save, own, { during: 'sit' }))).toEqual([true, false, false, false]);
     const before = disciple(2, { stage: 9, maxStage: 9, adventure: own.id, knownSkills: ['fireball'], mastery: {} });
     before.life.loadout.skills = ['fireball'];
     const [drunk, asked] = [0, 1].map((index) => after(before, { type: 'choose', index }).life);

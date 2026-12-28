@@ -344,11 +344,11 @@ describe('魔宗宗主', () => {
       const own = adventures.find((a) => a.id === `leader${id[0]!.toUpperCase()}${id.slice(1)}`)!;
       expect(own.speaker).toBe(leader!.name);
       const ready = member(id, 2, { stage: 9, maxStage: 9 });
-      expect(isEligible(ready, own)).toBe(true);
-      expect(isEligible(member(id, 2, { stage: 8, maxStage: 8 }), own)).toBe(false);
-      expect(isEligible(member(id, 1, { stage: 9, maxStage: 9 }), own)).toBe(false);
+      expect(isEligible(ready, own, { during: 'sit' })).toBe(true);
+      expect(isEligible(member(id, 2, { stage: 8, maxStage: 8 }), own, { during: 'sit' })).toBe(false);
+      expect(isEligible(member(id, 1, { stage: 9, maxStage: 9 }), own, { during: 'sit' })).toBe(false);
       for (const other of demons.filter((sect) => sect.id !== id)) {
-        expect(isEligible(member(other.id, 2, { stage: 9, maxStage: 9 }), own)).toBe(false);
+        expect(isEligible(member(other.id, 2, { stage: 9, maxStage: 9 }), own, { during: 'sit' })).toBe(false);
       }
       own.choices!.forEach(({ outcomes }, index) => {
         const { life } = after(member(id, 2, { stage: 9, maxStage: 9, adventure: own.id }), { type: 'choose', index });

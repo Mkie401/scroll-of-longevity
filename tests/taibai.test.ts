@@ -127,7 +127,7 @@ describe('白宮主', () => {
   it('元嬰真傳才會撞見殿頂焦劍，兩個選項都能走完', () => {
     const own = byId(adventures, 'leaderTaibai');
     const at = (rank: number, stage: number, sect?: string) => disciple(rank, { stage, maxStage: stage }, sect);
-    expect([at(2, 9), at(2, 8), at(1, 9), at(2, 9, 'lieyang')].map((save) => isEligible(save, own))).toEqual([true, false, false, false]);
+    expect([at(2, 9), at(2, 8), at(1, 9), at(2, 9, 'lieyang')].map((save) => isEligible(save, own, { during: 'sit' }))).toEqual([true, false, false, false]);
     const [bold, steady] = [0, 1].map((index) => after(disciple(2, { stage: 9, maxStage: 9, adventure: own.id }), { type: 'choose', index }).life);
     expect(bold!.flags).toContain('taibaiLeaderApproved');
     expect([bold!.attributes.insight, steady!.attributes.mood]).toEqual([6, 6]);

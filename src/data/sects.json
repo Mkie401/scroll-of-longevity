@@ -87,7 +87,21 @@
   "heirWeights": { "matched": 4, "other": 1 },
   "sects": [
     { "id": "gengjin", "name": "庚金宗", "faction": "righteous", "element": "metal", "location": "gengjin", "art": "gengjinArt", "skills": ["goldenBell", "goldSlash", "goldRend"], "disciple": "gengjinDisciple",
-      "style": "防禦厚重，單發極強", "joinText": "執事遞給你一塊沉甸甸的鐵牌：本宗弟子，先學站穩，再學出手。" },
+      "style": "防禦厚重，單發極強", "joinText": "執事遞給你一塊沉甸甸的鐵牌：本宗弟子，先學站穩，再學出手。",
+      "mentorStory": "gengjinChooseMentor",
+      "leader": {
+        "name": "鐵鋒老祖",
+        "rumor": "傳聞鐵鋒老祖從不憑喜好賞罰弟子，整座山門的百條鐵律皆由他親手訂立，連他自己觸犯門規也會照章領罰。",
+        "creed": "先學站穩，再學出手；規矩不倒，山門不傾",
+        "motto": "靈氣還能撐多久我算不準。只要宗門的帳還平、山門的陣還亮，庚金宗就還沒輸。",
+        "promotionLines": {
+          "1": "一份蓋著鐵印的內門調令準時送到你案頭，裡頭條條寫明你的份例與輪值班表，公事公辦，不帶半句寒暄。",
+          "2": "真傳鐵牌與一份加蓋朱印的考評冊一同發下。執事公事公辦地提醒你，名次越高，身上擔的巡防區域越重。",
+          "3": "你第一次以長老身分踏入議事鐵殿。鐵鋒老祖將半冊門規鐵律推到你面前，聲音沉如金石：長老不是用來享清福的。規矩立在這裡，你先守，再管別人守。"
+        },
+        "leaveLine": "你按章繳回鐵牌與份例，執事核對無誤後便放行。鐵鋒老祖沒有露面，只在離宗文書末尾批了四個極工整的字：帳清，准行。",
+        "guardLine": "鐵鋒老祖一聲令下，全宗重甲陣列齊開，整座山門化作一面厚重鐵壁替你承下天威：站穩了。第一道雷，庚金宗替你頂。"
+      } },
     { "id": "changqing", "name": "長青門", "faction": "righteous", "element": "wood", "location": "changqing", "art": "changqingArt", "skills": ["rejuvenate", "vineBind", "witheredSpring"], "disciple": "changqingDisciple",
       "style": "回復綿長，擅長久戰", "joinText": "引路的師姐讓你親手種下一株樹苗。她說，樹活多久，門裡就記得你多久。" },
     { "id": "canglan", "name": "滄瀾宗", "faction": "righteous", "element": "water", "location": "canglan", "art": "canglanArt", "skills": ["waterArrows", "tideSurge", "boundlessWaves"], "disciple": "canglanDisciple",
@@ -103,7 +117,7 @@
         "promotionLines": {
           "1": "谷口那老頭不知從哪摸出半塊烤焦的地瓜塞進你手裡：進內門啦？行，記得別讓裡頭那兩個長老把你拆了。",
           "2": "真傳令牌送來時，上頭帶著一股濃烈的燒酒味。執事撓了撓頭，說這令牌剛才在谷口槐樹下曬過太陽。",
-          "3": "你第一次以長老身分踏入議事廳，赫然看見主位上翹著腳喝酒的，正是谷口那個乾瘦老頭。赤陽真人朝你舉了舉酒葫蘆：愣著做什麼？坐下喝一杯，往後谷裡的擔子，你得分一半。"
+          "3": "你第一次以長老身分踏入議事廳，終年空著的主位上總算坐了人。赤陽真人翹著腳喝酒，和在槐樹下時一個樣，朝你舉了舉酒葫蘆：愣著做什麼？坐下喝一杯，往後谷裡的擔子，你得分一半。"
         },
         "leaveLine": "你背起行囊走出谷口時，老槐樹下的赤陽真人沒有起身，只遠遠拋來一壺烈酒：外頭冷，路上帶著暖身。哪天混不下去了，谷口永遠有口熱湯。",
         "guardLine": "赤陽真人一把扯開酒葫蘆，仰頭灌下最後一口烈酒，整座烈陽谷的地火隨之倒捲衝天：退後點！天上那道破雷，老頭子先替你接住一半！"
