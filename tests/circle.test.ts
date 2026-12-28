@@ -39,7 +39,7 @@ const can = (save: LivingSave, id: string) => isEligible(save, byId(adventures, 
 
 describe('拜師與三人組', () => {
   it('升內門時定下三個人並當場拜師，直到離宗都不變', () => {
-    const outer = disciple(0, { stage: 4, maxStage: 4, member: { totalMerit: 120 } });
+    const outer = disciple(0, { sect: 'zhenyue', stage: 4, maxStage: 4, member: { totalMerit: 120 } });
     const inner = after(outer, { type: 'promote' });
     expect(inner.life.adventure).toBe('chooseMentor');
     const { names } = circleOf(inner.life)!;
@@ -308,7 +308,7 @@ describe('長老堂口', () => {
 describe('第 16 版存檔', () => {
   it('內門以上補上三個人，下次在山門時拜師；外門與散修不受影響', () => {
     const old = (rank: number) => {
-      const save = JSON.parse(JSON.stringify(disciple(rank, { flags: ['master', 'sworn', 'soul'], adventures: ['seniorProvoke', 'armoryFire'] })));
+      const save = JSON.parse(JSON.stringify(disciple(rank, { sect: 'zhenyue', flags: ['master', 'sworn', 'soul'], adventures: ['seniorProvoke', 'armoryFire'] })));
       save.version = 16;
       save.life.flags = save.life.flags.filter((flag: string) => !flag.includes(':'));
       for (const key of Object.keys(freshStanding())) delete save.life.sect[key];
