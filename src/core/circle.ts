@@ -35,7 +35,11 @@ export function isAround(life: Life, who: CircleRole): boolean {
 /** 某位師父的名字；舊存檔沒記下的，以稱號代替 */
 const mentorName = (circle: Circle, id: Mentor): string => circle.names[id] ?? rules.mentors[id].title;
 
+/** 金剛寺不立個別師父，全寺都向方丈請益 */
+const ABBEY = 'jingang';
+
 export function nameOf(life: Life, who: CircleRole): string {
+  if (who === 'mentor' && life.sect?.id === ABBEY) return byId(sects, ABBEY).leader?.name ?? '苦行方丈';
   const circle = circleOf(life);
   const mentor = mentorOf(life);
   if (who === 'mentor') return circle && mentor ? mentorName(circle, mentor) : '師父';

@@ -157,7 +157,21 @@
         "leaveLine": "你下山那日風雪極大，山道上的冰卻異常平整，走起來半點不滑。霜閣主沒有現身，只在山門石桌上留了一盞還沒涼透的熱茶。",
         "guardLine": "整座雪山的萬年玄冰應聲而起，在你頭頂築起一層晶瑩寒幕。霜閣主的聲音清冷依舊：攔不住你，那就幫你把這場雷凍慢半拍。"
       }},
-    {"id": "jingang", "name": "金剛寺", "faction": "righteous", "element": null, "location": "jingang", "art": "jingangArt", "skills": ["crushingFist", "ironWall", "tyrantBody"], "disciple": "jingangDisciple", "style": "氣血渾厚，以身為器", "joinText": "方丈沒有剃你的頭，只讓你挑水。挑到第三個月，他敲了敲你的肩膀：嗯，響了。"},
+    {"id": "jingang", "name": "金剛寺", "faction": "righteous", "element": null, "location": "jingang", "art": "jingangArt", "skills": ["crushingFist", "ironWall", "tyrantBody"], "disciple": "jingangDisciple", "style": "氣血渾厚，以身為器", "joinText": "方丈沒有剃你的頭，只讓你挑水。挑到第三個月，他敲了敲你的肩膀：嗯，響了。",
+      "mentorStory": "jingangFirstLesson",
+      "leader": {
+        "name": "苦行方丈",
+        "rumor": "寺裡沒有私相授受的師父，無論出身貴賤、靈根好壞，全由方丈在晨鐘下統一授課。",
+        "creed": "不問出身，不假外物；以身作器，以力正道",
+        "motto": "老天不講理，唸經是唸不通的。把骨頭煉硬些，總要有人拿拳頭跟它講理。",
+        "promotionLines": {
+          "1": "你進了內門，卻沒被領去拜哪位長老。執事只指了指後院石坪：明早卯時，跟大家一起聽方丈講拳。",
+          "2": "真傳弟子照樣得挑水。方丈路過時順手往你桶裡多壓了一塊青石，點了點頭：步子穩了。",
+          "3": "方丈把後山鐘亭的鑰匙交到你手裡，語氣平淡：你現在是長老了。往後新來的弟子，換你替他們敲肩膀。"
+        },
+        "leaveLine": "你離寺那日，方丈正在院裡劈柴。他沒有停斧，只淡淡留下一句：山門永遠開著，外頭累了，隨時回來挑水。",
+        "guardLine": "方丈沒有結陣，只是獨自踏步站到你身側，渾身筋骨齊鳴如萬鐘震響：退後半步。這第一道雷，我先替你接。"
+      }},
     {"id": "danding", "name": "丹鼎閣", "faction": "righteous", "element": null, "location": "danding", "art": "dandingArt", "skills": ["callPillSpirit", "temperedFlame", "spiritBurst"], "disciple": "dandingDisciple", "style": "丹靈代戰，破境丹藥更有效", "joinText": "掌爐師兄塞給你一把蒲扇：先搧三天火。第四天，爐裡有個聲音向你道了早安。"},
     {"id": "taiqing", "name": "太清神宮", "faction": "righteous", "element": null, "location": "taiqing", "art": "taiqingArt", "skills": ["mindSpike", "soulSeize", "thoughtStorm"], "disciple": "taiqingDisciple", "style": "神識傷人，無視防禦", "joinText": "沒有人開口，你卻聽見滿殿的問候。宮主的聲音最後響起：別緊張，也別在心裡罵人。"},
     {"id": "qiangu", "name": "千蠱門", "faction": "righteous", "element": "poison", "location": "qiangu", "art": "qianguArt", "skills": ["boneVenom", "venomSwarm", "venomBurst"], "disciple": "qianguDisciple", "style": "疊毒纏身，越拖越強", "joinText": "師姐讓一隻小蟲爬過你的手背。蟲子沒有咬，她鬆了口氣：牠喜歡你，不然就麻煩了。"},
