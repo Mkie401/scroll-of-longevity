@@ -1,10 +1,11 @@
 import { type Reading } from '../core/adventure';
 import { nextBeat } from '../core/characters';
 import { isComplete } from '../core/clues';
-import { adventureCategories, adventures, ancestorPages, characters, clues, relics, type Character, type Clue } from '../core/data';
+import { adventureCategories, adventures, ancestorPages, characters, clues, mainClues, relics, type Character, type Clue } from '../core/data';
 import type { LivingSave, Meta } from '../core/types';
 import { openDialog } from './dialog';
 import { h } from './dom';
+import { chineseNumber } from './format';
 import { relicList } from './relic-view';
 
 /** 線索或手稿的一頁：標題、紙張的樣子與內文 */
@@ -48,7 +49,7 @@ export function openCodex(save: LivingSave): void {
     body: [
       h('p', { class: 'note' }, `跨世保留，奇遇已見 ${seen.length} / ${others.length}`),
       h('h3', {}, `主線線索（${clues.filter((clue) => isComplete(meta, clue)).length} / ${clues.length}）`),
-      h('p', { class: 'note' }, '得到後永遠記得。更高境界的線索，此卷尚未寫到。'),
+      h('p', { class: 'note' }, `得到後永遠記得。《破界》須集齊其中${chineseNumber(mainClues.length)}條主線，「${clues.filter(({ side }) => side).map(({ name }) => name).join('」與「')}」是旁證，不在其列。`),
       h('ul', {}, ...clues.map((clue) => clueView(meta, clue))),
       h('h3', {}, '劇情人物'),
       h('p', { class: 'note' }, '輪迴之後，他們不會記得你；讀過的文字會留在這裡。'),

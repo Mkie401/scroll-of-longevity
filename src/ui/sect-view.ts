@@ -1,5 +1,5 @@
 import { boonFactor } from '../core/boons';
-import { arts, balance, byId, clueEntries, commons, elements, elixirRules, elixirs, factionRules, gearItems, goods, grounds, heirlooms, missions, pills, ranks, sectPlaces, sectRules, skills, type FacilityEffect, type FacilityOption, type Heirloom, type PlaceKind, type Sect } from '../core/data';
+import { arts, balance, byId, clueEntries, commons, elements, elixirRules, elixirs, factionRules, gearItems, goods, grounds, heirlooms, missions, pills, ranks, sectPlaces, sectRules, skills, tribulation, type FacilityEffect, type FacilityOption, type Heirloom, type PlaceKind, type Sect } from '../core/data';
 import type { Action } from '../core/game';
 import { TRUSTED, USURPED, circleOf, hallOf, isAround, isGuarded, mentorOf, nameOf, stanceOf, visitWait } from '../core/circle';
 import { ELDER, dispatchLeft, dispatchOf, stockOf, termLeft, whyCannotDraw, influence } from '../core/duty';
@@ -17,6 +17,7 @@ import { whyCannotTry } from '../core/sect-trial';
 import { missionMerit, offersFor, quotaSchedule, tournamentSchedule, whyCannotContend, type Offer } from '../core/sect-hall';
 import { realmIndex, stageName } from '../core/stages';
 import { estimateWinRate } from '../core/travel';
+import { offersGuard, whyCannotGuard } from '../core/tribulation';
 import { customOf, describeTraining, isHome, swordInsights } from '../core/training';
 import type { CircleRole, Entry, Life, LivingSave } from '../core/types';
 import { alchemyPanel } from './alchemy-view';
@@ -177,10 +178,11 @@ export function openGround(context: AppContext, place: PlaceKind): void {
         h('h3', {}, '身份'),
         ...(needs.length ? [h('ul', { class: 'conditions' }, ...needs.map(({ text: need, met }) => h('li', { class: met ? 'met' : undefined }, h('span', {}, met ? '已達' : '未達'), need)))] : []),
         h('ul', {},
-          ...(!next ? [row('宗主之位', '須大乘修為，此卷尚未寫到那一頁')]
+          ...(!next ? [row('宗主之位', '這一代的宗主尚在位上，此卷不寫傳位之事')]
             : sect.faction === 'righteous' ? [row(`晉升${next.name}`, '以上條件全部達成即可晉升', button('晉升', stayWith({ type: 'promote' }), !canPromote(life)))]
             : []),
           ...(sect.faction === 'righteous' ? [stipendRow(life)] : []),
+          ...(offersGuard(life, 'sect') ? [guardRow(life)] : []),
           row('上繳靈石', `繳 ${cost} 靈石，貢獻 +${sectRules.donation.merit}。現有 ${life.stones}`, button('上繳', stayWith({ type: 'donate' }), life.stones < cost)),
           ...(custom?.sacrifices ?? []).map((option) => optionRow(life, option))),
         ...(sect.faction === 'demonic' ? ascentSection(life) : ruleSection(life)),
@@ -280,6 +282,13 @@ export function openGround(context: AppContext, place: PlaceKind): void {
         person('elder', '長老', `${life.flags.includes(USURPED) ? '已被你架空' : life.flags.includes(TRUSTED) ? '視你為左右手' : '執掌門中大權'}，${stanceOf(life) === 'radical' ? '主張進取，傾向出兵' : '主張守成，傾向求和'}`)),
       h('p', { class: 'note' }, `探望費時${duration(visit.months)}，情誼 +${visit.bond}，每人每年一次。留在山門的日子裡，他們也會自己找上門來。`),
     ];
+  }
+
+  /** 大乘之後，請全宗立下護道大陣 */
+  function guardRow(life: Life): Node {
+    const { name, description, merit } = tribulation.guards.ways.find(({ id }) => id === 'sect')!;
+    const blocked = whyCannotGuard(life, 'sect');
+    return row(name, `${description}。耗 ${merit} 貢獻，不費時日`, button(blocked ?? '立陣', stayWith({ type: 'prepareGuard', way: 'sect' }), blocked !== null));
   }
 
   function stipendRow(life: Life): Node {

@@ -20,7 +20,7 @@ export function pack(haul: string[], loot: string[]): string[] {
 export function leaveWith(save: LivingSave, rng: Rng, { text, half = false, triumph = false, told = false, record }: Exit): string[] {
   const { life } = save;
   const { delve } = life;
-  if (!delve || delve.kind === 'cave') throw new Error('不在秘境之中');
+  if (!delve || delve.kind === 'cave' || delve.kind === 'tribulation') throw new Error('不在秘境之中');
   const kept = half ? rng.sample(delve.haul, Math.ceil(delve.haul.length / 2)) : delve.haul;
   life.delve = null;
   const notes = kept.flatMap((id) => applyEffects(save, rng, enrich(life, byId(expeditions.loot, id).effects)).notes);

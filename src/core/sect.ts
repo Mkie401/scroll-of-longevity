@@ -1,4 +1,4 @@
-import { arts, byId, map, ranks, sectRules, sects, skills, type Adventure, type Rank, type Sect } from './data';
+import { arts, byId, map, ranks, sectRules, sects, skills, tribulation, type Adventure, type Rank, type Sect } from './data';
 import { addChronicle, addLog, isRootless, rootDrawback, traitsOf } from './life';
 import { artLayer, canUseSkill } from './arts';
 import { boonFactor, boonSum } from './boons';
@@ -196,6 +196,8 @@ export function departSect(life: Life, betrayed: boolean): void {
   if (life.knownArts.includes(art.id)) life.artLimits[art.id] = Math.max(1, artLayer(life, art));
   life.formerSects.push(sect.id);
   life.sect = null;
+  // 護道大陣是全宗合力立下的，人走了陣也就散了
+  life.flags = life.flags.filter((flag) => flag !== tribulation.guards.ways.find(({ id }) => id === 'sect')!.flag);
   dissolveCircle(life);
   life.tournament = null;
   // 修為不足以在中洲行走的人，離開後只能回到飛舟停靠的地方

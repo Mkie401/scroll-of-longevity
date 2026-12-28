@@ -101,7 +101,7 @@ describe('敵人境界', () => {
   });
 
   it('化神與煉虛在天外古域找得到對手，至多低自己一階', () => {
-    for (let stage = 12; stage <= LAST_STAGE; stage++) {
+    for (let stage = 12; stage < 18; stage++) {
       const { life } = at('voidPost', { stage });
       const fair = wanderable.filter((place) => place.minStage <= stage && ['even', 'easy'].includes(threatOf(life, place)!));
       expect(fair.length, stageName(stage)).toBeGreaterThan(0);

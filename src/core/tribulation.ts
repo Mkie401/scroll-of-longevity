@@ -1,0 +1,135 @@
+import type { BattleReport } from './battle';
+import { isComplete } from './clues';
+import { mainClues, tribulation, type Guard, type TribulationStep, type Ward } from './data';
+import { addChronicle, addLog, isAtCap } from './life';
+import { scaleStones } from './rewards';
+import { addMerit } from './sect';
+import { stageName } from './stages';
+import { isHome } from './training';
+import type { Encounter, FinalChoice, GuardWay, Life, Meta, TribulationDelve } from './types';
+
+const { guards, steps, texts, choices } = tribulation;
+
+/** 正在渡劫，連同在斷橋前作出抉擇的那一刻 */
+export const inTribulation = (life: Life): life is Life & { delve: TribulationDelve } => life.delve?.kind === 'tribulation';
+
+const guardOf = (way: GuardWay): Guard => guards.ways.find(({ id }) => id === way)!;
+
+/** 已經備妥、還沒用掉的護道底蘊 */
+export const guardsOf = (life: Life): Guard[] => guards.ways.filter(({ flag }) => life.flags.includes(flag));
+
+/** 煉製避雷陣盤的靈石；立護道大陣不用靈石 */
+export const guardStones = (life: Life, { stones = 0 }: Guard): number => scaleStones(life, stones);
+
+/** 這條路此刻該不該出現在眼前：大陣立在自家大殿，陣盤只有無門無派的人才去煉 */
+export function offersGuard(life: Life, way: GuardWay): boolean {
+  if (life.stage < guards.minStage) return false;
+  return way === 'sect' ? isHome(life) : life.sect === null && life.location === guardOf(way).location;
+}
+
+/** 不能籌備護道的原因 */
+export function whyCannotGuard(life: Life, way: GuardWay): string | null {
+  const guard = guardOf(way);
+  const { flag, minRank = 0, merit = 0 } = guard;
+  if (life.flags.includes(flag)) return '已備妥';
+  if (life.stage < guards.minStage) return `須達${stageName(guards.minStage)}`;
+  if (!offersGuard(life, way)) return way === 'sect' ? '須在自家山門' : '只有驛站的匠人替無門無派的人煉製';
+  if (way === 'sect') {
+    if (life.sect!.rank < minRank) return '須為真傳以上';
+    return life.sect!.merit < merit ? '貢獻不足' : null;
+  }
+  return life.stones < guardStones(life, guard) ? '靈石不足' : null;
+}
+
+/** 立下護道大陣，或煉一塊避雷陣盤 */
+export function prepareGuard(life: Life, way: GuardWay): void {
+  const reason = whyCannotGuard(life, way);
+  if (reason) throw new Error(reason);
+  const guard = guardOf(way);
+  const stones = guardStones(life, guard);
+  const paid = guard.merit ? addMerit(life, -guard.merit) : undefined;
+  life.stones -= stones;
+  life.flags.push(guard.flag);
+  addLog(life, `${guard.text}${paid ?? `靈石 -${stones}`}。`, 'good');
+  addChronicle(life, guard.chronicle, 'milestone');
+}
+
+export function startTribulation(life: Life): void {
+  if (!isAtCap(life)) throw new Error('修行尚未圓滿');
+  life.delve = { kind: 'tribulation', step: 1, health: 1, qi: 1 };
+  addLog(life, `${texts.start}${steps[0]!.text}`, 'bad');
+  addChronicle(life, texts.startChronicle, 'milestone');
+}
+
+export const stepOf = ({ step }: TribulationDelve): TribulationStep => steps[step - 1]!;
+
+/** 這一劫會替你出手的人或陣；同一劫只有第一個發動 */
+export const wardFor = (life: Life, { wards }: TribulationStep): Ward | undefined => wards.find(({ flag }) => life.flags.includes(flag));
+
+/** 眼前這一劫：扣掉護道化去的部分 */
+export function tribulationEncounter(life: Life & { delve: TribulationDelve }, step = stepOf(life.delve)): Encounter {
+  const ward = wardFor(life, step);
+  return {
+    enemyId: step.enemy, stage: tribulation.stage, strength: step.strength, deadly: true, kind: 'tribulation',
+    laws: step.laws.filter((id) => !ward?.laws.includes(id)),
+    ...(step.domain && !ward?.domain && { domain: step.domain }),
+    ...(step.lawCycle && { lawCycle: step.lawCycle }),
+    ...(ward && { prologue: ward.text }),
+  };
+}
+
+function requireTribulation(life: Life): asserts life is Life & { delve: TribulationDelve } {
+  if (!inTribulation(life)) throw new Error('天劫未至');
+}
+
+/** 迎向眼前這一劫，用掉該用的護道 */
+export function faceTribulation(life: Life): void {
+  requireTribulation(life);
+  if (life.delve.deciding) throw new Error('三劫已過');
+  const ward = wardFor(life, stepOf(life.delve));
+  life.encounter = tribulationEncounter(life);
+  if (ward?.spent) life.flags = life.flags.filter((flag) => flag !== ward.flag);
+}
+
+const fill = (text: string, { step }: TribulationDelve): string =>
+  text.replace('{step}', ['一', '二', '三'][step - 1]!).replace('{name}', steps[step - 1]!.name);
+
+/** 一劫過後的收場，回傳是否撐了過去 */
+export function passTribulation(life: Life, { winner, rounds, maxHp, maxQi }: BattleReport): boolean {
+  requireTribulation(life);
+  const { delve } = life;
+  if (winner !== 'player') {
+    addLog(life, texts.defeat, 'bad');
+    addChronicle(life, fill(texts.defeatChronicle, delve), 'bad');
+    return false;
+  }
+  const { hp, qi } = rounds.at(-1)?.lines.at(-1) ?? { hp: maxHp, qi: maxQi };
+  const remain = (left: number, most: number) => Math.min(1, Math.max(0, left / most) + tribulation.recover);
+  addChronicle(life, fill(texts.chronicle, delve), 'milestone');
+  addLog(life, texts.passed[delve.step - 1]!, 'good');
+  if (delve.step === 3) delve.deciding = true;
+  else Object.assign(delve, { step: delve.step + 1, health: remain(hp.player, maxHp.player), qi: remain(qi.player, maxQi.player) });
+  return true;
+}
+
+/** 只有第三劫開戰前能回頭 */
+export const canWithdraw = ({ step, deciding }: TribulationDelve): boolean => step === steps.length && !deciding;
+
+export function withdrawTribulation(life: Life): void {
+  requireTribulation(life);
+  if (!canWithdraw(life.delve)) throw new Error('現在不能回頭');
+  addChronicle(life, texts.withdrawChronicle, 'milestone');
+}
+
+/** 不能選這個終局的原因 */
+export const whyCannotChoose = (meta: Meta, id: FinalChoice): string | null =>
+  choices.find((choice) => choice.id === id)?.clues && !mainClues.every((clue) => isComplete(meta, clue)) ? texts.locked : null;
+
+export function chooseFinal(life: Life, meta: Meta, id: FinalChoice): void {
+  requireTribulation(life);
+  const choice = choices.find((option) => option.id === id);
+  if (!life.delve.deciding || !choice) throw new Error('還沒有走到橋前');
+  const reason = whyCannotChoose(meta, id);
+  if (reason) throw new Error(reason);
+  addChronicle(life, choice.chronicle, 'milestone');
+}

@@ -1,5 +1,5 @@
 import type { Fighter } from './battle';
-import { balance, byId, domains, gearItems, laws as allLaws, pills, realms, texts } from './data';
+import { balance, byId, domains, gearItems, gearRules, laws as allLaws, pills, realms, texts } from './data';
 import { gainGear } from './gear';
 import { gainPill, takeOut } from './pills';
 import type { Rng } from './rng';
@@ -48,10 +48,11 @@ export function unfoldScroll(life: Life, { domain, laws = [] }: Field): { field:
 export const seclusionNote = (life: Life, rng: Rng): string | undefined =>
   (isDaoMate(life) && rng.chance(balance.chengyun.noteChance) ? rng.pick(texts.chengyunSeclusionNotes) : undefined);
 
-/** 最多用到第幾個大境界，與裝備的品階相比 */
+/** 最多用到第幾個大境界，與裝備的品階相比；裝備止於古寶，更高境界的丹藥只比它略低 */
 function pillTier(id: string): number {
   const { target } = byId(pills, id);
-  return target === 'major' ? realms.length - 1 : Math.max(0, realms.findIndex((realm) => realm.id === target));
+  const realm = target === 'major' ? realms.length - 1 : Math.max(0, realms.findIndex(({ id: name }) => name === target));
+  return Math.min(realm, gearRules.tiers.length - 1) + realm / 100;
 }
 
 /** 身上最高階的裝備或破境丹，同階先取穿戴著的裝備 */
