@@ -1464,6 +1464,18 @@ export interface Good {
 
 export type Faction = 'righteous' | 'demonic';
 
+/** 宗主：弟子階級愈高，知道得愈多 */
+export interface SectLeader {
+  name: string;
+  rumor: string;
+  creed: string;
+  motto: string;
+  /** 以晉升後的階級為鍵 */
+  promotionLines: Record<string, string>;
+  leaveLine: string;
+  guardLine: string;
+}
+
 export interface Sect {
   id: string;
   name: string;
@@ -1477,6 +1489,7 @@ export interface Sect {
   disciple: string;
   style: string;
   joinText: string;
+  leader?: SectLeader;
 }
 
 /** 宗門地圖上的一處：共用設施、住處，或該宗專屬的設施 */
