@@ -1,36 +1,27 @@
 import type { BattleLine, Side } from '../../core/battle';
 import { anySkill, innateSkills, type Skill, type SkillEffect } from '../../core/data';
-import { BEAST_FRONT } from './beasts';
 import type { Point } from './camera';
+import { VOLLEY, approach, isBeast, swing, volley, type Land } from './moves';
 import { ailmentStyle, minionStyle, styleOf, type EffectStyle } from './palette';
-import { FIGURE_SCALE, type PoseName } from './rig';
+import { REPERTOIRE } from './repertoire';
+import type { PoseName } from './rig';
 import * as schools from './schools';
 import type { Actor, Stage } from './stage';
 
-/** 近身出招時手或兵刃搆得到的距離；異獸以自己的頭爪迎上去 */
-const REACH = { bare: 72, armed: 106, claw: 22 };
-const frontOf = ({ look }: Actor): number => (look.feature === 'human' || look.feature === 'masked' ? 0 : BEAST_FRONT[look.feature]);
-const reachOf = (actor: Actor, target: Actor): number => {
-  const front = frontOf(actor);
-  const reach = front ? front + REACH.claw : actor.weapon ? REACH.armed : REACH.bare;
-  return (reach * actor.look.scale + (frontOf(target) * 0.8 + 10) * target.look.scale) * FIGURE_SCALE;
-};
 const other = (side: Side): Side => (side === 'player' ? 'enemy' : 'player');
-const isBeast = (actor: Actor): boolean => frontOf(actor) > 0;
-/** 撲擊時躍起的高度；其餘異獸仍是貼地衝近 */
-const LEAP: Partial<Record<Actor['look']['feature'], number>> = { fox: 40 };
 const MELEE: PoseName[] = ['jab', 'kick', 'cross'];
 /** 連擊到這個段數以上，最後一段當作終結技 */
 const FINISHER_HITS = 3;
 
 /** 一擊的份量：普通、連擊的終結、暴擊 */
 type Weight = 'light' | 'finisher' | 'critical';
-/** 血條依命中段數逐步下降：傳入目前已結算的比例 */
-type OnProgress = (ratio: number) => void;
-type Land = (ratio: number) => void;
+type OnProgress = Land;
 
 /** 真傳、秘傳與神通是大招 */
 const isGrand = ({ id, rank }: Skill): boolean => rank === 'true' || rank === 'secret' || innateSkills.some((innate) => innate.id === id);
+
+/** 本該造成傷害的技法 */
+const isStrike = ({ effects }: Skill): boolean => effects.some(({ type }) => type === 'damage' || type === 'detonate' || type === 'burst');
 
 /** 演完一行戰報；反震一類的旁生傷害也可能讓人倒下，補上倒地的動作 */
 export async function perform(stage: Stage, line: BattleLine, index: number, onProgress: OnProgress): Promise<void> {
@@ -180,7 +171,18 @@ async function act(stage: Stage, line: BattleLine, index: number, onProgress: On
     const style = styleOf(skill.element);
     const { critical, hits } = action;
     stage.callout(actor, skill.name);
-    if (hits > 0) {
+    // 有專屬演出的宗門技法；傷害技法被擋下、一擊未中時仍走一般的收場
+    const signature = hits > 0 || !isStrike(skill) ? REPERTOIRE[skill.id] : undefined;
+    if (signature) {
+      let settled = 0;
+      const settle = (ratio: number) => {
+        settled = ratio;
+        if (hits > 0) land(ratio, style, critical, isGrand(skill) || hits >= FINISHER_HITS);
+      };
+      await signature({ stage, fx: stage.fx, actor, target, style, hits, heavy: critical || isGrand(skill), beast: isBeast(actor), land: settle });
+      if (settled < 1) settle(1);
+      if (hits === 0) onProgress(1);
+    } else if (hits > 0) {
       await castAttack(stage, actor, target, { style, hits, heavy: critical || isGrand(skill), brawl: skill.element === 'body' },
         (ratio) => land(ratio, style, critical, isGrand(skill) || hits >= FINISHER_HITS));
     } else {
@@ -229,31 +231,6 @@ async function formationAttack(stage: Stage, actor: Actor, target: Actor, blades
     await stage.loose(actor.side, i, to, 190);
   }));
   schools.scar(stage.fx, target.chest, 'slash', 72, 0.5);
-}
-
-/** 俐落的短距滑步；會撲擊的異獸則一躍而至，落地時招式已出 */
-async function approach(stage: Stage, actor: Actor, target: Actor, arrive?: PoseName): Promise<void> {
-  const height = LEAP[actor.look.feature] ?? 0;
-  const duration = height ? 230 : 190;
-  // 撲擊時身軀前探，落點要留得遠一些
-  const gap = reachOf(actor, target) + (arrive ? 20 : 0);
-  schools.kickOff(stage.fx, actor.x, actor.facing);
-  void stage.pose(actor, 'dash', 90);
-  actor.dashing = true;
-  await Promise.all([
-    stage.move(actor, target.x - actor.facing * gap, duration, true),
-    height > 0 && stage.leap(actor, height, duration),
-    arrive && stage.wait(duration - 90).then(() => stage.pose(actor, arrive, 90, 'snap')),
-  ]);
-  actor.dashing = false;
-}
-
-/** 一劍：出手、命中，再順勢把劍走完 */
-async function swing(stage: Stage, actor: Actor, target: Actor, rising: boolean, index: number, land: () => void): Promise<void> {
-  await stage.pose(actor, rising ? 'slashUp' : 'slashDown', 80, 'snap');
-  schools.slash(stage.fx, target.chest, actor.facing, index);
-  land();
-  await stage.pose(actor, rising ? 'followUp' : 'followDown', 110);
 }
 
 /** 命中時停頓多久（毫秒）、鏡頭晃動與拉近的程度 */
@@ -345,25 +322,12 @@ async function castAttack(stage: Stage, actor: Actor, target: Actor, { style, hi
   // 出手前有一段收訣與指出的時間，成形的法術要懸到輪到它為止
   const BID = 100;
   void stage.pose(actor, isBeast(actor) ? 'coil' : 'seal', 220, 'gather');
-  slots.forEach((at, i) => schools.conjure(fx, at, target.chest, style, brace, brace + 70 + BID + i * VOLLEY, size));
+  slots.forEach((at, i) => schools.conjure(fx, at, target.chest, style, brace, brace + 70 + BID + i * VOLLEY, { size }));
   await stage.billow(actor, 1, brace);
   await stage.wait(70 + (actor.cloth ? 0 : brace));
   void stage.billow(actor, 0, 260);
   await stage.pose(actor, 'bid', BID, 'snap');
-  await volley(stage, hits, (i) => slots[i]!, target, style, land, true, size);
-}
-
-/** 連發的間隔 */
-const VOLLEY = 130;
-
-/** 依序射出數枚法術，各自命中 */
-async function volley(stage: Stage, hits: number, from: (i: number) => Point, target: Actor, style: EffectStyle, land: Land, formed = false, size = 1): Promise<void> {
-  await Promise.all(Array.from({ length: hits }, async (_, i) => {
-    await stage.wait(i * VOLLEY);
-    await stage.projectile(from(i), { ...target.chest }, style, 280, formed, size);
-    land((i + 1) / hits);
-  }));
-  await stage.wait(200);
+  await volley(stage, hits, (i) => slots[i]!, target, style, land, { formed: true, size });
 }
 
 /** 作用在對方身上的效果，其餘算作自身的增益 */

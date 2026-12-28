@@ -30,6 +30,15 @@ const MAX_GHOSTS = 2;
 /** 畫布解析度倍率；畫面跟不上時逐級降低 */
 const QUALITY = [2, 1.5, 1];
 
+/** 罩住全身的一層質地：石化、鐵骨、冰封；level 是由腳往上蓋到第幾成 */
+interface Coat { level: number; strength: number; color: string; line: string; cracks: Point[][]; /** 衣料也一併定住 */ frozenAt: number | null }
+const COATS = {
+  stone: { color: '#8d8069', line: '#3b3227', cracked: true, still: true },
+  ice: { color: '#b9d3da', line: '#4d7180', cracked: false, still: true },
+  iron: { color: '#565c62', line: '#25282b', cracked: false, still: false },
+  bronze: { color: '#a5793f', line: '#5a3c1c', cracked: true, still: false },
+};
+
 interface Tween { age: number; duration: number; step: (progress: number) => void; done: () => void }
 interface Letter { age: number; life: number; world: boolean; draw: Lettering }
 interface Ghost { image: CanvasRenderingContext2D; x: number; age: number }
@@ -47,6 +56,7 @@ export interface Actor extends Figure {
   sign: Point;
   tip: Point;
   cloth?: Cloth;
+  coat?: Coat | undefined;
 }
 
 /** 數字跳出的位置：身後的肩膀旁，避開上方血條、狀態與正面的特效 */
@@ -90,6 +100,8 @@ export class Stage {
   private drift = 0;
   /** 雙方場上的召喚物 */
   private minions: Roster = { player: [], enemy: [] };
+  /** 召喚物捨身撲出的進度，1 為已撞上對手 */
+  private sally: Record<Side, number> = { player: 0, enemy: 0 };
   /** 雙方劍陣的劍數 */
   private blades: Record<Side, number> = { player: 0, enemy: 0 };
   /** 每柄飛劍從何時起現身 */
@@ -130,6 +142,7 @@ export class Stage {
   /** 更新場上的召喚物與劍陣 */
   muster({ minions, blades }: Pick<BattleLine, 'minions' | 'blades'>): void {
     this.minions = minions;
+    this.sally = { player: 0, enemy: 0 };
     for (const side of SIDES) {
       for (let i = this.blades[side]; i < blades[side]; i++) this.bladeSince[side][i] = this.time;
     }
@@ -151,8 +164,33 @@ export class Stage {
   /** 放出一柄飛劍；原位空著，稍後才凝出新的一柄 */
   async loose(side: Side, index: number, to: Point, duration: number): Promise<void> {
     this.bladeSince[side][index] = this.time + duration + 120;
-    schools.launch(this.fx, this.bladeAt(side, index), to, 'slash', duration, 'back');
+    schools.launch(this.fx, this.bladeAt(side, index), to, 'slash', duration, { layer: 'back' });
     await this.wait(duration);
+  }
+
+  /** 召喚物捨身撲向對手，到了就不再現身，等下一次更新場上的召喚物 */
+  async sacrifice(side: Side, duration: number): Promise<void> {
+    await this.tween(duration, (t) => {
+      this.sally[side] = easeIn(t);
+    });
+  }
+
+  /** 施法者的巨大虛影立在身後，與本人同一個姿勢 */
+  avatar(actor: Actor, life: number): void {
+    const SIZE = 2;
+    const image = surface(FRAME.width * SIZE, FRAME.height * SIZE);
+    const { palette } = this.scene;
+    image.scale(SIZE, SIZE);
+    drawFigure(image, { ...actor, x: FRAME.x, lift: 0, flash: 0, opacity: 1, cloth: undefined, line: palette.line }, FRAME.y, this.drift);
+    image.globalCompositeOperation = 'source-atop';
+    image.fillStyle = alpha(palette.ghost, 0.55);
+    image.fillRect(0, 0, FRAME.width, FRAME.height);
+    const [x, y] = [actor.x - actor.facing * 34, STAGE.ground + 8];
+    this.fx.add(life, (ctx, t, age) => {
+      ctx.globalAlpha = Math.min(1, age / 420, ((1 - t) * life) / 320) * 0.5;
+      const grown = 1.5 + easeOut(Math.min(1, age / 520)) * 0.38;
+      ctx.drawImage(image.canvas, x - FRAME.x * grown, y - FRAME.y * grown, FRAME.width * grown, FRAME.height * grown);
+    }, 'back');
   }
 
   /** 召喚物站在主人身後，前後交錯 */
@@ -204,6 +242,9 @@ export class Stage {
     for (const side of SIDES) {
       const actor = this.actors[side];
       actor.dashing = false;
+      actor.opacity = 1;
+      actor.coat = undefined;
+      this.sally[side] = 0;
       if (actor.cloth) actor.cloth.billow = 0;
       this.ghosts[side] = [];
     }
@@ -242,6 +283,26 @@ export class Stage {
     await this.tween(duration, (t) => {
       cloth.billow = from + (to - from) * easeInOut(t);
     });
+  }
+
+  /** 質地由腳往上漫過全身，停留一陣再褪去 */
+  async coat(actor: Actor, kind: keyof typeof COATS, spread: number, hold: number, strength = 0.8): Promise<void> {
+    const { color, line, cracked, still } = COATS[kind];
+    const { rng } = this;
+    const cracks = Array.from({ length: cracked ? 9 : 0 }, () => {
+      let at = { x: rng.range(-62, 62), y: -rng.range(20, 200) };
+      return [at, ...[0, 1, 2].map(() => (at = { x: at.x + rng.range(-15, 15), y: at.y + rng.range(9, 22) }))];
+    });
+    const coat: Coat = { level: 0, strength, color, line, cracks, frozenAt: still ? this.drift : null };
+    actor.coat = coat;
+    await this.tween(spread, (t) => {
+      coat.level = easeOut(t);
+    });
+    await this.wait(hold);
+    await this.tween(180, (t) => {
+      coat.strength = strength * (1 - t);
+    });
+    if (actor.coat === coat) actor.coat = undefined;
   }
 
   /** 躍起再落下，與 move 同時進行 */
@@ -314,9 +375,8 @@ export class Stage {
     });
   }
 
-  /** formed 表示已在原處成形，直接射出；size 是大小的倍率 */
-  async projectile(from: Point, to: Point, style: EffectStyle, duration = 260, formed = false, size = 1): Promise<void> {
-    schools.launch(this.fx, from, to, style, duration, 'front', formed, size);
+  async projectile(from: Point, to: Point, style: EffectStyle, duration = 260, flight: schools.Flight = {}): Promise<void> {
+    schools.launch(this.fx, from, to, style, duration, flight);
     await this.wait(duration);
   }
 
@@ -443,7 +503,7 @@ export class Stage {
     body.clearRect(0, 0, body.canvas.width, body.canvas.height);
     const scale = QUALITY[this.quality]!;
     body.setTransform(scale, 0, 0, scale, -left * scale, -top * scale);
-    Object.assign(actor, drawFigure(body, { ...actor, x: actor.x + tremor, pose, line: palette.line }, STAGE.ground, this.drift));
+    Object.assign(actor, drawFigure(body, { ...actor, x: actor.x + tremor, pose, line: palette.line }, STAGE.ground, actor.coat?.frozenAt ?? this.drift));
 
     body.save();
     body.globalCompositeOperation = 'source-atop';
@@ -454,10 +514,31 @@ export class Stage {
       body.fillStyle = alpha(color, strength);
       body.fillRect(left, top, FRAME.width, FRAME.height);
     }
+    if (actor.coat) this.renderCoat(actor, actor.coat);
     body.restore();
 
     this.renderGhosts(actor);
     ctx.drawImage(body.canvas, left, top, FRAME.width, FRAME.height);
+  }
+
+  /** 只染在人物的輪廓之內；上緣參差，像水漬往上滲 */
+  private renderCoat({ x, facing, lift }: Actor, { level, strength, color, line, cracks }: Coat): void {
+    const { body } = this;
+    const reach = 268 * level;
+    body.save();
+    body.translate(x, STAGE.ground - lift + 6);
+    body.scale(facing, 1);
+    body.beginPath();
+    body.moveTo(-FRAME.x, 10);
+    for (let i = 0; i <= 28; i++) body.lineTo(-FRAME.x + i * 20, -reach + Math.sin(i * 2.7) * 9 + (level >= 1 ? -30 : 0));
+    body.lineTo(FRAME.x, 10);
+    body.clip();
+    body.globalAlpha = strength;
+    body.fillStyle = color;
+    body.fillRect(-FRAME.x, -FRAME.y, FRAME.width, FRAME.height);
+    body.fillStyle = line;
+    for (const crack of cracks) body.fill(tube(crack, [0.3, 1.5, 1.1, 0.2]));
+    body.restore();
   }
 
   /** 把目前的人物畫成單一顏色的剪影 */
@@ -510,9 +591,12 @@ export class Stage {
   private renderMinions(): void {
     const { ctx } = this;
     for (const side of SIDES) {
+      const rush = this.sally[side];
+      if (rush >= 1) continue;
       this.minions[side].forEach(({ id, ratio }, index) => {
-        const { x, y } = this.minionAt(side, index);
         const { facing } = this.actors[side];
+        const post = this.minionAt(side, index);
+        const { x, y } = rush ? between(post, { x: this.actors[other(side)].x - facing * 34, y: post.y - Math.sin(rush * Math.PI) * 40 }, rush) : post;
         const sway = Math.sin(this.time / 240 + index * 1.7);
         if (id === 'corpse') {
           const look = { robe: '#5d6142', trim: '#b9c48a', skin: '#93a08a', feature: 'masked', scale: 0.5, bulk: 1.05 } as const;

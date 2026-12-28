@@ -56,6 +56,10 @@ export const POSES = {
   bid: { rot: 0, lean: 9, head: -3, armF: [-38, 6], armB: [84, 4], legF: [25, -21], legB: [-24, -6], wrist: -158 },
   // 劍指朝天，引動天雷地氣
   invoke: { rot: 0, lean: -5, head: -10, armF: [-30, 8], armB: [152, 16], legF: [13, -9], legB: [-14, -8], wrist: -166 },
+  // 紮馬沉身，雙拳收在腰際
+  brace: { fist: true, rot: 0, lean: 1, head: 2, armF: [-34, 96], armB: [-24, 92], legF: [38, -44], legB: [-34, -14], wrist: -120 },
+  // 雙袖向兩側徐徐張開
+  open: { rot: 0, lean: -5, head: -7, armF: [-62, -12], armB: [68, 22], legF: [11, -8], legB: [-12, -6], wrist: -150 },
   // 劍指點出，後袖拂開
   release: { rot: 0, lean: 8, head: -3, armF: [90, -2], armB: [-42, 22], legF: [24, -20], legB: [-24, -5], wrist: 6 },
   // 托印向天
