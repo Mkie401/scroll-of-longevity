@@ -142,7 +142,21 @@
         "guardLine": "一名面具弟子送來半卷推演到一半的破陣紋路：天機先生託我轉告，替你立陣不是出於師徒情分，只是想看看這道漏洞能不能卡住天雷。"
       } },
     {"id": "jiuxiao", "name": "九霄雷宮", "faction": "righteous", "element": "thunder", "location": "jiuxiao", "art": "jiuxiaoArt", "skills": ["palmThunder", "thunderStep", "ninthThunder"], "disciple": "jiuxiaoDisciple", "style": "出手極快，傷害極高", "joinText": "長老領你站上雷臺。第一道雷落在你腳邊三寸，他說：沒躲，很好，躲也來不及。"},
-    {"id": "lingshuang", "name": "凌霜閣", "faction": "righteous", "element": "ice", "location": "lingshuang", "art": "lingshuangArt", "skills": ["iceSpike", "iceSeal", "frozenWorld"], "disciple": "lingshuangDisciple", "style": "減速凍結，步步為營", "joinText": "閣主遞來一杯熱茶。你還沒接穩，茶已結成了冰。她說：慢慢喝，不急。"},
+    {"id": "lingshuang", "name": "凌霜閣", "faction": "righteous", "element": "ice", "location": "lingshuang", "art": "lingshuangArt", "skills": ["iceSpike", "iceSeal", "frozenWorld"], "disciple": "lingshuangDisciple", "style": "減速凍結，步步為營", "joinText": "閣主遞來一杯熱茶。你還沒接穩，茶已結成了冰。她說：慢慢喝，不急。",
+      "mentorStory": "lingshuangChooseMentor",
+      "leader": {
+        "name": "霜閣主",
+        "rumor": "外頭都傳霜閣主已修成太上忘情，心如堅冰，兩百年沒笑過一次，連看弟子都像看雪地裡的石頭。",
+        "creed": "外凝寒霜，內守微溫；不爭朝夕之快，但求長夜不寒",
+        "motto": "走得越快，撞死得越早。把步子放慢些，多看幾年雪，多喝幾杯熱茶，不好嗎？",
+        "promotionLines": {
+          "1": "內門名牌送來時，底下多壓著一雙極暖的雪絨手套。執事只說閣中地氣冷，是上頭交代添的份例。",
+          "2": "晉升真傳那夜風雪驟起，你屋簷下的積雪卻不知何時被一道柔和的寒氣托住了，一夜安穩無聲。",
+          "3": "你第一次以長老身分踏入閣樓偏院。霜閣主替你倒了一杯熱茶，這回茶面沒有結冰。她語氣平靜：往後門中弟子若有急著送死的，替我把人攔下來。"
+        },
+        "leaveLine": "你下山那日風雪極大，山道上的冰卻異常平整，走起來半點不滑。霜閣主沒有現身，只在山門石桌上留了一盞還沒涼透的熱茶。",
+        "guardLine": "整座雪山的萬年玄冰應聲而起，在你頭頂築起一層晶瑩寒幕。霜閣主的聲音清冷依舊：攔不住你，那就幫你把這場雷凍慢半拍。"
+      }},
     {"id": "jingang", "name": "金剛寺", "faction": "righteous", "element": null, "location": "jingang", "art": "jingangArt", "skills": ["crushingFist", "ironWall", "tyrantBody"], "disciple": "jingangDisciple", "style": "氣血渾厚，以身為器", "joinText": "方丈沒有剃你的頭，只讓你挑水。挑到第三個月，他敲了敲你的肩膀：嗯，響了。"},
     {"id": "danding", "name": "丹鼎閣", "faction": "righteous", "element": null, "location": "danding", "art": "dandingArt", "skills": ["callPillSpirit", "temperedFlame", "spiritBurst"], "disciple": "dandingDisciple", "style": "丹靈代戰，破境丹藥更有效", "joinText": "掌爐師兄塞給你一把蒲扇：先搧三天火。第四天，爐裡有個聲音向你道了早安。"},
     {"id": "taiqing", "name": "太清神宮", "faction": "righteous", "element": null, "location": "taiqing", "art": "taiqingArt", "skills": ["mindSpike", "soulSeize", "thoughtStorm"], "disciple": "taiqingDisciple", "style": "神識傷人，無視防禦", "joinText": "沒有人開口，你卻聽見滿殿的問候。宮主的聲音最後響起：別緊張，也別在心裡罵人。"},
