@@ -1,9 +1,10 @@
 import type { Look } from '../../core/data';
 import type { Point } from './camera';
+import { hang, type Cloth } from './cloth';
 import { between, clamp, mix, shift, tube, type Ink } from './ink';
 import type { Colors, Pose } from './rig';
 
-interface Beast { pose: Pose; look: Look; colors: Colors; time: number }
+interface Beast { pose: Pose; look: Look; colors: Colors; time: number; /** 離地高度，以自身的尺度計 */ lift: number; cloth?: Cloth }
 /** 出招點、身體中心與爪牙的尖端 */
 interface Spots { hand: Point; chest: Point; tip: Point }
 
@@ -19,10 +20,15 @@ interface Motion {
   nod: number;
   /** 塌下 */
   sink: number;
+  /** 伏身蓄勢 */
+  crouch: number;
+  /** 躍在空中 */
+  air: number;
   /** 步伐張開 */
   stride: number;
   sway: number;
   time: number;
+  cloth?: Cloth;
 }
 
 type Painter = (ink: Ink, motion: Motion, look: Look, colors: Colors) => Spots;
@@ -30,12 +36,12 @@ type Painter = (ink: Ink, motion: Motion, look: Look, colors: Colors) => Spots;
 const PT = (x: number, y: number): Point => ({ x, y });
 const wave = (time: number, period: number, phase = 0) => Math.sin(time / period + phase);
 
-function motionOf(pose: Pose, time: number): Motion {
+function motionOf({ pose, time, lift, cloth }: Beast): Motion {
   const [upper, fore] = pose.armF;
   return {
     lunge: clamp((pose.lean + pose.rot) / 18, -1.2, 1.2), strike: clamp((upper + fore * 0.4 - 28) / 66), rear: clamp((upper - 66) / 58),
     nod: clamp((pose.head + pose.lean * 0.2) / 18, -1, 1), sink: clamp(pose.sink ?? 0), stride: clamp((pose.legF[0] - 13) / 30),
-    sway: wave(time, 700), time,
+    crouch: clamp(pose.crouch ?? 0), air: clamp(lift / 26), sway: wave(time, 700), time, cloth,
   };
 }
 
@@ -59,13 +65,14 @@ function eye(ink: Ink, at: Point, size: number, iris: string): void {
 const LENGTHWISE = [0, 1, 2, 3, 4, 5, 6, 7, 8];
 
 /** 靈狐：九尾如扇，尾尖墨暈 */
-const fox: Painter = (ink, { lunge, strike, rear, nod, sink, stride, sway, time }, _look, colors) => {
+const fox: Painter = (ink, { lunge, strike, rear, nod, sink, crouch, air, stride, sway, time, cloth }, _look, colors) => {
   const h = 1 - sink * 0.62;
-  const hip = PT(-42 + lunge * 5, -56 * h);
-  const shoulder = PT(28 + lunge * 16, (-62 - rear * 26 + lunge * 3) * h);
+  // 伏身時前低後高，重心往後腿收
+  const hip = PT(-42 + lunge * 5 - crouch * 9, (-56 + crouch * 5) * h);
+  const shoulder = PT(28 + lunge * 16 - crouch * 8, (-62 - rear * 26 + lunge * 3 + crouch * 21) * h);
   for (const i of [8, 0, 7, 1, 6, 2, 5, 3, 4]) {
     const spread = (i - 4) / 4;
-    const angle = -Math.PI * 0.67 + spread * 0.78 - sink * 0.5;
+    const angle = -Math.PI * 0.67 + spread * (0.78 + crouch * 0.2) - sink * 0.5 + crouch * 0.16 - air * 0.42;
     const length = (108 - Math.abs(spread) * 16) * (1 - sink * 0.25);
     const drift = wave(time, 760, i * 0.7) * 6;
     const root = shift(hip, -10, -4);
@@ -74,22 +81,24 @@ const fox: Painter = (ink, { lunge, strike, rear, nod, sink, stride, sway, time 
       return PT(p.x, Math.min(p.y, -4));
     };
     const curl = spread * 1.3;
-    const points = [root, at(0.35, curl * 9), at(0.7, curl * 5 + drift * 0.5), at(1, curl * -12 + drift)];
+    const points = hang(cloth, `tail${i}`, [root, at(0.35, curl * 9), at(0.7, curl * 5 + drift * 0.5), at(1, curl * -12 + drift)], 0.6).map((p) => PT(p.x, Math.min(p.y, -4)));
     const tail = ink.shape(tube(points, [3, 9, 10.5, 0.8]), colors.robe, 1.2);
     ink.wash(tail, points[3]!, points[1]!, 0.62);
     ink.stroke([points[0]!, points[1]!, points[2]!], 0.8, 0.35);
   }
 
   const far = PT(-8, 0);
-  const foreFoot = PT(shoulder.x + 6 + stride * 14, -3);
+  // 躍起時前肢前伸、後肢蹬直
+  const foreFoot = between(PT(shoulder.x + 6 + stride * 14 + crouch * 10, -3), PT(shoulder.x + 40, shoulder.y + 30), air);
+  const hindFoot = (x: number): Point => between(PT(x, -3), PT(hip.x - 38 + (x - hip.x) * 0.4, hip.y + 40), air);
   const lifted = PT(shoulder.x + 40, shoulder.y + 18 - rear * 22);
-  ink.shape([...leg(shift(hip, 6, 0), PT(hip.x + 14 + stride * 6, -3), -5, [10, 4.4, 3], 7), ...leg(shift(shoulder, -4, 4), PT(foreFoot.x + far.x - stride * 16, -3), 2, [8, 4, 2.8], 7)], colors.skin, 1.2);
-  const head = PT(shoulder.x + 27 + strike * 8, shoulder.y - 30 + nod * 11 + lunge * 7 + sink * 20);
+  ink.shape([...leg(shift(hip, 6, 0), hindFoot(hip.x + 14 + stride * 6 + crouch * 8), -5 - crouch * 7, [10, 4.4, 3], 7), ...leg(shift(shoulder, -4, 4), PT(foreFoot.x + far.x - stride * 16 * (1 - air), foreFoot.y), 2, [8, 4, 2.8], 7)], colors.skin, 1.2);
+  const head = PT(shoulder.x + 27 + strike * 8, shoulder.y - 30 + nod * 11 + lunge * 7 + sink * 20 + crouch * 12);
   const body = ink.shape([
     tube([shift(hip, -4, 2), shift(hip, 6, 0), PT(mix(hip.x, shoulder.x, 0.5), mix(hip.y, shoulder.y, 0.5) - 1), shift(shoulder, -4, 1), shift(shoulder, 5, -1)], [10, 14, 10, 15.5, 11]),
     tube([shift(shoulder, 0, -2), between(shoulder, head, 0.6), head], [13, 9.5, 7]),
     tube([shift(head, -4, 0), shift(head, 5, 0.4), shift(head, 15, 4), shift(head, 25, 7.6)], [7, 7.4, 3.8, 1.3]),
-    ...leg(shift(hip, -2, 2), PT(hip.x - 8 - stride * 10, -3), -9, [13, 4.6, 3.2], 8),
+    ...leg(shift(hip, -2, 2), hindFoot(hip.x - 8 - stride * 10 + crouch * 6), -9 - crouch * 8, [13, 4.6, 3.2], 8),
     ...leg(shift(shoulder, 2, 3), between(foreFoot, lifted, strike), mix(-2, 6, strike), [10, 4.6, 3], 8),
     tube([shift(head, -6, -4), shift(head, -9, -14), shift(head, -9, -23)], [4.6, 3.6, 0.5]),
     tube([shift(head, 0, -5), shift(head, 1, -15), shift(head, 3, -23)], [4.4, 3.4, 0.5]),
@@ -397,7 +406,7 @@ const BEASTS: Record<Exclude<Look['feature'], 'human' | 'masked'>, Painter> = { 
 export const BEAST_FRONT: Record<Exclude<Look['feature'], 'human' | 'masked'>, number> = { fox: 72, bear: 84, python: 60, ape: 52, eagle: 44, spider: 66 };
 
 /** 異獸：重剪影、墨毛與神態，座標以腳下為原點、朝前為 +x */
-export function drawBeast(ink: Ink, { pose, look, colors, time }: Beast): Spots {
-  const paint = BEASTS[look.feature as keyof typeof BEASTS];
-  return paint(ink, motionOf(pose, time), look, colors);
+export function drawBeast(ink: Ink, beast: Beast): Spots {
+  const paint = BEASTS[beast.look.feature as keyof typeof BEASTS];
+  return paint(ink, motionOf(beast), beast.look, beast.colors);
 }

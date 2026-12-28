@@ -31,6 +31,39 @@ export const BLOTS: Path2D[] = [3, 17, 42, 88].map((seed) => {
   return path;
 });
 
+const WASH_SIZE = 256;
+const washes = new Map<string, HTMLCanvasElement>();
+/** 一團暈開的淡墨，直徑約佔滿圖面。多層不規則的薄墨疊成，邊緣有水痕；每種顏色只畫一次，之後只需貼圖 */
+export function washOf(color: string, variant: number): HTMLCanvasElement {
+  const key = `${color}${variant}`;
+  const ready = washes.get(key);
+  if (ready) return ready;
+  const rng = new Rng(311 + variant * 37);
+  const ctx = surface(WASH_SIZE, WASH_SIZE);
+  ctx.translate(WASH_SIZE / 2, WASH_SIZE / 2);
+  ctx.fillStyle = alpha(color, 0.055);
+  // 逐次在邊的中點外推，輪廓愈分愈碎
+  const fray = (points: [number, number][], rough: number): [number, number][] => points.flatMap((p, i) => {
+    const q = points[(i + 1) % points.length]!;
+    const reach = Math.hypot(q[0] - p[0], q[1] - p[1]) * rough;
+    return [p, [(p[0] + q[0]) / 2 + rng.range(-reach, reach), (p[1] + q[1]) / 2 + rng.range(-reach, reach)]];
+  });
+  const base = fray(fray(Array.from({ length: 9 }, (_, i): [number, number] => {
+    const angle = (i / 9) * Math.PI * 2;
+    const radius = WASH_SIZE * rng.range(0.24, 0.36);
+    return [Math.cos(angle) * radius, Math.sin(angle) * radius * 0.8];
+  }), 0.3), 0.3);
+  for (let i = 0; i < 22; i++) {
+    const shape = fray(fray(fray(base, 0.45), 0.35), 0.25);
+    const scale = rng.range(0.72, 1.08);
+    ctx.beginPath();
+    for (const [x, y] of shape) ctx.lineTo(x * scale, y * scale);
+    ctx.fill();
+  }
+  washes.set(key, ctx.canvas);
+  return ctx.canvas;
+}
+
 /** 半徑約為 1 的碎石 */
 export const ROCKS: Path2D[] = [5, 23, 61].map((seed) => {
   const rng = new Rng(seed);

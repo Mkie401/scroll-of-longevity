@@ -3,7 +3,7 @@ import type { Point } from './camera';
 import { tube } from './ink';
 import { FLYING_SWORD, TONES, nightTone, type EffectStyle, type ScenePalette, type Tone } from './palette';
 import { STAGE } from './scene';
-import { BLOTS, ROCKS, SIGIL } from './sprites';
+import { BLOTS, ROCKS, SIGIL, washOf } from './sprites';
 
 type Context = CanvasRenderingContext2D;
 
@@ -155,6 +155,21 @@ export class Vfx {
     }
   }
 
+  /** 在身後緩緩暈開的一團淡墨，只用在重擊 */
+  bleed(at: Point, style: EffectStyle, size: number, life = 900): void {
+    const image = washOf(this.tone(style).deep, this.rng.int(0, 2));
+    const turn = this.rng.range(-0.5, 0.5);
+    // 夜裡的墨色偏亮，濃了會像發光
+    const strength = this.palette.night ? 0.22 : 0.5;
+    this.add(life, (ctx, t) => {
+      const reach = size * (0.55 + easeOut(t) * 0.45);
+      ctx.translate(at.x, at.y);
+      ctx.rotate(turn);
+      ctx.globalAlpha = Math.min(1, t * 9) * (1 - t) ** 1.3 * strength;
+      ctx.drawImage(image, -reach, -reach, reach * 2, reach * 2);
+    }, 'back', -life * 0.04);
+  }
+
   /** 命中處濺開的幾筆墨 */
   splash(at: Point, style: EffectStyle, size: number, count: number): void {
     const { deep, main } = this.tone(style);
@@ -171,7 +186,8 @@ export class Vfx {
         const near = reach * (0.18 + t * 0.4);
         this.brush(ctx, [point(near), point(mixReach(near, reach * go, 0.45)), point(Math.max(near + 1, reach * go))], width * (1 - t * 0.5), i % 3 ? deep : main);
       });
-    });
+      // 頓幀停住的那一格就看得見墨跡
+    }, 'front', -45);
   }
 
   decal(kind: DecalKind, at: Point, style: EffectStyle, size: number): void {
