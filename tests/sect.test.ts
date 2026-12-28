@@ -229,10 +229,26 @@ describe('宗門奇遇', () => {
     expect(can(at('market', { stage: 3 }), 'sectEnvoy')).toBe(false);
     expect(can(at('city', { flags: ['sectNoticed'] }), 'sectRecruit')).toBe(true);
     expect(can(inSect(), 'masterFound')).toBe(false);
-    expect(can(at('city'), 'sectWar')).toBe(false);
-    expect(can(inSect(), 'sectWar')).toBe(true);
     expect(can(inSect(), 'righteousSiege')).toBe(false);
     expect(can(inSect({}, 1, membership('wuxiang')), 'righteousSiege')).toBe(true);
+  });
+
+  it('各宗共用、場景在山門的奇遇在自家山門打坐時遇到，山門外的仍在遊歷時', () => {
+    const can = (save: LivingSave, id: string, during: 'sit' | 'travel') => isEligible(save, byId(adventures, id), { during });
+    const demon = inSect({ stage: 9, flags: ['elder:radical'] }, 1, membership('wuxiang', { rank: 1 }));
+    const inner = inSect({ stage: 9, flags: ['elder:conservative'] }, 1, membership('lieyang', { rank: 1 }));
+    const home: [LivingSave, string][] = [
+      ...['lostJunior', 'sectWar', 'villageAid', 'armoryFire', 'pillTrial'].map((id): [LivingSave, string] => [inSect(), id]),
+      [inner, 'scripture'], [inner, 'warTruce'], [demon, 'warMarch'], [demon, 'clueDemonic'],
+    ];
+    for (const [save, id] of home) {
+      expect([can(save, id, 'sit'), can(save, id, 'travel')], id).toEqual([true, false]);
+      expect(can({ ...save, life: { ...save.life, location: 'city' } }, id, 'sit'), id).toBe(false);
+    }
+    for (const id of ['righteousSiege', 'villageHerb']) {
+      const { life } = id === 'villageHerb' ? inner : demon;
+      expect(can({ ...inner, life: { ...life, location: 'city' } }, id, 'travel'), id).toBe(true);
+    }
   });
 
   it('接受招收即入門', () => {

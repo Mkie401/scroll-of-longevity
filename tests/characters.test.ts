@@ -147,14 +147,14 @@ describe('主線線索', () => {
   });
 
   it('每一條都有取得的地方，得到過就不再出現', () => {
-    for (const { id, clue, minStage, sect, minRank, origins: born, locations: places } of adventures.filter((a) => a.clue && a.during !== 'story')) {
+    for (const { id, clue, minStage, sect, minRank, origins: born, locations: places, during } of adventures.filter((a) => a.clue && a.during !== 'story')) {
       const save = at(places?.[0] ?? 'wuxiang', { stage: minStage ?? 0, ...(born && { originId: born[0]! }), ...(sect && { sect: { id: 'wuxiang', rank: minRank!, merit: 0, totalMerit: 0, joinedAge: 200, ...freshStanding() } }) });
-      expect(isEligible(save, byId(adventures, id)), id).toBe(true);
+      expect(isEligible(save, byId(adventures, id), { during }), id).toBe(true);
       const { save: after, story } = pick({ ...save, life: { ...save.life, adventure: id } }, 0);
       expect(after.meta.clues).toEqual([clue]);
       expect(story.readings![0]!.text).toBe(byId(clues, clue!).text);
       after.life.adventures = [];
-      expect(isEligible(after, byId(adventures, id)), id).toBe(false);
+      expect(isEligible(after, byId(adventures, id), { during }), id).toBe(false);
     }
   });
 
