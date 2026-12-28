@@ -59,7 +59,7 @@ export const witheredSpring: Show = async (cue) => {
   await stage.wait(560);
 };
 
-/** 烈陽谷：金烏大日壓境而落，全場化為火海 */
+/** 烈陽谷：大日壓境而落，全場化為火海 */
 export const scorchHeaven: Show = async (cue) => {
   const { stage, fx, actor, target, land } = cue;
   const [DROP, FALL] = [1040, 260];

@@ -368,13 +368,12 @@ export function glacier(fx: Vfx, from: number, to: number, travel: number, shatt
 
 // ---- 日月 ----
 
-/** 金烏大日：自天際壓下，日中一隻三足烏。drop 之前懸著愈燒愈旺 */
+/** 大日：自天際壓下，日面留白，不畫金烏（使用者決定）。drop 之前懸著愈燒愈旺 */
 export function fallenSun(fx: Vfx, from: Point, to: Point, radius: number, drop: number, fall: number): void {
   const { rng } = fx;
   const { deep, main, light } = solidTone(fx, 'fire');
   const face = fx.palette.night ? '#a8432c' : '#c1492f';
   const tongues = Array.from({ length: 26 }, (_, i) => ({ angle: (i / 26) * TAU, tall: rng.range(0.32, 0.66), bend: rng.range(0.12, 0.3), phase: rng.range(0, TAU) }));
-  const crow = new Path2D('M0 -20C10 -26 20 -24 25 -16L36 -13L25 -9C23 2 16 10 8 14L30 40L6 24L2 44L-4 24L-22 38L-10 14C-22 8 -34 -8 -60 -10C-46 -18 -34 -20 -26 -18C-38 -30 -42 -40 -58 -52C-30 -50 -12 -38 0 -20Z');
   const life = drop + fall + 120;
   fx.add(life, (ctx, _, age) => {
     const come = easeOut(during(age, 0, drop * 0.6));
@@ -409,9 +408,6 @@ export function fallenSun(fx: Vfx, from: Point, to: Point, radius: number, drop:
     ctx.beginPath();
     ctx.arc(0, 0, size * 0.88, 0, TAU);
     ctx.stroke();
-    ctx.scale(size / 82, size / 82);
-    ctx.fillStyle = fx.palette.night ? '#1a1312' : '#2a1613';
-    ctx.fill(crow);
   });
 }
 
