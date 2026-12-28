@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { freshStanding } from '../src/core/sect';
 import { newSave } from '../src/core/game';
 import { parseSave } from '../src/core/save';
-import type { Save } from '../src/core/types';
+import type { LivingSave, Save } from '../src/core/types';
 import { chineseNumber, duration, worldDate } from '../src/ui/format';
-import { born, living, outdated, run } from './helpers';
+import { LEGACY_KEYS, born, collectionOf, living, outdated, run } from './helpers';
 
 describe('存檔', () => {
   it('三個階段都能存入再讀出', () => {
@@ -48,7 +48,8 @@ const SECT = ['training', 'sect', 'formerSects', 'artLimits', 'pursuit', 'tourna
 const WANDERING = ['location', 'stones', 'adventure', 'adventures', 'flags', 'pills', 'delve', 'realmsVisited'];
 
 /** 舊存檔升級後，進行中的一世會多出一次待選的體質 */
-const awaiting = (save: { life: object }) => ({ ...save, life: { ...save.life, carried: [], physiqueDraw: { options: expect.any(Array), redraws: 0 } } });
+/** 圖鑑依當時手上的東西補起 */
+const awaiting = (save: LivingSave) => ({ ...save, meta: { ...save.meta, collection: collectionOf(save.life) }, life: { ...save.life, carried: [], physiqueDraw: { options: expect.any(Array), redraws: 0 } } });
 
 describe('舊版存檔', () => {
   const toV1 = (save: Save) => {
@@ -71,7 +72,7 @@ describe('舊版存檔', () => {
     save.meta.points = 77;
     const upgraded = parseSave(toV1(save));
     expect(upgraded).toMatchObject({
-      version: 24,
+      version: 28,
       meta: { points: 77, timesSlain: 0 },
       life: { cultivation: 42, knownSkills: ['rejuvenate'], loadout: { art: null, second: null, formation: null, domain: null, skills: ['rejuvenate'], conditions: {} }, encounter: null },
     });
@@ -123,7 +124,7 @@ describe('舊版存檔', () => {
 
   it('第 6 版已服下的藥力換成下一次突破用得上的丹藥', () => {
     const save = born(4, { stage: 5, maxStage: 5, location: 'cliff' });
-    for (const [aid, pills] of [[0.05, ['goldenPill']], [0, []]] as const) {
+    for (const [aid, pills] of [[0.05, ['goldenPill']], [0, []]] as [number, string[]][]) {
       const old = outdated(save, 6);
       delete old.life.pills;
       old.life.breakthroughAid = aid;
@@ -146,7 +147,7 @@ describe('舊版存檔', () => {
   });
 
   it('第 1 版的投胎與結算階段也能讀取', () => {
-    expect(parseSave(toV1(newSave(1))).version).toBe(24);
+    expect(parseSave(toV1(newSave(1))).version).toBe(28);
     expect(parseSave(toV1(run(born(1), { type: 'retire' }))).phase).toBe('settlement');
   });
 });
@@ -190,7 +191,35 @@ describe('第 7 版存檔', () => {
     const old = outdated(born(1), 7);
     delete old.life.mastery;
     const save = parseSave(JSON.stringify(old));
-    expect(save).toMatchObject({ version: 24, life: { mastery: {} } });
+    expect(save).toMatchObject({ version: 28, life: { mastery: {} } });
     expect(() => parseSave(JSON.stringify({ ...born(1), life: { ...born(1).life, knownSkills: [], loadout: { art: null, second: null, formation: null, domain: null, skills: [], conditions: {} }, mastery: { fireball: 3 } } }))).toThrow('mastery');
+  });
+});
+
+describe('第 27 版存檔', () => {
+  const older = (save: Save, change: object = {}) => {
+    const old = JSON.parse(JSON.stringify(save));
+    old.version = 26;
+    for (const key of LEGACY_KEYS) delete old.meta[key];
+    Object.assign(old.meta, change);
+    return JSON.stringify(old);
+  };
+
+  it('補上歷世最高階段、野外圖錄與天劫紀錄', () => {
+    const save = born(2);
+    expect(parseSave(older(save))).toEqual(save);
+    expect(parseSave(older(save)).meta).toMatchObject({ highestStageReached: 0, unlockedWildArts: [], unlockedWildSkills: [], tribulationSeen: false, heirArt: null });
+    const veteran = parseSave(older(save, { rootRealms: ['fire:foundation', 'fire:golden', 'none:soulFormation'] }));
+    expect(veteran.meta.highestStageReached).toBe(12);
+    expect(parseSave(older(run(born(2, { stage: 7, maxStage: 8 }), { type: 'retire' }))).meta.highestStageReached).toBe(8);
+  });
+
+  it('不是野外的功法與技法、沒見過的承緒都讀不進來', () => {
+    const save = born(2);
+    const changed = (change: object) => () => parseSave(JSON.stringify({ ...save, meta: { ...save.meta, ...change } }));
+    expect(changed({ unlockedWildArts: ['galeStep'], unlockedWildSkills: ['skySword'], heirArt: 'galeStep' })).not.toThrow();
+    for (const change of [{ highestStageReached: 99 }, { unlockedWildArts: ['taibaiArt'] }, { unlockedWildSkills: ['fireball'] }, { tribulationSeen: 1 }, { heirArt: 'galeStep' }]) {
+      expect(changed(change), JSON.stringify(change)).toThrow();
+    }
   });
 });

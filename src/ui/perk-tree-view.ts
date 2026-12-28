@@ -1,34 +1,55 @@
-import { byId, perkBranches, perks, scenarioCategories, scenarios, type Perk, type Scenario } from '../core/data';
+import { byId, perkBranches, perkPages, perks, scenarioCategories, scenarios, type Perk, type Scenario } from '../core/data';
 import { describeBoons } from '../core/boons';
-import { effectsAt, isReachable, nextCost, perkLevel } from '../core/perks';
+import { HIDDEN, effectsAt, isRevealed, nextCost, perkLevel, whyLocked } from '../core/perks';
 import type { Life, Meta } from '../core/types';
 import type { AppContext } from './app';
 import { h, svg } from './dom';
 import { chineseNumber, percent } from './format';
 
-const ROWS = 5;
-/** 起點以外的分支各占幾欄 */
-const WIDTHS = perkBranches.slice(1).map(({ id }) => {
-  const own = perks.filter((perk) => perk.branch === id);
-  return { id, width: Math.max(...own.map(({ tier }) => own.filter((perk) => perk.tier === tier).length)) };
-});
-const COLUMNS = WIDTHS.reduce((sum, { width }) => sum + width, 0);
-
-/** 節點中心在樹上的位置（百分比）：依分支與層數排開，第 0 層在最下方 */
-function position({ id, branch: own, tier }: Perk): { x: number; y: number } {
-  const y = (1 - (tier + 0.5) / ROWS) * 100;
-  const at = WIDTHS.findIndex((branch) => branch.id === own);
-  if (at < 0) return { x: 50, y };
-  const left = WIDTHS.slice(0, at).reduce((sum, { width }) => sum + width, 0);
-  const row = perks.filter((perk) => perk.branch === own && perk.tier === tier);
-  return { x: ((left + ((row.findIndex((perk) => perk.id === id) + 0.5) * WIDTHS[at]!.width) / row.length) / COLUMNS) * 100, y };
+interface Page {
+  id: string;
+  name: string;
+  perks: Perk[];
+  /** 最低的一層與共有幾層 */
+  floor: number;
+  rows: number;
+  /** 起點以外的分支各占幾欄 */
+  widths: { id: string; width: number }[];
+  columns: number;
 }
 
-type State = 'on' | 'open' | 'locked' | 'closed';
+const ROOT = perkBranches[0]!.id;
+const PAGES: Page[] = perkPages.map(({ id, name }) => {
+  const branches = perkBranches.filter(({ page = perkPages[0]!.id }) => page === id);
+  const own = perks.filter((perk) => branches.some((branch) => branch.id === perk.branch));
+  const widths = branches.filter((branch) => branch.id !== ROOT).map((branch) => {
+    const members = own.filter((perk) => perk.branch === branch.id);
+    return { id: branch.id, width: Math.max(...members.map(({ tier }) => members.filter((perk) => perk.tier === tier).length)) };
+  });
+  const tiers = own.map(({ tier }) => tier);
+  const floor = Math.min(...tiers);
+  return { id, name, perks: own, floor, rows: Math.max(...tiers) - floor + 1, widths, columns: widths.reduce((sum, { width }) => sum + width, 0) };
+});
+const pageOf = (perk: Perk): Page => PAGES.find((page) => page.perks.includes(perk))!;
+
+/** 節點中心在樹上的位置（百分比）：依分支與層數排開，最低的一層在最下方 */
+function position(target: Perk): { x: number; y: number } {
+  const { id, branch: own, tier } = target;
+  const { widths, columns, floor, rows } = pageOf(target);
+  const y = (1 - (tier - floor + 0.5) / rows) * 100;
+  const at = widths.findIndex((branch) => branch.id === own);
+  if (at < 0) return { x: 50, y };
+  const left = widths.slice(0, at).reduce((sum, { width }) => sum + width, 0);
+  const row = perks.filter((perk) => perk.branch === own && perk.tier === tier);
+  return { x: ((left + ((row.findIndex((perk) => perk.id === id) + 0.5) * widths[at]!.width) / row.length) / columns) * 100, y };
+}
+
+type State = 'on' | 'open' | 'locked' | 'closed' | 'hidden';
 function stateOf(meta: Meta, perk: Perk): State {
   if (perk.unavailable) return 'closed';
   if (perkLevel(meta.upgrades, perk.id)) return 'on';
-  return isReachable(meta, perk) ? 'open' : 'locked';
+  if (!isRevealed(meta, perk)) return 'hidden';
+  return whyLocked(meta, perk) ? 'locked' : 'open';
 }
 
 function stateLabel(meta: Meta, perk: Perk): string {
@@ -72,15 +93,17 @@ export function treeFacts({ upgrades, scenarios: active, carried }: Life): [stri
   ];
 }
 
-type Tab = 'upgrades' | 'scenarios';
+/** 輪迴樹的兩頁之外，還有情境 */
+type Tab = string;
+const SCENARIOS = 'scenarios';
 
 export function openPerkTree({ currentSave, dispatch }: AppContext): void {
   const points = h('strong', {});
   const note = h('p', { class: 'note' });
   const content = h('div', { class: 'perk-content' });
-  let tab: Tab = 'upgrades';
+  let tab: Tab = PAGES[0]!.id;
   const { meta: initial } = currentSave();
-  let selected = perks.find((perk) => stateOf(initial, perk) === 'open') ?? perks[0]!;
+  let selected = PAGES[0]!.perks.find((perk) => stateOf(initial, perk) === 'open') ?? perks[0]!;
 
   const spend = (cost: number, label: string, onClick: () => void) => {
     const short = cost - currentSave().meta.points;
@@ -97,7 +120,7 @@ export function openPerkTree({ currentSave, dispatch }: AppContext): void {
     const state = stateOf(meta, perk);
     const remark = (text: string) => h('span', { class: 'note' }, text);
     if (state === 'closed') return remark('尚未開放');
-    if (state === 'locked') return remark(`須先點亮${perk.prerequisites.map((id) => byId(perks, id).name).join(perk.prereqMode === 'any' ? '或' : '與')}`);
+    if (state === 'locked') return remark(whyLocked(meta, perk)!);
     const cost = nextCost(meta, perk);
     if (cost === null) return remark('已滿級');
     return spend(cost, state === 'open' ? '點亮' : '升級', () => {
@@ -106,26 +129,31 @@ export function openPerkTree({ currentSave, dispatch }: AppContext): void {
     });
   }
 
-  const treePage = (meta: Meta): HTMLElement[] => [
-    h('div', { class: 'perk-branches', 'aria-hidden': 'true' }, ...WIDTHS.map(({ id, width }) => {
+  /** 還沒顯現的節點只說它在，不說它是什麼 */
+  const silhouette = (): HTMLElement => h('div', { class: 'perk-detail', 'aria-live': 'polite' },
+    h('div', {}, h('b', {}, HIDDEN), h('p', { class: 'note' }, '枝上有一道暗影，還看不清是什麼。走得再遠一些，它自會顯現。')));
+
+  const treePage = (meta: Meta, { widths, perks: own }: Page): HTMLElement[] => [
+    h('div', { class: 'perk-branches', 'aria-hidden': 'true' }, ...widths.map(({ id, width }) => {
       const label = h('span', {}, byId(perkBranches, id).name);
       label.style.flexGrow = String(width);
       return label;
     })),
     h('div', { class: 'perk-tree' },
       svg('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' },
-        ...perks.flatMap((perk) => perk.prerequisites.map((id) => branch(meta, byId(perks, id), perk)))),
-      ...perks.map((perk) => {
+        ...own.flatMap((perk) => perk.prerequisites.map((id) => byId(perks, id)).filter((from) => own.includes(from)).map((from) => branch(meta, from, perk)))),
+      ...own.map((perk) => {
         const { x, y } = position(perk);
+        const state = stateOf(meta, perk);
         const node = h('button', {
-          type: 'button', class: `perk ${stateOf(meta, perk)}`, 'data-perk': perk.id,
+          type: 'button', class: `perk ${state}`, 'data-perk': perk.id,
           'aria-pressed': String(perk === selected), onClick: () => select(perk),
-        }, h('b', {}, perk.name), h('span', {}, stateLabel(meta, perk)));
+        }, ...(state === 'hidden' ? [h('span', {}, HIDDEN)] : [h('b', {}, perk.name), h('span', {}, stateLabel(meta, perk))]));
         node.style.left = `${x}%`;
         node.style.top = `${y}%`;
         return node;
       })),
-    h('div', { class: 'perk-detail', 'aria-live': 'polite' },
+    stateOf(meta, selected) === 'hidden' ? silhouette() : h('div', { class: 'perk-detail', 'aria-live': 'polite' },
       h('div', {},
         h('b', {}, selected.name),
         h('p', {}, selected.description),
@@ -168,18 +196,21 @@ export function openPerkTree({ currentSave, dispatch }: AppContext): void {
     const { meta, phase } = currentSave();
     points.textContent = String(meta.points);
     const scrolled = content.querySelector('.scenarios')?.scrollTop ?? 0;
-    content.replaceChildren(...(tab === 'upgrades' ? treePage(meta) : scenarioPage(meta)));
+    const page = PAGES.find(({ id }) => id === tab);
+    content.replaceChildren(...(page ? treePage(meta, page) : scenarioPage(meta)));
     const list = content.querySelector('.scenarios');
     if (list) list.scrollTop = scrolled;
-    tabs.replaceChildren(...([['upgrades', '強化'], ['scenarios', '情境']] as [Tab, string][]).map(([id, label]) =>
+    tabs.replaceChildren(...[...PAGES, { id: SCENARIOS, name: '情境' }].map(({ id, name: label }) =>
       h('button', { type: 'button', class: 'button', 'aria-pressed': String(tab === id), onClick: () => {
         tab = id;
+        const next = PAGES.find((page) => page.id === id);
+        if (next && !next.perks.includes(selected)) selected = next.perks.find((perk) => stateOf(currentSave().meta, perk) === 'open') ?? next.perks[0]!;
         render();
         tabs.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
       } }, label)));
     note.textContent = phase === 'life'
       ? '這一世的設定在投胎時已鎖定，現在的調整從下一世開始生效。'
-      : tab === 'upgrades' ? '點亮的節點永久保留，投胎時鎖定並生效。' : '情境解鎖後，每一世投胎前可以選擇要不要開啟。';
+      : tab !== SCENARIOS ? '點亮的節點永久保留，投胎時鎖定並生效。' : '情境解鎖後，每一世投胎前可以選擇要不要開啟。';
   }
 
   const tabs = h('div', { class: 'perk-tabs' });

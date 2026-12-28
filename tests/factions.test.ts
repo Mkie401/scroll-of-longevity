@@ -10,8 +10,9 @@ import { canPromote, freshStanding } from '../src/core/sect';
 import { formCircle } from '../src/core/circle';
 import { missionMerit, rollSectEnemy } from '../src/core/sect-hall';
 import { estimateWinRate } from '../src/core/travel';
+import { prepareGuard } from '../src/core/tribulation';
 import type { Life, LivingSave } from '../src/core/types';
-import { born, living, search, sectTrialFile } from './helpers';
+import { born, collectionOf, living, search, sectTrialFile } from './helpers';
 
 const demons = sects.filter(({ faction }) => faction === 'demonic');
 
@@ -297,8 +298,63 @@ describe('正派的門規與庇護', () => {
 
   it('前兩份試玩檔的存檔補上缺的欄位', () => {
     const save = member('wanhun', 1);
-    expect(living(parseSave(sectTrialFile(save, ['infamy', 'feuds'], ['writ', 'lastDuel', 'lastUsurped', 'lastStipend'])))).toEqual(save);
+    expect(living(parseSave(sectTrialFile(save, ['infamy', 'feuds'], ['writ', 'lastDuel', 'lastUsurped', 'lastStipend'])))).toEqual({ ...save, meta: { ...save.meta, collection: collectionOf(save.life) } });
     save.life.sect!.writ = { task: 'nothing', sect: 'taibai', name: '甲', approach: null };
     expect(() => parseSave(JSON.stringify(save))).toThrow('nothing');
+  });
+});
+
+describe('魔宗宗主', () => {
+  const texts = ({ life }: LivingSave) => life.log.map(({ text }) => text);
+
+  it('每次晉升都在鐘聲之後留下該階的一句', () => {
+    for (const { id, leader } of demons) {
+      for (const rank of [0, 1, 2]) {
+        const log = texts(fight(after(member(id, rank), { type: 'challenge' }), true));
+        const bell = log.findIndex((text) => text.startsWith('鐘聲三響'));
+        expect(bell).toBeGreaterThanOrEqual(0);
+        expect(log[bell + 1]).toBe(leader!.promotionLines[rank + 1]);
+      }
+    }
+  });
+
+  it('叛門時留下宗主最後的表態，沒有宗主的宗門照舊', () => {
+    for (const { id, leader } of demons) {
+      expect(texts(after(member(id, 1), { type: 'leaveSect', way: 'betray' })).at(-1)).toBe(leader!.leaveLine);
+    }
+    expect(texts(after(member('canglan', 1), { type: 'leaveSect', way: 'betray' })).at(-1)).toContain('追殺令');
+  });
+
+  it('立護道大陣時宗主表態，花費也寫在同一則', () => {
+    const guarded = (id: string) => {
+      const save = member(id, 3, { stage: 21, maxStage: 21 });
+      save.life.sect!.merit = 9000;
+      prepareGuard(save.life, 'sect');
+      return texts(save).at(-1)!;
+    };
+    for (const { id, leader } of demons) {
+      expect(guarded(id)).toContain('貢獻 -');
+      expect(guarded(id).endsWith(leader!.guardLine)).toBe(true);
+    }
+    expect(guarded('lieyang')).not.toContain('undefined');
+  });
+
+  it('元嬰真傳才會遇上自家宗主，兩個選項都能走完', () => {
+    for (const { id, leader } of demons) {
+      const own = adventures.find((a) => a.id === `leader${id[0]!.toUpperCase()}${id.slice(1)}`)!;
+      expect(own.speaker).toBe(leader!.name);
+      const ready = member(id, 2, { stage: 9, maxStage: 9 });
+      expect(isEligible(ready, own, { during: 'sit' })).toBe(true);
+      expect(isEligible(member(id, 2, { stage: 8, maxStage: 8 }), own, { during: 'sit' })).toBe(false);
+      expect(isEligible(member(id, 1, { stage: 9, maxStage: 9 }), own, { during: 'sit' })).toBe(false);
+      for (const other of demons.filter((sect) => sect.id !== id)) {
+        expect(isEligible(member(other.id, 2, { stage: 9, maxStage: 9 }), own, { during: 'sit' })).toBe(false);
+      }
+      own.choices!.forEach(({ outcomes }, index) => {
+        const { life } = after(member(id, 2, { stage: 9, maxStage: 9, adventure: own.id }), { type: 'choose', index });
+        expect(life.adventure).toBeNull();
+        for (const effect of outcomes[0]!.effects) if (effect.type === 'flag') expect(life.flags).toContain(effect.id);
+      });
+    }
   });
 });

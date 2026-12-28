@@ -1,7 +1,7 @@
 import { adventures, byId, names, sectRules, sects } from './data';
 import type { Rng } from './rng';
 import { realmIndex } from './stages';
-import type { Circle, CircleRole, Encounter, Life } from './types';
+import type { Circle, CircleRole, Encounter, Life, Mentor } from './types';
 
 /** 三人組的關係走向，記在 life.flags；離宗時一併清掉 */
 export const MENTOR_GONE = 'mentor:gone';
@@ -18,21 +18,36 @@ const rules = sectRules.circle;
 
 export const circleOf = (life: Life): Circle | null => life.sect?.circle ?? null;
 
-type Mentor = 'hermit' | 'magnate';
+/** 有些宗門不拜活人，師父是一本書 */
+export const mentorBookOf = (life: Life) => (life.sect ? byId(sects, life.sect.id).mentorBook : undefined);
+
+const MENTORS = Object.keys(rules.mentors) as Mentor[];
+const PLACEHOLDER = new RegExp(`\\{(mentor|rival|elder|${MENTORS.join('|')})\\}`, 'g');
+
 /** 拜的是哪一位師父，還沒拜師為 null；師父離去後仍記得是誰 */
 export const mentorOf = (life: Life): Mentor | null =>
-  (['hermit', 'magnate'] as const).find((id) => life.flags.includes(`mentor:${id}`)) ?? null;
+  MENTORS.find((id) => life.flags.includes(`mentor:${id}`)) ?? null;
 
-/** 這個人是否還在門中，師父須先拜過 */
+/** 這個人是否還在門中，師父須先拜過；書不會離去 */
 export function isAround(life: Life, who: CircleRole): boolean {
   if (!circleOf(life)) return false;
-  if (who === 'mentor') return mentorOf(life) !== null && !life.flags.includes(MENTOR_GONE);
+  if (who === 'mentor') return mentorOf(life) !== null && (mentorBookOf(life) !== undefined || !life.flags.includes(MENTOR_GONE));
   return who === 'elder' || !life.flags.includes(RIVAL_GONE);
 }
 
+/** 某位師父的名字；舊存檔沒記下的，以稱號代替 */
+const mentorName = (circle: Circle, id: Mentor): string => circle.names[id] ?? rules.mentors[id].title;
+
+/** 金剛寺不立個別師父，全寺都向方丈請益 */
+const ABBEY = 'jingang';
+
 export function nameOf(life: Life, who: CircleRole): string {
+  if (who === 'mentor' && life.sect?.id === ABBEY) return byId(sects, ABBEY).leader?.name ?? '苦行方丈';
+  const fixed = mentorBookOf(life) ?? (life.sect && byId(sects, life.sect.id).mentorName);
+  if (who === 'mentor' && fixed) return fixed;
   const circle = circleOf(life);
-  if (who === 'mentor') return circle && mentorOf(life) ? circle.names[mentorOf(life)!] : '師父';
+  const mentor = mentorOf(life);
+  if (who === 'mentor') return circle && mentor ? mentorName(circle, mentor) : '師父';
   return circle?.names[who] ?? (who === 'rival' ? '同門' : '長老');
 }
 
@@ -41,8 +56,11 @@ export function fillNames(life: Life, text: string): string {
   if (!text.includes('{')) return text;
   const writ = life.sect?.writ;
   if (writ) text = text.replaceAll('{target}', writ.name).replaceAll('{prey}', byId(sects, writ.sect).name);
-  return text.replace(/\{(mentor|rival|elder|hermit|magnate)\}/g, (_, key: string) =>
-    (key === 'hermit' || key === 'magnate' ? circleOf(life)?.names[key] ?? '師父' : nameOf(life, key as CircleRole)));
+  const circle = circleOf(life);
+  return text.replace(PLACEHOLDER, (_, key: Mentor | CircleRole) => {
+    if (key === 'mentor' || key === 'rival' || key === 'elder') return nameOf(life, key);
+    return circle ? mentorName(circle, key) : '師父';
+  });
 }
 
 /** 進內門時定下三個人，直到離開宗門都不會變 */
@@ -55,7 +73,7 @@ export function formCircle(life: Life, rng: Rng): void {
     return name;
   };
   life.sect!.circle = {
-    names: { hermit: person(), magnate: person(), rival: person(), elder: person() },
+    names: { hermit: person(), magnate: person(), rival: person(), elder: person(), strict: person(), weary: person() },
     bond: { mentor: 0, rival: 0, elder: 0 }, lastMet: life.ageMonths, visited: {}, guarded: [],
   };
   life.flags.push(`elder:${rng.pick(STANCES)}`);
@@ -74,7 +92,8 @@ export function addBond(life: Life, who: CircleRole, value: number): string | un
   const before = circle.bond[who];
   circle.bond[who] = Math.min(rules.bondLimit, Math.max(-rules.bondLimit, before + value));
   const change = circle.bond[who] - before;
-  return change ? `與${nameOf(life, who)}的情誼 ${change > 0 ? '+' : '-'}${Math.abs(change)}` : undefined;
+  const bond = who === 'mentor' && mentorBookOf(life) ? `對${nameOf(life, who)}的領會` : `與${nameOf(life, who)}的情誼`;
+  return change ? `${bond} ${change > 0 ? '+' : '-'}${Math.abs(change)}` : undefined;
 }
 
 export function addRenown(life: Life, value: number): string | undefined {
@@ -90,9 +109,9 @@ export function addRenown(life: Life, value: number): string | undefined {
 export type Stance = (typeof STANCES)[number];
 export const stanceOf = (life: Life): Stance => (life.flags.includes('elder:radical') ? 'radical' : 'conservative');
 
-/** 隱脈師父此刻是否還能出手護你，每個大境界一次 */
+/** 隱脈師父此刻是否還能出手護你，每個大境界一次；書護不了人 */
 export const isGuarded = (life: Life): boolean =>
-  mentorOf(life) === 'hermit' && isAround(life, 'mentor') && !circleOf(life)!.guarded.includes(realmIndex(life.stage));
+  mentorOf(life) === 'hermit' && !mentorBookOf(life) && isAround(life, 'mentor') && !circleOf(life)!.guarded.includes(realmIndex(life.stage));
 
 /** 師父出手一次，回傳他的名字 */
 export function spendGuard(life: Life): string {

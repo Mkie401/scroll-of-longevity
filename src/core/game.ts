@@ -3,6 +3,8 @@ import { brew, takeMedicine } from './alchemy';
 import { createLife } from './birth';
 import { begin, chooseOption, meetAdventure, meetFate, type Story } from './adventure';
 import { beatAt } from './characters';
+import { seclusionNote } from './companion';
+import { emptyCollection, recordCollection } from './collection';
 import { circleOf, mentorOf } from './circle';
 import { stirCircle, visit } from './circle-story';
 import { boonFactor, boonSum } from './boons';
@@ -14,7 +16,7 @@ import { seekHeirloom } from './heirloom';
 import { addChronicle, addLog, clampAttribute, isAtCap, isFull, isRootless } from './life';
 import { mark } from './keepsake';
 import { chooseArtBranch } from './arts';
-import { chooseMasteryBranch } from './mastery';
+import { chooseMasteryBranch, recast } from './mastery';
 import { destineOrigin } from './origins';
 import { toggleScenario, unlockPerk, unlockScenario } from './perks';
 import { choosePhysique, redrawPhysiques } from './physique';
@@ -33,8 +35,10 @@ import { realmIndex, realmOf } from './stages';
 import type { BattleResult } from './fighter';
 import { avoidEncounter, buy, equip, fightEncounter, intimidateEncounter, luckFactor, moveTo, travel } from './travel';
 import { advanceMonth } from './time';
-import type { AbodeFacilityId, CircleRole, DeathCause, GearSlot, HallId, Keepsake, Life, LivingSave, Loadout, Save } from './types';
+import { chooseFinal, faceTribulation, inTribulation, prepareGuard, startTribulation, withdrawTribulation } from './tribulation';
+import type { AbodeFacilityId, CircleRole, DeathCause, FinalChoice, GearSlot, GuardWay, HallId, Keepsake, Life, LivingSave, Loadout, Save } from './types';
 import { takeAntidote } from './toxicity';
+import { chooseHeirArt } from './wild';
 
 export type Action =
   | { type: 'reincarnate' }
@@ -48,6 +52,8 @@ export type Action =
   | { type: 'toggleRelic'; id: string }
   /** 以輪迴點指定下一世的特殊出身，再選一次則取消 */
   | { type: 'destineOrigin'; id: string }
+  /** 下一世要帶上的野外功法；空字串為不帶 */
+  | { type: 'chooseHeirArt'; id: string }
   /** 結算時在一件東西上刻印記 */
   | { type: 'mark'; keepsake: Keepsake }
   | { type: 'rename'; name: string }
@@ -111,7 +117,19 @@ export type Action =
   /** 五重的技法二選一參悟化境 */
   | { type: 'chooseMasteryBranch'; skillId: string; branchId: string }
   | { type: 'chooseArtBranch'; artId: string; branchId: string }
+  /** 化境重參：抹去一門技法的化境，或一門鎮派功法的道統 */
+  | { type: 'recast'; target: 'skill' | 'art'; id: string }
   | { type: 'wear'; slot: GearSlot; id: string | null }
+  /** 大乘期籌備護道底蘊 */
+  | { type: 'prepareGuard'; way: GuardWay }
+  /** 大乘圓滿，引動天劫 */
+  | { type: 'startTribulation' }
+  /** 迎戰眼前這一劫；可燃壽，也可發動祭命道體的神通 */
+  | { type: 'advanceTribulation'; burn?: boolean; offer?: boolean }
+  /** 第三劫前自斬修為，退回人間 */
+  | { type: 'withdrawTribulation' }
+  /** 斷橋前擇定終局 */
+  | { type: 'chooseFinalEnding'; id: FinalChoice }
   | { type: 'awaitEnd' }
   | { type: 'retire' }
   | { type: 'nextLife' };
@@ -124,13 +142,13 @@ export interface ActionResult {
 }
 
 /** 遇敵、奇遇與秘境中也能做的事 */
-const ANYTIME: Action['type'][] = ['equip', 'chooseMasteryBranch', 'chooseArtBranch', 'wear', 'rename', 'choosePhysique', 'redrawPhysique'];
+const ANYTIME: Action['type'][] = ['equip', 'chooseMasteryBranch', 'chooseArtBranch', 'recast', 'wear', 'rename', 'choosePhysique', 'redrawPhysique'];
 
 export const NAME_MAX = 8;
 
 export function newSave(seed: number): Save {
   return {
-    version: 24,
+    version: 28,
     rng: seed | 0,
     worldMonths: 0,
     phase: 'birth',
@@ -156,7 +174,15 @@ export function newSave(seed: number): Save {
       clues: [],
       pages: [],
       echoes: [],
+      lastCause: null,
+      keptByPainter: null,
       abode: null,
+      highestStageReached: 0,
+      unlockedWildArts: [],
+      unlockedWildSkills: [],
+      tribulationSeen: false,
+      heirArt: null,
+      collection: emptyCollection(),
     },
   };
 }
@@ -167,6 +193,8 @@ export function act(current: Save, action: Action): ActionResult {
   const rng = new Rng(save.rng);
   const result = apply(save, rng, action);
   result.save.rng = rng.state;
+  // 每次行動後都記一遍，之後用掉、賣掉或失去的也留在圖鑑裡
+  if (result.save.phase === 'life') recordCollection(result.save.meta, result.save.life);
   return result;
 }
 
@@ -175,8 +203,8 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
   const base = { version, rng: save.rng, worldMonths, meta };
 
   // 輪迴樹跨世保留，任何階段都能調整，下次投胎時生效
-  if (action.type === 'unlockPerk' || action.type === 'unlockScenario' || action.type === 'toggleScenario' || action.type === 'toggleRelic' || action.type === 'destineOrigin') {
-    ({ unlockPerk, unlockScenario, toggleScenario, toggleRelic, destineOrigin })[action.type](meta, action.id);
+  if (action.type === 'unlockPerk' || action.type === 'unlockScenario' || action.type === 'toggleScenario' || action.type === 'toggleRelic' || action.type === 'destineOrigin' || action.type === 'chooseHeirArt') {
+    ({ unlockPerk, unlockScenario, toggleScenario, toggleRelic, destineOrigin, chooseHeirArt })[action.type](meta, action.id);
     return { save };
   }
   if (action.type === 'mark') {
@@ -199,7 +227,10 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
     throw new Error('敵人當前，須先決定迎戰或避開');
   }
   if (life.adventure && !['choose', ...ANYTIME].includes(action.type)) throw new Error('奇遇當前，須先做出選擇');
-  if (life.delve && !life.encounter && !['explore', 'kindle', 'leaveRealm', ...ANYTIME].includes(action.type)) {
+  if (inTribulation(life) && !['advanceTribulation', 'withdrawTribulation', 'chooseFinalEnding', ...ANYTIME].includes(action.type)) {
+    throw new Error('天劫當前，沒有別的事可做');
+  }
+  if (life.delve && !inTribulation(life) && !life.encounter && !['explore', 'kindle', 'leaveRealm', ...ANYTIME].includes(action.type)) {
     throw new Error('身在秘境，須先決定深入或離開');
   }
   switch (action.type) {
@@ -208,6 +239,9 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
       return { save };
     case 'chooseArtBranch':
       chooseArtBranch(life, action.artId, action.branchId);
+      return { save };
+    case 'recast':
+      recast(life, action.target, action.id);
       return { save };
     case 'chooseMasteryBranch':
       chooseMasteryBranch(life, action.skillId, action.branchId);
@@ -434,6 +468,23 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
       const cause = outcome.consequence ? 'daoDeath' : 'lifespan';
       return { ...end(save, cause), outcome };
     }
+    case 'prepareGuard':
+      prepareGuard(life, action.way);
+      return { save };
+    case 'startTribulation':
+      startTribulation(life, save.meta);
+      return { save };
+    case 'advanceTribulation': {
+      faceTribulation(life);
+      const battle = fightEncounter(save, rng, action.burn, action.offer);
+      return battle.slainBy ? { ...end(save, battle.slainBy), battle } : { save, battle };
+    }
+    case 'withdrawTribulation':
+      withdrawTribulation(life);
+      return end(save, 'retire');
+    case 'chooseFinalEnding':
+      chooseFinal(life, meta, action.id);
+      return end(save, action.id);
     case 'awaitEnd': {
       if (!isAtCap(life)) throw new Error('修行尚未圓滿');
       while (!advanceMonth(save, rng, 'rest'));
@@ -486,8 +537,12 @@ function sit(save: LivingSave, rng: Rng, months: number): ActionResult {
   }
   const lines = isRootless(life) ? texts.temper : texts;
   addLog(life, pickFresh(life, rng, elapsed >= 12 ? lines.sitLong : lines.sit));
-  // 一口氣坐得夠久，出關時人間已換了模樣
-  if (elapsed >= balance.worldlyMonths && !life.adventure && !life.encounter) addLog(life, rng.pick(texts.worldlyChanges));
+  // 一口氣坐得夠久，出關時人間已換了模樣；道侶來過的話，看見的是道侶留的字
+  if (elapsed >= balance.worldlyMonths && !life.adventure && !life.encounter) {
+    const note = seclusionNote(life, rng);
+    if (note) addLog(life, note, 'good');
+    else addLog(life, rng.pick(texts.worldlyChanges));
+  }
   announceFull(life);
   return { save, story: gather(stories) };
 }

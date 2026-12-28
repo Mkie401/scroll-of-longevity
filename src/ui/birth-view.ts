@@ -1,9 +1,11 @@
 import { abodeRules, byId, origins } from '../core/data';
 import { NAME_MAX } from '../core/game';
 import { rootName } from '../core/life';
-import type { Life, Save } from '../core/types';
+import type { Life, Meta, Save } from '../core/types';
+import { heirArts } from '../core/wild';
 import { abodeSummary } from './abode-view';
 import type { AppContext } from './app';
+import { openCodex } from './codex-view';
 import { h } from './dom';
 import { chineseNumber, duration } from './format';
 import { originFacts, originSummary } from './origin-view';
@@ -27,15 +29,31 @@ export function birthView(save: Save, context: AppContext): HTMLElement {
     (!firstLife || meta.points > 0) && perkSummary(meta, context),
     (!firstLife || meta.points > 0) && originSummary(meta, context),
     relicSummary(meta, context),
+    heirPicker(meta, context),
     meta.abode && h('p', { class: 'note' }, `${abodeRules.name}還留著一盞燈：${abodeSummary(meta.abode)}。`),
     h(
       'div',
       { class: 'row' },
       h('button', { type: 'button', class: 'button primary large', onClick: () => dispatch({ type: 'reincarnate' }) }, '投胎'),
       h('button', { type: 'button', class: 'button', onClick: openSaveMenu }, '存檔'),
+      h('button', { type: 'button', class: 'button', onClick: () => openCodex(save) }, '圖鑑'),
       themeButton(),
     ),
   );
+}
+
+/** 偏門承緒：從歷世得過的野外功法裡挑一門帶上 */
+function heirPicker(meta: Meta, { dispatch }: AppContext): HTMLElement | null {
+  const options = heirArts(meta);
+  if (options.length === 0) return null;
+  const chosen = options.find(({ id }) => id === meta.heirArt);
+  const picker = h('select', { id: 'heir-art', 'data-focus': 'heir-art', onChange: () => dispatch({ type: 'chooseHeirArt', id: picker.value }) },
+    h('option', { value: '', selected: !chosen }, '不帶'),
+    ...options.map(({ id, name }) => h('option', { value: id, selected: id === meta.heirArt }, name)));
+  return h('section', { class: 'perk-summary' },
+    h('h2', {}, '偏門承緒'),
+    h('p', { class: 'row' }, h('label', { for: 'heir-art' }, '帶入下一世的野外功法'), picker),
+    h('p', { class: 'summary' }, chosen ? `${chosen.description}。` : '不選也能投胎。'));
 }
 
 export function destinyView(life: Life, context: AppContext, onStart: () => void): HTMLElement {

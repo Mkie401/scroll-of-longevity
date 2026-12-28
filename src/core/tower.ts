@@ -1,6 +1,6 @@
 import { byId, expeditions, type TowerRoom } from './data';
 import { meetEnemy } from './foes';
-import { leaveWith, pack } from './haul';
+import { leaveWith, lootFavor, pack } from './haul';
 import { addLog } from './life';
 import { inflict } from './rewards';
 import type { Rng } from './rng';
@@ -24,22 +24,22 @@ export function trialChance(life: Life, delve: TowerDelve, { trial }: TowerRoom)
   return Math.min(0.95, Math.max(0.05, chance));
 }
 
-function rollOptions(floor: number, rng: Rng): string[] {
+function rollOptions(life: Life, floor: number, rng: Rng): string[] {
   if (floor === rules.floors) return rules.guardians.map(({ id }) => id);
   const pool = rules.rooms.filter(({ floors: [low, high] = [1, rules.floors] }) => floor >= low && floor <= high);
   return Array.from({ length: 3 }, () => {
-    const room = rng.weighted(pool, (r) => r.weight ?? 1);
+    const room = rng.weighted(pool, (r) => (r.weight ?? 1) * lootFavor(life, r.loot));
     pool.splice(pool.indexOf(room), 1);
     return room.id;
   });
 }
 
-export const enterTower = (rng: Rng): TowerDelve =>
-  ({ kind: 'tower', floor: 0, vigor: rules.vigor, options: rollOptions(1, rng), chosen: null, haul: [] });
+export const enterTower = (life: Life, rng: Rng): TowerDelve =>
+  ({ kind: 'tower', floor: 0, vigor: rules.vigor, options: rollOptions(life, 1, rng), chosen: null, haul: [] });
 
-function climb(delve: TowerDelve, rng: Rng, floors = 1): void {
+function climb(life: Life, delve: TowerDelve, rng: Rng, floors = 1): void {
   delve.floor += floors;
-  delve.options = rollOptions(nextFloor(delve), rng);
+  delve.options = rollOptions(life, nextFloor(delve), rng);
 }
 
 /** 扣去氣力；力竭便從塔上跌落，行囊遺落一半 */
@@ -63,7 +63,7 @@ export function climbTower(save: LivingSave, rng: Rng, delve: TowerDelve, index:
   }
   const passed = !room.trial || rng.chance(trialChance(life, delve, room));
   const floor = nextFloor(delve);
-  climb(delve, rng, passed ? room.climb : 1);
+  climb(save.life, delve, rng, passed ? room.climb : 1);
   const notes = passed ? pack(delve.haul, room.loot) : [];
   if (passed && room.climb) notes.push('一躍過了兩層');
   if (room.vigor && delve.vigor < rules.vigor) {
@@ -78,13 +78,13 @@ export function winInTower(save: LivingSave, rng: Rng, delve: TowerDelve): strin
   const notes = pack(delve.haul, towerRoom(delve.chosen!).loot);
   delve.chosen = null;
   if (isSummit(delve)) return [...notes, ...leaveWith(save, rng, { text: rules.texts.triumph, triumph: true, told: true })];
-  climb(delve, rng);
+  climb(save.life, delve, rng);
   return notes;
 }
 
 /** 敗退或避開都留在原來的樓層，另外換三條路 */
 export function retreatInTower(save: LivingSave, rng: Rng, delve: TowerDelve, fled: boolean): string[] {
   delve.chosen = null;
-  delve.options = rollOptions(nextFloor(delve), rng);
+  delve.options = rollOptions(save.life, nextFloor(delve), rng);
   return tire(save, rng, delve, fled ? rules.fleeCost : rules.fightCost);
 }

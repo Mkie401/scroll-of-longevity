@@ -67,6 +67,10 @@
     {"id": "longRiver", "name": "長河古衣", "slot": "robe", "tier": 5, "passive": {"stats": {"hp": 0.14, "defense": 0.12}, "regen": 0.018, "senseGuard": 0.12}, "look": {"color": "#5b7f8c"}, "lore": "衣褶像水紋，每次看都不在原處。"},
     {"id": "starDial", "name": "殘星晷", "slot": "treasure", "tier": 5, "passive": {"stats": {"spirit": 0.28}, "damage": 0.07, "control": 0.08}, "look": {"color": "#8a93b5", "shape": "ring"}, "lore": "晷針還在走，指的卻不是任何一個時辰。"},
     {"id": "bridgeBell", "name": "渡橋鈴", "slot": "treasure", "tier": 5, "passive": {"stats": {"defense": 0.12}, "ward": true, "realmGuard": 0.25}, "look": {"color": "#8f8a6c", "shape": "bell"}, "lore": "繫在橋頭的鈴。橋不在了，鈴還響。"},
-    {"id": "dustScripture", "name": "積塵經", "slot": "treasure", "tier": 5, "passive": {"damage": 0.1, "thrift": 0.15, "regen": 0.012}, "look": {"color": "#b9a985", "shape": "banner"}, "lore": "封皮拂了又落塵。翻開來，每一頁都乾淨。"}
+    {"id": "dustScripture", "name": "積塵經", "slot": "treasure", "tier": 5, "passive": {"damage": 0.1, "thrift": 0.15, "regen": 0.012}, "look": {"color": "#b9a985", "shape": "banner"}, "lore": "封皮拂了又落塵。翻開來，每一頁都乾淨。"},
+    {"id": "taibaiStandard", "name": "太白制式劍", "slot": "sword", "tier": 0, "sect": "taibai", "passive": {"stats": {"attack": 0.04}, "elementDamage": {"sword": 0.04}}, "look": {"color": "#d8dee0"}, "lore": "外門弟子人手一柄的白鐵劍，劍脊刻著極簡的太白紋，不算出挑，勝在稱手。"},
+    {"id": "taibaiStillWater", "name": "靜水劍", "slot": "sword", "tier": 2, "sect": "taibai", "passive": {"stats": {"attack": 0.08, "speed": 0.06}, "elementDamage": {"sword": 0.12}}, "look": {"color": "#c7dce6"}, "lore": "懸劍殿北隅落下的舊劍，劍身如寒潭止水，出鞘時聽不見半點風聲。"},
+    {"id": "taibaiCloudCleaver", "name": "斷雲劍", "slot": "sword", "tier": 2, "sect": "taibai", "passive": {"stats": {"attack": 0.12}, "elementDamage": {"sword": 0.1}, "pursuit": 0.08}, "look": {"color": "#e2e6e8"}, "lore": "刃口微狹、劍鋒極利，前代主人曾憑它連斬三名同階魔修。"},
+    {"id": "taibaiNameless", "name": "無名殘劍", "slot": "sword", "tier": 2, "sect": "taibai", "passive": {"stats": {"attack": 0.09}, "critical": 0.1, "ignoreDefense": 0.08}, "look": {"color": "#a8a49c"}, "lore": "劍身留著一道雷擊焦痕，沒有銘文，卻是殿中少數敢在陰天低鳴的舊刃。"}
   ]
 }

@@ -1,3 +1,4 @@
+import { addToCollection } from './collection';
 import { facilityLevel, facilityValue, inAbode } from './abode';
 import { activeArts } from './arts';
 import { abodeRules, byId, elixirRules, elixirs, origins, pills, texts, type Effect, type Elixir, type Recipe } from './data';
@@ -19,8 +20,10 @@ export function doseOf(life: Life, effects: Effect[], superb = false): Effect[] 
 }
 
 /** 服下一枚丹藥：先看當下的藥效，再累積丹毒 */
-export function takeElixir(save: LivingSave, rng: Rng, { effects, toxicity }: Elixir, superb = false): string[] {
+export function takeElixir(save: LivingSave, rng: Rng, { id, effects, toxicity }: Elixir, superb = false): string[] {
   const { life } = save;
+  // 坊市的丹藥買下當場服用，不會收在身上
+  addToCollection(save.meta, 'pills', [id]);
   const dose = doseOf(life, effects, superb);
   takePill(life);
   if (!superb) addToxicity(life, toxicity);

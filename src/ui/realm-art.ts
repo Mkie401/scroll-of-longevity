@@ -278,7 +278,36 @@ function palace(): Element[] {
   ];
 }
 
-const SCENES: Record<RealmKind, () => Element[]> = { cave, tower, maze, voyage, palace, arena, vein, stele };
+/** 天劫：黑雲之上一座斷橋，橋身往高處去，到半空便沒有了 */
+function tribulation(): Element[] {
+  // 橋面由左往右緩緩升高，斷在右側
+  const deck = (x: number) => 372 - x * 0.19 - Math.sin((x / 1070) * Math.PI) * 34;
+  const top = Array.from({ length: 23 }, (_, i) => `${-30 + i * 50} ${deck(-30 + i * 50).toFixed(1)}`).join('L');
+  const under = Array.from({ length: 6 }, (_, i) => {
+    const [from, to] = [1010 - i * 210, 800 - i * 210];
+    return `L${from - 46} ${(deck(from) + 40).toFixed(1)}Q${(from + to) / 2 - 23} ${(deck((from + to) / 2) - 2 + 28).toFixed(1)} ${to + 4} ${(deck(to) + 128).toFixed(1)}V600H${to - 46}V${(deck(to) + 128).toFixed(1)}`;
+  }).join('');
+  const posts = Array.from({ length: 27 }, (_, i) => `M${i * 40 - 4} ${deck(i * 40).toFixed(1)}v-22h8v22Z`).join('');
+  const rail = Array.from({ length: 21 }, (_, i) => `${i * 52} ${(deck(i * 52) - 15).toFixed(1)}`).join('L');
+  const shard = (x: number, y: number, size: number, turn: number) =>
+    svg('g', { transform: `translate(${x} ${y}) rotate(${turn}) scale(${size})` }, shape('M-24 -8L-6 -14L22 -9L26 5L4 12L-20 9Z', 'near'), shape('M-24 -8L-6 -14L22 -9L2 -3Z', 'shade'));
+  return [
+    canvas('ground',
+      svg('defs', {}, soft('tribulation-mist', 'mist'), soft('tribulation-glow', 'glow')),
+      blob('tribulation-glow', 1130, 150, 330, 170),
+      // 界壁的陣紋，隔著雲只看得見幾道弧
+      shape('M860 40A300 300 0 0 0 1348 330M930 -10A230 230 0 0 0 1348 244M812 128A380 380 0 0 0 1190 470', 'crest'),
+      ...([[180, 470, 260], [520, 490, 280], [900, 480, 300], [1240, 462, 280]] as const).map(([x, y, half]) => peak(new Rng(x), 'far', x, y, half, false))),
+    clouds('tribulation', 'slow', [220, 60, 520, 90], [760, 26, 560, 84], [1240, 70, 420, 80]),
+    canvas('ground',
+      shape(`M${top}L1078 ${(deck(1070) + 9).toFixed(1)}L1060 ${(deck(1060) + 17).toFixed(1)}L1072 ${(deck(1060) + 30).toFixed(1)}L1034 ${(deck(1040) + 38).toFixed(1)}${under}V600H-30Z`, 'near'),
+      shape(posts, 'near'), shape(`M${rail}`, 'texture'),
+      shard(1118, 214, 0.9, 18), shard(1162, 268, 0.62, -24), shard(1108, 322, 0.5, 40), shard(1204, 356, 0.36, 12)),
+    clouds('tribulation', 'fast', [160, 540, 480, 84], [700, 560, 560, 88], [1210, 536, 440, 80]),
+  ];
+}
+
+const SCENES: Record<RealmKind, () => Element[]> = { tribulation, cave, tower, maze, voyage, palace, arena, vein, stele };
 const painted = new Map<RealmKind, HTMLElement>();
 
 /** 秘境的遠景與暗角。每種只畫一次，之後沿用同一個節點，動效才不會在每次行動後重頭開始 */
@@ -292,6 +321,7 @@ export function realmArt(kind: RealmKind): HTMLElement {
 }
 
 const EMBLEMS: Record<RealmKind, string> = {
+  tribulation: 'M4 40Q20 24 40 22L43 27L39 30Q22 32 4 48ZM14 34V25M24 29V20M34 26V17M14 44V58M28 36V58M50 30L55 28L56 33ZM52 42L56 41L55 45ZM8 14Q14 6 22 10Q28 2 38 8Q48 4 54 13',
   cave: 'M8 52C8 22 18 10 32 10S56 22 56 52M20 52C20 34 25 25 32 25S44 34 44 52M22 13V24M32 10V18M42 13V22M4 52H60',
   tower: 'M20 56L23 14H41L44 56M14 56H50M16 45H48L44 41H20ZM17 33H47L43 29H21ZM19 21H45L41 17H23ZM24 14L32 5L40 14ZM28 56V49Q32 45 36 49V56',
   maze: 'M10 34V25H6L15 16L24 25H20V34M25 34V18H20L32 5L44 18H39V34M44 34V25H40L49 16L58 25H54V34M4 42Q14 35 24 42T44 42T60 41M9 52Q20 45 31 52T55 52',

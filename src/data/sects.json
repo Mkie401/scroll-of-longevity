@@ -20,12 +20,20 @@
     "monthlyChance": 0.06,
     "gapMonths": 24,
     "bondLimit": 100,
+    "mentors": {
+      "hermit": { "title": "隱脈師父", "about": "隱脈，清苦而護短" },
+      "magnate": { "title": "實權師父", "about": "門中實權人物，出手闊綽" },
+      "strict": { "title": "問劍長老", "about": "不假辭色，重實戰與熟練度" },
+      "weary": { "title": "折劍師叔", "about": "看透世情，偶吐真言" }
+    },
     "visit": {
       "months": 3,
       "everyMonths": 12,
       "bond": 8,
       "hermit": { "text": "你替師父劈了三個月的柴。他偶爾停下來說一句什麼，總要過好幾天，你才想明白。", "effects": [{ "type": "cultivation", "months": 5 }] },
       "magnate": { "text": "師父在燈下考校你的功課，臨走時照例讓人包了一份東西。", "effects": [{ "type": "stones", "value": 15 }, { "type": "cultivation", "months": 3 }] },
+      "strict": { "text": "師父沒說半句客套話，拔劍與你拆了三個月的招。每次收劍時，你虎口都在發麻。", "effects": [{ "type": "mastery", "points": 20 }, { "type": "cultivation", "months": 3 }] },
+      "weary": { "text": "你陪師父坐在廊下喝了三個月的淡茶。他很少談功法，只偶爾問你一句：真走到盡頭時，打算怎麼辦。", "effects": [{ "type": "attribute", "id": "insight", "value": 1 }, { "type": "cultivation", "months": 3 }] },
       "rival": { "text": "你與{rival}拆了三個月的招，誰也不肯先說累。", "effects": [{ "type": "cultivation", "months": 4 }] },
       "elder": { "text": "你陪{elder}巡視各堂，聽他說起每一塊匾額的來歷。", "effects": [{ "type": "merit", "value": 15 }] }
     },
@@ -79,29 +87,264 @@
   "heirWeights": { "matched": 4, "other": 1 },
   "sects": [
     { "id": "gengjin", "name": "庚金宗", "faction": "righteous", "element": "metal", "location": "gengjin", "art": "gengjinArt", "skills": ["goldenBell", "goldSlash", "goldRend"], "disciple": "gengjinDisciple",
-      "style": "防禦厚重，單發極強", "joinText": "執事遞給你一塊沉甸甸的鐵牌：本宗弟子，先學站穩，再學出手。" },
+      "style": "防禦厚重，單發極強", "joinText": "執事遞給你一塊沉甸甸的鐵牌：本宗弟子，先學站穩，再學出手。",
+      "mentorStory": "gengjinChooseMentor",
+      "mentorAbout": { "strict": "治軍嚴苛，先練站穩，再練出手" },
+      "circleVisit": {
+        "strict": { "text": "你隨鎮山營操練了三個月，重甲從日出穿到日落。教頭沒誇過你一句，只在最後一日把你的位置往陣前挪了一排。" }
+      },
+      "leader": {
+        "name": "鐵鋒老祖",
+        "rumor": "傳聞鐵鋒老祖從不憑喜好賞罰弟子，整座山門的百條鐵律皆由他親手訂立，連他自己觸犯門規也會照章領罰。",
+        "creed": "先學站穩，再學出手；規矩不倒，山門不傾",
+        "motto": "靈氣還能撐多久我算不準。只要宗門的帳還平、山門的陣還亮，庚金宗就還沒輸。",
+        "promotionLines": {
+          "1": "一份蓋著鐵印的內門調令準時送到你案頭，裡頭條條寫明你的份例與輪值班表，公事公辦，不帶半句寒暄。",
+          "2": "真傳鐵牌與一份加蓋朱印的考評冊一同發下。執事公事公辦地提醒你，名次越高，身上擔的巡防區域越重。",
+          "3": "你第一次以長老身分踏入議事鐵殿。鐵鋒老祖將半冊門規鐵律推到你面前，聲音沉如金石：長老不是用來享清福的。規矩立在這裡，你先守，再管別人守。"
+        },
+        "leaveLine": "你按章繳回鐵牌與份例，執事核對無誤後便放行。鐵鋒老祖沒有露面，只在離宗文書末尾批了四個極工整的字：帳清，准行。",
+        "guardLine": "鐵鋒老祖一聲令下，全宗重甲陣列齊開，整座山門化作一面厚重鐵壁替你承下天威：站穩了。第一道雷，庚金宗替你頂。"
+      } },
     { "id": "changqing", "name": "長青門", "faction": "righteous", "element": "wood", "location": "changqing", "art": "changqingArt", "skills": ["rejuvenate", "vineBind", "witheredSpring"], "disciple": "changqingDisciple",
       "style": "回復綿長，擅長久戰", "joinText": "引路的師姐讓你親手種下一株樹苗。她說，樹活多久，門裡就記得你多久。" },
     { "id": "canglan", "name": "滄瀾宗", "faction": "righteous", "element": "water", "location": "canglan", "art": "canglanArt", "skills": ["waterArrows", "tideSurge", "boundlessWaves"], "disciple": "canglanDisciple",
       "style": "連擊不斷，冷卻極短", "joinText": "山門建在瀑布後面。你渾身濕透地走進去，滿殿的人都笑了，因為他們當年也是這樣。" },
     { "id": "lieyang", "name": "烈陽谷", "faction": "righteous", "element": "fire", "location": "lieyang", "art": "lieyangArt", "skills": ["fireball", "blazingBody", "scorchHeaven"], "disciple": "lieyangDisciple",
-      "style": "爆發兇猛，灼燒不止", "joinText": "谷中沒有冬天。長老往你掌心放了一點火種，看你沒有縮手，滿意地點了點頭。" },
+      "style": "爆發兇猛，灼燒不止", "joinText": "谷中沒有冬天。長老往你掌心放了一點火種，看你沒有縮手，滿意地點了點頭。轉身出門時，谷口老槐樹下一個光著膀子的乾瘦老頭朝你喊了聲：新來的，下回進山記得帶壺好酒。",
+      "mentorStory": "lieyangChooseMentor",
+      "mentorAbout": { "strict": "嗓門震天，豪放拚命，重實戰" },
+      "circleVisit": {
+        "strict": { "text": "師父拎著酒罈把你拖去荒原，對著滿地火蜥練了三個月的拳腳。回谷時你眉毛燒掉半邊，他笑得比誰都大聲，轉頭卻把最後一口酒留給了你。" }
+      },
+      "leader": {
+        "name": "赤陽真人",
+        "rumor": "傳聞赤陽真人常年不見人影，議事廳的主位終年空著；倒是谷口老槐樹下，總躺著一個愛找新弟子討酒喝的乾瘦老頭。",
+        "creed": "火不藏鋒，壽不苟延；天要冷了，便自己把日子過暖和點",
+        "motto": "老天爺不給活路，咱們就多點幾堆火。等哪天躲不過了，老頭子先替你們頂著。",
+        "promotionLines": {
+          "1": "谷口那老頭不知從哪摸出半塊烤焦的地瓜塞進你手裡：進內門啦？行，記得別讓裡頭那兩個長老把你拆了。",
+          "2": "真傳令牌送來時，上頭帶著一股濃烈的燒酒味。執事撓了撓頭，說這令牌剛才在谷口槐樹下曬過太陽。",
+          "3": "你第一次以長老身分踏入議事廳，終年空著的主位上總算坐了人。赤陽真人翹著腳喝酒，和在槐樹下時一個樣，朝你舉了舉酒葫蘆：愣著做什麼？坐下喝一杯，往後谷裡的擔子，你得分一半。"
+        },
+        "leaveLine": "你背起行囊走出谷口時，老槐樹下的赤陽真人沒有起身，只遠遠拋來一壺烈酒：外頭冷，路上帶著暖身。哪天混不下去了，谷口永遠有口熱湯。",
+        "guardLine": "赤陽真人一把扯開酒葫蘆，仰頭灌下最後一口烈酒，整座烈陽谷的地火隨之倒捲沖天：退後點！天上那道破雷，老頭子先替你接住一半！"
+      } },
     { "id": "zhenyue", "name": "鎮嶽門", "faction": "righteous", "element": "earth", "location": "zhenyue", "art": "zhenyueArt", "skills": ["earthSpike", "petrify", "mountainCrush"], "disciple": "zhenyueDisciple",
-      "style": "氣血渾厚，控制最強", "joinText": "三千級石階，你走了一整天。守門人這才開口：到了，就是自己人。" },
+      "style": "氣血渾厚，控制最強", "joinText": "三千級石階，你走了一整天。守門人這才開口：到了，就是自己人。",
+      "mentorStory": "zhenyueTakeWatch", "mentorName": "聽印長老",
+      "mentorAbout": { "strict": "目盲而骨硬，教你以雙掌頂門，偏重防禦與熟練度", "hermit": "目盲而心靜，教你貼石聽門，偏重悟性與沉澱" },
+      "circleVisit": {
+        "strict": {
+          "text": "你提著飯盒走下第三道石門替聽印長老換班。這三個月裡門後數度傳來沉悶撞擊，你雙掌抵石、以重土靈力硬頂回去，收功時只覺筋骨與卸力手法又厚重了幾分。",
+          "effects": [{ "type": "mastery", "points": 20 }, { "type": "cultivation", "months": 3 }]
+        },
+        "hermit": {
+          "text": "你提著飯盒下到第三道石門，與聽印長老並肩在鐵燈下靜坐了三個月。你在岩石微震裡辨識門後滲出的規則殘響，心神鎖得穩如磐石，對功法的理解悄然深了一層。",
+          "effects": [{ "type": "attribute", "id": "insight", "value": 1 }, { "type": "cultivation", "months": 3 }]
+        }
+      },
+      "leader": {
+        "name": "嶽門主",
+        "rumor": "傳聞山腹地底共有九道鎮封石門，尋常長老最多走到第七道。沒人見過嶽門主，只聽說他終年獨坐在第九道門前，門後便是上古禁域。",
+        "creed": "門後之物，不可言，不可視，不可放行；寧以己身作石，永鎮此關",
+        "motto": "路斷了可以慢慢找，但門一旦開了，誰都走不了。總得有人留下來，替人間把這道門壓穩。",
+        "promotionLines": {
+          "1": "內門名牌發下時，多了一盞燃著幽微土黃火焰的舊鐵燈。執事沉聲交代：明日起下第三道石門輪值，記得低頭走路，別往縫裡看。",
+          "2": "真傳令牌是一塊極沉的黑玄石，邊角刻著極細的鎮封古紋。執事說，憑此牌可下至第七道石門，門後的事，出了山門半個字也不准提。",
+          "3": "你第一次走下第九道石門。嶽門主坐在黑碑前的小石凳上，將半枚刻滿古紋的鎮門石印推給你：長老不是拿來享清福的。往後我若撐不住了，這張石凳歸你坐。"
+        },
+        "leaveLine": "你繳回鐵燈走下三千級石階那日，沒有長老相送。行至山腳時，耳畔極輕地傳來一道沉厚如石的聲音：外頭怎麼走隨你，唯獨門後的事，爛在肚子裡。",
+        "guardLine": "嶽門主並未飛身上天，只是雙掌重重按進第九道門前的黑石，整條山脈的沉壓之力轟然貫入你腳下：九道封門連上古遺禍都壓得住，區區一道天雷，也想越界？"
+      } },
     { "id": "taibai", "name": "太白劍宮", "faction": "righteous", "element": "sword", "location": "taibai", "art": "taibaiArt", "skills": ["swordQi", "myriadSwords", "oneSword"], "disciple": "taibaiDisciple",
-      "style": "捨守為攻，御劍追擊", "joinText": "殿中懸著上千柄劍。其中一柄自己飛到你面前，宮主說：看來不必我替你挑了。" },
+      "style": "捨守為攻，御劍追擊", "joinText": "執事領你站在懸劍殿外，仰望裡頭密密麻麻的前人遺劍，隨後遞給你一柄尋常白鐵劍：先用這把劍站穩外門。等進了內門，再看看殿裡有沒有劍肯理你。",
+      "joinGear": "taibaiStandard", "mentorStory": "taibaiChooseMentor",
+      "leader": {
+        "name": "白宮主",
+        "rumor": "傳聞懸劍殿最高處懸著一柄從未落下的白玉長劍，白宮主已數十年未踏出內殿，連長老也很少見她出鞘。",
+        "creed": "劍有來處，死有去處；寧折不彎，直叩天門",
+        "motto": "前人沒敲開那扇門，劍留在殿裡，等下一個拔得動它的人。",
+        "promotionLines": {
+          "1": "你踏進懸劍殿那刻，腰間佩劍無故輕鳴一聲。執事抬頭望了眼殿頂那柄白玉劍，低聲說它方才震了一下。",
+          "2": "真傳令牌送來時，附著一張空白木牌。管事說，宮主已命人在懸劍殿替你留了一處空位。",
+          "3": "你第一次踏進懸劍殿盡頭。白宮主背對著千柄遺劍站立，聲音清冷：長老之位不是享清福的。往後殿裡多一柄劍，或是少一柄劍，都算你我肩上的帳。"
+        },
+        "leaveLine": "你離宮那日，懸劍殿內無風自鳴。白宮主沒有現身，只由執事轉交一句話：劍既已出鞘，往後生死各安天命。",
+        "guardLine": "整座懸劍殿萬劍齊鳴，千道前人劍意匯成一線落在你身前。白宮主的聲音清越如鐵：拿去。別讓這些舊劍白等。"
+      } },
     { "id": "wuxiang", "name": "無相魔宗", "faction": "demonic", "element": null, "location": "wuxiang", "art": "wuxiangArt", "skills": ["fiveElements", "heavenlyForm", "formlessArt"], "disciple": "wuxiangDisciple",
-      "style": "不拘靈根，五行皆可用", "joinText": "沒有拜師禮，也沒有問你的來歷。戴面具的人只說：進來容易，出去就難了。" },
+      "style": "不拘靈根，拆解萬法", "joinText": "沒有拜師禮，也沒有問你的來歷。戴素木面具的執事只說：規矩是給信它的人準備的。進來容易，出去就難了。",
+      "leader": {
+        "name": "天機先生",
+        "rumor": "無人見過宗主真容，只知密室裡終年點著燈，裡頭堆滿從各地收來的殘破陣盤。",
+        "creed": "天道既偽，萬法皆可拆解",
+        "motto": "規矩是給信它的人準備的。我們只看它哪裡有縫。",
+        "promotionLines": {
+          "1": "案頭多了一枚被拆得七零八落的正道護身陣盤，底下壓著你的內門名牌，沒有落款。",
+          "2": "藏書閣最深處的禁制今夜悄無聲息地開了一道縫。守閣人說，是上頭那位替你劃開的。",
+          "3": "你受召踏入無窗密室。戴著素木面具的天機先生替你斟了一杯涼茶：從今日起，你可以翻閱這裡的殘圖。這座天下最大的機關，就在你我頭頂。"
+        },
+        "leaveLine": "你離宗那日，案上留著一張空白紙箋。外頭的執事淡淡道：先生說，想離開這套規矩倒也符合無相門的作風，只是外頭未必更寬敞。",
+        "guardLine": "一名面具弟子送來半卷推演到一半的破陣紋路：天機先生託我轉告，替你立陣不是出於師徒情分，只是想看看這道漏洞能不能卡住天雷。"
+      } },
     {"id": "jiuxiao", "name": "九霄雷宮", "faction": "righteous", "element": "thunder", "location": "jiuxiao", "art": "jiuxiaoArt", "skills": ["palmThunder", "thunderStep", "ninthThunder"], "disciple": "jiuxiaoDisciple", "style": "出手極快，傷害極高", "joinText": "長老領你站上雷臺。第一道雷落在你腳邊三寸，他說：沒躲，很好，躲也來不及。"},
-    {"id": "lingshuang", "name": "凌霜閣", "faction": "righteous", "element": "ice", "location": "lingshuang", "art": "lingshuangArt", "skills": ["iceSpike", "iceSeal", "frozenWorld"], "disciple": "lingshuangDisciple", "style": "減速凍結，步步為營", "joinText": "閣主遞來一杯熱茶。你還沒接穩，茶已結成了冰。她說：慢慢喝，不急。"},
-    {"id": "jingang", "name": "金剛寺", "faction": "righteous", "element": null, "location": "jingang", "art": "jingangArt", "skills": ["crushingFist", "ironWall", "tyrantBody"], "disciple": "jingangDisciple", "style": "氣血渾厚，以身為器", "joinText": "方丈沒有剃你的頭，只讓你挑水。挑到第三個月，他敲了敲你的肩膀：嗯，響了。"},
-    {"id": "danding", "name": "丹鼎閣", "faction": "righteous", "element": null, "location": "danding", "art": "dandingArt", "skills": ["callPillSpirit", "temperedFlame", "spiritBurst"], "disciple": "dandingDisciple", "style": "丹靈代戰，破境丹藥更有效", "joinText": "掌爐師兄塞給你一把蒲扇：先搧三天火。第四天，爐裡有個聲音向你道了早安。"},
-    {"id": "taiqing", "name": "太清神宮", "faction": "righteous", "element": null, "location": "taiqing", "art": "taiqingArt", "skills": ["mindSpike", "soulSeize", "thoughtStorm"], "disciple": "taiqingDisciple", "style": "神識傷人，無視防禦", "joinText": "沒有人開口，你卻聽見滿殿的問候。宮主的聲音最後響起：別緊張，也別在心裡罵人。"},
+    {"id": "lingshuang", "name": "凌霜閣", "faction": "righteous", "element": "ice", "location": "lingshuang", "art": "lingshuangArt", "skills": ["iceSpike", "iceSeal", "frozenWorld"], "disciple": "lingshuangDisciple", "style": "減速凍結，步步為營", "joinText": "閣主遞來一杯熱茶。你還沒接穩，茶已結成了冰。她說：慢慢喝，不急。",
+      "mentorStory": "lingshuangChooseMentor",
+      "mentorAbout": { "hermit": "孤僻念舊，捨不得忘" },
+      "circleVisit": {
+        "hermit": { "text": "你陪師父在冰窖裡坐了三個月，替那些冰封的舊物拂去薄霜。他偶爾說起其中一件的來歷，說到一半便停下，替你添一盞溫茶。" }
+      },
+      "leader": {
+        "name": "霜閣主",
+        "rumor": "外頭都傳霜閣主已修成太上忘情，心如堅冰，兩百年沒笑過一次，連看弟子都像看雪地裡的石頭。",
+        "creed": "外凝寒霜，內守微溫；不爭朝夕之快，但求長夜不寒",
+        "motto": "走得越快，撞死得越早。把步子放慢些，多看幾年雪，多喝幾杯熱茶，不好嗎？",
+        "promotionLines": {
+          "1": "內門名牌送來時，底下多壓著一雙極暖的雪絨手套。執事只說閣中地氣冷，是上頭交代添的份例。",
+          "2": "晉升真傳那夜風雪驟起，你屋簷下的積雪卻不知何時被一道柔和的寒氣托住了，一夜安穩無聲。",
+          "3": "你第一次以長老身分踏入閣樓偏院。霜閣主替你倒了一杯熱茶，這回茶面沒有結冰。她語氣平靜：往後門中弟子若有急著送死的，替我把人攔下來。"
+        },
+        "leaveLine": "你下山那日風雪極大，山道上的冰卻異常平整，走起來半點不滑。霜閣主沒有現身，只在山門石桌上留了一盞還沒涼透的熱茶。",
+        "guardLine": "整座雪山的萬年玄冰應聲而起，在你頭頂築起一層晶瑩寒幕。霜閣主的聲音清冷依舊：攔不住你，那就幫你把這場雷凍慢半拍。"
+      }},
+    {"id": "jingang", "name": "金剛寺", "faction": "righteous", "element": null, "location": "jingang", "art": "jingangArt", "skills": ["crushingFist", "ironWall", "tyrantBody"], "disciple": "jingangDisciple", "style": "氣血渾厚，以身為器", "joinText": "方丈沒有剃你的頭，只讓你挑水。挑到第三個月，他敲了敲你的肩膀：嗯，響了。",
+      "mentorStory": "jingangFirstLesson",
+      "mentorAbout": { "strict": "話少拳重，一視同仁" },
+      "circleVisit": {
+        "strict": { "text": "你在後院石坪上打了三個月的拳。方丈一直在旁劈柴，只有你架子鬆了的時候，斧聲才會停一停。" }
+      },
+      "leader": {
+        "name": "苦行方丈",
+        "rumor": "寺裡沒有私相授受的師父，無論出身貴賤、靈根好壞，全由方丈在晨鐘下統一授課。",
+        "creed": "不問出身，不假外物；以身作器，以力正道",
+        "motto": "老天不講理，唸經是唸不通的。把骨頭煉硬些，總要有人拿拳頭跟它講理。",
+        "promotionLines": {
+          "1": "你進了內門，卻沒被領去拜哪位長老。執事只指了指後院石坪：明早卯時，跟大家一起聽方丈講拳。",
+          "2": "真傳弟子照樣得挑水。方丈路過時順手往你桶裡多壓了一塊青石，點了點頭：步子穩了。",
+          "3": "方丈把後山鐘亭的鑰匙交到你手裡，語氣平淡：你現在是長老了。往後新來的弟子，換你替他們敲肩膀。"
+        },
+        "leaveLine": "你離寺那日，方丈正在院裡劈柴。他沒有停斧，只淡淡留下一句：山門永遠開著，外頭累了，隨時回來挑水。",
+        "guardLine": "方丈沒有結陣，只是獨自踏步站到你身側，渾身筋骨齊鳴如萬鐘震響：退後半步。這第一道雷，我先替你接。"
+      }},
+    {"id": "danding", "name": "丹鼎閣", "faction": "righteous", "element": null, "location": "danding", "art": "dandingArt", "skills": ["callPillSpirit", "temperedFlame", "spiritBurst"], "disciple": "dandingDisciple", "style": "丹靈代戰，破境丹藥更有效", "joinText": "掌爐師兄塞給你一把蒲扇：先搧三天火。第四天，爐裡有個聲音向你道了早安。",
+      "mentorStory": "dandingInheritNotes",
+      "mentorBook": "《試藥殘札》",
+      "mentorAbout": { "hermit": "前人未竟的無靈煉丹假說，研讀偏重悟性與藥理", "magnate": "前人留下的平價替方，研讀偏重靈石與實務" },
+      "circleVisit": {
+        "hermit": { "text": "你關上舊丹房的門，對著那本燒焦的《試藥殘札》反覆比對前人的失敗批註，獨自試了三個月火候。幾處原先看不懂的塗改，如今竟豁然開朗。", "effects": [{ "type": "attribute", "id": "insight", "value": 1 }, { "type": "cultivation", "months": 8 }] },
+        "magnate": { "text": "你照著《試藥殘札》邊角的替代藥方反覆改良配比，耗了三個月將幾味廉價草藥煉出近似成丹，轉手替自己換回一筆可觀的靈石。", "effects": [{ "type": "stones", "value": 45 }, { "type": "cultivation", "months": 3 }] }
+      },
+      "leader": {
+        "name": "玄爐真人",
+        "rumor": "傳聞內殿那口最老的玄鐵丹爐已經燒了三百年未曾熄火，沒人知道玄爐真人在裡頭煉什麼——有人猜是長生丹，也有人說裡頭根本是空的，純粹是爐子關不掉。",
+        "creed": "古方既絕，便立新方；天地既枯，便以丹爐續命",
+        "motto": "太清神宮那幫書呆子整天算天上怎麼漏氣。老夫不管天上，只管能不能在爐裡煉出不靠天地的活路。",
+        "promotionLines": {
+          "1": "晉升內門時沒有拜師禮。執事只交給你一把生鏽鑰匙，指了指西院最裡頭那間煙燻火燎的舊丹房：裡頭留著半本前人的殘札，接不接得住，看你自己。",
+          "2": "真傳令牌送來時，隨附一小罐封蠟的灰黑色藥渣。執事說這是內殿第九十五次炸爐的餘料，上頭交代給能看懂殘札的人留著對照。",
+          "3": "你第一次以長老身分推開內殿火房。玄爐真人抹了把臉上的炭灰，朝你晃了晃手裡那本與你房中筆跡一模一樣的焦黑筆記：原來當年我那間舊丹房分給你了？坐吧，下一爐正好缺個看火的。"
+        },
+        "acquainted": {
+          "story": "leaderDanding",
+          "promotionLines": {
+            "3": "你第一次以長老身分推開內殿火房。玄爐真人抹了把臉上的炭灰，把兩本焦黑的札記並排攤在爐邊，往旁邊挪了挪：坐吧，下一爐正好缺個看火的。"
+          }
+        },
+        "leaveLine": "你離開丹鼎閣那日，內殿深處剛好傳來一聲沉悶的炸響。沒人出來送行，只有一隻沾著藥灰的粗陶小瓶從窗縫滾到你腳邊，瓶身貼著歪斜的字條：外頭藥貴，帶著備用。",
+        "guardLine": "玄爐真人沒結法陣，只從懷裡掏出一隻裂了縫的粗陶罐往劫雲裡一拋：拿去！第九十八爐半成品，還沒找人試過藥效，正好拿天雷試試火候！"
+      }
+    },
+    {"id": "taiqing", "name": "太清神宮", "faction": "righteous", "element": null, "location": "taiqing", "art": "taiqingArt", "skills": ["mindSpike", "soulSeize", "thoughtStorm"], "disciple": "taiqingDisciple", "style": "神識傷人，無視防禦", "joinText": "沒有人開口，你卻聽見滿殿的問候。宮主的聲音最後響起：別緊張，也別在心裡罵人。",
+      "mentorStory": "taiqingChooseMentor",
+      "mentorAbout": { "strict": "和顏悅色，最喜問難，重熟練度", "hermit": "不信陳說，只信親手所測" },
+      "circleVisit": {
+        "strict": { "text": "師父為你斟了茶，含笑問了三個月的「何以見得」。你把最得意的一招拆了又補，補了又拆，到最後才發現，原先的破綻自己早該看見。" },
+        "hermit": { "text": "你替師父校了三個月的測靈器具，每一筆刻度都要重測三遍。他翻完你的札記，只在一處數字旁畫了個小圈：此處與古籍不合，甚好。" }
+      },
+      "leader": {
+        "name": "太清宮主",
+        "rumor": "傳聞太清宮主的神識如春風拂過全山，溫和卻無所不在。弟子在心底偶有腹誹，往往會聽見一聲極客氣的傳音提醒：心念微動，已入諸位耳目，小友且收斂一二，免教旁人見笑。",
+        "creed": "萬法皆有數，天道亦可測；窮理盡性，方能問長生",
+        "motto": "世人見天雷則懼，見斷橋則嘆。然懼與嘆皆無益於事，此陣為何而立，總得靜下心來問個明白。",
+        "promotionLines": {
+          "1": "內門玉簡送至案頭，其內並無寒暄客套，唯有一份密密麻麻的神識註疏與三頁書目。執事溫言道：從今日起，清談可入內殿，若有不解，還請細讀前人註腳。",
+          "2": "晉升真傳那日，你腦海裡極輕地響起一聲清朗傳音，僅有八字：文理通達，可參秘卷。字句溫潤，卻震得你識海澄明了半晌。",
+          "3": "你首次以長老身分步入觀星內殿。太清宮主放下玉筆，微笑頷首：小友且坐。如今宮中諸多未竟之註疏，便有勞你我一同校勘下去了。"
+        },
+        "leaveLine": "你辭別山門那日，殿中無人出來送行。走出三里後，識海裡方才浮現一段工整溫和的傳音：道途各異，原無定法。若他日小友於外有所新得，不妨寄一紙札記回山，老身靜候佳音。",
+        "guardLine": "太清宮主不急不徐地展開浩瀚神識覆蓋劫雲，頃刻間算清落雷軌跡，化作幾句工整口訣送入你識海：雷勢偏左三寸，氣機將盡。小友，請。"
+      } },
     {"id": "qiangu", "name": "千蠱門", "faction": "righteous", "element": "poison", "location": "qiangu", "art": "qianguArt", "skills": ["boneVenom", "venomSwarm", "venomBurst"], "disciple": "qianguDisciple", "style": "疊毒纏身，越拖越強", "joinText": "師姐讓一隻小蟲爬過你的手背。蟲子沒有咬，她鬆了口氣：牠喜歡你，不然就麻煩了。"},
-    {"id": "canjian", "name": "殘劍谷", "faction": "demonic", "element": null, "location": "canjian", "art": "canjianArt", "skills": ["brokenSlash", "soulChaser", "heavenBreaker"], "disciple": "canjianDisciple", "style": "以傷換傷，絕境反撲", "joinText": "谷主把一柄斷劍丟在你腳下：完整的劍，人人會用。去吧，先讓它認得你的血。"},
-    {"id": "wanhun", "name": "萬魂殿", "faction": "demonic", "element": null, "location": "wanhun", "art": "wanhunArt", "skills": ["soulBite", "soulLock", "soulBanner"], "disciple": "wanhunDisciple", "style": "蝕人神識，削弱對手", "joinText": "殿上點著一盞燈，燈下沒有影子。有人在你耳後輕聲說：名字留下，人可以進來。"},
-    {"id": "xuesha", "name": "血煞宗", "faction": "demonic", "element": null, "location": "xuesha", "art": "xueshaArt", "skills": ["bloodBlade", "bloodRite", "bloodRiver"], "disciple": "xueshaDisciple", "style": "燃血傷敵，以血養身", "joinText": "血池裡的人朝你舉了舉杯：不必怕，都是自願的。至少一開始都是。"},
-    {"id": "hehuan", "name": "合歡宗", "faction": "demonic", "element": null, "location": "hehuan", "art": "hehuanArt", "skills": ["beguile", "heartChaos", "ruinousBeauty"], "disciple": "hehuanDisciple", "style": "魅惑人心，令人停手", "joinText": "花樹下的人問你叫什麼名字。你答完才想起，自己本來打算報假名。"},
-    {"id": "shiyin", "name": "屍陰宗", "faction": "demonic", "element": null, "location": "shiyin", "art": "shiyinArt", "skills": ["raiseCorpse", "corpseBlast", "corpseTide"], "disciple": "shiyinDisciple", "style": "驅使屍傀，以多欺少", "joinText": "引路人自始至終沒有說話。到了大殿你才知道，他已經死了三十年，只是還沒被遣散。"}
+    {"id": "canjian", "name": "殘劍谷", "faction": "demonic", "element": null, "location": "canjian", "art": "canjianArt", "skills": ["brokenSlash", "soulChaser", "heavenBreaker"], "disciple": "canjianDisciple", "style": "力量至上，強者為尊", "joinText": "執事把一柄缺口斷劍丟在你腳下：完整的劍，人人會用。在這裡，贏了才有資格站著說話。",
+      "leader": {
+        "name": "裴谷主",
+        "rumor": "傳聞裴谷主常年獨坐劍塚深處，已三十年未踏出半步。",
+        "creed": "力量至上，以強者為尊",
+        "motto": "贏了，這座山谷歸你；輸了，把劍留下。",
+        "promotionLines": {
+          "1": "執事將一枚沾著鐵鏽的內門鐵牌擲進你懷裡，只說劍塚那頭有人看過你的比試，沒多說半句。",
+          "2": "真傳玉簡送來時，上頭壓著一截剛斷不久的舊劍尖。送信的師兄低聲說，那是谷主磨劍時隨手折下來的。",
+          "3": "你第一次踏進劍塚盡頭。裴谷主將半截舊劍插回石階，頭也沒抬：長老之位不是我給你的，是你自己砍出來的。坐穩了。"
+        },
+        "leaveLine": "你走出谷口時，身後石階上傳來一聲極輕的拔劍聲，隨即又歸於沉寂。裴谷主沒有追來，只在地上留下一道三寸深的劍痕。",
+        "guardLine": "劍塚深處飛出一縷極冷的劍氣落在你身前。裴谷主的聲音遠遠傳來：既然要斬那道空門，全谷的劍氣借你這一回。別折在第一道雷下。"
+      }},
+    {"id": "wanhun", "name": "萬魂殿", "faction": "demonic", "element": null, "location": "wanhun", "art": "wanhunArt", "skills": ["soulBite", "soulLock", "soulBanner"], "disciple": "wanhunDisciple", "style": "煉魂為薪，蝕人神識", "joinText": "殿上點著一盞燈，燈下沒有影子。有人在你耳後輕聲說：名字留下，人可以進來。",
+      "leader": {
+        "name": "婁觀",
+        "rumor": "大殿深處那盞無影燈百年未熄，據說殿主就坐在燈後，卻沒幾個弟子聽過他開口。",
+        "creed": "煉魂為薪，強窺天機",
+        "motto": "肉身太短，借別人的魂燒一燒，才能看得遠些。",
+        "promotionLines": {
+          "1": "守燈人取走你一縷神識存進殿中。燈焰無風自晃了一下，裡頭彷彿多了半聲極輕的嘆息。",
+          "2": "你領取真傳令牌時，無影燈的火光忽地拉長，映在石壁上卻照不出你的影子。守燈人說，殿主記住你的名字了。",
+          "3": "燈後的陰影裡終於傳來平靜得近乎空洞的聲音。婁觀看著你：你現在有資格調動殿中魂燈了。燒得越旺，看得越遠，別怕手髒。"
+        },
+        "leaveLine": "你轉身離開萬魂殿時，大殿裡的無影燈微微暗了一瞬。守燈人低聲轉述婁觀的話：也好，養了這麼多年，你的神識總算夠格當柴火了。",
+        "guardLine": "殿中三百盞長明魂燈一齊引燃。婁觀的聲音隔著燈火傳來：借你一程神識火。若你真能窺破雲上天機，記得替我多看兩眼。"
+      }},
+    {"id": "xuesha", "name": "血煞宗", "faction": "demonic", "element": null, "location": "xuesha", "art": "xueshaArt", "skills": ["bloodBlade", "bloodRite", "bloodRiver"], "disciple": "xueshaDisciple", "style": "奪靈養血，聚眾衝關", "joinText": "血池邊的人朝你舉了舉杯：天不給靈氣，就從活人身上抽。不必怕，都是自願的——至少一開始都是。",
+      "leader": {
+        "name": "祝淵",
+        "rumor": "宗主從不露面督戰，只聽說內殿終年傳來算盤珠子的輕響，像在盤點各州修士的收成。",
+        "creed": "聚萬人之靈，強衝飛升",
+        "motto": "天不給靈氣，就從活人身上抽。湊夠一萬個人的修為，我就不信撞不開那道門。",
+        "promotionLines": {
+          "1": "內門名冊發下時，你名字旁多了一道硃砂勾。執事壓低聲音說，宗主撥算盤時把你從耗材那頁挪出來了。",
+          "2": "一壇封口極嚴的血酒送到你房門前，附紙只有一行極工整的小字：別浪費力氣殺凡人，等正道養肥了再割。",
+          "3": "祝淵合上手裡的長帳，平靜地將血池總錄推到你面前：你現在是宗門的收割人，不再是田裡的莊稼。往後這九州的靈力，該往我們這邊流了。"
+        },
+        "leaveLine": "執法弟子攔在山道上，手裡舉著一頁撕下來的帳紙：祝宗主說，吃了宗門這麼多血丹，想帶著本錢跑，天下沒這麼便宜的事。",
+        "guardLine": "祝淵下令開閘放盡半座血池，語氣依舊像在算帳：全宗積攢百年的靈力都壓在你身上了。這筆大帳，你最好能替我們撞開那道門。"
+      }},
+    {"id": "hehuan", "name": "合歡宗", "faction": "demonic", "element": null, "location": "hehuan", "art": "hehuanArt", "skills": ["beguile", "heartChaos", "ruinousBeauty"], "disciple": "hehuanDisciple", "style": "窺測人欲，以心御人", "joinText": "花樹下的人問你叫什麼名字。你答完才想起，自己本來打算報假名。",
+      "leader": {
+        "name": "溫晚",
+        "rumor": "沒人說得清宗主究竟住在哪座院子，只知道各州世家與名門的密信，最後都會送進那片花林裡。",
+        "creed": "靈氣會乾，人欲不會",
+        "motto": "靈脈會枯，丹藥會盡，唯獨人心裡那點捨不得，永遠取之不竭。",
+        "promotionLines": {
+          "1": "門外放著一盞還冒著熱氣的清茶，杯底壓著一枚內門玉牌。沒人看見是誰送來的。",
+          "2": "一封沒有署名的短箋滑進你袖中，字跡溫婉，上頭準確寫出了你這輩子最不願提起的舊事。",
+          "3": "花樹下的女子替你斟滿茶，笑意溫和。溫晚輕聲道：從今往後，各州的暗線都歸你調度。能讓人心甘情願交出性命，就別急著動刀。"
+        },
+        "leaveLine": "你下山時無人阻攔，只在山門石燈上看見一張溫晚留下的便條：走吧，外頭風大。等你哪天需要借壽借勢時，自然會回來找我。",
+        "guardLine": "溫晚將多年攢下的秘庫與契紙全數攤開：我向來只把籌碼押在最有機會過橋的人身上。成了，分我一杯羹；敗了，我也認帳。"
+      }},
+    {"id": "shiyin", "name": "屍陰宗", "faction": "demonic", "element": null, "location": "shiyin", "art": "shiyinArt", "skills": ["raiseCorpse", "corpseBlast", "corpseTide"], "disciple": "shiyinDisciple", "style": "煉屍馭傀，以死抗枯", "joinText": "引路人自始至終沒有說話。到了大殿你才知道，他已經死了三十年，只是還沒被遣散。",
+      "leader": {
+        "name": "莫守",
+        "rumor": "宗主終年待在最底層的寒窟裡修補古屍，連長老都不敢輕易下去打擾。",
+        "creed": "死物不會背叛，也不怕枯竭",
+        "motto": "活人會老、會怕、會逃。死物不會。",
+        "promotionLines": {
+          "1": "一具沒有五官的舊屍傀安靜地把內門刻刀與鎮屍符放在你門檻上，轉身走回霧裡。",
+          "2": "寒窟方向送來半截修補得極其精細的古屍指骨，附著一張泛黃紙條：別對活人太上心。",
+          "3": "寒窟深處的燭火昏暗。莫守頭也不抬地將一把銅鑰匙推過來：裡頭躺著幾具前朝古屍，靈氣再怎麼乾涸，它們也不會餓死。拿去用吧。"
+        },
+        "leaveLine": "你離開山門時，一具老屍傀靜靜站在路邊收走了你的宗門令牌。莫守自始至終沒有露面。",
+        "guardLine": "寒窟石門轟然打開，一具縫補得嚴絲合縫的古屍緩步走到你身前。莫守沙啞的聲音從暗處傳來：拿去擋第一道雷吧。它不怕痛，也不會逃。"
+      }}
   ]
 }

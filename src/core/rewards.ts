@@ -12,6 +12,7 @@ import { gainGear, rollGear } from './gear';
 import { clampAttribute, embracesAll, isFull, isRootless, monthlyGain, requirementOf, traitsOf } from './life';
 import { gainMastery, MASTERY_MAX, masteryLevel, masteryName, masteryPoints } from './mastery';
 import { gainPill, rollPill } from './pills';
+import { keepItem, retrieveItem } from './companion';
 import { boonFactor, describeBoons } from './boons';
 import { physiqueOf } from './physique';
 import { claimRelic } from './relics';
@@ -359,7 +360,8 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
         departSect(life, true);
         break;
       case 'gear': {
-        const item = rollGear(life, rng, effect.slot, effect.better, effect.tier);
+        const { id } = effect;
+        const item = !id ? rollGear(life, rng, effect.slot, effect.better, effect.tier) : life.gear.owned.includes(id) ? null : byId(gearItems, id);
         if (item) notes.push(gainGear(life, item));
         else notes.push(...applyEffects(save, rng, [{ type: 'stones', value: gearRules.rules.spareStones }]).notes);
         break;
@@ -377,6 +379,17 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
         const known = marked.kind === 'gear' ? life.gear.owned : life.knownSkills;
         if (known.includes(marked.id)) cultivate(balance.adventure.fallbackMonths);
         else notes.push(marked.kind === 'gear' ? gainGear(life, byId(gearItems, marked.id)) : learnSkill(life, byId(skills, marked.id)));
+        break;
+      }
+      case 'keepItem': {
+        const note = keepItem(save);
+        if (note) notes.push(note);
+        break;
+      }
+      case 'retrieveKeptItem': {
+        const note = retrieveItem(life, save.meta);
+        if (note) notes.push(note);
+        else if (note === null) cultivate(balance.adventure.fallbackMonths);
         break;
       }
       case 'joinSect': {
@@ -403,6 +416,7 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
           ...(effect.spoils && { spoils: effect.spoils }),
           ...(effect.kind && { kind: effect.kind }),
           ...(effect.who && { who: effect.who }),
+          ...(effect.laws && { laws: effect.laws }),
         };
         break;
     }

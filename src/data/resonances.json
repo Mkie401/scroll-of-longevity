@@ -7,7 +7,7 @@
   {"id": "frostfire", "name": "冰火相激", "tags": [["ice"], ["fire"]], "description": "對方同時身負灼燒與寒氣（或減速）時，灼燒與寒氣的傷害 +35%", "passive": {"frostfire": 0.35}},
   {"id": "bloodForge", "name": "血煉百骸", "tags": [["blood"], ["corpse", "alchemy"]], "description": "召喚物倒下，或以氣血施法時，自身與場上的召喚物回復 4% 氣血", "passive": {"bloodForge": 0.04}},
   {"id": "yinYangReversal", "name": "陰陽逆轉", "tags": [["righteous"], ["demonic"]], "description": "所有傷害 +15%；每場第一回合自損 6% 氣血，突破失敗時也較易走火入魔", "passive": {"damage": 0.15, "openingBleed": 0.06}, "deviationFactor": 1.2},
-  {"id": "returnToWild", "name": "散道歸元", "tags": [["wild"], ["sect"]], "description": "輔修功法的效果由 50% 提高到 65%", "secondFactor": 0.65},
+  {"id": "returnToWild", "name": "散道歸元", "tags": [["wild"], ["sect"]], "description": "輔修功法的效果由 50% 提高到 65%", "secondFactor": 0.65, "whole": "合體之後輔修本就完整生效，這份共鳴不再另有增益"},
   {"id": "goldenEdge", "name": "金鋒", "tags": [["metal"], ["sword"]], "description": "暴擊機率 +8%，所有攻擊無視 8% 防禦", "passive": {"critical": 0.08, "ignoreDefense": 0.08}},
   {"id": "allReturnToOne", "name": "萬法歸宗", "tags": [["formless"], ["metal", "wood", "water", "fire", "earth"]], "description": "連續施放不同屬性的技法時傷害 +10%，技法靈力消耗 -10%", "passive": {"alternate": 0.1, "thrift": 0.1}},
   {"id": "spiritFurnace", "name": "靈台丹火", "tags": [["alchemy"], ["mind"]], "description": "每回合回復 2% 靈力，召喚物傷害 +15%", "passive": {"qiRegen": 0.02, "minionPower": 0.15}}

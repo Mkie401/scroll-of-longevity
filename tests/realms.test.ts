@@ -305,12 +305,18 @@ describe('道標強敵', () => {
 });
 
 describe('個人領域', () => {
-  it('煉虛才能展開，預設跟著主修，也能自選', () => {
+  it('煉虛才能展開，預設跟著主修；點亮萬法隨心才能自選', () => {
     const { life } = born(1, { stage: 14, maxStage: 14 });
     expect(domainOf(life)).toBeNull();
     life.stage = 15;
     expect(domainOf(life)!.id).toBe('formlessDomain');
-    const save = born(1, { stage: 15, maxStage: 15 });
+    const plain = born(1, { stage: 15, maxStage: 15 });
+    expect(() => act(plain, { type: 'equip', loadout: { ...plain.life.loadout, domain: 'soulDomain' } })).toThrow('主修功法');
+    // 以前選過、現在已不合用的，跟著主修走，也不擋住其他調整
+    plain.life.loadout.domain = 'soulDomain';
+    expect(domainOf(plain.life)!.id).toBe('formlessDomain');
+    expect(() => act(plain, { type: 'equip', loadout: { ...plain.life.loadout, skills: [] } })).not.toThrow();
+    const save = born(1, { stage: 15, maxStage: 15, upgrades: { freeDomain: 1 } });
     const chosen = living(run(save, { type: 'equip', loadout: { ...save.life.loadout, domain: 'soulDomain' } }));
     expect(domainOf(chosen.life)!.id).toBe('soulDomain');
     const young = born(1, { stage: 14, maxStage: 14 });

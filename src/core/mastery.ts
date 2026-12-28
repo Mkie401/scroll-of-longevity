@@ -1,6 +1,6 @@
 import type { BattleReport } from './battle';
 import { boonFactor, boonSum } from './boons';
-import { balance, byId, skills, type MasteryBranch, type Skill, type SkillEffect } from './data';
+import { arts, balance, byId, skills, type MasteryBranch, type Skill, type SkillEffect } from './data';
 import { addChronicle } from './life';
 import type { Life } from './types';
 
@@ -113,6 +113,22 @@ export function chooseMasteryBranch(life: Life, id: string, branchId: string): v
   const branch = byId(branches!, branchId);
   life.masteryBranches[id] = branch.id;
   addChronicle(life, `${name}臻至化境，參得「${branch.name}」。`, 'milestone');
+}
+
+const RECAST = 'recastUsed';
+
+/** 這一世還能重參化境或道統 */
+export const canRecast = (life: Life): boolean => boonSum(life, 'recasts') > 0 && !life.flags.includes(RECAST);
+
+/** 化境重參：抹去一門技法的化境或一門鎮派功法的道統，之後可重新二選一。每世只有一次 */
+export function recast(life: Life, target: 'skill' | 'art', id: string): void {
+  if (!boonSum(life, 'recasts')) throw new Error('須先在輪迴樹點亮「化境重參」');
+  if (!canRecast(life)) throw new Error('這一世已經重參過了');
+  const chosen = target === 'skill' ? life.masteryBranches : life.artBranches;
+  if (!chosen[id]) throw new Error('還沒有選定，不必重參');
+  delete chosen[id];
+  life.flags.push(RECAST);
+  addChronicle(life, `重參${byId<{ id: string; name: string }>(target === 'skill' ? skills : arts, id).name}，舊路盡去。`, 'milestone');
 }
 
 /** 這個角色施展時的技法 */

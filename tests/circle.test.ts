@@ -39,11 +39,11 @@ const can = (save: LivingSave, id: string) => isEligible(save, byId(adventures, 
 
 describe('拜師與三人組', () => {
   it('升內門時定下三個人並當場拜師，直到離宗都不變', () => {
-    const outer = disciple(0, { stage: 4, maxStage: 4, member: { totalMerit: 120 } });
+    const outer = disciple(0, { sect: 'canglan', stage: 4, maxStage: 4, member: { totalMerit: 120 } });
     const inner = after(outer, { type: 'promote' });
     expect(inner.life.adventure).toBe('chooseMentor');
     const { names } = circleOf(inner.life)!;
-    expect(new Set([...Object.values(names), inner.life.name]).size).toBe(5);
+    expect(new Set([...Object.values(names), inner.life.name]).size).toBe(7);
     expect(describeAdventure(inner, byId(adventures, 'chooseMentor')).join()).toContain(names.hermit);
     const poor = after(inner, { type: 'choose', index: 0 });
     const rich = after(inner, { type: 'choose', index: 1 });
@@ -151,6 +151,43 @@ describe('師父', () => {
     expect(byId(endings, 'vessel').points).toBeGreaterThan(0);
     const fled = after(disciple(2, { mentor: 'magnate', stage: 8, adventure: 'magnateSeize' }), { type: 'choose', index: 2 });
     expect(fled.life).toMatchObject({ sect: null, pursuit: { sect: 'lieyang' } });
+  });
+});
+
+describe('奪舍線', () => {
+  const chain = adventures.filter(({ id }) => id.startsWith('magnate'));
+  const met = (sect: string, stories = chain) => stories.filter((story) =>
+    isEligible(disciple(2, { sect, mentor: 'magnate', stage: 9 }), story, { during: 'circle' })).length;
+
+  it('全遊戲暫停，哪一宗都遇不到', () => {
+    expect(chain).toHaveLength(5);
+    expect(sects.map(({ id }) => met(id))).toEqual(sects.map(() => 0));
+  });
+
+  it('拿掉暫停就恢復，烈陽谷、凌霜閣、庚金宗與丹鼎閣仍然跳過', () => {
+    const resumed = chain.map((story) => ({ ...story, paused: false }));
+    expect(['lieyang', 'lingshuang', 'gengjin', 'danding', 'zhenyue', 'wuxiang'].map((sect) => met(sect, resumed))).toEqual([0, 0, 0, 0, 5, 5]);
+  });
+
+  it('停在這條線裡的舊存檔放行，師父與先前的進度都還在，可以接著玩', () => {
+    const reload = (save: LivingSave) => living(parseSave(JSON.stringify(save)));
+    const flags = ['mentor:clue', 'mentor:taint'];
+    for (const { id } of chain) {
+      const { life } = reload(disciple(2, { sect: 'zhenyue', mentor: 'magnate', stage: 8, flags, adventure: id }));
+      expect(life.adventure).toBeNull();
+      expect(life.flags).toEqual(expect.arrayContaining(['mentor:magnate', ...flags]));
+    }
+    const night = after(disciple(2, { sect: 'zhenyue', mentor: 'magnate', stage: 8, flags, adventure: 'magnateSeize' }), { type: 'choose', index: 0 });
+    expect(night.life.encounter!.spoils).toBe('seized');
+    const freed = reload(night);
+    expect(freed.life.encounter).toBeNull();
+    const later = after(freed, { type: 'visit', who: 'mentor' });
+    expect(circleOf(later.life)!.bond.mentor).toBeGreaterThan(circleOf(freed.life)!.bond.mentor);
+  });
+
+  it('別的奇遇與敵人不受影響', () => {
+    const other = disciple(2, { sect: 'zhenyue', stage: 8, adventure: 'hermitWound' });
+    expect(living(parseSave(JSON.stringify(other))).life.adventure).toBe('hermitWound');
   });
 });
 
@@ -308,7 +345,7 @@ describe('長老堂口', () => {
 describe('第 16 版存檔', () => {
   it('內門以上補上三個人，下次在山門時拜師；外門與散修不受影響', () => {
     const old = (rank: number) => {
-      const save = JSON.parse(JSON.stringify(disciple(rank, { flags: ['master', 'sworn', 'soul'], adventures: ['seniorProvoke', 'armoryFire'] })));
+      const save = JSON.parse(JSON.stringify(disciple(rank, { sect: 'canglan', flags: ['master', 'sworn', 'soul'], adventures: ['seniorProvoke', 'armoryFire'] })));
       save.version = 16;
       save.life.flags = save.life.flags.filter((flag: string) => !flag.includes(':'));
       for (const key of Object.keys(freshStanding())) delete save.life.sect[key];

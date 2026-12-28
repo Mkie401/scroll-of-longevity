@@ -1,8 +1,9 @@
-import { arts, byId, map, ranks, sectRules, sects, skills, type Adventure, type Rank, type Sect } from './data';
+import { arts, byId, gearItems, map, ranks, sectRules, sects, skills, tribulation, type Adventure, type Rank, type Sect } from './data';
 import { addChronicle, addLog, isRootless, rootDrawback, traitsOf } from './life';
 import { artLayer, canUseSkill } from './arts';
 import { boonFactor, boonSum } from './boons';
-import { circleOf, dissolveCircle, formCircle, isAround, SEAT } from './circle';
+import { circleOf, dissolveCircle, formCircle, isAround, mentorBookOf, SEAT } from './circle';
+import { gainGear } from './gear';
 import { isOpenTo, locationOf } from './map';
 import { customOf } from './training';
 import type { Rng } from './rng';
@@ -49,8 +50,9 @@ export const matchingSects = (life: Life): Sect[] =>
   sects.filter((sect) => sect.element && sect.faction === 'righteous' && whyCannotJoin(life, sect) === null);
 
 /** 奇遇對宗門身份的要求 */
-export function fitsSect(life: Life, { sect: need, minRank = 0, maxRank = Infinity, bonds, only }: Adventure): boolean {
+export function fitsSect(life: Life, { sect: need, minRank = 0, maxRank = Infinity, bonds, only, except }: Adventure): boolean {
   if (only && !only.includes(life.sect?.id ?? '')) return false;
+  if (life.sect && except?.includes(life.sect.id)) return false;
   if (!need) return true;
   if (need === 'none') return !life.sect;
   // 練氣時就能被看中，因此只看靈根，不看境界
@@ -78,6 +80,7 @@ export function enterSect(life: Life, meta: Meta, sect: Sect, rng: Rng): string[
     life.knownSkills.push(first.id);
     notes.push(`習得技法「${first.name}」`);
   }
+  if (sect.joinGear && !life.gear.owned.includes(sect.joinGear)) notes.push(gainGear(life, byId(gearItems, sect.joinGear)));
   notes.push(...learnFromRivals(life, sect, rng));
   if (merit) notes.push(`貢獻 +${merit}`);
   addChronicle(life, `拜入${sect.name}，成為${ranks[0]!.name}。`, 'milestone');
@@ -159,8 +162,9 @@ export function promotionNeeds(life: Life): PromotionNeed[] {
   ];
   if (rank === 1) {
     const bond = circleOf(life)?.bond.mentor ?? 0;
+    const book = mentorBookOf(life);
     needs.push({
-      text: `師父舉薦（情誼 ${mentorBond}，現為 ${bond}），或單屆大比勝 ${bouts} 場（最多曾勝 ${boutsWon(life)} 場），或贏得推舉名額`,
+      text: `${book ? `憑${book}獲薦（領會` : '師父舉薦（情誼'} ${mentorBond}，現為 ${bond}），或單屆大比勝 ${bouts} 場（最多曾勝 ${boutsWon(life)} 場），或贏得推舉名額`,
       met: (isAround(life, 'mentor') && bond >= mentorBond) || boutsWon(life) >= bouts || life.flags.includes(SEAT),
     });
   }
@@ -182,10 +186,15 @@ export function promote(life: Life, rng: Rng): void {
 /** 升上一階；進內門時定下三人組，降階後再升上來仍是同一批人 */
 export function raise(life: Life, rng: Rng): void {
   const next = nextRank(life)!;
+  const { name, leader } = sectOf(life)!;
   life.sect!.rank += 1;
   if (!life.sect!.circle) formCircle(life, rng);
-  addLog(life, `鐘聲三響，你自今日起是${sectOf(life)!.name}的${next.name}。`, 'good');
-  addChronicle(life, `晉升${sectOf(life)!.name}${next.name}。`, 'milestone');
+  addLog(life, `鐘聲三響，你自今日起是${name}的${next.name}。`, 'good');
+  const rank = String(life.sect!.rank);
+  const known = leader?.acquainted;
+  const remark = (known && life.adventures.includes(known.story) ? known.promotionLines[rank] : undefined) ?? leader?.promotionLines[rank];
+  if (remark) addLog(life, remark);
+  addChronicle(life, `晉升${name}${next.name}。`, 'milestone');
 }
 
 /** 離開宗門：學過的都留著，鎮派功法不再往下傳授 */
@@ -196,17 +205,21 @@ export function departSect(life: Life, betrayed: boolean): void {
   if (life.knownArts.includes(art.id)) life.artLimits[art.id] = Math.max(1, artLayer(life, art));
   life.formerSects.push(sect.id);
   life.sect = null;
+  // 護道大陣是全宗合力立下的，人走了陣也就散了
+  life.flags = life.flags.filter((flag) => flag !== tribulation.guards.ways.find(({ id }) => id === 'sect')!.flag);
   dissolveCircle(life);
   life.tournament = null;
   // 修為不足以在中洲行走的人，離開後只能回到飛舟停靠的地方
   if (!isOpenTo(life, locationOf(life))) life.location = map.ferry.from;
   if (!betrayed) {
     addLog(life, `你在山門前行了最後一禮。從此與${sect.name}兩不相欠。`);
+    if (sect.leader) addLog(life, sect.leader.leaveLine);
     addChronicle(life, `離開${sect.name}。`, 'milestone');
     return;
   }
   life.pursuit = { sect: sect.id, huntersLeft: sectRules.pursuit.hunters };
   if (sect.faction === 'demonic') life.flags.push(BETRAYER);
   addLog(life, `你趁夜離開。身後的山門燈火大作，追殺令已傳遍各地。`, 'bad');
+  if (sect.leader) addLog(life, sect.leader.leaveLine);
   addChronicle(life, `叛出${sect.name}，從此被追殺。`, 'milestone');
 }

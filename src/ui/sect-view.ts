@@ -1,7 +1,7 @@
 import { boonFactor } from '../core/boons';
-import { arts, balance, byId, clueEntries, commons, elements, elixirRules, elixirs, factionRules, gearItems, goods, grounds, heirlooms, missions, pills, ranks, sectPlaces, sectRules, skills, type FacilityEffect, type FacilityOption, type Heirloom, type PlaceKind, type Sect } from '../core/data';
+import { arts, balance, byId, clueEntries, commons, elements, elixirRules, elixirs, factionRules, gearItems, goods, grounds, heirlooms, missions, pills, ranks, sectPlaces, sectRules, skills, tribulation, type FacilityEffect, type FacilityOption, type Heirloom, type PlaceKind, type Sect } from '../core/data';
 import type { Action } from '../core/game';
-import { TRUSTED, USURPED, circleOf, hallOf, isAround, isGuarded, mentorOf, nameOf, stanceOf, visitWait } from '../core/circle';
+import { TRUSTED, USURPED, circleOf, hallOf, isAround, isGuarded, mentorBookOf, mentorOf, nameOf, stanceOf, visitWait } from '../core/circle';
 import { ELDER, dispatchLeft, dispatchOf, stockOf, termLeft, whyCannotDraw, influence } from '../core/duty';
 import { approachCost, canAscend, duelWait, holderOf, infamyName, preyOf, whyNoWrit, writTask, writTasks } from '../core/demonic';
 import { offenseOf, refugeCost, stipendOf } from '../core/discipline';
@@ -17,6 +17,7 @@ import { whyCannotTry } from '../core/sect-trial';
 import { missionMerit, offersFor, quotaSchedule, tournamentSchedule, whyCannotContend, type Offer } from '../core/sect-hall';
 import { realmIndex, stageName } from '../core/stages';
 import { estimateWinRate } from '../core/travel';
+import { offersGuard, whyCannotGuard } from '../core/tribulation';
 import { customOf, describeTraining, isHome, swordInsights } from '../core/training';
 import type { CircleRole, Entry, Life, LivingSave } from '../core/types';
 import { alchemyPanel } from './alchemy-view';
@@ -36,6 +37,14 @@ export const sectFacts = (sect: Sect): [string, string][] => [
   ...heirlooms.filter((item) => item.sect === sect.id).map(({ name }): [string, string] => ['秘傳', name]),
 ];
 
+/** 大殿裡對宗主的認識：外門與內門只有傳聞，真傳知其名，長老才見過本人 */
+function leaderLine({ leader }: Sect, rank: number): Node[] {
+  if (!leader) return [];
+  const { name, rumor, creed, motto } = leader;
+  if (rank < 2) return [h('p', { class: 'note' }, rumor)];
+  return [h('p', { class: 'leader' }, h('b', {}, name), rank < ELDER ? rumor : `${creed}。「${motto}」`)];
+}
+
 /** 主畫面上宗門按鈕的說明 */
 export function sectNote(save: LivingSave, sect: Sect): string {
   const { life } = save;
@@ -50,7 +59,7 @@ export function placeNote(save: LivingSave, place: PlaceKind): { text: string; u
     case 'hall': return canPromote(life) ? { text: '可以晉升', urgent: true } : canAscend(life) && (!duelWait(life) || whyNoWrit(life) === null) ? { text: '可以奪位', urgent: true } : dutyNote(life) ?? { text: rankOf(life)!.name };
     case 'mentor':
       if (!circleOf(life)) return { text: `須為${ranks[1]!.name}` };
-      return mentorOf(life) ? { text: '' } : { text: '尚未拜師', urgent: true };
+      return mentorOf(life) ? { text: '' } : { text: mentorBookOf(life) ? '尚未接手舊稿' : '尚未拜師', urgent: true };
     case 'vein': return { text: life.sect!.rank < 2 ? `須為${ranks[2]!.name}` : '' };
     case 'arena': {
       const { open, edition } = tournamentSchedule(save.worldMonths);
@@ -169,6 +178,7 @@ export function openGround(context: AppContext, place: PlaceKind): void {
       const cost = scaleStones(life, sectRules.donation.stones);
       const needs = promotionNeeds(life);
       return [
+        ...leaderLine(sect, life.sect!.rank),
         h('p', { class: 'balance' }, `${rankOf(life)!.name}，可用貢獻 `, h('strong', {}, String(life.sect!.merit)), `，累計 ${life.sect!.totalMerit}`),
         h('h3', {}, '宗風'),
         ...(custom
@@ -177,10 +187,11 @@ export function openGround(context: AppContext, place: PlaceKind): void {
         h('h3', {}, '身份'),
         ...(needs.length ? [h('ul', { class: 'conditions' }, ...needs.map(({ text: need, met }) => h('li', { class: met ? 'met' : undefined }, h('span', {}, met ? '已達' : '未達'), need)))] : []),
         h('ul', {},
-          ...(!next ? [row('宗主之位', '須大乘修為，此卷尚未寫到那一頁')]
+          ...(!next ? [row('宗主之位', '這一代的宗主尚在位上，此卷不寫傳位之事')]
             : sect.faction === 'righteous' ? [row(`晉升${next.name}`, '以上條件全部達成即可晉升', button('晉升', stayWith({ type: 'promote' }), !canPromote(life)))]
             : []),
           ...(sect.faction === 'righteous' ? [stipendRow(life)] : []),
+          ...(offersGuard(life, 'sect') ? [guardRow(life)] : []),
           row('上繳靈石', `繳 ${cost} 靈石，貢獻 +${sectRules.donation.merit}。現有 ${life.stones}`, button('上繳', stayWith({ type: 'donate' }), life.stones < cost)),
           ...(custom?.sacrifices ?? []).map((option) => optionRow(life, option))),
         ...(sect.faction === 'demonic' ? ascentSection(life) : ruleSection(life)),
@@ -260,26 +271,39 @@ export function openGround(context: AppContext, place: PlaceKind): void {
   /** 師父、同期的同門與掌權長老 */
   function circleSection({ life }: LivingSave): Node[] {
     const circle = circleOf(life);
-    if (!circle) return [h('p', {}, '升為內門弟子時，便要拜一位師父。往後的事，多半都繞著師父、同期的對手與掌權的長老。')];
+    const book = mentorBookOf(life);
+    if (!circle) {
+      return [h('p', {}, book
+        ? '升為內門弟子時，不必拜師，而是接手前人留下的課題。往後的事，多半都繞著那本舊稿、同期的對手與掌權的長老。'
+        : '升為內門弟子時，便要拜一位師父。往後的事，多半都繞著師父、同期的對手與掌權的長老。')];
+    }
     const mentor = mentorOf(life);
+    const isBook = (who: CircleRole) => who === 'mentor' && book !== undefined;
     const person = (who: CircleRole, title: string, about: string) => {
       const here = isAround(life, who);
       const wait = visitWait(life, who);
       const bond = circle.bond[who];
-      return row(`${title}${nameOf(life, who)}`, here ? `${about}。情誼 ${bond}，${bondWord(bond)}` : '人已不在門中',
-        here && button(wait ? `${duration(wait)}後可再訪` : '探望', stayWith({ type: 'visit', who }), wait > 0));
+      return row(`${title}${nameOf(life, who)}`, here ? `${about}。${isBook(who) ? '領會' : '情誼'} ${bond}，${bondWord(bond)}` : '人已不在門中',
+        here && button(wait ? `${duration(wait)}後${isBook(who) ? '可再研讀' : '可再訪'}` : isBook(who) ? '研讀' : '探望', stayWith({ type: 'visit', who }), wait > 0));
     };
-    const { visit } = sectRules.circle;
+    const { visit, mentors } = sectRules.circle;
     return [
       ...(life.sect!.rank >= ELDER ? [h('p', { class: 'balance' }, '聲望 ', h('strong', {}, String(life.sect!.renown)))] : []),
       h('ul', {},
-        ...(mentor ? [person('mentor', '師父', mentor === 'hermit'
-          ? `隱脈，清苦而護短。${isGuarded(life) ? '此大境界中，突破失敗的中重度後果或死鬥落敗，他會替你擋下一次' : '此大境界已替你擋過一次'}`
-          : '門中實權人物，出手闊綽')] : [row('師父', '還沒有師父。在山門度過下一段日子時，執事便會來請你拜師')]),
+        ...(mentor ? [person('mentor', book ? '師承' : '師父', `${sectOf(life)?.mentorAbout?.[mentor] ?? mentors[mentor].about}${mentor === 'hermit' && !book
+          ? `。${isGuarded(life) ? '此大境界中，突破失敗的中重度後果或死鬥落敗，他會替你擋下一次' : '此大境界已替你擋過一次'}`
+          : ''}`)] : [book ? row('師承', '還沒有接手前人的課題。在山門度過下一段日子時，執事便會來領你去') : row('師父', '還沒有師父。在山門度過下一段日子時，執事便會來請你拜師')]),
         person('rival', '同門', '與你同期入門，想要的東西也一樣'),
         person('elder', '長老', `${life.flags.includes(USURPED) ? '已被你架空' : life.flags.includes(TRUSTED) ? '視你為左右手' : '執掌門中大權'}，${stanceOf(life) === 'radical' ? '主張進取，傾向出兵' : '主張守成，傾向求和'}`)),
-      h('p', { class: 'note' }, `探望費時${duration(visit.months)}，情誼 +${visit.bond}，每人每年一次。留在山門的日子裡，他們也會自己找上門來。`),
+      h('p', { class: 'note' }, `探望${book ? '與研讀' : ''}費時${duration(visit.months)}，情誼${book ? '或領會' : ''} +${visit.bond}，每人每年一次。留在山門的日子裡，他們也會自己找上門來。`),
     ];
+  }
+
+  /** 大乘之後，請全宗立下護道大陣 */
+  function guardRow(life: Life): Node {
+    const { name, description, merit } = tribulation.guards.ways.find(({ id }) => id === 'sect')!;
+    const blocked = whyCannotGuard(life, 'sect');
+    return row(name, `${description}。耗 ${merit} 貢獻，不費時日`, button(blocked ?? '立陣', stayWith({ type: 'prepareGuard', way: 'sect' }), blocked !== null));
   }
 
   function stipendRow(life: Life): Node {

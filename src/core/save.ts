@@ -1,6 +1,6 @@
 import { sectlessStart, startingKit, wanderingStart } from './birth';
 import {
-  abodeRules, adventures, arts, balance, bosses, byId, clueEntries, consequences, domains, elements, elixirs, endings, enemies, expeditions, factionRules, gearItems, gearRules, heirlooms, laws, legacyPerks, legacyPhysiques, locations, map, origins, pages, perks, physiques, pills, plates, ranks, relicRules, relics, renamedPhysiques, scenarios, sectRules, sects, sectTrials, skillConditions, skills, spoils, type BoonEffects, type LegacyPerk,
+  abodeRules, adventures, arts, balance, bosses, byId, clueEntries, consequences, domains, elements, elixirs, endings, enemies, expeditions, factionRules, gearItems, gearRules, heirlooms, laws, legacyPerks, legacyPhysiques, locations, map, origins, pages, perks, physiques, pills, plates, ranks, realms, relicRules, relics, renamedPhysiques, scenarios, sectRules, sects, sectTrials, skillConditions, skills, spoils, tribulation, type BoonEffects, type LegacyPerk,
 } from './data';
 import { bareHands } from './gear';
 import { newSave } from './game';
@@ -10,16 +10,20 @@ import { drawPhysiques, freshBody } from './physique';
 import { swordInsights, untrained } from './training';
 import { Rng } from './rng';
 import { LAST_STAGE } from './stages';
+import { addToCollection, checkCollection, emptyCollection, recordCollection } from './collection';
 import { formCircle } from './circle';
 import { championFlag, freshStanding } from './sect';
 import { canLay } from './heirloom';
 import { wayOf } from './sect-trial';
+import { isWildArt, isWildSkill } from './wild';
 import type { Entry, Life, Save, TrialDelve } from './types';
 
 export const SAVE_KEY = 'scroll-of-longevity.save';
 
 /** 第 21 版以前的盡頭：元嬰後期 */
 const FORMER_LAST_STAGE = 11;
+/** 第 25 版以前的盡頭：煉虛後期 */
+const VOID_LAST_STAGE = 17;
 
 type Json = Record<string, unknown>;
 
@@ -334,6 +338,8 @@ function checkCircle(sect: Json): void {
     const circle = requireObject(sect.circle, 'circle');
     const people = requireObject(circle.names, 'circle');
     if (!['hermit', 'magnate', 'rival', 'elder'].every((who) => typeof people[who] === 'string')) throw new Error('存檔欄位有誤：circle');
+    // 後來才有的兩位師父，舊存檔可以沒有
+    if (!['strict', 'weary'].every((who) => ['string', 'undefined'].includes(typeof people[who]))) throw new Error('存檔欄位有誤：circle');
     requireNumbers(requireObject(circle.bond, 'circle'), ['mentor', 'rival', 'elder']);
     requireNumbers(circle, ['lastMet']);
     const visited = requireObject(circle.visited, 'circle');
@@ -452,6 +458,90 @@ function upgradeFromV23(save: Json): void {
     Object.assign(life, { defeatedBosses: [], rhymes: [] });
   }
   save.version = 24;
+}
+
+/** 第 25 版記下上一世怎麼結束，以及託澄雲保管的東西 */
+function upgradeFromV24(save: Json): void {
+  Object.assign(requireObject(save.meta, 'meta'), { lastCause: null, keptByPainter: null });
+  save.version = 25;
+}
+
+/** 第 26 版開放合體、大乘與渡劫。停在煉虛圓滿的人還能往前走 */
+function upgradeFromV25(save: Json): void {
+  if (save.phase === 'settlement') requireObject(save.settlement, 'settlement').asides = [];
+  if (save.phase === 'life') {
+    const life = requireObject(save.life, 'life');
+    if (life.stage === VOID_LAST_STAGE) {
+      requireArrays(life, ['log']);
+      (life.log as Entry[]).push({ age: Number(life.ageMonths), text: '煉虛之後的書頁有人續寫了。合體之道，就在前頭。', kind: 'milestone' });
+    }
+  }
+  save.version = 26;
+}
+
+/** 第 27 版：輪迴樹的中後期節點要看歷世到過哪裡、得過什麼 */
+function upgradeFromV26(save: Json): void {
+  const meta = requireObject(save.meta, 'meta');
+  requireArrays(meta, ['rootRealms', 'endingsSeen']);
+  // 每一世到過的大境界都記在 rootRealms，只能推估到該境界的初期
+  const realmStages = (meta.rootRealms as string[]).map((key) => realms.findIndex(({ id }) => id === key.split(':')[1]) * 3);
+  const settled = save.phase === 'settlement' ? Number(requireObject(save.settlement, 'settlement').maxStage) || 0 : 0;
+  Object.assign(meta, {
+    highestStageReached: Math.max(0, settled, ...realmStages), unlockedWildArts: [], unlockedWildSkills: [], tribulationSeen: false, heirArt: null,
+  });
+  save.version = 27;
+}
+
+/** 第 28 版加入圖鑑：從手上的東西與留有紀錄的往事補起，其餘無從得知 */
+function upgradeFromV27(save: Json): void {
+  const meta = requireObject(save.meta, 'meta');
+  requireArrays(meta, ['unlockedWildArts', 'unlockedWildSkills', 'sectsJoined']);
+  const collection = emptyCollection();
+  meta.collection = collection;
+  const old = { collection };
+  addToCollection(old, 'arts', meta.unlockedWildArts as string[]);
+  addToCollection(old, 'skills', meta.unlockedWildSkills as string[]);
+  // 拜入宗門必定學到第一門技法
+  addToCollection(old, 'skills', (meta.sectsJoined as string[]).map((id) => byId(sects, id).skills[0]!));
+  if (meta.lastSkill) addToCollection(old, 'skills', [String(meta.lastSkill)]);
+  const settled = save.phase === 'settlement' ? requireObject(save.settlement, 'settlement').keepsakes : [];
+  for (const item of [meta.marked, meta.keptByPainter, ...(Array.isArray(settled) ? settled : [])]) {
+    if (!item) continue;
+    const { kind, id } = requireObject(item, 'keepsake');
+    addToCollection(old, kind === 'gear' ? 'gear' : kind === 'pill' ? 'pills' : 'skills', [String(id)]);
+  }
+  if (save.phase === 'life') {
+    const life = requireObject(save.life, 'life');
+    requireArrays(life, ['knownArts', 'knownSkills', 'heirlooms', 'plates', 'pills', 'medicines']);
+    requireArrays(requireObject(life.gear, 'gear'), ['owned']);
+    recordCollection(old, life as unknown as Life);
+  }
+  save.version = 28;
+}
+
+function checkLegacy(meta: Json): void {
+  requireNumbers(meta, ['highestStageReached']);
+  checkStage(meta.highestStageReached);
+  requireArrays(meta, ['unlockedWildArts', 'unlockedWildSkills']);
+  const seen = meta.unlockedWildArts as string[];
+  if (!seen.every((id) => isWildArt(byId(arts, id)))) throw new Error('存檔欄位有誤：unlockedWildArts');
+  if (!(meta.unlockedWildSkills as string[]).every((id) => isWildSkill(byId(skills, id)))) throw new Error('存檔欄位有誤：unlockedWildSkills');
+  if (typeof meta.tribulationSeen !== 'boolean') throw new Error('存檔欄位有誤：tribulationSeen');
+  if (meta.heirArt !== null && !seen.includes(String(meta.heirArt))) throw new Error('存檔欄位有誤：heirArt');
+}
+
+/** 第 25 版試玩時一度能寄放技法，後來只收裝備與破境丹 */
+function dropKeptSkill(meta: Json): void {
+  if ((meta.keptByPainter as Json | null | undefined)?.kind === 'skill') meta.keptByPainter = null;
+}
+
+function checkPastLife({ lastCause, keptByPainter }: Json): void {
+  if (lastCause !== null && !endings.some(({ flag, cause }) => lastCause === (flag ?? cause))) throw new Error('存檔欄位有誤：lastCause');
+  if (keptByPainter === null) return;
+  const { kind, id } = requireObject(keptByPainter, 'keptByPainter');
+  const shelf = ({ gear: gearItems, pill: pills } as Record<string, { id: string }[]>)[String(kind)];
+  if (!shelf) throw new Error('存檔欄位有誤：keptByPainter');
+  byId(shelf, String(id));
 }
 
 function checkDestined(value: unknown): void {
@@ -578,6 +668,13 @@ function checkDelve(delve: Json, life: Json): void {
     if (!map.secretRealm.floors[delve.floor as number]) throw wrong();
     return;
   }
+  if (delve.kind === 'tribulation') {
+    requireNumbers(delve, ['step', 'health', 'qi']);
+    const ratios = [delve.health, delve.qi] as number[];
+    if (!tribulation.steps[(delve.step as number) - 1] || ratios.some((ratio) => ratio < 0 || ratio > 1) || life.stage !== LAST_STAGE) throw wrong();
+    if (delve.deciding !== undefined && (typeof delve.deciding !== 'boolean' || delve.step !== tribulation.steps.length)) throw wrong();
+    return;
+  }
   requireArrays(delve, ['haul']);
   (delve.haul as string[]).forEach((id) => byId(loot, id));
   const fight = delve.fight ? requireObject(delve.fight, 'delve') : null;
@@ -635,6 +732,16 @@ function checkKeepsake(value: unknown): void {
 }
 
 /** 驗證外來存檔的結構，並把舊版本轉換成目前版本。 */
+/** 正停在暫停使用的劇情裡、或正面對它引來的敵人，就當作沒有發生過 */
+function leavePaused(life: Record<string, unknown>): void {
+  const paused = adventures.filter((adventure) => adventure.paused);
+  if (paused.some(({ id }) => id === life.adventure)) life.adventure = null;
+  const outcomes = paused.flatMap(({ choices = [] }) => choices.flatMap((choice) => choice.outcomes));
+  const claimed = outcomes.flatMap(({ effects }) => effects.flatMap((effect) => (effect.type === 'fight' && effect.spoils ? [effect.spoils] : [])));
+  const { spoils: prize } = (life.encounter ?? {}) as { spoils?: string };
+  if (prize && claimed.includes(prize)) life.encounter = null;
+}
+
 export function parseSave(text: string): Save {
   let data: unknown;
   try {
@@ -669,7 +776,11 @@ export function parseSave(text: string): Save {
   if (save.version === 21) save.version = 22;
   if (save.version === 22) upgradeFromV22(save);
   if (save.version === 23) upgradeFromV23(save);
-  if (save.version !== 24) throw new Error('不支援這個存檔版本');
+  if (save.version === 24) upgradeFromV24(save);
+  if (save.version === 25) upgradeFromV25(save);
+  if (save.version === 26) upgradeFromV26(save);
+  if (save.version === 27) upgradeFromV27(save);
+  if (save.version !== 28) throw new Error('不支援這個存檔版本');
   requireNumbers(save, ['rng', 'worldMonths']);
 
   const meta = requireObject(save.meta, 'meta');
@@ -684,6 +795,10 @@ export function parseSave(text: string): Save {
   if (meta.lastSkill !== null) byId(skills, String(meta.lastSkill));
   if (meta.marked !== null) checkKeepsake(meta.marked);
   checkDestined(meta.destined);
+  dropKeptSkill(meta);
+  checkPastLife(meta);
+  checkLegacy(meta);
+  checkCollection(requireObject(meta.collection, 'collection'));
   checkClues(meta);
   checkAbode(meta);
   requireArrays(meta, ['pages', 'echoes']);
@@ -712,6 +827,7 @@ export function parseSave(text: string): Save {
     checkClues(life);
     checkHeirlooms(life);
     checkAbode(life);
+    leavePaused(life);
     for (const affliction of life.afflictions as unknown[]) {
       byId(consequences, String(requireObject(affliction, 'affliction').id));
     }
@@ -720,7 +836,7 @@ export function parseSave(text: string): Save {
     checkCharacter(settlement);
     byId(endings, String(settlement.endingId));
     requireNumbers(settlement, ['total']);
-    requireArrays(settlement, ['lines']);
+    requireArrays(settlement, ['lines', 'asides']);
   } else if (save.phase !== 'birth') {
     throw new Error('存檔欄位有誤：phase');
   }

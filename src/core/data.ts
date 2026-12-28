@@ -36,9 +36,10 @@ import conditionsJson from '../data/conditions.json';
 import skillsJson from '../data/skills.json';
 import talentsJson from '../data/talents.json';
 import texts from '../data/texts.json';
+import tribulationJson from '../data/tribulation.json';
 import type { ArtPassive } from './art-rules';
 import { readPhysique, type InnateEffect, type Physique, type PhysiquePassive, type RawPhysique } from './physique-rules';
-import type { AbodeFacilityId, AttributeId, CircleRole, CombatId, DeathCause, EncounterKind, EnemyKind, GearSlot, HallId, Tier, TrialKind } from './types';
+import type { AbodeFacilityId, AttributeId, CircleRole, CombatId, DeathCause, EncounterKind, EnemyKind, FinalChoice, GearSlot, GuardWay, HallId, Mentor, Tier, TrialKind } from './types';
 
 export interface Realm {
   id: string;
@@ -173,9 +174,13 @@ export interface Ending {
   minLifeRatio?: number;
   /** 這一世須留有這個線頭 */
   flag?: string;
+  /** 結束時的修為至少到這個階段 */
+  minStage?: number;
   points: number;
   hint: string;
   text: string;
+  /** 這一世留有線頭時，接在後面的段落 */
+  asides?: { flag: string; text: string }[];
 }
 
 export type AchievementCondition =
@@ -289,6 +294,26 @@ export interface BoonEffects {
   inheritSkill?: number;
   /** 結算時能在幾件東西刻上印記 */
   keepsakes?: number;
+  /** 主輔共鳴時，元嬰起輔修的效果 */
+  resonanceRatio?: number;
+  /** 每一世能重參幾次化境或道統 */
+  recasts?: number;
+  /** 野外失傳的技法、功法與殘頁出現的權重倍率 */
+  loreFactor?: number;
+  /** 投胎時帶一門見過的野外功法、技法 */
+  heirArt?: number;
+  heirSkill?: number;
+  /** 神識探查的門檻降低的比例 */
+  probeEase?: number;
+  /** 領域不受主修功法限制 */
+  anyDomain?: number;
+  /** 倒懸古宮每層改為燃去幾年 */
+  palaceBurnYears?: number;
+  /** 每一道道韻多加的成功率，以及突破失敗時留不留得住 */
+  rhymePower?: number;
+  rhymeKept?: number;
+  /** 第一劫之後回復的氣血與靈力 */
+  respite?: number;
   relicSlots?: number;
   /** 每一世能再進幾座去過的秘境 */
   extraRealms?: number;
@@ -360,6 +385,11 @@ export interface Perk {
   description: string;
   /** 補充的規則 */
   note?: string;
+  /** 歷世到過這個小階段、引動過天劫，節點才會顯現 */
+  minStageReached?: number;
+  requireTribulationSeen?: boolean;
+  /** 歷世得過至少一門野外功法、技法才能點亮 */
+  requireUnlocked?: 'wildArts' | 'wildSkills';
   /** 依賴未開放的系統、目前沒有作用的部分 */
   pending?: string;
   /** 整個節點都還沒有作用的原因：不能點，也不擋住後面的節點 */
@@ -576,6 +606,10 @@ export interface Passive extends PhysiquePassive, ArtPassive {
   damage?: number;
   /** 所有技法的傷害加成，普通攻擊不算 */
   skillDamage?: number;
+  /** 殘界法則落在自己身上時減輕的比例 */
+  lawWard?: number;
+  /** 領域對撞時，神識多算的比例 */
+  clashSense?: number;
   /** 五行逆轉：受制時不減傷；受剋制的技法所傷時，反彈傷害並回復靈力 */
   reversed?: { reflect: number; qi: number };
   /** 冷卻長的技法傷害加成 */
@@ -669,6 +703,8 @@ export interface GearItem {
   slot: GearSlot;
   /** 0 起算，對應大境界 */
   tier: number;
+  /** 宗門專屬，不會隨機得到 */
+  sect?: string;
   passive: Passive;
   look: { color: string; shape?: TreasureShape };
   lore: string;
@@ -696,6 +732,8 @@ export interface ClueEntry {
 export interface Clue extends ClueEntry {
   /** 突破到這個階段時有機會想通；faction 限該陣營的弟子 */
   breakthrough?: { stage: number; faction?: Sect['faction']; /** 只有無靈根的人會想通，而且必定想通 */ rootless?: boolean };
+  /** 只有特定出身才走得到的旁證，不列入《破界》所需的八條主線 */
+  side?: boolean;
   /** 拆成幾片分開取得，湊齊才看得到 text */
   fragments?: ClueEntry[];
 }
@@ -793,6 +831,8 @@ export interface Resonance {
   passive?: Passive;
   /** 輔修效果至少提高到這個比例 */
   secondFactor?: number;
+  /** 合體之後輔修完整生效，改用這段說明 */
+  whole?: string;
   /** 走火入魔的權重倍率 */
   deviationFactor?: number;
 }
@@ -889,15 +929,18 @@ export type Effect =
   | { type: 'wait'; months: number }
   | { type: 'merit'; value: number }
   /** 隨機一件合乎境界的裝備；better 較容易得到高一階的 */
-  | { type: 'gear'; slot?: GearSlot; better?: boolean; /** 指定品階，0 起算；都有了便改給靈石 */ tier?: number }
+  | { type: 'gear'; slot?: GearSlot; better?: boolean; /** 指定品階，0 起算；都有了便改給靈石 */ tier?: number; /** 指定某一件 */ id?: string }
   /** 一件從未得到過的飾品，跨世保留 */
   | { type: 'relic' }
   /** 取回上一世刻下印記的東西 */
   | { type: 'reclaim' }
+  /** 託澄雲把一件東西保管到下一世，與取回上一世託付的那一件 */
+  | { type: 'keepItem' }
+  | { type: 'retrieveKeptItem' }
   /** match 為靈根相合的宗門 */
   | { type: 'joinSect'; sect: string }
   /** enemyId 可用 @own 或 @rival 指同門或敵宗弟子，@local 指所在地的敵人 */
-  | { type: 'fight'; enemyId: string; offset: number; strength: number; deadly: boolean; spoils?: string; kind?: EncounterKind; who?: CircleRole }
+  | { type: 'fight'; enemyId: string; offset: number; strength: number; deadly: boolean; spoils?: string; kind?: EncounterKind; who?: CircleRole; laws?: LawId[] }
   /** 與三人組某一位的情誼，負數為交惡 */
   | { type: 'bond'; who: CircleRole; value: number }
   /** 在門中的聲望 */
@@ -921,18 +964,26 @@ export type Effect =
   /** 叛出宗門 */
   | { type: 'leaveSect' };
 
-export interface Outcome {
+/** 依這一世的線頭與上一世的重大選擇，才會出現的選項或結果 */
+export interface Condition {
+  flags?: string[];
+  without?: string[];
+  echoes?: string[];
+  withoutEchoes?: string[];
+  /** 在宗門裡的階級；無門無派的人不符合 minRank */
+  minRank?: number;
+  maxRank?: number;
+}
+
+export interface Outcome extends Condition {
   weight?: number;
   /** 此屬性越高，越容易得到這個結果 */
   favors?: AttributeId;
-  /** 依先前的選擇才會出現 */
-  flags?: string[];
-  without?: string[];
   text: string;
   effects: Effect[];
 }
 
-export interface Choice {
+export interface Choice extends Condition {
   label: string;
   hint?: string;
   /** 選擇前須付的靈石，隨境界放大 */
@@ -940,11 +991,10 @@ export interface Choice {
   outcomes: Outcome[];
 }
 
-/** 視先前的選擇補上的一段敘述；echoes 是上一世的選擇 */
-export interface Aside {
-  flags?: string[];
-  without?: string[];
-  echoes?: string[];
+/** 視先前的選擇補上的一段敘述；echoes 是上一世的選擇，lastCause 是上一世怎麼結束的（結局的 flag，沒有則為死因） */
+export interface Aside extends Condition {
+  lastCause?: string[];
+  withoutLastCause?: string[];
   text: string;
 }
 
@@ -961,6 +1011,8 @@ export interface Adventure {
   weight: number;
   /** 在什麼時候遇到：遊歷（預設）、打坐、修為滿後的沉澱、人物劇情，重度後果的當下，或在自家山門與三人組相處、在執法堂審案 */
   during?: Occasion;
+  /** 暫時停用：不會遇到，也不列入圖鑑，拿掉就恢復 */
+  paused?: boolean;
   /** 同一世可重複出現 */
   repeat?: boolean;
   locations?: string[];
@@ -977,6 +1029,8 @@ export interface Adventure {
   origins?: string[];
   /** 只發生在特定宗門的門下 */
   only?: string[];
+  /** 這些宗門的門下不會發生 */
+  except?: string[];
   minRank?: number;
   maxRank?: number;
   minInfamy?: number;
@@ -994,6 +1048,8 @@ export interface Adventure {
   clue?: string;
   speaker?: string;
   text?: string;
+  /** 換一種說法：第一則條件相符的取代 text */
+  retellings?: (Condition & { text: string })[];
   asides?: Aside[];
   choices?: Choice[];
   outcomes?: Outcome[];
@@ -1071,6 +1127,54 @@ export interface LawRules {
 export interface Law extends FieldRule<LawId> { rules: LawRules[LawId] }
 
 /** 道標強敵：守在固定的地方，每一世只能擊敗一次 */
+/** 大乘期籌備的護道底蘊，記在 life.flags */
+export interface Guard {
+  id: GuardWay;
+  flag: string;
+  name: string;
+  /** 宗門護道在大殿立陣，須有足夠的階級與貢獻 */
+  minRank?: number;
+  merit?: number;
+  /** 避雷陣盤在指定的地點煉製，靈石隨境界放大 */
+  location?: string;
+  stones?: number;
+  description: string;
+  text: string;
+  chronicle: string;
+}
+
+/** 某個線頭在這一劫開場替你化去的東西 */
+export interface Ward {
+  flag: string;
+  /** 用過就沒有了 */
+  spent?: boolean;
+  /** 壓碎對手的領域 */
+  domain?: boolean;
+  laws: LawId[];
+  text: string;
+}
+
+export interface TribulationStep {
+  name: string;
+  enemy: string;
+  strength: number;
+  domain?: DomainId;
+  laws: LawId[];
+  lawCycle?: number;
+  text: string;
+  wards: Ward[];
+}
+
+export interface FinalOption {
+  id: FinalChoice;
+  name: string;
+  label: string;
+  note: string;
+  chronicle: string;
+  /** 須集齊主線線索 */
+  clues?: boolean;
+}
+
 export interface Boss {
   id: string;
   /** 對應的敵人資料 */
@@ -1371,6 +1475,20 @@ export interface Good {
 
 export type Faction = 'righteous' | 'demonic';
 
+/** 宗主：弟子階級愈高，知道得愈多 */
+export interface SectLeader {
+  name: string;
+  rumor: string;
+  creed: string;
+  motto: string;
+  /** 以晉升後的階級為鍵 */
+  promotionLines: Record<string, string>;
+  /** 這一世經歷過 story 這則奇遇的人，晉升時改看這裡的句子；沒寫的階級沿用原句 */
+  acquainted?: { story: string; promotionLines: Record<string, string> };
+  leaveLine: string;
+  guardLine: string;
+}
+
 export interface Sect {
   id: string;
   name: string;
@@ -1384,6 +1502,19 @@ export interface Sect {
   disciple: string;
   style: string;
   joinText: string;
+  /** 入門時發下的裝備 */
+  joinGear?: string;
+  /** 取代通用拜師的專屬奇遇 */
+  mentorStory?: string;
+  /** 師父固定是這個人，不用隨機的名字 */
+  mentorName?: string;
+  /** 不拜活人，以這本書為師 */
+  mentorBook?: string;
+  /** 師門頁對師父的說明，沒寫的類型沿用 circle.mentors */
+  mentorAbout?: Partial<Record<Mentor, string>>;
+  /** 探望師父時取代共用的 circle.visit，沒寫的類型或效果沿用共用 */
+  circleVisit?: Partial<Record<Mentor, Pick<VisitResult, 'text'> & Partial<VisitResult>>>;
+  leader?: SectLeader;
 }
 
 /** 宗門地圖上的一處：共用設施、住處，或該宗專屬的設施 */
@@ -1627,7 +1758,9 @@ export const sectRules = sectsJson as unknown as {
     monthlyChance: number;
     gapMonths: number;
     bondLimit: number;
-    visit: { months: number; everyMonths: number; bond: number } & Record<'hermit' | 'magnate' | 'rival' | 'elder', VisitResult>;
+    visit: { months: number; everyMonths: number; bond: number } & Record<Mentor | 'rival' | 'elder', VisitResult>;
+    /** title 在沒有名字時代稱，about 是師門頁的說明 */
+    mentors: Record<Mentor, { title: string; about: string }>;
     rivalStrength: number;
     rivalText: string;
     /** 聲望達到多少算是眾望所歸 */
@@ -1689,6 +1822,8 @@ export const { relics } = relicRules;
 export const clues = cluesJson as Clue[];
 /** 能分別取得的線索，拆開的以碎片計 */
 export const clueEntries: ClueEntry[] = clues.flatMap((clue) => clue.fragments ?? [clue]);
+/** 《破界》要集齊的八條主線線索 */
+export const mainClues = clues.filter(({ side }) => !side);
 export const heirlooms = heirloomsJson as unknown as Heirloom[];
 export const plates = platesJson as unknown as Plate[];
 export const sectTrials = trialsJson as unknown as {
@@ -1738,6 +1873,19 @@ export const arts = artsJson as Art[];
 export const resonances = resonancesJson as Resonance[];
 export const talents = talentsJson as Talent[];
 export const bosses = bossesJson as unknown as Boss[];
+export const tribulation = tribulationJson as unknown as {
+  /** 劫雷化身的階段 */
+  stage: number;
+  /** 兩劫之間回復的氣血與靈力 */
+  recover: number;
+  guards: { minStage: number; ways: Guard[] };
+  steps: TribulationStep[];
+  texts: {
+    start: string; startChronicle: string; passed: string[]; chronicle: string; defeat: string; defeatChronicle: string;
+    withdraw: string; withdrawChronicle: string; bridge: string[]; locked: string;
+  };
+  choices: FinalOption[];
+};
 export const enemies: Enemy[] = [...enemiesJson as Enemy[], ...bosses.map(({ enemy }) => enemy)];
 export const domainRules = domainsJson as unknown as {
   /** 從這個階段起能展開領域 */
@@ -1847,7 +1995,9 @@ export const goods: Good[] = (shopJson as unknown as (Omit<Good, 'elixir'> & { e
   const pill = byId(elixirs, good.id);
   return { ...good, name: pill.name, description: `${pill.description}，丹毒 +${pill.toxicity}`, effects: pill.effects, elixir: pill };
 });
-export const perkBranches: { id: string; name: string }[] = perksJson.branches;
+/** 輪迴樹分成兩頁，沒寫的分支在第一頁 */
+export const perkPages: { id: string; name: string }[] = perksJson.pages;
+export const perkBranches: { id: string; name: string; page?: string }[] = perksJson.branches;
 
 export function byId<T extends { id: string }>(items: readonly T[], id: string): T {
   const item = items.find((candidate) => candidate.id === id);
