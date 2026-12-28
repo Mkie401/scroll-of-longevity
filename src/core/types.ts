@@ -86,8 +86,8 @@ export interface Feud {
 
 /** 進內門時定下、這段宗門歲月都圍繞著他們的三個人。關係的走向另記在 life.flags */
 export interface Circle {
-  /** 可拜的兩位師父都先有名字，選定後看 flags */
-  names: { hermit: string; magnate: string; rival: string; elder: string };
+  /** 可拜的師父都先有名字，選定後看 flags；舊存檔沒有 strict 與 weary，一律用 circle.ts 的 mentorName 讀 */
+  names: { hermit: string; magnate: string; strict?: string; weary?: string; rival: string; elder: string };
   bond: Record<CircleRole, number>;
   /** 上次與他們有事發生、以及上次探望各人時的年齡（月） */
   lastMet: number;
@@ -95,6 +95,9 @@ export interface Circle {
   /** 隱脈師父出過手的大境界，每個境界只有一次 */
   guarded: number[];
 }
+
+/** 師父的類型：隱脈、實權、嚴師、倦世 */
+export type Mentor = 'hermit' | 'magnate' | 'strict' | 'weary';
 
 export type HallId = 'elixir' | 'justice' | 'affairs';
 

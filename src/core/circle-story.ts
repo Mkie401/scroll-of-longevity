@@ -6,12 +6,16 @@ import { stirUsurper } from './demonic';
 import { stirCliff } from './discipline';
 import { applyEffects } from './rewards';
 import type { Rng } from './rng';
+import { sectOf } from './sect';
 import { requireHall } from './sect-hall';
 import { advanceMonth } from './time';
 import { isHome } from './training';
-import type { CircleRole, LivingSave } from './types';
+import type { CircleRole, Life, LivingSave } from './types';
 
 const CHOOSE_MENTOR = 'chooseMentor';
+
+/** 拜師的奇遇，有些宗門有自己的一套 */
+const mentorStory = (life: Life): string => sectOf(life)?.mentorStory ?? CHOOSE_MENTOR;
 
 /** 在自家山門度過幾個月後，三人組的事可能找上門。還沒拜師的一定先拜師；門規與奪位的事排在他們前面 */
 export function stirCircle(save: LivingSave, rng: Rng, months: number): Story | undefined {
@@ -19,9 +23,9 @@ export function stirCircle(save: LivingSave, rng: Rng, months: number): Story | 
   if (stirCliff(save, rng, months) || stirUsurper(life, rng, months)) return undefined;
   const circle = circleOf(life);
   if (!circle || !isHome(life) || life.encounter || life.adventure || life.delve) return undefined;
-  if (!mentorOf(life)) return begin(save, rng, byId(adventures, CHOOSE_MENTOR));
+  if (!mentorOf(life)) return begin(save, rng, byId(adventures, mentorStory(life)));
   const { monthlyChance, gapMonths } = sectRules.circle;
-  if (life.ageMonths - circle.lastMet < gapMonths || !adventures.some((a) => isEligible(save, a, { during: 'circle' }) && a.id !== CHOOSE_MENTOR)) return undefined;
+  if (life.ageMonths - circle.lastMet < gapMonths || !adventures.some((a) => isEligible(save, a, { during: 'circle' }))) return undefined;
   if (!rng.chance(1 - (1 - monthlyChance) ** months)) return undefined;
   circle.lastMet = life.ageMonths;
   return meetAdventure(save, rng, undefined, { during: 'circle' });

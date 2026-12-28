@@ -43,7 +43,7 @@ describe('拜師與三人組', () => {
     const inner = after(outer, { type: 'promote' });
     expect(inner.life.adventure).toBe('chooseMentor');
     const { names } = circleOf(inner.life)!;
-    expect(new Set([...Object.values(names), inner.life.name]).size).toBe(5);
+    expect(new Set([...Object.values(names), inner.life.name]).size).toBe(7);
     expect(describeAdventure(inner, byId(adventures, 'chooseMentor')).join()).toContain(names.hermit);
     const poor = after(inner, { type: 'choose', index: 0 });
     const rich = after(inner, { type: 'choose', index: 1 });

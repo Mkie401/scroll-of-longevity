@@ -39,7 +39,7 @@ import texts from '../data/texts.json';
 import tribulationJson from '../data/tribulation.json';
 import type { ArtPassive } from './art-rules';
 import { readPhysique, type InnateEffect, type Physique, type PhysiquePassive, type RawPhysique } from './physique-rules';
-import type { AbodeFacilityId, AttributeId, CircleRole, CombatId, DeathCause, EncounterKind, EnemyKind, FinalChoice, GearSlot, GuardWay, HallId, Tier, TrialKind } from './types';
+import type { AbodeFacilityId, AttributeId, CircleRole, CombatId, DeathCause, EncounterKind, EnemyKind, FinalChoice, GearSlot, GuardWay, HallId, Mentor, Tier, TrialKind } from './types';
 
 export interface Realm {
   id: string;
@@ -703,6 +703,8 @@ export interface GearItem {
   slot: GearSlot;
   /** 0 起算，對應大境界 */
   tier: number;
+  /** 宗門專屬，不會隨機得到 */
+  sect?: string;
   passive: Passive;
   look: { color: string; shape?: TreasureShape };
   lore: string;
@@ -927,7 +929,7 @@ export type Effect =
   | { type: 'wait'; months: number }
   | { type: 'merit'; value: number }
   /** 隨機一件合乎境界的裝備；better 較容易得到高一階的 */
-  | { type: 'gear'; slot?: GearSlot; better?: boolean; /** 指定品階，0 起算；都有了便改給靈石 */ tier?: number }
+  | { type: 'gear'; slot?: GearSlot; better?: boolean; /** 指定品階，0 起算；都有了便改給靈石 */ tier?: number; /** 指定某一件 */ id?: string }
   /** 一件從未得到過的飾品，跨世保留 */
   | { type: 'relic' }
   /** 取回上一世刻下印記的東西 */
@@ -1489,6 +1491,10 @@ export interface Sect {
   disciple: string;
   style: string;
   joinText: string;
+  /** 入門時發下的裝備 */
+  joinGear?: string;
+  /** 取代通用拜師的專屬奇遇 */
+  mentorStory?: string;
   leader?: SectLeader;
 }
 
@@ -1733,7 +1739,9 @@ export const sectRules = sectsJson as unknown as {
     monthlyChance: number;
     gapMonths: number;
     bondLimit: number;
-    visit: { months: number; everyMonths: number; bond: number } & Record<'hermit' | 'magnate' | 'rival' | 'elder', VisitResult>;
+    visit: { months: number; everyMonths: number; bond: number } & Record<Mentor | 'rival' | 'elder', VisitResult>;
+    /** title 在沒有名字時代稱，about 是師門頁的說明 */
+    mentors: Record<Mentor, { title: string; about: string }>;
     rivalStrength: number;
     rivalText: string;
     /** 聲望達到多少算是眾望所歸 */

@@ -360,7 +360,8 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
         departSect(life, true);
         break;
       case 'gear': {
-        const item = rollGear(life, rng, effect.slot, effect.better, effect.tier);
+        const { id } = effect;
+        const item = !id ? rollGear(life, rng, effect.slot, effect.better, effect.tier) : life.gear.owned.includes(id) ? null : byId(gearItems, id);
         if (item) notes.push(gainGear(life, item));
         else notes.push(...applyEffects(save, rng, [{ type: 'stones', value: gearRules.rules.spareStones }]).notes);
         break;

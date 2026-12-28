@@ -338,6 +338,8 @@ function checkCircle(sect: Json): void {
     const circle = requireObject(sect.circle, 'circle');
     const people = requireObject(circle.names, 'circle');
     if (!['hermit', 'magnate', 'rival', 'elder'].every((who) => typeof people[who] === 'string')) throw new Error('存檔欄位有誤：circle');
+    // 後來才有的兩位師父，舊存檔可以沒有
+    if (!['strict', 'weary'].every((who) => ['string', 'undefined'].includes(typeof people[who]))) throw new Error('存檔欄位有誤：circle');
     requireNumbers(requireObject(circle.bond, 'circle'), ['mentor', 'rival', 'elder']);
     requireNumbers(circle, ['lastMet']);
     const visited = requireObject(circle.visited, 'circle');

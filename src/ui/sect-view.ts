@@ -280,13 +280,13 @@ export function openGround(context: AppContext, place: PlaceKind): void {
       return row(`${title}${nameOf(life, who)}`, here ? `${about}。情誼 ${bond}，${bondWord(bond)}` : '人已不在門中',
         here && button(wait ? `${duration(wait)}後可再訪` : '探望', stayWith({ type: 'visit', who }), wait > 0));
     };
-    const { visit } = sectRules.circle;
+    const { visit, mentors } = sectRules.circle;
     return [
       ...(life.sect!.rank >= ELDER ? [h('p', { class: 'balance' }, '聲望 ', h('strong', {}, String(life.sect!.renown)))] : []),
       h('ul', {},
-        ...(mentor ? [person('mentor', '師父', mentor === 'hermit'
-          ? `隱脈，清苦而護短。${isGuarded(life) ? '此大境界中，突破失敗的中重度後果或死鬥落敗，他會替你擋下一次' : '此大境界已替你擋過一次'}`
-          : '門中實權人物，出手闊綽')] : [row('師父', '還沒有師父。在山門度過下一段日子時，執事便會來請你拜師')]),
+        ...(mentor ? [person('mentor', '師父', `${mentors[mentor].about}${mentor === 'hermit'
+          ? `。${isGuarded(life) ? '此大境界中，突破失敗的中重度後果或死鬥落敗，他會替你擋下一次' : '此大境界已替你擋過一次'}`
+          : ''}`)] : [row('師父', '還沒有師父。在山門度過下一段日子時，執事便會來請你拜師')]),
         person('rival', '同門', '與你同期入門，想要的東西也一樣'),
         person('elder', '長老', `${life.flags.includes(USURPED) ? '已被你架空' : life.flags.includes(TRUSTED) ? '視你為左右手' : '執掌門中大權'}，${stanceOf(life) === 'radical' ? '主張進取，傾向出兵' : '主張守成，傾向求和'}`)),
       h('p', { class: 'note' }, `探望費時${duration(visit.months)}，情誼 +${visit.bond}，每人每年一次。留在山門的日子裡，他們也會自己找上門來。`),

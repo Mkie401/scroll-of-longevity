@@ -20,12 +20,20 @@
     "monthlyChance": 0.06,
     "gapMonths": 24,
     "bondLimit": 100,
+    "mentors": {
+      "hermit": { "title": "隱脈師父", "about": "隱脈，清苦而護短" },
+      "magnate": { "title": "實權師父", "about": "門中實權人物，出手闊綽" },
+      "strict": { "title": "問劍長老", "about": "不假辭色，重實戰與熟練度" },
+      "weary": { "title": "折劍師叔", "about": "看透世情，偶吐真言" }
+    },
     "visit": {
       "months": 3,
       "everyMonths": 12,
       "bond": 8,
       "hermit": { "text": "你替師父劈了三個月的柴。他偶爾停下來說一句什麼，總要過好幾天，你才想明白。", "effects": [{ "type": "cultivation", "months": 5 }] },
       "magnate": { "text": "師父在燈下考校你的功課，臨走時照例讓人包了一份東西。", "effects": [{ "type": "stones", "value": 15 }, { "type": "cultivation", "months": 3 }] },
+      "strict": { "text": "師父沒說半句客套話，拔劍與你拆了三個月的招。每次收劍時，你虎口都在發麻。", "effects": [{ "type": "mastery", "points": 20 }, { "type": "cultivation", "months": 3 }] },
+      "weary": { "text": "你陪師父坐在廊下喝了三個月的淡茶。他很少談功法，只偶爾問你一句：真走到盡頭時，打算怎麼辦。", "effects": [{ "type": "attribute", "id": "insight", "value": 1 }, { "type": "cultivation", "months": 3 }] },
       "rival": { "text": "你與{rival}拆了三個月的招，誰也不肯先說累。", "effects": [{ "type": "cultivation", "months": 4 }] },
       "elder": { "text": "你陪{elder}巡視各堂，聽他說起每一塊匾額的來歷。", "effects": [{ "type": "merit", "value": 15 }] }
     },
@@ -89,7 +97,21 @@
     { "id": "zhenyue", "name": "鎮嶽門", "faction": "righteous", "element": "earth", "location": "zhenyue", "art": "zhenyueArt", "skills": ["earthSpike", "petrify", "mountainCrush"], "disciple": "zhenyueDisciple",
       "style": "氣血渾厚，控制最強", "joinText": "三千級石階，你走了一整天。守門人這才開口：到了，就是自己人。" },
     { "id": "taibai", "name": "太白劍宮", "faction": "righteous", "element": "sword", "location": "taibai", "art": "taibaiArt", "skills": ["swordQi", "myriadSwords", "oneSword"], "disciple": "taibaiDisciple",
-      "style": "捨守為攻，御劍追擊", "joinText": "殿中懸著上千柄劍。其中一柄自己飛到你面前，宮主說：看來不必我替你挑了。" },
+      "style": "捨守為攻，御劍追擊", "joinText": "執事領你站在懸劍殿外，仰望裡頭密密麻麻的前人遺劍，隨後遞給你一柄尋常白鐵劍：先用這把劍站穩外門。等進了內門，再看看殿裡有沒有劍肯理你。",
+      "joinGear": "taibaiStandard", "mentorStory": "taibaiChooseMentor",
+      "leader": {
+        "name": "白宮主",
+        "rumor": "傳聞懸劍殿最高處懸著一柄從未落下的白玉長劍，白宮主已數十年未踏出內殿，連長老也很少見她出鞘。",
+        "creed": "劍有來處，死有去處；寧折不彎，直叩天門",
+        "motto": "前人沒敲開那扇門，劍留在殿裡，等下一個拔得動它的人。",
+        "promotionLines": {
+          "1": "你踏進懸劍殿那刻，腰間佩劍無故輕鳴一聲。執事抬頭望了眼殿頂那柄白玉劍，低聲說它方才震了一下。",
+          "2": "真傳令牌送來時，附著一張空白木牌。管事說，宮主已命人在懸劍殿替你留了一處空位。",
+          "3": "你第一次踏進懸劍殿盡頭。白宮主背對著千柄遺劍站立，聲音清冷：長老之位不是享清福的。往後殿裡多一柄劍，或是少一柄劍，都算你我肩上的帳。"
+        },
+        "leaveLine": "你離宮那日，懸劍殿內無風自鳴。白宮主沒有現身，只由執事轉交一句話：劍既已出鞘，往後生死各安天命。",
+        "guardLine": "整座懸劍殿萬劍齊鳴，千道前人劍意匯成一線落在你身前。白宮主的聲音清越如鐵：拿去。別讓這些舊劍白等。"
+      } },
     { "id": "wuxiang", "name": "無相魔宗", "faction": "demonic", "element": null, "location": "wuxiang", "art": "wuxiangArt", "skills": ["fiveElements", "heavenlyForm", "formlessArt"], "disciple": "wuxiangDisciple",
       "style": "不拘靈根，拆解萬法", "joinText": "沒有拜師禮，也沒有問你的來歷。戴素木面具的執事只說：規矩是給信它的人準備的。進來容易，出去就難了。",
       "leader": {

@@ -1,8 +1,9 @@
-import { arts, byId, map, ranks, sectRules, sects, skills, tribulation, type Adventure, type Rank, type Sect } from './data';
+import { arts, byId, gearItems, map, ranks, sectRules, sects, skills, tribulation, type Adventure, type Rank, type Sect } from './data';
 import { addChronicle, addLog, isRootless, rootDrawback, traitsOf } from './life';
 import { artLayer, canUseSkill } from './arts';
 import { boonFactor, boonSum } from './boons';
 import { circleOf, dissolveCircle, formCircle, isAround, SEAT } from './circle';
+import { gainGear } from './gear';
 import { isOpenTo, locationOf } from './map';
 import { customOf } from './training';
 import type { Rng } from './rng';
@@ -78,6 +79,7 @@ export function enterSect(life: Life, meta: Meta, sect: Sect, rng: Rng): string[
     life.knownSkills.push(first.id);
     notes.push(`習得技法「${first.name}」`);
   }
+  if (sect.joinGear && !life.gear.owned.includes(sect.joinGear)) notes.push(gainGear(life, byId(gearItems, sect.joinGear)));
   notes.push(...learnFromRivals(life, sect, rng));
   if (merit) notes.push(`貢獻 +${merit}`);
   addChronicle(life, `拜入${sect.name}，成為${ranks[0]!.name}。`, 'milestone');
