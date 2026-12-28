@@ -418,7 +418,7 @@ export interface Keepsake {
 
 /** 澄雲替你保管到下一世的東西 */
 export interface KeptItem {
-  kind: 'gear' | 'pill' | 'skill';
+  kind: 'gear' | 'pill';
   id: string;
 }
 

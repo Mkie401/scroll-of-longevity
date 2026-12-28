@@ -2,15 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { describeAdventure, openChoices } from '../src/core/adventure';
 import { attemptBreakthrough } from '../src/core/breakthrough';
 import { nextBeat } from '../src/core/characters';
-import { hasCompanion, leaveNote, treasured } from '../src/core/companion';
-import { abodeRules, adventures, balance, byId, characters, gearItems, texts } from '../src/core/data';
-import { playerFighter } from '../src/core/fighter';
+import { hasCompanion, treasured } from '../src/core/companion';
+import { adventures, balance, byId, characters, gearItems, texts } from '../src/core/data';
 import { act } from '../src/core/game';
 import { applyEffects } from '../src/core/rewards';
 import { Rng } from '../src/core/rng';
 import { parseSave } from '../src/core/save';
 import { requiredCultivation } from '../src/core/stages';
-import type { Life, LivingSave, Meta } from '../src/core/types';
+import { estimateWinRate } from '../src/core/travel';
+import type { Encounter, Life, LivingSave, Meta } from '../src/core/types';
 import { born, living, run, search } from './helpers';
 
 const chengyun = byId(characters, 'chengyun');
@@ -104,10 +104,12 @@ describe('跨世寄物', () => {
   const gear = (...owned: string[]): Partial<Life> => ({ gear: { owned, worn: { sword: null, robe: null, treasure: null } } });
   const [plain, fine] = [gearOf(0), gearOf(5)];
 
-  it('挑最高階的裝備或破境丹；都沒有時挑一門技法', () => {
+  it('挑最高階的裝備或破境丹；都沒有時靜默略過', () => {
     expect(treasured(born(1, { ...gear(plain!, fine!), pills: ['barrier', 'voidPill'] }).life)).toEqual({ kind: 'gear', id: fine });
     expect(treasured(born(1, { ...gear(plain!), pills: ['barrier', 'voidPill'] }).life)).toEqual({ kind: 'pill', id: 'voidPill' });
-    expect(treasured(born(1, { ...gear(), pills: [] }).life)).toMatchObject({ kind: 'skill' });
+    const empty = born(1, { ...gear(), pills: [] });
+    expect(applyEffects(empty, new Rng(1), [{ type: 'keepItem' }]).notes).toEqual([]);
+    expect(empty.meta.keptByPainter).toBeNull();
   });
 
   it('裝備這一世照常使用，下一世初見取回一次', () => {
@@ -136,17 +138,30 @@ function gearOf(tier: number): string {
 }
 
 describe('閉關留字、護道與定界殘圖', () => {
-  it('結為道侶後久坐才有留字，年數與地點都合乎文字，每句一世一次', () => {
-    const read = (years: number, change: Partial<Life> = {}) => {
-      const save = born(1, { flags: ['cyDaoMate'], log: [], ...change });
-      for (let seed = 0; seed < 80; seed++) leaveNote(save.life, new Rng(seed), years * 12);
-      return save.life.log.map(({ text }) => texts.chengyunSeclusionNotes.findIndex((note) => note.text === text)).sort();
+  it('道侶閉關滿五年未被打斷，四成機會以留字取代紅塵紀事', () => {
+    const rate = (months: number, flags: string[], stage = 12) => {
+      const { worldlyChanges, chengyunSeclusionNotes: notes } = texts;
+      const count = { note: 0, worldly: 0, sat: 0 };
+      for (let seed = 1; seed <= 200; seed++) {
+        const { save } = act(born(seed, { stage, maxStage: stage, flags, log: [], lifespanMonths: 600_000 }), { type: 'sit', months });
+        const { life } = living(save);
+        if (life.adventure || life.encounter) {
+          expect(life.log.some(({ text }) => notes.includes(text))).toBe(false);
+          continue;
+        }
+        const [note, worldly] = [notes, worldlyChanges].map((lines) => life.log.filter(({ text }) => lines.includes(text)).length);
+        expect(note! + worldly!).toBe(months >= balance.worldlyMonths ? 1 : 0);
+        count.sat += 1;
+        count.note += note!;
+      }
+      expect(count.sat).toBeGreaterThan(50);
+      return count.note / count.sat;
     };
-    expect(read(2)).toEqual([]);
-    expect(read(4)).toEqual([2, 3]);
-    expect(read(20)).toEqual([1, 2, 3]);
-    expect(read(20, { location: abodeRules.site, abode: { array: 1, furnace: 0, chamber: 0 } as never })).toEqual([0, 1, 2, 3, 4]);
-    expect(read(20, { flags: [] })).toEqual([]);
+    const mate = rate(60, ['cyDaoMate']);
+    expect(mate).toBeGreaterThan(0.25);
+    expect(mate).toBeLessThan(0.55);
+    expect(rate(60, [])).toBe(0);
+    expect(rate(59, ['cyDaoMate'])).toBe(0);
   });
 
   it('突破失敗的中重度後果替你擋下一次，輕傷不出手', () => {
@@ -171,10 +186,31 @@ describe('閉關留字、護道與定界殘圖', () => {
     expect(fight(living(after)).save.phase).toBe('settlement');
   });
 
-  it('殘圖這一世都有效', () => {
-    const { passive } = balance.chengyun.scroll;
-    expect(playerFighter(born(1).life).passives).not.toContainEqual(passive);
-    expect(playerFighter(born(1, { flags: ['cyDomainScroll'] }).life).passives).toContainEqual(passive);
+  const face = (encounter: Partial<Encounter>, flags = ['cyDomainScroll']) => born(3, {
+    stage: 15, maxStage: 15, flags, encounter: { enemyId: 'stairRemains', stage: 15, strength: 1, deadly: false, ...encounter },
+  });
+  const field = { domain: 'swordDomain', laws: ['thunderCountdown'] } as const;
+
+  it('殘圖在第一場有領域或法則的戰鬥自動耗去：先抹平領域，沒有領域才抵消一條法則', () => {
+    const { save, battle } = act(face({ domain: field.domain, laws: [...field.laws] }), { type: 'fight' });
+    expect(battle!.report.field.laws).toEqual(field.laws);
+    expect(battle!.report.field.domains).not.toContain(field.domain);
+    expect(battle!.report.rounds[0]!.lines[0]!.text).toContain('定界殘圖');
+    expect(living(save).life.flags).not.toContain('cyDomainScroll');
+
+    const lawful = act(face({ laws: ['karmaMirror', 'qiDrought'] }), { type: 'fight' });
+    expect(lawful.battle!.report.field.laws).toEqual(['qiDrought']);
+    expect(living(lawful.save).life.flags).not.toContain('cyDomainScroll');
+  });
+
+  it('尋常戰鬥不耗殘圖；預估勝算算進殘圖卻不耗去', () => {
+    const plain = act(face({}), { type: 'fight' });
+    expect(living(plain.save).life.flags).toContain('cyDomainScroll');
+    expect(plain.battle!.report.rounds[0]!.lines[0]!.text).not.toContain('定界殘圖');
+    const { life } = face({ laws: ['karmaMirror'] });
+    const { life: bare } = face({}, []);
+    expect(estimateWinRate(life, life.encounter!, 40)).toBe(estimateWinRate(bare, bare.encounter!, 40));
+    expect(life.flags).toContain('cyDomainScroll');
   });
 });
 
@@ -192,5 +228,7 @@ describe('第 24 版存檔', () => {
     expect(changed({ lastCause: undefined })).toThrow();
     expect(changed({ keptByPainter: { kind: 'gear', id: 'barrier' } })).toThrow();
     expect(changed({ keptByPainter: { kind: 'art', id: 'barrier' } })).toThrow();
+    // 試玩版寄放過的技法直接作廢，存檔仍讀得進來
+    expect(changed({ keptByPainter: { kind: 'skill', id: 'any' } })()).toEqual(save);
   });
 });
