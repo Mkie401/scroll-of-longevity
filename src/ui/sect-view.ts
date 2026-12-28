@@ -1,7 +1,7 @@
 import { boonFactor } from '../core/boons';
 import { arts, balance, byId, clueEntries, commons, elements, elixirRules, elixirs, factionRules, gearItems, goods, grounds, heirlooms, missions, pills, ranks, sectPlaces, sectRules, skills, tribulation, type FacilityEffect, type FacilityOption, type Heirloom, type PlaceKind, type Sect } from '../core/data';
 import type { Action } from '../core/game';
-import { TRUSTED, USURPED, circleOf, hallOf, isAround, isGuarded, mentorOf, nameOf, stanceOf, visitWait } from '../core/circle';
+import { TRUSTED, USURPED, circleOf, hallOf, isAround, isGuarded, mentorBookOf, mentorOf, nameOf, stanceOf, visitWait } from '../core/circle';
 import { ELDER, dispatchLeft, dispatchOf, stockOf, termLeft, whyCannotDraw, influence } from '../core/duty';
 import { approachCost, canAscend, duelWait, holderOf, infamyName, preyOf, whyNoWrit, writTask, writTasks } from '../core/demonic';
 import { offenseOf, refugeCost, stipendOf } from '../core/discipline';
@@ -59,7 +59,7 @@ export function placeNote(save: LivingSave, place: PlaceKind): { text: string; u
     case 'hall': return canPromote(life) ? { text: '可以晉升', urgent: true } : canAscend(life) && (!duelWait(life) || whyNoWrit(life) === null) ? { text: '可以奪位', urgent: true } : dutyNote(life) ?? { text: rankOf(life)!.name };
     case 'mentor':
       if (!circleOf(life)) return { text: `須為${ranks[1]!.name}` };
-      return mentorOf(life) ? { text: '' } : { text: '尚未拜師', urgent: true };
+      return mentorOf(life) ? { text: '' } : { text: mentorBookOf(life) ? '尚未接手舊稿' : '尚未拜師', urgent: true };
     case 'vein': return { text: life.sect!.rank < 2 ? `須為${ranks[2]!.name}` : '' };
     case 'arena': {
       const { open, edition } = tournamentSchedule(save.worldMonths);
@@ -271,25 +271,31 @@ export function openGround(context: AppContext, place: PlaceKind): void {
   /** 師父、同期的同門與掌權長老 */
   function circleSection({ life }: LivingSave): Node[] {
     const circle = circleOf(life);
-    if (!circle) return [h('p', {}, '升為內門弟子時，便要拜一位師父。往後的事，多半都繞著師父、同期的對手與掌權的長老。')];
+    const book = mentorBookOf(life);
+    if (!circle) {
+      return [h('p', {}, book
+        ? '升為內門弟子時，不必拜師，而是接手前人留下的課題。往後的事，多半都繞著那本舊稿、同期的對手與掌權的長老。'
+        : '升為內門弟子時，便要拜一位師父。往後的事，多半都繞著師父、同期的對手與掌權的長老。')];
+    }
     const mentor = mentorOf(life);
+    const isBook = (who: CircleRole) => who === 'mentor' && book !== undefined;
     const person = (who: CircleRole, title: string, about: string) => {
       const here = isAround(life, who);
       const wait = visitWait(life, who);
       const bond = circle.bond[who];
-      return row(`${title}${nameOf(life, who)}`, here ? `${about}。情誼 ${bond}，${bondWord(bond)}` : '人已不在門中',
-        here && button(wait ? `${duration(wait)}後可再訪` : '探望', stayWith({ type: 'visit', who }), wait > 0));
+      return row(`${title}${nameOf(life, who)}`, here ? `${about}。${isBook(who) ? '領會' : '情誼'} ${bond}，${bondWord(bond)}` : '人已不在門中',
+        here && button(wait ? `${duration(wait)}後${isBook(who) ? '可再研讀' : '可再訪'}` : isBook(who) ? '研讀' : '探望', stayWith({ type: 'visit', who }), wait > 0));
     };
     const { visit, mentors } = sectRules.circle;
     return [
       ...(life.sect!.rank >= ELDER ? [h('p', { class: 'balance' }, '聲望 ', h('strong', {}, String(life.sect!.renown)))] : []),
       h('ul', {},
-        ...(mentor ? [person('mentor', '師父', `${mentors[mentor].about}${mentor === 'hermit'
+        ...(mentor ? [person('mentor', book ? '師承' : '師父', `${sectOf(life)?.mentorAbout?.[mentor] ?? mentors[mentor].about}${mentor === 'hermit' && !book
           ? `。${isGuarded(life) ? '此大境界中，突破失敗的中重度後果或死鬥落敗，他會替你擋下一次' : '此大境界已替你擋過一次'}`
-          : ''}`)] : [row('師父', '還沒有師父。在山門度過下一段日子時，執事便會來請你拜師')]),
+          : ''}`)] : [book ? row('師承', '還沒有接手前人的課題。在山門度過下一段日子時，執事便會來領你去') : row('師父', '還沒有師父。在山門度過下一段日子時，執事便會來請你拜師')]),
         person('rival', '同門', '與你同期入門，想要的東西也一樣'),
         person('elder', '長老', `${life.flags.includes(USURPED) ? '已被你架空' : life.flags.includes(TRUSTED) ? '視你為左右手' : '執掌門中大權'}，${stanceOf(life) === 'radical' ? '主張進取，傾向出兵' : '主張守成，傾向求和'}`)),
-      h('p', { class: 'note' }, `探望費時${duration(visit.months)}，情誼 +${visit.bond}，每人每年一次。留在山門的日子裡，他們也會自己找上門來。`),
+      h('p', { class: 'note' }, `探望${book ? '與研讀' : ''}費時${duration(visit.months)}，情誼${book ? '或領會' : ''} +${visit.bond}，每人每年一次。留在山門的日子裡，他們也會自己找上門來。`),
     ];
   }
 

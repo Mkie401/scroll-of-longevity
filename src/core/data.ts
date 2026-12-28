@@ -1499,6 +1499,12 @@ export interface Sect {
   joinGear?: string;
   /** 取代通用拜師的專屬奇遇 */
   mentorStory?: string;
+  /** 不拜活人，以這本書為師 */
+  mentorBook?: string;
+  /** 師門頁對師父的說明，沒寫的類型沿用 circle.mentors */
+  mentorAbout?: Partial<Record<Mentor, string>>;
+  /** 探望師父時取代共用的 circle.visit，沒寫的類型或效果沿用共用 */
+  circleVisit?: Partial<Record<Mentor, Pick<VisitResult, 'text'> & Partial<VisitResult>>>;
   leader?: SectLeader;
 }
 

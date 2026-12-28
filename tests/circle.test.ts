@@ -164,9 +164,9 @@ describe('奪舍線', () => {
     expect(sects.map(({ id }) => met(id))).toEqual(sects.map(() => 0));
   });
 
-  it('拿掉暫停就恢復，烈陽谷、凌霜閣與庚金宗仍然跳過', () => {
+  it('拿掉暫停就恢復，烈陽谷、凌霜閣、庚金宗與丹鼎閣仍然跳過', () => {
     const resumed = chain.map((story) => ({ ...story, paused: false }));
-    expect(['lieyang', 'lingshuang', 'gengjin', 'zhenyue', 'wuxiang'].map((sect) => met(sect, resumed))).toEqual([0, 0, 0, 5, 5]);
+    expect(['lieyang', 'lingshuang', 'gengjin', 'danding', 'zhenyue', 'wuxiang'].map((sect) => met(sect, resumed))).toEqual([0, 0, 0, 0, 5, 5]);
   });
 
   it('停在這條線裡的舊存檔放行，師父與先前的進度都還在，可以接著玩', () => {

@@ -2,7 +2,7 @@ import { arts, byId, gearItems, map, ranks, sectRules, sects, skills, tribulatio
 import { addChronicle, addLog, isRootless, rootDrawback, traitsOf } from './life';
 import { artLayer, canUseSkill } from './arts';
 import { boonFactor, boonSum } from './boons';
-import { circleOf, dissolveCircle, formCircle, isAround, SEAT } from './circle';
+import { circleOf, dissolveCircle, formCircle, isAround, mentorBookOf, SEAT } from './circle';
 import { gainGear } from './gear';
 import { isOpenTo, locationOf } from './map';
 import { customOf } from './training';
@@ -162,8 +162,9 @@ export function promotionNeeds(life: Life): PromotionNeed[] {
   ];
   if (rank === 1) {
     const bond = circleOf(life)?.bond.mentor ?? 0;
+    const book = mentorBookOf(life);
     needs.push({
-      text: `師父舉薦（情誼 ${mentorBond}，現為 ${bond}），或單屆大比勝 ${bouts} 場（最多曾勝 ${boutsWon(life)} 場），或贏得推舉名額`,
+      text: `${book ? `憑${book}獲薦（領會` : '師父舉薦（情誼'} ${mentorBond}，現為 ${bond}），或單屆大比勝 ${bouts} 場（最多曾勝 ${boutsWon(life)} 場），或贏得推舉名額`,
       met: (isAround(life, 'mentor') && bond >= mentorBond) || boutsWon(life) >= bouts || life.flags.includes(SEAT),
     });
   }
