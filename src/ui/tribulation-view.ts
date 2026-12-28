@@ -2,6 +2,7 @@ import { burnCost } from '../core/breakthrough';
 import { boonSum } from '../core/boons';
 import { balance, byId, domains, endings, laws, mainClues, tribulation, type TribulationStep } from '../core/data';
 import { isComplete } from '../core/clues';
+import { hasScroll, unfoldScroll } from '../core/companion';
 import { isAtCap } from '../core/life';
 import { offerCost } from '../core/physique';
 import { estimateWinRate } from '../core/travel';
@@ -16,15 +17,16 @@ import { wayCard, type RealmButton, type Run } from './realm-parts';
 const { steps, texts, choices, guards } = tribulation;
 const ordinal = (index: number): string => `第${chineseNumber(index)}劫`;
 
-/** 一劫的法則與領域；已被護道化去的另外標明 */
-function rulesOf(life: Life, step: TribulationStep): Node[] {
+/** 一劫的法則與領域；已被護道化去的另外標明，眼前這一劫也標出殘圖會抹去的 */
+function rulesOf(life: Life & { delve: TribulationDelve }, step: TribulationStep): Node[] {
   const ward = wardFor(life, step);
+  const erased = step === steps[life.delve.step - 1] ? unfoldScroll(life, tribulationEncounter(life))?.erased : undefined;
   const rules = [
     ...(step.domain ? [{ ...byId(domains, step.domain), kind: '領域', gone: ward?.domain }] : []),
     ...step.laws.map((id) => ({ ...byId(laws, id), kind: '法則', gone: ward?.laws.includes(id) })),
   ];
   return rules.map(({ name, kind, brief, description, gone }) =>
-    h('li', { title: description, class: gone ? 'warded' : undefined }, h('b', {}, `${kind}．${name}`), gone ? '護道化去' : brief));
+    h('li', { title: description, class: gone || name === erased ? 'warded' : undefined }, h('b', {}, `${kind}．${name}`), gone ? '護道化去' : name === erased ? '殘圖抹去' : brief));
 }
 
 /** 三劫由下往上排開，下一劫的規則先擺出來 */
@@ -86,6 +88,7 @@ export function tribulationSupply(life: Life, { step, health, qi }: TribulationD
   const ready = [
     ...guardsOf(life).map(({ name }) => name),
     ...(life.flags.includes('cyFinalCompanion') ? ['澄雲同行'] : []),
+    ...(hasScroll(life) ? ['定界殘圖'] : []),
   ];
   return [
     h('div', { class: health < 0.4 ? 'supply low' : 'supply' }, gauge('氣血', health, 'hp'), gauge('靈力', qi, 'qi'),

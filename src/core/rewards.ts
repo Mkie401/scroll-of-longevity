@@ -386,7 +386,7 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
         break;
       }
       case 'retrieveKeptItem': {
-        const note = retrieveItem(life, save.meta, (id) => learnSkill(life, byId(skills, id)));
+        const note = retrieveItem(life, save.meta);
         if (note) notes.push(note);
         else if (note === null) cultivate(balance.adventure.fallbackMonths);
         break;
