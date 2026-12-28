@@ -14,14 +14,14 @@ import { easeOut, type Layer, type Vfx } from './vfx';
 type Context = CanvasRenderingContext2D;
 const TAU = Math.PI * 2;
 const GROUND = STAGE.ground;
-const pt = (x: number, y: number): Point => ({ x, y });
-const plus = (p: Point, x: number, y: number): Point => ({ x: p.x + x, y: p.y + y });
+export const pt = (x: number, y: number): Point => ({ x, y });
+export const plus = (p: Point, x: number, y: number): Point => ({ x: p.x + x, y: p.y + y });
 /** 淡入、停留、淡出；兩段都以總時間的比例計 */
 const linger = (t: number, enter: number, leave: number): number => clamp(Math.min(t / enter, (1 - t) / leave));
 /** 由 from 到 to 之間的進度，範圍外夾住 */
-const during = (t: number, from: number, to: number): number => clamp((t - from) / (to - from));
+export const during = (t: number, from: number, to: number): number => clamp((t - from) / (to - from));
 
-function polygon(points: Point[]): Path2D {
+export function polygon(points: Point[]): Path2D {
   const path = new Path2D();
   points.forEach((p, i) => (i ? path.lineTo(p.x, p.y) : path.moveTo(p.x, p.y)));
   path.closePath();
@@ -29,14 +29,14 @@ function polygon(points: Point[]): Path2D {
 }
 
 /** 沿折線或曲線的取樣點只畫到 grown（0 到 1），像是一筆寫出來 */
-function partly(points: Point[], grown: number): Point[] {
+export function partly(points: Point[], grown: number): Point[] {
   const reach = clamp(grown, 0.02) * (points.length - 1);
   const whole = Math.min(points.length - 2, Math.floor(reach));
   return [...points.slice(0, whole + 1), between(points[whole]!, points[whole + 1]!, Math.max(0.02, reach - whole))];
 }
 
 /** 大塊的填色在夜裡用沉的一階，只有輪廓映著月色；沿用一般的夜色會亮成一片 */
-const solidTone = (fx: Vfx, style: EffectStyle): Tone => {
+export const solidTone = (fx: Vfx, style: EffectStyle): Tone => {
   const { deep, main, light, core } = TONES[style];
   return fx.palette.night ? { deep: light, main: deep, light: main, core: light } : { deep, main, light, core };
 };
@@ -186,12 +186,12 @@ export function mountain(fx: Vfx, x: number, bottom: number, fall: number, life:
 }
 
 /** 金剛寺的器象一律古銅色：墨線勾勒，暗面疊一層赭 */
-const bronzeTone = (fx: Vfx): { line: string; fill: string; shade: string; shine: string } => (fx.palette.night
+export const bronzeTone = (fx: Vfx): { line: string; fill: string; shade: string; shine: string } => (fx.palette.night
   ? { line: '#d9bd84', fill: '#6f512c', shade: '#4b361d', shine: '#a98147' }
   : { line: '#3a2714', fill: '#c0934f', shade: '#8a602c', shine: '#ecd199' });
 
 /** 一節節疊起來的手指或手掌：先勾邊、填色，再在下緣壓一道暗面 */
-function mold(ctx: Context, path: Path2D, fill: string, line: string, width = 3): void {
+export function mold(ctx: Context, path: Path2D, fill: string, line: string, width = 3): void {
   ctx.lineJoin = 'round';
   ctx.lineWidth = width;
   ctx.strokeStyle = line;
@@ -200,37 +200,45 @@ function mold(ctx: Context, path: Path2D, fill: string, line: string, width = 3)
   ctx.stroke(path);
 }
 
-/** 一座孤峰自對手身後拔起，受拳勁貫穿後從中裂開，兩半各自滑落。strike 是拳到的時刻 */
-export function sunder(fx: Vfx, x: number, facing: Facing, strike: number): void {
+const PEAK = 372;
+/** 一座以斧劈皴畫成的孤峰；山腳中點在畫布的 (240, PEAK + 20) */
+export function paintPeak(fx: Vfx): HTMLCanvasElement {
   const { rng } = fx;
   // 夜裡整座山沉入暗處，只有輪廓與皴筆映著月色
   const { deep, main, light } = fx.palette.night ? { deep: '#9c8a68', main: '#292620', light: '#3b362c' } : TONES.spike;
-  const TALL = 372;
-  const FALL = 760;
-  const image = surface(480, TALL + 40);
-  const left = [pt(-206, 0), pt(-176, -62), pt(-150, -84), pt(-128, -158), pt(-98, -180), pt(-78, -262), pt(-52, -286), pt(-30, -352), pt(-6, -TALL)];
-  const right = [pt(-6, -TALL), pt(14, -340), pt(32, -296), pt(62, -262), pt(76, -196), pt(112, -160), pt(126, -96), pt(168, -58), pt(204, 0)];
-  image.translate(240, TALL + 20);
+  const image = surface(480, PEAK + 40);
+  const left = [pt(-206, 0), pt(-176, -62), pt(-150, -84), pt(-128, -158), pt(-98, -180), pt(-78, -262), pt(-52, -286), pt(-30, -352), pt(-6, -PEAK)];
+  const right = [pt(-6, -PEAK), pt(14, -340), pt(32, -296), pt(62, -262), pt(76, -196), pt(112, -160), pt(126, -96), pt(168, -58), pt(204, 0)];
+  image.translate(240, PEAK + 20);
   image.fillStyle = light;
   image.fill(polygon([...left, ...right]));
   image.save();
   image.clip(polygon([...left, ...right]));
   image.fillStyle = main;
   image.globalAlpha = 0.6;
-  image.fill(polygon([pt(-6, -TALL), pt(8, -286), pt(-12, -226), pt(22, -150), pt(2, -84), pt(34, 0), pt(220, 0), pt(220, -TALL)]));
+  image.fill(polygon([pt(-6, -PEAK), pt(8, -286), pt(-12, -226), pt(22, -150), pt(2, -84), pt(34, 0), pt(220, 0), pt(220, -PEAK)]));
   image.fill(polygon([pt(-78, -262), pt(-60, -190), pt(-82, -120), pt(-64, 0), pt(-116, 0), pt(-122, -96), pt(-98, -180)]));
   image.globalAlpha = 0.7;
   // 斧劈皴：順著山勢側鋒掃下
-  for (let i = 0; i < 46; i++) {
+  for (let i = 0; i < 96; i++) {
     const h = rng.range(0.06, 0.95);
     const px = rng.range(-190, 190) * (1 - h);
     const long = rng.range(18, 46);
     image.fillStyle = deep;
-    image.fill(tube([pt(px, -TALL * h), pt(px + Math.sign(px) * long * 0.2, -TALL * h + long * 0.5), pt(px + Math.sign(px) * long * 0.34, -TALL * h + long)], [0.4, rng.range(1.4, 3.2), 0.2]));
+    image.fill(tube([pt(px, -PEAK * h), pt(px + Math.sign(px) * long * 0.2, -PEAK * h + long * 0.5), pt(px + Math.sign(px) * long * 0.34, -PEAK * h + long)], [0.4, rng.range(0.8, 2.6), 0.2]));
   }
   image.restore();
   fx.brush(image, left, 4.5, deep);
   fx.brush(image, right, 6, deep);
+  return image.canvas;
+}
+
+/** 一座孤峰自對手身後拔起，受拳勁貫穿後從中裂開，兩半各自滑落。strike 是拳到的時刻 */
+export function sunder(fx: Vfx, x: number, facing: Facing, strike: number): void {
+  const { rng } = fx;
+  const TALL = PEAK;
+  const FALL = 760;
+  const image = paintPeak(fx);
   // 裂口自拳到之處往上竄到峰頂；兩半沿同一條鋸齒線分開
   const seam = [pt(26, 20), pt(-14, -46), pt(20, -104), pt(-20, -168), pt(16, -226), pt(-16, -290), pt(4, -340), pt(-6, -TALL - 16)];
   const halves = ([-1, 1] as const).map((sign) => ({ sign, clip: polygon([...seam, pt(sign * 240, -TALL - 16), pt(sign * 240, 20)]) }));
@@ -249,7 +257,7 @@ export function sunder(fx: Vfx, x: number, facing: Facing, strike: number): void
       ctx.translate(x + sign * slide * 74 + jolt, base + (1 - risen) * TALL + slide * 210);
       ctx.rotate(sign * slide * 0.3);
       if (since > 0) ctx.clip(clip);
-      ctx.drawImage(image.canvas, -240, -TALL - 20);
+      ctx.drawImage(image, -240, -TALL - 20);
       ctx.restore();
     }
     if (since > 0 && since < 420) {
@@ -598,8 +606,8 @@ export function wave(fx: Vfx, from: number, to: number, height: number, travel: 
 }
 
 /** 水漫全場：前後兩層水面，浪紋各自起伏 */
-export function sea(fx: Vfx, depth: number, life: number): void {
-  const { deep, main, light } = solidTone(fx, 'water');
+export function sea(fx: Vfx, depth: number, life: number, style: EffectStyle = 'water'): void {
+  const { deep, main, light } = solidTone(fx, style);
   for (const [layer, height, base, phase] of [['back', depth, GROUND + 2, 0], ['front', depth * 0.62, GROUND + 30, 2.4]] as const) {
     fx.add(life, (ctx, _, age) => {
       const level = height * easeOut(Math.min(1, age / 620)) * (1 - during(age, life - 460, life) ** 2);
@@ -694,10 +702,10 @@ export function greatWave(fx: Vfx, from: number, to: number, height: number, ris
 }
 
 /** 巨浪拍落後，海水繞著對手旋成一道水龍捲：上寬下窄，前後兩面分開畫，人被捲在當中 */
-export function whirl(fx: Vfx, body: Body, height: number, life: number): void {
+export function whirl(fx: Vfx, body: Body, height: number, life: number, style: 'water' | 'fire' = 'water'): void {
   const { rng } = fx;
-  const { deep, main, light } = solidTone(fx, 'water');
-  const foam = fx.palette.night ? '#a9c6c8' : '#eef4ef';
+  const { deep, main, light } = solidTone(fx, style);
+  const foam = style === 'fire' ? (fx.palette.night ? '#d79a58' : '#f3dfb4') : fx.palette.night ? '#a9c6c8' : '#eef4ef';
   const COUNT = 48;
   const bands = Array.from({ length: COUNT }, (_, i) => ({
     s: (i + rng.range(0, 0.7)) / COUNT, start: rng.range(0, TAU), long: rng.range(1.8, 3.2), thick: rng.range(9, 20), speed: rng.range(0.85, 1.25), color: [main, light, main, deep, foam][i % 5]!,
@@ -734,7 +742,7 @@ export function whirl(fx: Vfx, body: Body, height: number, life: number): void {
   }
   for (let i = 0; i < 14; i++) {
     const side = i % 2 ? 1 : -1;
-    fx.emit('drop', 'water', pt(body.x + side * 80, GROUND - rng.range(0.3, 0.95) * height), { vx: side * rng.range(0.1, 0.26), vy: -rng.range(0.05, 0.2), gravity: 0.0009, age: -life * (0.2 + i * 0.045), life: 460, size: rng.range(2.2, 4.4) });
+    fx.emit(style === 'fire' ? 'flame' : 'drop', style, pt(body.x + side * 80, GROUND - rng.range(0.3, 0.95) * height), { vx: side * rng.range(0.1, 0.26), vy: -rng.range(0.05, 0.2), gravity: 0.0009, age: -life * (0.2 + i * 0.045), life: 460, size: rng.range(2.2, 4.4) });
   }
 }
 
@@ -900,7 +908,7 @@ export function infuse(fx: Vfx, { x, chest }: Body, style: EffectStyle, count: n
 // ---- 木 ----
 
 /** 身後一株枯木伸枝，隨後抽芽開花 */
-export function tree(fx: Vfx, { x, facing }: Body, life: number, blossom: number): void {
+export function tree(fx: Vfx, { x, facing }: Body, life: number, blossom: number, lush = 3): void {
   const { rng } = fx;
   const { main, light } = fx.tone('vine');
   const { deep } = fx.tone('spark');
@@ -915,8 +923,8 @@ export function tree(fx: Vfx, { x, facing }: Body, life: number, blossom: number
     { points: [at(18, 206), at(12, 242), at(-10, 262)], width: 5, delay: 270 },
     { points: [at(-42, 182), at(-26, 214), at(-32, 240)], width: 4, delay: 270 },
   ];
-  const buds = boughs.slice(1).flatMap(({ points }) => points.slice(1).flatMap((p) => Array.from({ length: 3 }, () => ({
-    at: plus(p, rng.range(-15, 15), rng.range(-13, 9)), size: rng.range(3.4, 6), turn: rng.range(0, TAU), delay: blossom + rng.range(0, 260), leaf: rng.chance(0.55),
+  const buds = boughs.slice(1).flatMap(({ points }) => points.slice(1).flatMap((p) => Array.from({ length: lush }, () => ({
+    at: plus(p, rng.range(-5, 5) * lush, rng.range(-4.4, 3) * lush), size: rng.range(3.4, 6), turn: rng.range(0, TAU), delay: blossom + rng.range(0, 260), leaf: rng.chance(0.55),
   }))));
   fx.add(life, (ctx, _, age) => {
     const fade = Math.min(1, (life - age) / 320);

@@ -1,66 +1,17 @@
 import type { Point } from './camera';
+import { GROUND, above, afflict, brow, chant, closeQuarters, command, feet, petals, type Cue, type Show } from './cue';
 import * as forms from './forms';
-import { VOLLEY, approach, type Land } from './moves';
+import { VOLLEY } from './moves';
 import type { EffectStyle } from './palette';
-import type { PoseName } from './rig';
-import { STAGE } from './scene';
 import * as schools from './schools';
-import type { Actor, Stage } from './stage';
-import type { Vfx } from './vfx';
+import type { Actor } from './stage';
+import * as ultimates from './ultimates';
 
 /**
  * 十八宗技法各自的演出，以技法 id 對應；沒有列在這裡的技法用 choreography.ts 依屬性的通用演法。
+ * 內門與外門的技法寫在這裡；真傳絕招的大場面在 ultimates.ts。
  * 共同的演法：背劍捏訣、法術在身周或對手身上成形，再以劍指號令，不從手裡或劍尖噴出。
  */
-export interface Cue {
-  stage: Stage;
-  fx: Vfx;
-  actor: Actor;
-  target: Actor;
-  style: EffectStyle;
-  /** 命中的段數；不造成傷害的技法是 0 */
-  hits: number;
-  heavy: boolean;
-  beast: boolean;
-  /** 結算到第幾成；沒有結算完的由呼叫者補上 */
-  land: Land;
-}
-type Show = (cue: Cue) => Promise<void>;
-
-const GROUND = STAGE.ground;
-const above = ({ x, chest }: Actor, y: number, ahead = 0, facing = 0): Point => ({ x: x + facing * ahead, y: chest.y - y });
-const feet = ({ x }: Actor): Point => ({ x, y: GROUND + 4 });
-const brow = (actor: Actor): Point => above(actor, 58 * actor.look.scale);
-
-/** 捏訣（或其他起手式），衣袂鼓起，維持 hold 毫秒 */
-async function chant({ stage, actor, beast }: Cue, hold: number, up: PoseName = 'seal'): Promise<void> {
-  void stage.pose(actor, beast ? 'raise' : up, 220, 'gather');
-  void stage.billow(actor, 1, hold);
-  await stage.wait(hold);
-}
-
-/** 一聲號令：劍指指向對手，衣袂落下 */
-async function command({ stage, actor, beast }: Cue, down: PoseName = 'bid'): Promise<void> {
-  void stage.billow(actor, 0, 260);
-  await stage.pose(actor, beast ? 'release' : down, 100, 'snap');
-}
-
-/** 效果落在對手身上：不算傷害，只有身形一晃 */
-function afflict({ stage, target, style }: Cue): void {
-  stage.impact(target, style, false);
-  stage.buckle(target, 'dizzy', 0.4);
-  void stage.pose(target, 'dizzy', 160);
-}
-
-/** 起手、近身，交給 finish 出招 */
-async function closeQuarters(cue: Cue, brace: number, finish: () => Promise<void>): Promise<void> {
-  const { stage, actor, target, style, heavy } = cue;
-  await Promise.all([stage.pose(actor, 'coil', brace * 0.8, 'gather'), stage.gather(actor, style, brace, heavy ? 7 : 5)]);
-  void stage.billow(actor, 0, 260);
-  await approach(stage, actor, target);
-  await finish();
-}
-
 /** 法術在身周成形後逐一射出 */
 async function muster(cue: Cue, { count, forming, slots, shape = {}, beat = VOLLEY }: { count: number; forming: number; slots: Point[]; shape?: schools.Shape; beat?: number }): Promise<void> {
   const { fx, target, style } = cue;
@@ -99,7 +50,7 @@ const goldSlash: Show = async (cue) => {
 };
 
 /** 對手頭頂懸起一柄大劍，劍尖朝下，號令一出筆直落下 */
-async function fallingBlade(cue: Cue, forming: number, shape: schools.Shape & { size: number }, after?: () => void): Promise<void> {
+async function fallingBlade(cue: Cue, forming: number, shape: schools.Shape & { size: number }): Promise<void> {
   const { stage, fx, target, land } = cue;
   const { size } = shape;
   const from = { x: target.x, y: 72 };
@@ -110,15 +61,9 @@ async function fallingBlade(cue: Cue, forming: number, shape: schools.Shape & { 
   await stage.projectile(from, to, 'slash', 130, { ...shape, formed: true, arch: 0 });
   forms.greatStroke(fx, { x: target.x, y: 20 }, { x: target.x, y: GROUND + 4 }, 0, 'slash', { width: 10 * size, broken: shape.head === schools.brokenSword });
   fx.decal('crack', target.chest, 'slash', 34 * size);
-  after?.();
   land(1);
   await stage.wait(340);
 }
-
-const goldRend: Show = (cue) => fallingBlade(cue, 620, { size: 2.2 }, () => {
-  const { fx, target } = cue;
-  fx.spray('rock', 'spike', { x: target.x, y: GROUND }, 6, { direction: -Math.PI / 2, spread: 2, speed: [0.14, 0.34], gravity: 0.0012, size: [2, 4] });
-});
 
 // ---- 長青門 ----
 
@@ -142,17 +87,6 @@ const vineBind: Show = async (cue) => {
   await stage.wait(60);
   void stage.pose(target, 'dizzy', 160);
   await stage.wait(380);
-};
-
-const witheredSpring: Show = async (cue) => {
-  const { stage, fx, actor } = cue;
-  forms.tree(fx, actor, 1750, 620);
-  void chant(cue, 900);
-  await stage.wait(760);
-  fx.lift('petal', 'charm', above(actor, 40), 6, 90, 60);
-  fx.lift('leaf', 'vine', feet(actor), 7, 50, 150);
-  schools.blessing(fx, actor, 'heal', 700);
-  await stage.wait(820);
 };
 
 // ---- 滄瀾宗 ----
@@ -224,19 +158,6 @@ const blazingBody: Show = async (cue) => {
   await stage.wait(420);
 };
 
-const scorchHeaven: Show = async (cue) => {
-  const { stage, fx, actor, target, land } = cue;
-  const from = { x: target.x - actor.facing * 210, y: 78 };
-  schools.conjure(fx, from, target.chest, 'fire', 620, 780, { size: 3.4 }, 7);
-  await chant(cue, 680, 'invoke');
-  await command(cue);
-  await stage.projectile(from, { x: target.x, y: target.chest.y + 40 }, 'fire', 240, { formed: true, size: 3.4, arch: 0 });
-  forms.flames(fx, target.x, 210, 214, 860, 11);
-  fx.decal('scorch', feet(target), 'fire', 86);
-  land(1);
-  await stage.wait(560);
-};
-
 // ---- 鎮嶽門 ----
 
 const petrify: Show = async (cue) => {
@@ -249,22 +170,6 @@ const petrify: Show = async (cue) => {
   await stage.wait(1080);
   fx.spray('rock', 'spike', target.chest, 8, { speed: [0.05, 0.2], gravity: 0.001, size: [2, 4.5], life: [380, 620] });
   await stage.wait(220);
-};
-
-const mountainCrush: Show = async (cue) => {
-  const { stage, fx, target, land } = cue;
-  await chant(cue, 420, 'invoke');
-  const FALL = 420;
-  // 壓到對手只能跪下，山腳停在頭頂
-  forms.mountain(fx, target.x, GROUND - 118 * target.look.scale, FALL, FALL + 820);
-  await stage.wait(FALL - 130);
-  await command(cue);
-  await stage.wait(30);
-  land(1);
-  void stage.pose(target, 'down', 120, 'snap');
-  fx.decal('crack', feet(target), 'spike', 92);
-  fx.lift('smoke', 'spike', feet(target), 5, 90, 8);
-  await stage.wait(720);
 };
 
 // ---- 太白劍宮 ----
@@ -312,25 +217,6 @@ const myriadSwords: Show = async (cue) => {
   await stage.wait(220);
 };
 
-const oneSword: Show = async (cue) => {
-  const { stage, fx, actor, target, land } = cue;
-  const at = above(actor, 128, 16, actor.facing);
-  const flight = { size: 1.9 };
-  const beyond = { x: target.x + actor.facing * 420, y: target.chest.y + 34 };
-  schools.conjure(fx, at, target.chest, 'slash', 640, 900, flight, 7);
-  await chant(cue, 740);
-  // 出劍前的一息靜止
-  await stage.wait(60);
-  await command(cue);
-  const angle = (target.chest.y - at.y) / (target.x - at.x);
-  schools.launch(fx, at, { x: beyond.x, y: at.y + angle * (beyond.x - at.x) }, 'slash', 190, { ...flight, formed: true, arch: 0 });
-  forms.hairline(fx, at, { x: beyond.x, y: at.y + angle * (beyond.x - at.x) }, 330, 900);
-  // 劍已過身，傷口才裂開
-  await stage.wait(330);
-  land(1);
-  await stage.wait(420);
-};
-
 // ---- 無相魔宗 ----
 
 const FIVE: EffectStyle[] = ['slash', 'vine', 'water', 'fire', 'spike'];
@@ -358,23 +244,6 @@ const heavenlyForm: Show = async (cue) => {
   await stage.wait(1050);
   void stage.billow(actor, 0, 300);
   await stage.wait(260);
-};
-
-const formlessArt: Show = async (cue) => {
-  const { stage, fx, actor, target, land } = cue;
-  const center = above(actor, 22);
-  forms.enso(fx, center, 108, 1150);
-  forms.fiveOrbs(fx, center, center, 108, 980, 620);
-  void stage.pose(actor, cue.beast ? 'raise' : 'open', 300, 'gather');
-  await stage.billow(actor, 1, 900);
-  await stage.wait(80);
-  await command(cue);
-  fx.ring(center, 'spark', 90, { life: 300 });
-  forms.enso(fx, target.chest, 84, 820, 'front');
-  await stage.wait(300);
-  FIVE.forEach((style, i) => fx.spray('streak', style, target.chest, 2, { direction: (i / 5) * Math.PI * 2, spread: 0.8, speed: [0.2, 0.45], size: [2.4, 4] }));
-  land(1);
-  await stage.wait(420);
 };
 
 // ---- 九霄雷宮 ----
@@ -422,27 +291,6 @@ const thunderStep: Show = async (cue) => {
   await stage.wait(320);
 };
 
-const ninthThunder: Show = async (cue) => {
-  const { stage, fx, target, land } = cue;
-  forms.stormCloud(fx, target.x, 64, 1650);
-  await chant(cue, 640, 'invoke');
-  // 雲中先有兩道悶雷
-  schools.arc(fx, { x: target.x - 80, y: 60 }, { x: target.x + 10, y: 84 }, 220, 0, 6);
-  schools.arc(fx, { x: target.x + 96, y: 56 }, { x: target.x + 20, y: 88 }, 220, 130, 7);
-  await stage.wait(240);
-  await command(cue);
-  schools.lightning(fx, { ...target, x: target.x - 42 }, false);
-  await stage.wait(120);
-  schools.lightning(fx, { ...target, x: target.x + 38 }, false);
-  // 前兩道只是引路，停一息才落主雷
-  await stage.wait(240);
-  schools.lightning(fx, target, true);
-  await stage.wait(45);
-  stage.shake(9, { x: 0, y: 1 });
-  land(1);
-  await stage.wait(480);
-};
-
 // ---- 凌霜閣 ----
 
 const iceSeal: Show = async (cue) => {
@@ -456,21 +304,6 @@ const iceSeal: Show = async (cue) => {
   await stage.wait(1000);
   fx.spray('flake', 'ice', target.chest, 9, { gravity: 0.0002, size: [2, 4.5], life: [400, 720] });
   await stage.wait(220);
-};
-
-const frozenWorld: Show = async (cue) => {
-  const { stage, fx, actor, target, land } = cue;
-  const TRAVEL = 420;
-  fx.lift('flake', 'ice', { x: STAGE.width / 2, y: 250 }, 14, 330, 190);
-  await chant(cue, 480, 'invoke');
-  await command(cue);
-  forms.frostRoad(fx, actor.x + actor.facing * 60, target.x - actor.facing * 30, TRAVEL);
-  await stage.wait(TRAVEL);
-  forms.iceTomb(fx, target, 900);
-  void stage.coat(target, 'ice', 200, 520, 0.45);
-  await stage.wait(110);
-  land(1);
-  await stage.wait(660);
 };
 
 // ---- 金剛寺 ----
@@ -522,28 +355,6 @@ const ironWall: Show = async (cue) => {
   await stage.wait(LIFE - FALL - BEAT * 2 - 120);
 };
 
-/** 躍起震地，身化古銅；背後火輪中現出三目六臂的忿怒明王 */
-const tyrantBody: Show = async (cue) => {
-  const { stage, fx, actor } = cue;
-  await stage.pose(actor, 'coil', 220, 'gather');
-  void stage.pose(actor, cue.beast ? 'raise' : 'loom', 200);
-  await stage.leap(actor, 64, 330);
-  void stage.pose(actor, cue.beast ? 'slam' : 'brace', 70, 'snap');
-  stage.shake(8, { x: 0, y: 1 });
-  forms.rupture(fx, actor.x, actor.x + 190, 200);
-  forms.rupture(fx, actor.x, actor.x - 190, 200);
-  fx.decal('crack', feet(actor), 'spike', 130);
-  fx.lift('smoke', 'spike', feet(actor), 5, 100, 8);
-  void stage.coat(actor, 'bronze', 260, 1050, 0.62);
-  await stage.wait(120);
-  forms.halo(fx, { x: actor.x, y: GROUND - 236 }, 132, 1500);
-  forms.wrath(fx, actor.x, 1500);
-  void stage.billow(actor, 1, 300);
-  await stage.wait(1270);
-  void stage.billow(actor, 0, 300);
-  await stage.wait(260);
-};
-
 // ---- 丹鼎閣 ----
 
 const hearth = ({ x, facing }: Actor): Point => ({ x: x + facing * 84, y: GROUND - 58 });
@@ -586,13 +397,6 @@ async function detonate(cue: Cue, after: () => void): Promise<void> {
   await stage.wait(420);
 }
 
-const spiritBurst: Show = (cue) => detonate(cue, () => {
-  const { fx, target } = cue;
-  fx.bleed(target.chest, 'fire', 150);
-  fx.ring(target.chest, 'fire', 104, { life: 380, width: 3 });
-  forms.flames(fx, target.x, 130, 120, 560, 6);
-});
-
 // ---- 太清神宮 ----
 
 const mindSpike: Show = async (cue) => {
@@ -617,20 +421,6 @@ const soulSeize: Show = async (cue) => {
   await stage.wait(300);
   afflict(cue);
   await stage.wait(560);
-};
-
-const thoughtStorm: Show = async (cue) => {
-  const { stage, fx, actor, target, land } = cue;
-  const slots = stage.orbit(actor, 5);
-  slots.forEach((at, i) => forms.closeIn(fx, at, 'mind', 34, 2, 160 + i * 12));
-  forms.eye(fx, above(actor, 118, 4, actor.facing), 46, 1250);
-  await chant(cue, 640);
-  await command(cue);
-  slots.forEach((at, i) => void stage.wait(i * 60).then(() => forms.psychicNeedle(fx, at, { x: target.x, y: target.chest.y - 60 + i * 22 }, 130, 4.4)));
-  await stage.wait(380);
-  for (const i of [0, 1, 2]) fx.ring(brow(target), 'mind', 60 + i * 28, { delay: i * 70, life: 460 });
-  land(1);
-  await stage.wait(420);
 };
 
 // ---- 千蠱門 ----
@@ -659,20 +449,6 @@ const venomSwarm: Show = async (cue) => {
   await stage.wait(620);
   afflict(cue);
   await stage.wait(700);
-};
-
-const venomBurst: Show = async (cue) => {
-  const { stage, fx, target, land } = cue;
-  await chant(cue, 340);
-  forms.blisters(fx, target, 620);
-  void stage.pose(target, 'dizzy', 300);
-  await stage.wait(520);
-  await command(cue);
-  fx.bleed(target.chest, 'poison', 150);
-  fx.spray('blot', 'poison', target.chest, 12, { speed: [0.1, 0.34], gravity: 0.0007, size: [2, 5], life: [340, 620] });
-  fx.lift('smoke', 'poison', target.chest, 6, 60, 50);
-  land(1);
-  await stage.wait(420);
 };
 
 // ---- 殘劍谷 ----
@@ -710,25 +486,6 @@ async function shards(cue: Cue, count: number): Promise<void> {
 }
 const soulChaser: Show = (cue) => shards(cue, Math.min(6, cue.hits));
 
-const heavenBreaker: Show = async (cue) => {
-  const { stage, fx, actor, target, land } = cue;
-  if (!actor.weapon) return fallingBlade(cue, 560, { size: 2.1, head: schools.brokenSword });
-  forms.siphon(fx, { x: actor.x, y: GROUND - 20 }, actor.chest, 'blood', 8, 460);
-  await Promise.all([stage.pose(actor, 'coil', 360, 'gather'), stage.gather(actor, 'slash', 460, 7)]);
-  void stage.billow(actor, 0, 260);
-  // 躍起舉劍，隨身子一起劈落
-  schools.kickOff(fx, actor.x, actor.facing);
-  void stage.pose(actor, 'loom', 240);
-  await Promise.all([stage.move(actor, target.x - actor.facing * 128 * target.look.scale, 420), stage.leap(actor, 96, 420)]);
-  await stage.pose(actor, 'slashDown', 60, 'snap');
-  forms.greatStroke(fx, { x: target.x - actor.facing * 46, y: 34 }, { x: target.x + actor.facing * 26, y: GROUND + 4 }, actor.facing * 30, 'slash', { width: 24, broken: true, life: 520 });
-  fx.decal('crack', feet(target), 'slash', 92);
-  fx.spray('shard', 'slash', target.chest, 9, { speed: [0.12, 0.4], gravity: 0.0009, size: [2, 4.5] });
-  land(1);
-  await stage.pose(actor, 'followDown', 130);
-  await stage.wait(320);
-};
-
 // ---- 萬魂殿 ----
 
 const soulBite: Show = async (cue) => {
@@ -753,22 +510,6 @@ const soulLock: Show = async (cue) => {
   void stage.pose(target, 'dizzy', 140);
   fx.ring(target.chest, 'soul', 58, { life: 320 });
   await stage.wait(760);
-};
-
-const soulBanner: Show = async (cue) => {
-  const { stage, fx, actor } = cue;
-  forms.soulFlag(fx, actor, 1650);
-  void chant(cue, 700, 'invoke');
-  await stage.wait(640);
-  const from = { x: actor.x - actor.facing * 66, y: GROUND - 190 };
-  const to = stage.minionAt(actor.side, 0);
-  // 魂影自幡中湧出，只有一縷留下
-  const shape = { head: schools.wraithHead, formed: false };
-  schools.launch(fx, from, { x: from.x + actor.facing * 170, y: 40 }, 'soul', 620, { ...shape, size: 0.8, arch: -40, layer: 'back' });
-  schools.launch(fx, from, { x: from.x - actor.facing * 190, y: 90 }, 'soul', 560, { ...shape, size: 0.7, arch: 46, layer: 'back' });
-  await stage.wait(200);
-  await stage.projectile(from, to, 'soul', 420, { ...shape, size: 1.1, arch: 40 });
-  await stage.wait(320);
 };
 
 // ---- 血煞宗 ----
@@ -799,34 +540,7 @@ const bloodRite: Show = async (cue) => {
   await stage.wait(300);
 };
 
-const bloodRiver: Show = async (cue) => {
-  const { stage, fx, actor, target, land } = cue;
-  fx.decal('stain', feet(actor), 'blood', 60);
-  forms.siphon(fx, actor.chest, { x: actor.x - actor.facing * 60, y: GROUND - 30 }, 'blood', 8, 440);
-  await chant(cue, 480, 'invoke');
-  await command(cue);
-  const TRAVEL = 460;
-  const line = (y: number): [Point, Point] => [{ x: actor.x - actor.facing * 90, y: GROUND + y }, { x: target.x + actor.facing * 150, y: target.chest.y + 46 + y }];
-  forms.river(fx, ...line(-24), 'blood', 62, TRAVEL, 1050, 13);
-  await stage.wait(TRAVEL * 0.62);
-  land(1);
-  await stage.wait(200);
-  forms.siphon(fx, target.chest, actor.chest, 'blood', 8, 640);
-  await stage.wait(600);
-};
-
 // ---- 合歡宗 ----
-
-/** 一道花瓣流，隨袖風飄向對手 */
-function petals(fx: Vfx, from: Point, to: Point, count: number, duration: number): void {
-  const { rng } = fx;
-  for (let i = 0; i < count; i++) {
-    const life = duration * rng.range(0.9, 1.25);
-    fx.emit('petal', 'charm', { x: from.x + rng.range(-24, 24), y: from.y + rng.range(-34, 34) }, {
-      vx: (to.x - from.x) / life, vy: (to.y - from.y) / life + rng.range(-0.03, 0.03), gravity: rng.range(-0.00006, 0.00006), age: -rng.range(0, 260), life, size: rng.range(3, 5.4), spin: rng.range(-0.008, 0.008),
-    });
-  }
-}
 
 const beguile: Show = async (cue) => {
   const { stage, fx, actor, target, land } = cue;
@@ -855,22 +569,6 @@ const heartChaos: Show = async (cue) => {
   await stage.wait(420);
 };
 
-const ruinousBeauty: Show = async (cue) => {
-  const { stage, fx, actor, target, land } = cue;
-  forms.peony(fx, above(actor, 34), 132, 1600);
-  void stage.pose(actor, cue.beast ? 'raise' : 'open', 420, 'gather');
-  void stage.billow(actor, 1, 700);
-  await stage.wait(700);
-  petals(fx, above(actor, 50), target.chest, 34, 620);
-  await stage.wait(160);
-  void command(cue);
-  await stage.wait(420);
-  land(1);
-  await stage.wait(80);
-  void stage.pose(target, 'dizzy', 200);
-  await stage.wait(420);
-};
-
 // ---- 屍陰宗 ----
 
 /** 符紙落地，枯手次第破土 */
@@ -893,19 +591,6 @@ async function exhume(cue: Cue, hands: number): Promise<void> {
 }
 const raiseCorpse: Show = (cue) => exhume(cue, 2);
 
-/** 不是一具兩具：身後整片地裂開，黑壓壓的屍群一齊站起 */
-const corpseTide: Show = async (cue) => {
-  const { stage, fx, actor } = cue;
-  await chant(cue, 420, 'invoke');
-  await command(cue, 'bid');
-  forms.rupture(fx, actor.x, actor.x - actor.facing * 330, 340);
-  forms.rupture(fx, actor.x, actor.x + actor.facing * 150, 240);
-  stage.horde(actor, 1500);
-  stage.shake(4, { x: 0, y: 1 });
-  fx.lift('smoke', 'corpse', { x: actor.x - actor.facing * 130, y: GROUND }, 7, 190, 10);
-  await stage.wait(1380);
-};
-
 const corpseBlast: Show = (cue) => detonate(cue, () => {
   const { fx, target } = cue;
   fx.bleed(target.chest, 'corpse', 160);
@@ -915,22 +600,23 @@ const corpseBlast: Show = (cue) => detonate(cue, () => {
 });
 
 export const REPERTOIRE: Partial<Record<string, Show>> = {
-  goldenBell, goldSlash, goldRend,
-  rejuvenate, vineBind, witheredSpring,
+  ...ultimates,
+  goldenBell, goldSlash,
+  rejuvenate, vineBind,
   tideSurge, boundlessWaves,
-  blazingBody, scorchHeaven,
-  petrify, mountainCrush,
-  swordQi, myriadSwords, oneSword,
-  fiveElements, heavenlyForm, formlessArt,
-  palmThunder, thunderStep, ninthThunder,
-  iceSeal, frozenWorld,
-  crushingFist, ironWall, tyrantBody,
-  callPillSpirit, temperedFlame, spiritBurst,
-  mindSpike, soulSeize, thoughtStorm,
-  boneVenom, venomSwarm, venomBurst,
-  brokenSlash, soulChaser, heavenBreaker,
-  soulBite, soulLock, soulBanner,
-  bloodBlade, bloodRite, bloodRiver,
-  beguile, heartChaos, ruinousBeauty,
-  raiseCorpse, corpseBlast, corpseTide,
+  blazingBody,
+  petrify,
+  swordQi, myriadSwords,
+  fiveElements, heavenlyForm,
+  palmThunder, thunderStep,
+  iceSeal,
+  crushingFist, ironWall,
+  callPillSpirit, temperedFlame,
+  mindSpike, soulSeize,
+  boneVenom, venomSwarm,
+  brokenSlash, soulChaser,
+  soulBite, soulLock,
+  bloodBlade, bloodRite,
+  beguile, heartChaos,
+  raiseCorpse, corpseBlast,
 };
