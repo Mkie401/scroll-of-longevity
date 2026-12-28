@@ -1024,6 +1024,8 @@ export interface Adventure {
   origins?: string[];
   /** 只發生在特定宗門的門下 */
   only?: string[];
+  /** 這些宗門的門下不會發生 */
+  except?: string[];
   minRank?: number;
   maxRank?: number;
   minInfamy?: number;

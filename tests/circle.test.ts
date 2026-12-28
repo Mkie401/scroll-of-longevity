@@ -154,6 +154,18 @@ describe('師父', () => {
   });
 });
 
+describe('奪舍線', () => {
+  const chain = adventures.filter(({ id }) => id.startsWith('magnate'));
+  const met = (sect: string) => chain.filter((story) =>
+    isEligible(disciple(2, { sect, mentor: 'magnate', stage: 9 }), story, { during: 'circle' })).length;
+
+  it('烈陽谷、凌霜閣與庚金宗的實權師父不奪舍，前置的伏筆也不出現；別宗照舊', () => {
+    expect(chain).toHaveLength(5);
+    expect(['lieyang', 'lingshuang', 'gengjin'].map(met)).toEqual([0, 0, 0]);
+    expect(['zhenyue', 'wuxiang'].map(met)).toEqual([5, 5]);
+  });
+});
+
 describe('各階的日常', () => {
   it('正派升真傳須有人舉薦，大比或推舉名額也行；魔道光有貢獻不能晉升', () => {
     const ready = () => disciple(1, { stage: 6, maxStage: 6, member: { totalMerit: 450 } });
