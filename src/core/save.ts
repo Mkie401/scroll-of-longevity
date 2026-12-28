@@ -732,6 +732,16 @@ function checkKeepsake(value: unknown): void {
 }
 
 /** 驗證外來存檔的結構，並把舊版本轉換成目前版本。 */
+/** 正停在暫停使用的劇情裡、或正面對它引來的敵人，就當作沒有發生過 */
+function leavePaused(life: Record<string, unknown>): void {
+  const paused = adventures.filter((adventure) => adventure.paused);
+  if (paused.some(({ id }) => id === life.adventure)) life.adventure = null;
+  const outcomes = paused.flatMap(({ choices = [] }) => choices.flatMap((choice) => choice.outcomes));
+  const claimed = outcomes.flatMap(({ effects }) => effects.flatMap((effect) => (effect.type === 'fight' && effect.spoils ? [effect.spoils] : [])));
+  const { spoils: prize } = (life.encounter ?? {}) as { spoils?: string };
+  if (prize && claimed.includes(prize)) life.encounter = null;
+}
+
 export function parseSave(text: string): Save {
   let data: unknown;
   try {
@@ -817,6 +827,7 @@ export function parseSave(text: string): Save {
     checkClues(life);
     checkHeirlooms(life);
     checkAbode(life);
+    leavePaused(life);
     for (const affliction of life.afflictions as unknown[]) {
       byId(consequences, String(requireObject(affliction, 'affliction').id));
     }

@@ -48,7 +48,7 @@ function characterView(save: Save, person: Character): HTMLElement {
 /** 見聞：跨世保留的線索、人物與奇遇，沒遇過的只給提示 */
 function chronicleView(save: Save): HTMLElement {
   const { meta } = save;
-  const others = adventures.filter(({ category }) => category !== 'story');
+  const others = adventures.filter(({ category, paused }) => category !== 'story' && !paused);
   const seen = others.filter(({ id }) => meta.adventuresSeen.includes(id));
   return h('div', { class: 'loadout hearsay' },
     h('p', { class: 'note' }, `跨世保留，奇遇已見 ${seen.length} / ${others.length}`),

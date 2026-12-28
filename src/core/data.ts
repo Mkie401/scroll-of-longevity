@@ -1008,6 +1008,8 @@ export interface Adventure {
   weight: number;
   /** 在什麼時候遇到：遊歷（預設）、打坐、修為滿後的沉澱、人物劇情，重度後果的當下，或在自家山門與三人組相處、在執法堂審案 */
   during?: Occasion;
+  /** 暫時停用：不會遇到，也不列入圖鑑，拿掉就恢復 */
+  paused?: boolean;
   /** 同一世可重複出現 */
   repeat?: boolean;
   locations?: string[];
