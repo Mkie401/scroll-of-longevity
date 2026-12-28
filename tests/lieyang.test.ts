@@ -86,4 +86,18 @@ describe('赤陽真人', () => {
     prepareGuard(elder.life, 'sect');
     expect(texts(elder).at(-1)!.endsWith(leader.guardLine)).toBe(true);
   });
+
+  it('元嬰真傳才會在槐樹下認出他，兩個選項都能走完', () => {
+    const own = byId(adventures, 'leaderLieyang');
+    const at = (rank: number, stage: number, sect?: string) => disciple(rank, { stage, maxStage: stage }, sect);
+    expect([at(2, 9), at(2, 8), at(1, 9), at(2, 9, 'zhenyue')].map((save) => isEligible(save, own))).toEqual([true, false, false, false]);
+    const before = disciple(2, { stage: 9, maxStage: 9, adventure: own.id, knownSkills: ['fireball'], mastery: {} });
+    before.life.loadout.skills = ['fireball'];
+    const [drunk, asked] = [0, 1].map((index) => after(before, { type: 'choose', index }).life);
+    expect(drunk!.flags).toContain('lieyangLeaderDrink');
+    expect([drunk!.attributes.mood, drunk!.sect!.renown]).toEqual([6, 20]);
+    expect(asked!.flags).toContain('lieyangLeaderTruth');
+    expect(asked!.attributes.insight).toBe(6);
+    expect(asked!.mastery.fireball).toBeGreaterThan(0);
+  });
 });
