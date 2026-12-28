@@ -190,7 +190,9 @@ export function raise(life: Life, rng: Rng): void {
   life.sect!.rank += 1;
   if (!life.sect!.circle) formCircle(life, rng);
   addLog(life, `鐘聲三響，你自今日起是${name}的${next.name}。`, 'good');
-  const remark = leader?.promotionLines[String(life.sect!.rank)];
+  const rank = String(life.sect!.rank);
+  const known = leader?.acquainted;
+  const remark = (known && life.adventures.includes(known.story) ? known.promotionLines[rank] : undefined) ?? leader?.promotionLines[rank];
   if (remark) addLog(life, remark);
   addChronicle(life, `晉升${name}${next.name}。`, 'milestone');
 }

@@ -1478,6 +1478,8 @@ export interface SectLeader {
   motto: string;
   /** 以晉升後的階級為鍵 */
   promotionLines: Record<string, string>;
+  /** 這一世經歷過 story 這則奇遇的人，晉升時改看這裡的句子；沒寫的階級沿用原句 */
+  acquainted?: { story: string; promotionLines: Record<string, string> };
   leaveLine: string;
   guardLine: string;
 }

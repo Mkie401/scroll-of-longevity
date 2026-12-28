@@ -161,6 +161,19 @@ describe('玄爐真人', () => {
     expect(texts(elder).at(-1)!.endsWith(leader.guardLine)).toBe(true);
   });
 
+  it('遇過殘札原主的人，升長老時不再重複相認，其他階級沿用原句', () => {
+    const line = (rank: number, met: string[]) => {
+      const stage = ranks[rank + 1]!.minStage;
+      return texts(after(disciple(rank, { stage, maxStage: stage, adventures: met, flags: ['rival:seat'] }), { type: 'promote' }));
+    };
+    const known = leader.acquainted!.promotionLines[3]!;
+    expect(line(2, [AUTHOR])).toContain(known);
+    expect(line(2, [AUTHOR])).not.toContain(leader.promotionLines[3]);
+    expect(line(2, [])).not.toContain(known);
+    expect(line(1, [AUTHOR])).toContain(leader.promotionLines[2]);
+    expect(byId(adventures, leader.acquainted!.story).id).toBe(AUTHOR);
+  });
+
   it('殘札原主只有元嬰的真傳遇得到，一世一次', () => {
     const can = (rank: number, change: Partial<Life> = {}) => isEligible(disciple(rank, change), byId(adventures, AUTHOR), { during: 'sit' });
     expect([can(2, { stage: 8 }), can(1, { stage: 9 }), can(2, { stage: 9 }), can(2, { stage: 9, adventures: [AUTHOR] })]).toEqual([false, false, true, false]);
