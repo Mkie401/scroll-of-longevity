@@ -72,7 +72,7 @@ describe('懸劍自擇', () => {
       const { life, ...rest } = after(inner, { type: 'choose', index });
       for (const id of [STORY, 'chooseMentor']) expect(isEligible({ ...rest, life } as LivingSave, byId(adventures, id), { during: 'circle' })).toBe(false);
     });
-    expect(after(disciple(0, { stage: 4, maxStage: 4 }, 'lieyang'), { type: 'promote' }).life.adventure).toBe('chooseMentor');
+    expect(after(disciple(0, { stage: 4, maxStage: 4 }, 'zhenyue'), { type: 'promote' }).life.adventure).toBe('chooseMentor');
   });
 
   it('三個選擇各得一位師父與一柄遺劍', () => {

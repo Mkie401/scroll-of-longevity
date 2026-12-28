@@ -93,7 +93,21 @@
     { "id": "canglan", "name": "滄瀾宗", "faction": "righteous", "element": "water", "location": "canglan", "art": "canglanArt", "skills": ["waterArrows", "tideSurge", "boundlessWaves"], "disciple": "canglanDisciple",
       "style": "連擊不斷，冷卻極短", "joinText": "山門建在瀑布後面。你渾身濕透地走進去，滿殿的人都笑了，因為他們當年也是這樣。" },
     { "id": "lieyang", "name": "烈陽谷", "faction": "righteous", "element": "fire", "location": "lieyang", "art": "lieyangArt", "skills": ["fireball", "blazingBody", "scorchHeaven"], "disciple": "lieyangDisciple",
-      "style": "爆發兇猛，灼燒不止", "joinText": "谷中沒有冬天。長老往你掌心放了一點火種，看你沒有縮手，滿意地點了點頭。" },
+      "style": "爆發兇猛，灼燒不止", "joinText": "谷中沒有冬天。長老往你掌心放了一點火種，看你沒有縮手，滿意地點了點頭。轉身出門時，谷口老槐樹下一個光著膀子的乾瘦老頭朝你喊了聲：新來的，下回進山記得帶壺好酒。",
+      "mentorStory": "lieyangChooseMentor",
+      "leader": {
+        "name": "赤陽真人",
+        "rumor": "傳聞赤陽真人常年不見人影，議事廳的主位終年空著；倒是谷口老槐樹下，總躺著一個愛找新弟子討酒喝的乾瘦老頭。",
+        "creed": "火不藏鋒，壽不苟延；天要冷了，便自己把日子過暖和點",
+        "motto": "老天爺不給活路，咱們就多點幾堆火。等哪天躲不過了，老頭子先替你們頂著。",
+        "promotionLines": {
+          "1": "谷口那老頭不知從哪摸出半塊烤焦的地瓜塞進你手裡：進內門啦？行，記得別讓裡頭那兩個長老把你拆了。",
+          "2": "真傳令牌送來時，上頭帶著一股濃烈的燒酒味。執事撓了撓頭，說這令牌剛才在谷口槐樹下曬過太陽。",
+          "3": "你第一次以長老身分踏入議事廳，赫然看見主位上翹著腳喝酒的，正是谷口那個乾瘦老頭。赤陽真人朝你舉了舉酒葫蘆：愣著做什麼？坐下喝一杯，往後谷裡的擔子，你得分一半。"
+        },
+        "leaveLine": "你背起行囊走出谷口時，老槐樹下的赤陽真人沒有起身，只遠遠拋來一壺烈酒：外頭冷，路上帶著暖身。哪天混不下去了，谷口永遠有口熱湯。",
+        "guardLine": "赤陽真人一把扯開酒葫蘆，仰頭灌下最後一口烈酒，整座烈陽谷的地火隨之倒捲衝天：退後點！天上那道破雷，老頭子先替你接住一半！"
+      } },
     { "id": "zhenyue", "name": "鎮嶽門", "faction": "righteous", "element": "earth", "location": "zhenyue", "art": "zhenyueArt", "skills": ["earthSpike", "petrify", "mountainCrush"], "disciple": "zhenyueDisciple",
       "style": "氣血渾厚，控制最強", "joinText": "三千級石階，你走了一整天。守門人這才開口：到了，就是自己人。" },
     { "id": "taibai", "name": "太白劍宮", "faction": "righteous", "element": "sword", "location": "taibai", "art": "taibaiArt", "skills": ["swordQi", "myriadSwords", "oneSword"], "disciple": "taibaiDisciple",
