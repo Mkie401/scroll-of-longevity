@@ -315,10 +315,13 @@ async function castAttack(stage: Stage, actor: Actor, target: Actor, { style, hi
   }
 
   if (style === 'bolt' || style === 'spike' || style === 'vine') {
-    await gather('raise');
+    // 修士劍指朝天再揮落；異獸揚起前身踏下
+    const [up, down]: [PoseName, PoseName] = isBeast(actor) ? ['raise', 'slam'] : ['invoke', 'bid'];
+    await gather(up);
     void stage.billow(actor, 0, 260);
     for (let i = 0; i < hits; i++) {
-      await stage.pose(actor, 'slam', 90, 'snap');
+      if (i > 0) await stage.pose(actor, up, 80);
+      await stage.pose(actor, down, 90, 'snap');
       if (style === 'bolt') schools.lightning(fx, target, heavy);
       else if (style === 'spike') schools.pillars(fx, target, heavy);
       else schools.vines(fx, target, heavy);
@@ -329,12 +332,35 @@ async function castAttack(stage: Stage, actor: Actor, target: Actor, { style, hi
     return;
   }
 
-  await gather(isBeast(actor) ? 'coil' : 'charge');
+  // 口吐爪揮的異獸由自身發出；修士與狐則讓法術先在身周成形，再一聲號令射出
+  if (isBeast(actor) && actor.look.feature !== 'fox') {
+    await gather('coil');
+    void stage.billow(actor, 0, 260);
+    await stage.pose(actor, 'release', 90, 'snap');
+    await volley(stage, hits, () => ({ ...actor.hand }), target, style, land);
+    return;
+  }
+  const slots = stage.orbit(actor, hits);
+  const size = hits === 1 ? 1.35 : 1;
+  // 出手前有一段收訣與指出的時間，成形的法術要懸到輪到它為止
+  const BID = 100;
+  void stage.pose(actor, isBeast(actor) ? 'coil' : 'seal', 220, 'gather');
+  slots.forEach((at, i) => schools.conjure(fx, at, target.chest, style, brace, brace + 70 + BID + i * VOLLEY, size));
+  await stage.billow(actor, 1, brace);
+  await stage.wait(70 + (actor.cloth ? 0 : brace));
   void stage.billow(actor, 0, 260);
-  await stage.pose(actor, 'release', 90, 'snap');
+  await stage.pose(actor, 'bid', BID, 'snap');
+  await volley(stage, hits, (i) => slots[i]!, target, style, land, true, size);
+}
+
+/** 連發的間隔 */
+const VOLLEY = 130;
+
+/** 依序射出數枚法術，各自命中 */
+async function volley(stage: Stage, hits: number, from: (i: number) => Point, target: Actor, style: EffectStyle, land: Land, formed = false, size = 1): Promise<void> {
   await Promise.all(Array.from({ length: hits }, async (_, i) => {
-    await stage.wait(i * 130);
-    await stage.projectile({ ...actor.hand }, { ...target.chest }, style, 280);
+    await stage.wait(i * VOLLEY);
+    await stage.projectile(from(i), { ...target.chest }, style, 280, formed, size);
     land((i + 1) / hits);
   }));
   await stage.wait(200);
@@ -350,12 +376,13 @@ async function castSupport(stage: Stage, actor: Actor, target: Actor, style: Eff
     (e) => HOSTILE.includes(e.type) || (e.type === 'modifier' && e.target === 'enemy'),
   );
   const { fx } = stage;
-  await stage.pose(actor, hostile ? 'raise' : 'meditate', 200);
+  const human = !isBeast(actor);
+  await stage.pose(actor, human ? 'seal' : hostile ? 'raise' : 'meditate', 220);
   if (hostile) stage.aura(actor, style, 4);
   else schools.blessing(fx, actor, heals ? 'heal' : style, 860);
   await stage.wait(260);
   if (hostile) {
-    await stage.pose(actor, 'release', 80);
+    await stage.pose(actor, human ? 'bid' : 'release', 90, 'snap');
     if (style === 'spike') schools.pillars(fx, target, false);
     if (style === 'vine') schools.vines(fx, target, false);
     fx.sigil({ x: target.x, y: 414 }, style, 88, 640);

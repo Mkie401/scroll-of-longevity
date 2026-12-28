@@ -24,6 +24,8 @@ export interface Pose {
   sink?: number;
   /** 異獸伏身蓄勢，0 到 1；修士以腿部的角度表現，不看這一項 */
   crouch?: number;
+  /** 雙手握拳 */
+  fist?: boolean;
 }
 
 /** 動作幅度收斂，靠衣袖與步法傳達氣勢 */
@@ -34,9 +36,9 @@ export const POSES = {
   idle: { rot: 0, lean: 3, head: 2, armF: [8, 24], armB: [26, 88], legF: [13, -9], legB: [-13, -6], wrist: 34 },
   dash: { rot: 0, lean: 20, head: -8, armF: [-26, 26], armB: [28, 76], legF: [42, -44], legB: [-34, -22], wrist: -46 },
   windup: { rot: 0, lean: -5, head: 3, armF: [-32, 84], armB: [46, 46], legF: [15, -15], legB: [-19, -20], wrist: 60 },
-  jab: { rot: 0, lean: 11, head: -3, armF: [86, 2], armB: [-22, 64], legF: [28, -22], legB: [-28, -4] },
-  cross: { rot: 0, lean: 14, head: -4, armF: [-10, 78], armB: [88, 0], legF: [30, -24], legB: [-30, -4] },
-  kick: { rot: 0, lean: -11, head: 6, armF: [30, 50], armB: [-34, 30], legF: [64, -6], legB: [-6, -10] },
+  jab: { fist: true, rot: 0, lean: 11, head: -3, armF: [86, 2], armB: [-22, 64], legF: [28, -22], legB: [-28, -4] },
+  cross: { fist: true, rot: 0, lean: 14, head: -4, armF: [-10, 78], armB: [88, 0], legF: [30, -24], legB: [-30, -4] },
+  kick: { fist: true, rot: 0, lean: -11, head: 6, armF: [30, 50], armB: [-34, 30], legF: [64, -6], legB: [-6, -10] },
   // 沉身斂劍於後，力蓄在後腿
   coil: { rot: 0, lean: 7, head: -6, armF: [-52, 34], armB: [52, 62], legF: [34, -44], legB: [-22, -40], wrist: -52, crouch: 1 },
   // 舉劍過頂，身形後引
@@ -48,6 +50,12 @@ export const POSES = {
   pounce: { rot: 0, lean: 19, head: 2, armF: [92, 8], armB: [70, 10], legF: [34, -26], legB: [-32, -6] },
   // 雙手合攏掐訣
   charge: { rot: 0, lean: -1, head: 5, armF: [38, 86], armB: [30, 96], legF: [12, -9], legB: [-13, -7], wrist: 40 },
+  // 背劍捏訣：劍反收在臂後，另一手劍指豎在胸前
+  seal: { rot: 0, lean: -2, head: 5, armF: [-26, 8], armB: [36, 128], legF: [13, -9], legB: [-13, -7], wrist: -170 },
+  // 劍指隨目光指向對手，號令已成形的法術
+  bid: { rot: 0, lean: 9, head: -3, armF: [-38, 6], armB: [84, 4], legF: [25, -21], legB: [-24, -6], wrist: -158 },
+  // 劍指朝天，引動天雷地氣
+  invoke: { rot: 0, lean: -5, head: -10, armF: [-30, 8], armB: [152, 16], legF: [13, -9], legB: [-14, -8], wrist: -166 },
   // 劍指點出，後袖拂開
   release: { rot: 0, lean: 8, head: -3, armF: [90, -2], armB: [-42, 22], legF: [24, -20], legB: [-24, -5], wrist: 6 },
   // 托印向天
@@ -84,7 +92,7 @@ export function flow(a: Pose, b: Pose, t: number, ease: (t: number) => number): 
     armF: pair(a.armF, b.armF, shoulder, elbow), armB: pair(a.armB, b.armB, shoulder, elbow),
     legF: pair(a.legF, b.legF, hips, hips), legB: pair(a.legB, b.legB, hips, hips),
     wrist: mix(a.wrist ?? WRIST, b.wrist ?? WRIST, wrist), sink: mix(a.sink ?? 0, b.sink ?? 0, hips),
-    crouch: mix(a.crouch ?? 0, b.crouch ?? 0, hips),
+    crouch: mix(a.crouch ?? 0, b.crouch ?? 0, hips), fist: b.fist,
   };
 }
 
@@ -167,7 +175,7 @@ function skeletonOf(pose: Pose): Skeleton {
 }
 
 /** 畫出一名修士或一頭異獸，並回傳出招點、兵刃尖端與身體中心供特效使用。 */
-export function drawFigure(ctx: CanvasRenderingContext2D, figure: Figure, ground: number, time: number): { hand: Point; chest: Point; tip: Point } {
+export function drawFigure(ctx: CanvasRenderingContext2D, figure: Figure, ground: number, time: number): { hand: Point; sign: Point; chest: Point; tip: Point } {
   const { pose, look, facing, flash } = figure;
   const s = look.scale * FIGURE_SCALE;
   const heat = clamp(flash) * 0.36;
@@ -202,11 +210,11 @@ export function drawFigure(ctx: CanvasRenderingContext2D, figure: Figure, ground
     drawTreasure(ctx, look.treasure.shape, look.treasure.color, { x: 0, y: 0 }, 1, time);
     ctx.restore();
   }
-  const spots = human
-    ? drawCultivator(ink, { bones, look, colors, weapon: figure.weapon, wrist: pose.wrist ?? WRIST, time: beat, cloth: figure.cloth })
+  const spots: { hand: Point; sign?: Point; chest: Point; tip: Point } = human
+    ? drawCultivator(ink, { bones, look, colors, weapon: figure.weapon, wrist: pose.wrist ?? WRIST, time: beat, fist: pose.fist, cloth: figure.cloth })
     : drawBeast(ink, { pose, look, colors, time: beat, lift: figure.lift / s, cloth: figure.cloth });
   ctx.restore();
 
   const world = (p: Point): Point => ({ x: origin.x + p.x * facing * s, y: origin.y + p.y * s });
-  return { hand: world(spots.hand), chest: world(spots.chest), tip: world(spots.tip) };
+  return { hand: world(spots.hand), sign: world(spots.sign ?? spots.hand), chest: world(spots.chest), tip: world(spots.tip) };
 }

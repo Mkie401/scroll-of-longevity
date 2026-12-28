@@ -43,6 +43,8 @@ export interface Actor extends Figure {
   dashing: boolean;
   chest: Point;
   hand: Point;
+  /** 捏訣的指尖 */
+  sign: Point;
   tip: Point;
   cloth?: Cloth;
 }
@@ -107,7 +109,7 @@ export class Stage {
       return {
         side, look: looks[side], home: HOME[side], x: HOME[side], lift: 0, facing: side === 'player' ? 1 : -1,
         pose: POSES.idle as Pose, flash: 0, opacity: 1, breathing: true, dashing: false, weapon: looks[side].weapon, shadow: false,
-        chest: at(), hand: at(), tip: at(), ...(!this.calm && { cloth: new Cloth() }),
+        chest: at(), hand: at(), sign: at(), tip: at(), ...(!this.calm && { cloth: new Cloth() }),
       };
     };
     this.actors = { player: actor('player'), enemy: actor('enemy') };
@@ -295,12 +297,26 @@ export class Stage {
 
   /** 出招前的蓄力：衣袂鼓起，幾縷墨氣收向手中或劍上 */
   async gather(actor: Actor, style: EffectStyle, duration: number, count: number): Promise<void> {
-    schools.gather(this.fx, () => (actor.weapon && style === 'slash' ? between(actor.hand, actor.tip, 0.55) : actor.hand), style, duration, count);
+    schools.gather(this.fx, () => (actor.weapon && style === 'slash' ? between(actor.hand, actor.tip, 0.55) : actor.sign), style, duration, count);
     await this.billow(actor, 1, duration);
   }
 
-  async projectile(from: Point, to: Point, style: EffectStyle, duration = 260): Promise<void> {
-    schools.launch(this.fx, from, to, style, duration);
+  /** 法術在施法者身周成形的位置：頭頂上方排成一道扁弧，射出時不會掠過自己的臉；狐火則懸在尾尖 */
+  orbit(actor: Actor, count: number): Point[] {
+    const fox = actor.look.feature === 'fox';
+    const center = fox ? { x: actor.x - actor.facing * 66, y: actor.chest.y - 46 } : { x: actor.x + actor.facing * 6, y: actor.chest.y - 68 };
+    const radius = (fox ? 100 : 94) * actor.look.scale;
+    const spread = Math.min(2.5, (count - 1) * 0.72);
+    return Array.from({ length: count }, (_, i) => {
+      // 前方的先發
+      const angle = -Math.PI / 2 + (count > 1 ? spread / 2 - (i / (count - 1)) * spread : 0.2);
+      return { x: center.x + actor.facing * Math.cos(angle) * radius, y: center.y + Math.sin(angle) * radius * 0.7 };
+    });
+  }
+
+  /** formed 表示已在原處成形，直接射出；size 是大小的倍率 */
+  async projectile(from: Point, to: Point, style: EffectStyle, duration = 260, formed = false, size = 1): Promise<void> {
+    schools.launch(this.fx, from, to, style, duration, 'front', formed, size);
     await this.wait(duration);
   }
 

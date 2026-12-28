@@ -101,10 +101,11 @@ const HEADS: Partial<Record<EffectStyle, Head>> = {
     ctx.fill(new Path2D('M30 0L-24 0L-18 2L6 4.4Z'));
   },
   water: (ctx, { deep, main, light }, age) => {
-    const curl = Math.sin(age / 60) * 3;
-    solid(ctx, tube([pt(-44, -curl), pt(-22, curl), pt(0, -curl * 0.5), pt(16, 0)], [0.3, 4.5, 6, 2]), main, deep, 1);
+    // 一支水箭：箭首銳利，箭尾如水流般輕擺
+    const curl = Math.sin(age / 60) * 2;
+    solid(ctx, tube([pt(-46, -curl), pt(-24, curl), pt(0, 0), pt(12, 0), pt(28, 0)], [0.3, 2.4, 3.4, 4, 0.2]), main, deep, 1);
     ctx.fillStyle = light;
-    ctx.fill(tube([pt(-30, -curl * 0.4), pt(-10, curl * 0.4), pt(12, -1.5)], [0.2, 1.4, 0.8]));
+    ctx.fill(tube([pt(-30, curl * 0.3), pt(-8, -0.6), pt(20, -0.6)], [0.2, 1.1, 0.5]));
   },
   // 三枚毒針
   poison: (ctx, { deep, main }) => {
@@ -148,11 +149,12 @@ const TRAIL: Partial<Record<EffectStyle, ParticleKind>> = {
   fire: 'dot', ice: 'flake', water: 'drop', poison: 'smoke', soul: 'dot', blood: 'blot', charm: 'petal', corpse: 'smoke',
 };
 
+const missile = (fx: Vfx, style: EffectStyle): { tone: Tone; head: Head } => ({ tone: style === 'slash' ? fx.swordTone : fx.tone(style), head: HEADS[style] ?? qi });
+
 /** 放出一枚飛行物；抵達時間由呼叫者掌握 */
-export function launch(fx: Vfx, from: Point, to: Point, style: EffectStyle, duration: number, layer: Layer = 'front'): void {
+export function launch(fx: Vfx, from: Point, to: Point, style: EffectStyle, duration: number, layer: Layer = 'front', formed = false, size = 1): void {
   const path = route(style, from, to, fx.rng.range(-1, 1));
-  const tone = style === 'slash' ? fx.swordTone : fx.tone(style);
-  const head = HEADS[style] ?? qi;
+  const { tone, head } = missile(fx, style);
   const [kind, ready] = [TRAIL[style], every(46)];
   fx.add(duration, (ctx, t) => {
     // 一筆淡墨拖尾，由遠而近漸濃
@@ -162,11 +164,28 @@ export function launch(fx: Vfx, from: Point, to: Point, style: EffectStyle, dura
     ctx.fill(tube(tail, [0.2, 1.6, 3, 3.4]));
     const [at, before] = [path(t), path(Math.max(0, t - 0.03))];
     if (kind && ready(t * duration)) fx.emit(kind, style, at, { vx: fx.rng.range(-0.02, 0.02), vy: fx.rng.range(-0.04, 0.03), life: 300, size: kind === 'smoke' ? 6 : fx.rng.range(1.5, 3) });
-    ctx.globalAlpha = Math.min(1, t * 8);
+    ctx.globalAlpha = formed ? 1 : Math.min(1, t * 8);
     ctx.translate(at.x, at.y);
     ctx.rotate(t < 0.03 ? Math.atan2(to.y - from.y, to.x - from.x) : Math.atan2(at.y - before.y, at.x - before.x));
+    ctx.scale(size, size);
     head(ctx, tone, t * duration);
   }, layer);
+}
+
+/** 法術在半空凝聚成形：兩三縷墨氣繞著收攏，再顯出形體，對準目標懸著，直到 life 結束 */
+export function conjure(fx: Vfx, at: Point, aim: Point, style: EffectStyle, forming: number, life: number, size = 1): void {
+  const { tone, head } = missile(fx, style);
+  gather(fx, () => at, style, forming, 3, 0.62);
+  const angle = Math.atan2(aim.y - at.y, aim.x - at.x);
+  fx.add(life, (ctx, _, age) => {
+    const shown = easeOut(Math.max(0, Math.min(1, (age / forming - 0.35) / 0.65)));
+    if (shown <= 0) return;
+    ctx.globalAlpha = shown;
+    ctx.translate(at.x, at.y);
+    ctx.rotate(angle);
+    ctx.scale(size * (0.35 + shown * 0.65), size * shown);
+    head(ctx, tone, age);
+  });
 }
 
 // ---- 斬擊 ----
@@ -241,12 +260,12 @@ export function rake(fx: Vfx, at: Point, facing: Facing): void {
 }
 
 /** 蓄力：幾縷墨氣由四周旋繞著收向掌中，愈近愈細；focus 隨人物移動 */
-export function gather(fx: Vfx, focus: () => Point, style: EffectStyle, duration: number, count: number): void {
+export function gather(fx: Vfx, focus: () => Point, style: EffectStyle, duration: number, count: number, spread = 1): void {
   const { rng } = fx;
   const { deep, main } = fx.tone(style);
   const turn = rng.range(0, TAU);
   for (let i = 0; i < count; i++) {
-    const [angle, reach] = [turn + (i / count) * TAU + rng.range(-0.3, 0.3), rng.range(50, 78)];
+    const [angle, reach] = [turn + (i / count) * TAU + rng.range(-0.3, 0.3), rng.range(50, 78) * spread];
     const life = duration * 0.62;
     fx.add(life, (ctx, t) => {
       const { x, y } = focus();
