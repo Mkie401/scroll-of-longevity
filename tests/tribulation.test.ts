@@ -94,9 +94,9 @@ describe('護道底蘊', () => {
     const before = at(21, inSect(2));
     const after = living(run(before, { type: 'prepareGuard', way: 'sect' }));
     expect(after.life.flags).toContain('sectGuard');
-    expect(after.life.sect!.merit).toBe(3000);
+    expect(after.life.sect!.merit).toBe(6000);
     expect(after.worldMonths).toBe(before.worldMonths);
-    for (const change of [inSect(1), inSect(2, 5999), { ...inSect(2), location: 'voidPost' }]) {
+    for (const change of [inSect(1), inSect(2, 2999), { ...inSect(2), location: 'voidPost' }]) {
       expect(() => run(at(21, change), { type: 'prepareGuard', way: 'sect' })).toThrow();
     }
     expect(() => run(at(20, inSect(3)), { type: 'prepareGuard', way: 'sect' })).toThrow();
@@ -104,11 +104,11 @@ describe('護道底蘊', () => {
   });
 
   it('無門無派的人在古域驛站煉製避雷陣盤', () => {
-    const after = living(run(at(21, { stones: 20_000 }), { type: 'prepareGuard', way: 'array' }));
+    const after = living(run(at(21, { stones: 80_000 }), { type: 'prepareGuard', way: 'array' }));
     expect(after.life.flags).toContain('arrayGuard');
-    expect(after.life.stones).toBeLessThan(20_000);
+    expect(after.life.stones).toBe(20_000);
     expect(() => run(at(21, { stones: 10 }), { type: 'prepareGuard', way: 'array' })).toThrow('靈石不足');
-    expect(() => run(at(21, { ...inSect(3), location: 'voidPost', stones: 20_000 }), { type: 'prepareGuard', way: 'array' })).toThrow();
+    expect(() => run(at(21, { ...inSect(3), location: 'voidPost', stones: 80_000 }), { type: 'prepareGuard', way: 'array' })).toThrow();
   });
 });
 
@@ -156,6 +156,28 @@ describe('渡劫', () => {
     const report = simulateBattle(mute(playerFighter(save.life)), mute(enemyFighter(encounter)), new Rng(1));
     const turns = report.rounds.map(({ lines }) => /雷罰倒數|因果鏡面|靈氣斷流/.exec(lines.filter(({ hit }) => !hit).map((line) => line.text).join('\n'))?.[0]);
     expect([turns[0], turns[3], turns[6], turns[9]]).toEqual(['雷罰倒數', '因果鏡面', '靈氣斷流', '雷罰倒數']);
+  });
+
+  it('定界殘圖排在護道之後，只抹平剩下的，用過即毀；輪替的法則少一條照樣輪轉', () => {
+    const opening = (step: 1 | 2 | 3, flags: string[]) => {
+      const save = facing(step, { flags: [...flags, 'cyDomainScroll'] });
+      const { save: after, battle } = act(save, { type: 'advanceTribulation' });
+      if (after.phase === 'life') expect(after.life.flags).not.toContain('cyDomainScroll');
+      return { field: battle!.report.field, lines: battle!.report.rounds.flatMap(({ lines }) => lines.map((line) => line.text)) };
+    };
+    const second = opening(2, []);
+    expect(second.field.domains).not.toContain('silenceDomain');
+    expect(second.field.laws).toEqual(['karmaMirror', 'decayingLife']);
+    // 殘圖與澄雲各寫一條，互不蓋掉
+    const both = opening(2, ['cyFinalCompanion']);
+    expect(both.field.laws).toEqual([]);
+    expect(both.lines[0]).toContain('定界殘圖');
+    expect(both.lines[1]).toContain('澄雲展卷');
+    const third = opening(3, []);
+    expect(third.field).toMatchObject({ laws: ['karmaMirror', 'qiDrought'], lawCycle: 3 });
+    expect(third.lines).toContainEqual(expect.stringContaining('「因果鏡面」先行'));
+    // 再加陣盤只剩一條，不再輪替
+    expect(opening(3, ['arrayGuard']).field.laws).toEqual(['karmaMirror']);
   });
 
   it('過了一劫，傷勢帶進下一劫；三劫連過便來到斷橋前', () => {

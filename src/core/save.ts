@@ -528,11 +528,16 @@ function checkLegacy(meta: Json): void {
   if (meta.heirArt !== null && !seen.includes(String(meta.heirArt))) throw new Error('存檔欄位有誤：heirArt');
 }
 
+/** 第 25 版試玩時一度能寄放技法，後來只收裝備與破境丹 */
+function dropKeptSkill(meta: Json): void {
+  if ((meta.keptByPainter as Json | null | undefined)?.kind === 'skill') meta.keptByPainter = null;
+}
+
 function checkPastLife({ lastCause, keptByPainter }: Json): void {
   if (lastCause !== null && !endings.some(({ flag, cause }) => lastCause === (flag ?? cause))) throw new Error('存檔欄位有誤：lastCause');
   if (keptByPainter === null) return;
   const { kind, id } = requireObject(keptByPainter, 'keptByPainter');
-  const shelf = ({ gear: gearItems, pill: pills, skill: skills } as Record<string, { id: string }[]>)[String(kind)];
+  const shelf = ({ gear: gearItems, pill: pills } as Record<string, { id: string }[]>)[String(kind)];
   if (!shelf) throw new Error('存檔欄位有誤：keptByPainter');
   byId(shelf, String(id));
 }
@@ -778,6 +783,7 @@ export function parseSave(text: string): Save {
   if (meta.lastSkill !== null) byId(skills, String(meta.lastSkill));
   if (meta.marked !== null) checkKeepsake(meta.marked);
   checkDestined(meta.destined);
+  dropKeptSkill(meta);
   checkPastLife(meta);
   checkLegacy(meta);
   checkCollection(requireObject(meta.collection, 'collection'));
