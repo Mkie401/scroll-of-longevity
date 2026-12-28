@@ -328,7 +328,7 @@ export function wrath(fx: Vfx, x: number, life: number): void {
   const { line, fill, shade, shine } = { line: '#d3ac62', fill: '#3d3026', shade: '#281f18', shine: '#6d5232' };
   const fire = { main: '#7c3125', light: '#9c5a2c' };
   const eyes = '#ecdcb0';
-  const [WIDE, TALL] = [520, 440];
+  const [WIDE, TALL] = [520, 500];
   const image = surface(WIDE, TALL);
   image.lineCap = 'round';
   image.translate(WIDE / 2, TALL);
