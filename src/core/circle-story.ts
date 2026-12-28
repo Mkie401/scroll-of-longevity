@@ -49,7 +49,8 @@ export function visit(save: LivingSave, rng: Rng, who: CircleRole): boolean {
     if (advanceMonth(save, rng, 'travel')) return true;
   }
   circleOf(life)!.visited[who] = life.ageMonths;
-  const { text, effects } = rules[who === 'mentor' ? mentorOf(life)! : who];
+  const mentor = who === 'mentor' ? mentorOf(life) : null;
+  const { text, effects } = { ...rules[mentor ?? (who as 'rival' | 'elder')], ...(mentor && sectOf(life)?.circleVisit?.[mentor]) };
   const notes = [...applyEffects(save, rng, effects).notes, addBond(life, who, rules.bond)].filter(Boolean);
   addLog(life, `${fillNames(life, text)}${notes.length ? `${notes.join('，')}。` : ''}`, 'good');
   return false;

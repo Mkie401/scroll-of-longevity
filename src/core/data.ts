@@ -970,6 +970,9 @@ export interface Condition {
   without?: string[];
   echoes?: string[];
   withoutEchoes?: string[];
+  /** 在宗門裡的階級；無門無派的人不符合 minRank */
+  minRank?: number;
+  maxRank?: number;
 }
 
 export interface Outcome extends Condition {
@@ -1045,6 +1048,8 @@ export interface Adventure {
   clue?: string;
   speaker?: string;
   text?: string;
+  /** 換一種說法：第一則條件相符的取代 text */
+  retellings?: (Condition & { text: string })[];
   asides?: Aside[];
   choices?: Choice[];
   outcomes?: Outcome[];
@@ -1478,6 +1483,8 @@ export interface SectLeader {
   motto: string;
   /** 以晉升後的階級為鍵 */
   promotionLines: Record<string, string>;
+  /** 這一世經歷過 story 這則奇遇的人，晉升時改看這裡的句子；沒寫的階級沿用原句 */
+  acquainted?: { story: string; promotionLines: Record<string, string> };
   leaveLine: string;
   guardLine: string;
 }
@@ -1499,6 +1506,12 @@ export interface Sect {
   joinGear?: string;
   /** 取代通用拜師的專屬奇遇 */
   mentorStory?: string;
+  /** 不拜活人，以這本書為師 */
+  mentorBook?: string;
+  /** 師門頁對師父的說明，沒寫的類型沿用 circle.mentors */
+  mentorAbout?: Partial<Record<Mentor, string>>;
+  /** 探望師父時取代共用的 circle.visit，沒寫的類型或效果沿用共用 */
+  circleVisit?: Partial<Record<Mentor, Pick<VisitResult, 'text'> & Partial<VisitResult>>>;
   leader?: SectLeader;
 }
 

@@ -113,7 +113,8 @@ export function begin(save: LivingSave, rng: Rng, adventure: Adventure): Story |
 }
 
 /** 這一世的線頭與上一世的重大選擇是否都相符 */
-const fits = ({ life, meta }: LivingSave, { flags = [], without = [], echoes = [], withoutEchoes = [] }: Condition): boolean =>
+const fits = ({ life, meta }: LivingSave, { flags = [], without = [], echoes = [], withoutEchoes = [], minRank = -1, maxRank = Infinity }: Condition): boolean =>
+  (life.sect?.rank ?? -1) >= minRank && (life.sect?.rank ?? -1) <= maxRank &&
   flags.every((id) => life.flags.includes(id)) && !without.some((id) => life.flags.includes(id)) &&
   echoes.every((id) => meta.echoes.includes(id)) && !withoutEchoes.some((id) => meta.echoes.includes(id));
 
@@ -128,10 +129,11 @@ export const openChoices = (save: LivingSave, { choices = [] }: Adventure): { ch
   fitting(save, choices).map((choice) => ({ choice, index: choices.indexOf(choice) }));
 
 /** 奇遇的敘述，依這一世與上一世的選擇補上幾句 */
-export function describeAdventure(save: LivingSave, { text = '', asides = [] }: Adventure): string[] {
+export function describeAdventure(save: LivingSave, { text = '', retellings = [], asides = [] }: Adventure): string[] {
   const { life, meta: { lastCause } } = save;
   const endedBy = (causes: string[]) => lastCause !== null && causes.includes(lastCause);
-  return [text, ...asides.filter((aside) =>
+  const opening = retellings.find((version) => fits(save, version))?.text ?? text;
+  return [opening, ...asides.filter((aside) =>
     fits(save, aside) && (!aside.lastCause || endedBy(aside.lastCause)) && !endedBy(aside.withoutLastCause ?? []))
     .map((aside) => aside.text)].map((line) => fillNames(life, line));
 }
