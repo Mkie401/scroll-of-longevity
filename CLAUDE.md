@@ -78,7 +78,7 @@
 - 改版前的輪迴樹（`perks-v13.json`）：只用來替舊存檔退還點數，以及讓當時進行中的一世保有加成（`life.carried`），不要刪
 - 前塵遺物（`keepsake.ts`）：結算時刻印一件裝備或非宗門技法，記在 `meta.marked`，下一世以 `during: "keepsake"` 的奇遇取回
 - 奇遇（`adventures.json`）：連鎖以 `flags` 串接，宗門專屬的用 `only` 限定，不適合某些宗門的用 `except` 排除，`paused` 是暫時停用（不會遇到、不列入圖鑑，停在其中的存檔由 `save.ts` 的 `leavePaused` 放行），每個有選項的奇遇至少要有一個不花靈石的選項。主線真相未定，主線類只埋懸念
-- 打坐事件：也放在 `adventures.json`，以 `during`（`sit` 打坐、`settle` 沉澱）與遊歷的奇遇分開，條件可用 `kinds`、`regions`、`minSitMonths`；機率在 `balance.sitting`，由 `game.ts` 的 `sit` 逐月判定。有選項的會打斷打坐，沒有選項的在坐完後合成一則。敵人寫 `@local` 會取當地的敵人。場景在自家山門的宗門專屬奇遇（有 `only` 的，包括各宗日常與宗主）寫 `during: "sit"`、`kinds: ["sect"]`，只在自家山門打坐時遇到；山門內不能遊歷，不要寫成遊歷的奇遇
+- 打坐事件：也放在 `adventures.json`，以 `during`（`sit` 打坐、`settle` 沉澱）與遊歷的奇遇分開，條件可用 `kinds`、`regions`、`minSitMonths`；機率在 `balance.sitting`，由 `game.ts` 的 `sit` 逐月判定。有選項的會打斷打坐，沒有選項的在坐完後合成一則。敵人寫 `@local` 會取當地的敵人。場景在自家山門的宗門奇遇（有 `only` 的專屬奇遇，與藏經閣的燈、山門烽火等各宗共用的）寫 `during: "sit"`、`kinds: ["sect"]`，只在自家山門打坐時遇到；山門內不能遊歷，不要寫成遊歷的奇遇；會重複的權重要壓低，免得打坐一直被打斷
 - `src/ui/`：畫面，只讀取狀態並送出 action
 - 整備畫面（`loadout-view.ts`）：左邊人物與欄位，右邊格狀物品欄，裝備、丹藥、技法與功法共用同一種格子；圖示在 `item-icon.ts`，品階顏色用 `--grade-*`
 - 色系：深淺兩套都用 `style.css` 開頭的 CSS 變數，新增畫面不要寫死顏色。切換與記憶在 `theme.ts`
