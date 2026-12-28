@@ -72,7 +72,7 @@ describe('鐵牌當值', () => {
     });
     expect(met.location).toBe('gengjin');
     const own = adventures.filter(({ during, kinds, only }) => only && during === 'sit' && kinds?.[0] === 'sect');
-    expect(own).toHaveLength(27);
+    expect(own).toHaveLength(29);
     expect(adventures.filter(({ during, only }) => only && !during)).toEqual([]);
     for (const story of own) {
       const sect = story.only![0]!;
