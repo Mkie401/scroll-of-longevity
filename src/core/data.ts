@@ -1506,6 +1506,8 @@ export interface Sect {
   joinGear?: string;
   /** 取代通用拜師的專屬奇遇 */
   mentorStory?: string;
+  /** 師父固定是這個人，不用隨機的名字 */
+  mentorName?: string;
   /** 不拜活人，以這本書為師 */
   mentorBook?: string;
   /** 師門頁對師父的說明，沒寫的類型沿用 circle.mentors */

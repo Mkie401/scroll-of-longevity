@@ -322,7 +322,7 @@ describe('魔宗宗主', () => {
     for (const { id, leader } of demons) {
       expect(texts(after(member(id, 1), { type: 'leaveSect', way: 'betray' })).at(-1)).toBe(leader!.leaveLine);
     }
-    expect(texts(after(member('zhenyue', 1), { type: 'leaveSect', way: 'betray' })).at(-1)).toContain('追殺令');
+    expect(texts(after(member('canglan', 1), { type: 'leaveSect', way: 'betray' })).at(-1)).toContain('追殺令');
   });
 
   it('立護道大陣時宗主表態，花費也寫在同一則', () => {

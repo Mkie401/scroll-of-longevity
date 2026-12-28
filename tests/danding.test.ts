@@ -89,7 +89,7 @@ describe('研讀殘札', () => {
   });
 
   it('沒有專屬文案的宗門與其他人仍用共用的探望', () => {
-    expect(texts(visited(['mentor:hermit'], 'zhenyue').after).join()).toContain(sectRules.circle.visit.hermit.text);
+    expect(texts(visited(['mentor:hermit'], 'canglan').after).join()).toContain(sectRules.circle.visit.hermit.text);
     expect(texts(after(disciple(1, { flags: ['mentor:hermit'] }), { type: 'visit', who: 'elder' })).join()).toContain('巡視各堂');
   });
 

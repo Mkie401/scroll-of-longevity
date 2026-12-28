@@ -43,8 +43,8 @@ const ABBEY = 'jingang';
 
 export function nameOf(life: Life, who: CircleRole): string {
   if (who === 'mentor' && life.sect?.id === ABBEY) return byId(sects, ABBEY).leader?.name ?? '苦行方丈';
-  const book = mentorBookOf(life);
-  if (who === 'mentor' && book) return book;
+  const fixed = mentorBookOf(life) ?? (life.sect && byId(sects, life.sect.id).mentorName);
+  if (who === 'mentor' && fixed) return fixed;
   const circle = circleOf(life);
   const mentor = mentorOf(life);
   if (who === 'mentor') return circle && mentor ? mentorName(circle, mentor) : '師父';
