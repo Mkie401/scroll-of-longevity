@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { freshStanding } from '../src/core/sect';
 import { newSave } from '../src/core/game';
 import { parseSave } from '../src/core/save';
-import type { Save } from '../src/core/types';
+import type { LivingSave, Save } from '../src/core/types';
 import { chineseNumber, duration, worldDate } from '../src/ui/format';
-import { LEGACY_KEYS, born, living, outdated, run } from './helpers';
+import { LEGACY_KEYS, born, collectionOf, living, outdated, run } from './helpers';
 
 describe('存檔', () => {
   it('三個階段都能存入再讀出', () => {
@@ -48,7 +48,8 @@ const SECT = ['training', 'sect', 'formerSects', 'artLimits', 'pursuit', 'tourna
 const WANDERING = ['location', 'stones', 'adventure', 'adventures', 'flags', 'pills', 'delve', 'realmsVisited'];
 
 /** 舊存檔升級後，進行中的一世會多出一次待選的體質 */
-const awaiting = (save: { life: object }) => ({ ...save, life: { ...save.life, carried: [], physiqueDraw: { options: expect.any(Array), redraws: 0 } } });
+/** 圖鑑依當時手上的東西補起 */
+const awaiting = (save: LivingSave) => ({ ...save, meta: { ...save.meta, collection: collectionOf(save.life) }, life: { ...save.life, carried: [], physiqueDraw: { options: expect.any(Array), redraws: 0 } } });
 
 describe('舊版存檔', () => {
   const toV1 = (save: Save) => {
@@ -71,7 +72,7 @@ describe('舊版存檔', () => {
     save.meta.points = 77;
     const upgraded = parseSave(toV1(save));
     expect(upgraded).toMatchObject({
-      version: 27,
+      version: 28,
       meta: { points: 77, timesSlain: 0 },
       life: { cultivation: 42, knownSkills: ['rejuvenate'], loadout: { art: null, second: null, formation: null, domain: null, skills: ['rejuvenate'], conditions: {} }, encounter: null },
     });
@@ -123,7 +124,7 @@ describe('舊版存檔', () => {
 
   it('第 6 版已服下的藥力換成下一次突破用得上的丹藥', () => {
     const save = born(4, { stage: 5, maxStage: 5, location: 'cliff' });
-    for (const [aid, pills] of [[0.05, ['goldenPill']], [0, []]] as const) {
+    for (const [aid, pills] of [[0.05, ['goldenPill']], [0, []]] as [number, string[]][]) {
       const old = outdated(save, 6);
       delete old.life.pills;
       old.life.breakthroughAid = aid;
@@ -146,7 +147,7 @@ describe('舊版存檔', () => {
   });
 
   it('第 1 版的投胎與結算階段也能讀取', () => {
-    expect(parseSave(toV1(newSave(1))).version).toBe(27);
+    expect(parseSave(toV1(newSave(1))).version).toBe(28);
     expect(parseSave(toV1(run(born(1), { type: 'retire' }))).phase).toBe('settlement');
   });
 });
@@ -190,7 +191,7 @@ describe('第 7 版存檔', () => {
     const old = outdated(born(1), 7);
     delete old.life.mastery;
     const save = parseSave(JSON.stringify(old));
-    expect(save).toMatchObject({ version: 27, life: { mastery: {} } });
+    expect(save).toMatchObject({ version: 28, life: { mastery: {} } });
     expect(() => parseSave(JSON.stringify({ ...born(1), life: { ...born(1).life, knownSkills: [], loadout: { art: null, second: null, formation: null, domain: null, skills: [], conditions: {} }, mastery: { fireball: 3 } } }))).toThrow('mastery');
   });
 });

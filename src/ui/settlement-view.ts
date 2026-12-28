@@ -3,6 +3,7 @@ import { rootName } from '../core/life';
 import { stageName } from '../core/stages';
 import type { Entry, Save } from '../core/types';
 import type { AppContext } from './app';
+import { openCodex } from './codex-view';
 import { h } from './dom';
 import { ageYears } from './format';
 import { perkSummary } from './perk-tree-view';
@@ -52,6 +53,7 @@ export function settlementView(
       { class: 'row' },
       h('button', { type: 'button', class: 'button primary large', onClick: () => dispatch({ type: 'nextLife' }) }, '再入輪迴'),
       h('button', { type: 'button', class: 'button', onClick: openSaveMenu }, '存檔'),
+      h('button', { type: 'button', class: 'button', onClick: () => openCodex(save) }, '圖鑑'),
       themeButton(),
     ),
   );
