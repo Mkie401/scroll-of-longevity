@@ -7,6 +7,7 @@ import { boonFactor, boonSum } from './boons';
 import { isComplete } from './clues';
 import { fillNames } from './circle';
 import { applyEffects, enrich, scaleStones } from './rewards';
+import { isLore } from './lore';
 import type { Rng } from './rng';
 import type { LivingSave, Meta } from './types';
 
@@ -73,10 +74,15 @@ const isWelcome = (life: LivingSave['life'], adventure: Adventure): boolean => {
   return targets.length === 0 || (!boonSum(life, 'hermit') && targets.some((id) => id === 'match' || whyCannotJoin(life, byId(sects, id)) === null));
 };
 
+/** 各州裡可能得到野外失傳之物的奇遇，宗門裡的不算 */
+const LORE = new Set(adventures.filter(({ sect, choices = [], outcomes = [] }) =>
+  !sect && [...outcomes, ...choices.flatMap((choice) => choice.outcomes)].some(({ effects }) => isLore(effects))));
+
 /** 抽出一段奇遇並記入跨世圖鑑，可限定類別。沒有選項的日常小奇遇當場結算。 */
 export function meetAdventure(save: LivingSave, rng: Rng, category?: string, setting?: Setting): Story | undefined {
   const { life } = save;
   const favor = (a: Adventure) => (a.demonic ? boonFactor(life, 'demonicFactor') : 1) *
+    (LORE.has(a) ? boonFactor(life, 'loreFactor') : 1) *
     (ROGUE.includes(a.category) ? boonFactor(life, 'rogueFactor') : 1) * (a.category === 'peril' ? boonFactor(life, 'dangerFactor') : 1);
   const pool = adventures.filter((a) => (!category || a.category === category) && isEligible(save, a, setting) && isWelcome(life, a));
   if (pool.length === 0) return undefined;

@@ -6,7 +6,7 @@ import { hasScroll, unfoldScroll } from '../core/companion';
 import { isAtCap } from '../core/life';
 import { offerCost } from '../core/physique';
 import { estimateWinRate } from '../core/travel';
-import { canWithdraw, guardsOf, inTribulation, tribulationEncounter, wardFor, whyCannotChoose } from '../core/tribulation';
+import { canWithdraw, guardsOf, inTribulation, recoveryAfter, tribulationEncounter, wardFor, whyCannotChoose } from '../core/tribulation';
 import type { Life, LivingSave, Meta, TribulationDelve } from '../core/types';
 import type { AppContext } from './app';
 import { openDialog } from './dialog';
@@ -79,7 +79,7 @@ export const tribulationScene = (life: Life, meta: Meta, run: Run): Node[] =>
   !inTribulation(life) ? [] : life.delve.deciding ? bridgeScene(meta, run) : trialsScene(life);
 
 /** 帶進下一劫的氣血與靈力，以及還沒用掉的護道 */
-export function tribulationSupply(life: Life, { health, qi }: TribulationDelve): HTMLElement[] {
+export function tribulationSupply(life: Life, { step, health, qi }: TribulationDelve): HTMLElement[] {
   const gauge = (label: string, ratio: number, kind: string) => {
     const fill = h('i', {});
     fill.style.width = percent(ratio);
@@ -92,7 +92,7 @@ export function tribulationSupply(life: Life, { health, qi }: TribulationDelve):
   ];
   return [
     h('div', { class: health < 0.4 ? 'supply low' : 'supply' }, gauge('氣血', health, 'hp'), gauge('靈力', qi, 'qi'),
-      h('span', {}, `傷勢帶進下一劫，兩劫之間回復 ${percent(tribulation.recover)}`)),
+      h('span', {}, `傷勢帶進下一劫，兩劫之間回復 ${percent(recoveryAfter(life, step))}`)),
     h('div', { class: 'supply guards' }, h('p', {}, h('b', {}, '護道'), h('span', {}, ready.length ? ready.join('、') : '孤身一人'))),
   ];
 }
@@ -130,7 +130,7 @@ export function openTribulation({ life }: LivingSave, { dispatch }: AppContext):
     className: 'realm-entry tribulation',
     body: [
       h('ol', { class: 'entry-rules' },
-        h('li', {}, `三劫連戰，傷勢帶進下一劫，兩劫之間只回復 ${percent(tribulation.recover)} 氣血與靈力。每一劫之前都可以整備。`),
+        h('li', {}, `三劫連戰，傷勢帶進下一劫，兩劫之間只回復 ${percent(tribulation.recover)} 氣血與靈力。每一劫之前都可以整備。${boonSum(life, 'respite') ? `你有劫前餘裕，第一劫之後可回復 ${percent(recoveryAfter(life, 1))}。` : ''}`),
         h('li', {}, '敗於任何一劫，這一世就此結束。信符、師父與道侶的護道都攔不住劫雷。'),
         h('li', {}, '引動之後不能中止，只有第三劫開戰前能收劍退回人間。')),
       h('p', { class: ready.length ? 'note' : 'warning' }, ready.length

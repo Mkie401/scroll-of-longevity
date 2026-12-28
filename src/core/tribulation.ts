@@ -1,4 +1,5 @@
 import type { BattleReport } from './battle';
+import { boonSum } from './boons';
 import { isComplete } from './clues';
 import { mainClues, tribulation, type Guard, type TribulationStep, type Ward } from './data';
 import { addChronicle, addLog, isAtCap } from './life';
@@ -54,9 +55,10 @@ export function prepareGuard(life: Life, way: GuardWay): void {
   addChronicle(life, guard.chronicle, 'milestone');
 }
 
-export function startTribulation(life: Life): void {
+export function startTribulation(life: Life, meta: Meta): void {
   if (!isAtCap(life)) throw new Error('修行尚未圓滿');
   life.delve = { kind: 'tribulation', step: 1, health: 1, qi: 1 };
+  meta.tribulationSeen = true;
   addLog(life, `${texts.start}${steps[0]!.text}`, 'bad');
   addChronicle(life, texts.startChronicle, 'milestone');
 }
@@ -94,6 +96,9 @@ export function faceTribulation(life: Life): void {
 const fill = (text: string, { step }: TribulationDelve): string =>
   text.replace('{step}', ['一', '二', '三'][step - 1]!).replace('{name}', steps[step - 1]!.name);
 
+/** 劫後回復的氣血與靈力，佔上限的比例；「劫前餘裕」只加在第一劫之後 */
+export const recoveryAfter = (life: Life, step: number): number => tribulation.recover + (step === 1 ? boonSum(life, 'respite') : 0);
+
 /** 一劫過後的收場，回傳是否撐了過去 */
 export function passTribulation(life: Life, { winner, rounds, maxHp, maxQi }: BattleReport): boolean {
   requireTribulation(life);
@@ -104,7 +109,8 @@ export function passTribulation(life: Life, { winner, rounds, maxHp, maxQi }: Ba
     return false;
   }
   const { hp, qi } = rounds.at(-1)?.lines.at(-1) ?? { hp: maxHp, qi: maxQi };
-  const remain = (left: number, most: number) => Math.min(1, Math.max(0, left / most) + tribulation.recover);
+  const recovery = recoveryAfter(life, delve.step);
+  const remain = (left: number, most: number) => Math.min(1, Math.max(0, left / most) + recovery);
   addChronicle(life, fill(texts.chronicle, delve), 'milestone');
   addLog(life, texts.passed[delve.step - 1]!, 'good');
   if (delve.step === 3) delve.deciding = true;

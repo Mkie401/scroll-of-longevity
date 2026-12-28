@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { activeArts, isWhole, secondFactor, skillSlots } from '../src/core/arts';
-import { simulateBattle } from '../src/core/battle';
+import { simulateBattle, type BattleReport } from '../src/core/battle';
 import { arts, balance, byId, endings, gearItems, gearRules, mainClues, sects } from '../src/core/data';
 import { playerFighter } from '../src/core/fighter';
 import { act, type Action } from '../src/core/game';
@@ -10,7 +10,7 @@ import { Rng } from '../src/core/rng';
 import { parseSave } from '../src/core/save';
 import { LAST_STAGE, requiredCultivation } from '../src/core/stages';
 import { enemyFighter } from '../src/core/travel';
-import { canWithdraw, tribulationEncounter } from '../src/core/tribulation';
+import { canWithdraw, passTribulation, tribulationEncounter } from '../src/core/tribulation';
 import type { FinalChoice, Life, LivingSave, Save, TribulationDelve } from '../src/core/types';
 import { born, living, run, search } from './helpers';
 
@@ -199,6 +199,29 @@ describe('渡劫', () => {
     expect(() => act(bridge, { type: 'advanceTribulation' })).toThrow();
   });
 
+  it('劫前餘裕讓第一劫之後多回復四成氣血與靈力，第二劫之後不加', () => {
+    const passed = (step: 1 | 2, upgrades: Life['upgrades']) => {
+      const { life } = facing(step, { upgrades });
+      // 只剩一成氣血與靈力，險勝這一劫
+      const report = { winner: 'player', maxHp: { player: 100, enemy: 100 }, maxQi: { player: 100, enemy: 100 }, rounds: [{ lines: [{ hp: { player: 10, enemy: 0 }, qi: { player: 10, enemy: 0 } }] }] } as unknown as BattleReport;
+      expect(passTribulation(life, report)).toBe(true);
+      const { health, qi } = life.delve as TribulationDelve;
+      expect(qi).toBe(health);
+      return health;
+    };
+    expect(passed(1, {})).toBeCloseTo(0.4);
+    expect(passed(1, { tribulationBuffer: 1 })).toBeCloseTo(0.8);
+    expect(passed(2, { tribulationBuffer: 1 })).toBeCloseTo(0.4);
+  });
+
+  it('引動天劫便永久記下，與勝敗無關', () => {
+    const save = living(run(peak(), { type: 'startTribulation' }));
+    expect(save.meta.tribulationSeen).toBe(true);
+    const lost = run({ ...save, life: { ...save.life, delve: { kind: 'tribulation', step: 1, health: 0.01, qi: 1 }, attributes: { insight: 1, mood: 1, luck: 1 } } }, { type: 'advanceTribulation' });
+    expect(lost.phase).toBe('settlement');
+    expect(lost.meta).toMatchObject({ tribulationSeen: true, highestStageReached: LAST_STAGE });
+  });
+
   it('敗於任何一劫都是《道消劫下》，護身的手段也救不了', () => {
     for (const step of [1, 2, 3] as const) {
       const { save } = act(facing(step, { flags: ['cyCompanion'], attributes: { insight: 1, mood: 1, luck: 1 } }, { health: 0.01 }), { type: 'advanceTribulation' });
@@ -250,7 +273,7 @@ describe('第 26 版存檔', () => {
   it('第 25 版停在煉虛圓滿的人多一則提示，之後能衝擊合體', () => {
     const capped = at(17, { cultivation: requiredCultivation(17) });
     const upgraded = living(parseSave(JSON.stringify({ ...capped, version: 25 })));
-    expect(upgraded.version).toBe(26);
+    expect(upgraded.version).toBe(27);
     expect(upgraded.life.log.at(-1)!.text).toContain('合體');
     expect(() => act(upgraded, { type: 'breakthrough' })).not.toThrow();
   });

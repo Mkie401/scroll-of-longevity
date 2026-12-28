@@ -25,6 +25,8 @@
   --primary: var(--cinnabar);
   --primary-hover: #8d2818;
   --selected: var(--azurite);
+  --silhouette: #8f8468;
+  --silhouette-ink: #f3e9cf;
   --on-accent: #f8ecd2;
   --malachite-line: var(--malachite);
   --good: #245a42;
@@ -92,6 +94,8 @@
   --primary: #3d3432;
   --primary-hover: #483d3a;
   --selected: #2d3a42;
+  --silhouette: #0f1113;
+  --silhouette-ink: #7b7a75;
   --on-accent: #bdb5ab;
   --malachite-line: #55705f;
   --good: #82a08d;
@@ -1171,10 +1175,11 @@ button:disabled { cursor: not-allowed; }
 .resonances { padding: 4px 18px; border-top: 1px solid var(--line); font-size: 0.82rem; line-height: 1.5; list-style: none; }
 .resonances b { margin-right: 8px; color: var(--cinnabar); }
 .domain-row { padding: 6px 18px; border-top: 1px solid var(--line); font-size: 0.85rem; line-height: 1.5; }
-.domain-row label { display: flex; align-items: baseline; gap: 10px; }
-.domain-row b { font-weight: normal; color: var(--cinnabar); }
+.domain-row label { display: flex; align-items: baseline; }
+.domain-row b { margin-right: 10px; font-weight: normal; color: var(--cinnabar); }
 .domain-row select { flex: 1; min-width: 0; padding: 0; border: 0; border-bottom: 1px dotted var(--ink-soft); border-radius: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
-.domain-row option { background: var(--paper); color: var(--ink); }
+#heir-art { padding: 2px 0; border: 0; border-bottom: 1px dotted var(--ink-soft); border-radius: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.domain-row option, #heir-art option { background: var(--paper); color: var(--ink); }
 .domain-row > span { color: var(--ink-soft); }
 .wardrobe dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 18px; padding: 6px 18px; border-top: 1px solid var(--line); font-size: 0.88rem; line-height: 1.6; }
 .wardrobe dl div { display: flex; justify-content: space-between; }
@@ -1499,6 +1504,8 @@ button:disabled { cursor: not-allowed; }
 .perk.closed { border-style: dotted; background: var(--paper); color: var(--ink-soft); }
 .perk.on span { color: inherit; }
 .perk.locked { border-style: dashed; background: var(--paper); color: var(--ink-soft); }
+.perk.hidden { min-height: 52px; border-color: transparent; background: var(--silhouette); }
+.perk.hidden span { color: var(--silhouette-ink); }
 .perk[aria-pressed='true'] { outline: 2px solid var(--ink); outline-offset: 3px; }
 .perk-detail { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 116px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
 .perk-detail b { margin-right: 12px; font-size: 1.15rem; }

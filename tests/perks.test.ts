@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { boonFactor, boonSum } from '../src/core/boons';
 import { canEnterRealm } from '../src/core/expedition';
 import { previewBreakthrough, settlingMonthsLeft } from '../src/core/breakthrough';
-import { activeArts, canStudySecond, skillSlots } from '../src/core/arts';
-import { simulateBattle } from '../src/core/battle';
-import { adventures, arts, balance, byId, legacyPerks, perks, scenarios, sects, skills } from '../src/core/data';
+import { activeArts, canStudySecond, secondFactor, skillSlots } from '../src/core/arts';
+import { boostedStats, clashDomains, clashSpirit, simulateBattle, type Fighter } from '../src/core/battle';
+import { adventures, arts, balance, byId, legacyPerks, perks, scenarios, sects, skills, type LawId } from '../src/core/data';
+import { probe } from '../src/core/divine-sense';
+import { openDomains } from '../src/core/domains';
 import { act, newSave } from '../src/core/game';
-import { combatStats, monthlyGain, requirementOf, rootGrade, sittingGain } from '../src/core/life';
-import { masteryLevel } from '../src/core/mastery';
+import { combatStats, monthlyGain, requirementOf, rootGrade, sittingGain, stageStats } from '../src/core/life';
+import { gainMastery, masteryLevel } from '../src/core/mastery';
 import { effectsAt, isReachable, nextCost, scenarioEffects } from '../src/core/perks';
 import { redrawCost } from '../src/core/physique';
 import { applyEffects, enrich, priceOf } from '../src/core/rewards';
@@ -15,7 +17,10 @@ import { Rng } from '../src/core/rng';
 import { parseSave } from '../src/core/save';
 import { enterSect, expose, whyCannotJoin } from '../src/core/sect';
 import { playerFighter } from '../src/core/fighter';
-import type { Life, LivingSave, Save } from '../src/core/types';
+import { lootFavor } from '../src/core/haul';
+import { enterTower, retreatInTower } from '../src/core/tower';
+import { enemyFighter } from '../src/core/travel';
+import type { Life, LivingSave, Meta, Save } from '../src/core/types';
 import { born, living, run, search } from './helpers';
 
 const unlock = (id: string) => ({ type: 'unlockPerk', id }) as const;
@@ -36,6 +41,8 @@ describe('輪迴樹', () => {
   it('開放的節點都能從起點走到並點滿，前置沒點亮就走不到', () => {
     const save = newSave(1);
     save.meta.points = perks.reduce((sum, perk) => sum + (perk.unavailable ? 0 : perk.costs.reduce((a, b) => a + b, 0)), 0);
+    // 中後期節點要歷世走到那一步才會顯現
+    Object.assign(save.meta, { highestStageReached: 12, tribulationSeen: true, unlockedWildArts: ['galeStep'], unlockedWildSkills: ['skySword'] });
     const open = perks.filter((perk) => !perk.unavailable);
     const all = run(save, ...open.flatMap((perk) => perk.costs.map(() => unlock(perk.id))));
     expect(all.meta.points).toBe(0);
@@ -175,6 +182,182 @@ describe('輪迴樹', () => {
     expect(canEnterRealm(visited(karma, ['a', 'b']), 'a')).toBe(true);
     expect(canEnterRealm(visited(karma, ['a', 'b', 'a']), 'b')).toBe(false);
     expect(canEnterRealm(visited(karma, ['a', 'b', 'a']), 'c')).toBe(true);
+  });
+});
+
+describe('輪迴樹的中後期節點', () => {
+  const rich = (change: Partial<Meta> = {}) => {
+    const save = newSave(1);
+    Object.assign(save.meta, { points: 999, upgrades: { upg_spark_of_spirit: 1 }, ...change });
+    return save;
+  };
+  const arted = (art: string, second: string | null, change: Partial<Life> = {}) =>
+    ({ knownArts: [art, ...(second ? [second] : [])], loadout: { art, second, formation: null, domain: null, skills: [], conditions: {} }, ...change });
+
+  it('歷世沒到化神、沒引動過天劫，節點只有剪影，不能點亮', () => {
+    expect(() => act(rich({ highestStageReached: 11 }), unlock('piercingSense'))).toThrow('待更高境界印證');
+    expect(run(rich({ highestStageReached: 12 }), unlock('piercingSense')).meta.upgrades.piercingSense).toBe(1);
+    const late = rich({ highestStageReached: 23, upgrades: { upg_spark_of_spirit: 1, daoEchoKeep: 1 } });
+    expect(() => act(late, unlock('tribulationBuffer'))).toThrow('待更高境界印證');
+    late.meta.tribulationSeen = true;
+    expect(run(late, unlock('tribulationBuffer')).meta.upgrades.tribulationBuffer).toBe(1);
+  });
+
+  it('偏門的節點要先在某一世得過野外功法與技法', () => {
+    const save = rich({ upgrades: { upg_spark_of_spirit: 1, relicEye: 1 } });
+    expect(() => act(save, unlock('wildArtHeir'))).toThrow('野外功法');
+    expect(() => act(save, unlock('wildSkillCache'))).toThrow('野外技法');
+    Object.assign(save.meta, { unlockedWildArts: ['galeStep'], unlockedWildSkills: ['skySword'] });
+    expect(run(save, unlock('wildArtHeir'), unlock('wildSkillCache')).meta.upgrades).toMatchObject({ wildArtHeir: 1, wildSkillCache: 1 });
+  });
+
+  it('結算時記下最高階段與野外所得，宗門與秘傳的不算', () => {
+    const save = born(1, { stage: 7, maxStage: 8, knownArts: ['galeStep', 'taibaiArt', 'witherBloom', 'piledriving'], knownSkills: ['fireball', 'skySword'] });
+    Object.assign(save.meta, { highestStageReached: 5, unlockedWildArts: ['borrowLight', 'galeStep'] });
+    expect(run(save, { type: 'retire' }).meta).toMatchObject({ highestStageReached: 8, unlockedWildArts: ['borrowLight', 'galeStep'], unlockedWildSkills: ['skySword'] });
+    save.meta.highestStageReached = 14;
+    expect(run(save, { type: 'retire' }).meta.highestStageReached).toBe(14);
+  });
+
+  it('偏門承緒帶上選定的功法，沒選就不帶；奇招備匣隨機帶一門技法', () => {
+    const save = prepared(3, { wildArtHeir: 1, wildSkillCache: 1 });
+    Object.assign(save.meta, { unlockedWildArts: ['borrowLight'], unlockedWildSkills: ['skySword', 'diceSword'] });
+    expect(() => act(save, { type: 'chooseHeirArt', id: 'galeStep' })).toThrow('不能帶上');
+    expect(birth(save).knownArts).not.toContain('borrowLight');
+    const chosen = run(save, { type: 'chooseHeirArt', id: 'borrowLight' });
+    expect(parseSave(JSON.stringify(chosen))).toEqual(chosen);
+    const life = birth(chosen);
+    expect(life.knownArts).toContain('borrowLight');
+    expect(life.knownSkills.filter((id) => ['skySword', 'diceSword'].includes(id))).toHaveLength(1);
+    expect(run(chosen, { type: 'chooseHeirArt', id: '' }).meta.heirArt).toBeNull();
+    chosen.meta.upgrades = {};
+    expect(birth(chosen).knownArts).not.toContain('borrowLight');
+  });
+
+  it('早悟雙修：金丹起就能輔修，與道心不移同時點亮也一樣', () => {
+    const at = (stage: number, upgrades: Record<string, number>) => blessed(upgrades, [], { stage, ...arted('galeStep', 'breathFragment') }).life;
+    expect(canStudySecond(at(5, { earlyDualArt: 1 }))).toBe(false);
+    expect(canStudySecond(at(6, { earlyDualArt: 1 }))).toBe(true);
+    expect(canStudySecond(at(6, { earlyDualArt: 1, upg_unwavering_dao: 2 }))).toBe(true);
+    expect(secondFactor(at(6, { earlyDualArt: 1 }))).toBe(0.5);
+    expect(() => act(blessed({ earlyDualArt: 1 }, [], { stage: 6, ...arted('galeStep', null, { knownArts: ['galeStep', 'breathFragment'] }) }), { type: 'equip', loadout: at(6, {}).loadout })).not.toThrow();
+  });
+
+  it('共鳴相生：元嬰起、有共鳴才提高，與其他折數取最高而不疊加', () => {
+    const factor = (upgrades: Record<string, number>, art = 'taibaiArt', second = 'lieyangArt', stage = 9) => secondFactor(blessed(upgrades, [], { stage, ...arted(art, second) }).life);
+    expect(factor({})).toBe(0.5);
+    expect([1, 2].map((level) => factor({ resonanceBoost: level }))).toEqual([0.6, 0.7]);
+    expect(factor({ resonanceBoost: 2 }, 'galeStep', 'breathFragment')).toBe(0.5);
+    expect(factor({ resonanceBoost: 2, earlyDualArt: 1 }, 'taibaiArt', 'lieyangArt', 6)).toBe(0.5);
+    // 散道歸元本來就有六成五
+    expect([0, 1, 2].map((level) => factor(level ? { resonanceBoost: level } : {}, 'galeStep', 'taibaiArt'))).toEqual([0.65, 0.65, 0.7]);
+    expect(factor({ resonanceBoost: 2, upg_unwavering_dao: 2 })).toBe(0.8);
+  });
+
+  it('宿世手感：熟練度每級多得 25%', () => {
+    const gained = (upgrades: Record<string, number>) => {
+      const { life } = blessed(upgrades);
+      gainMastery(life, 'fireball', 20);
+      return life.mastery.fireball;
+    };
+    expect([0, 1, 2, 3].map((level) => gained(level ? { pastMastery: level } : {}))).toEqual([20, 25, 30, 35]);
+  });
+
+  it('化境重參：化境與道統合計每世一次', () => {
+    const save = blessed({ recastMastery: 1 }, [], { stage: 9, knownSkills: ['fireball'], mastery: { fireball: 1000 }, ...arted('taibaiArt', null) });
+    const [first, second] = byId(skills, 'fireball').branches!;
+    const ways = byId(arts, 'taibaiArt').layers![2]!.branches!;
+    const settled = living(run(save, { type: 'chooseMasteryBranch', skillId: 'fireball', branchId: first!.id }, { type: 'chooseArtBranch', artId: 'taibaiArt', branchId: ways[0]!.id }));
+    expect(() => act(save, { type: 'recast', target: 'skill', id: 'fireball' })).toThrow('還沒有選定');
+    const recast = living(run(settled, { type: 'recast', target: 'skill', id: 'fireball' }, { type: 'chooseMasteryBranch', skillId: 'fireball', branchId: second!.id }));
+    expect(recast.life.masteryBranches.fireball).toBe(second!.id);
+    expect(recast.life.flags).toContain('recastUsed');
+    expect(() => act(recast, { type: 'recast', target: 'art', id: 'taibaiArt' })).toThrow('已經重參過');
+    expect(living(run(settled, { type: 'recast', target: 'art', id: 'taibaiArt' }, { type: 'chooseArtBranch', artId: 'taibaiArt', branchId: ways[1]!.id })).life.artBranches.taibaiArt).toBe(ways[1]!.id);
+    settled.life.upgrades = {};
+    expect(() => act(settled, { type: 'recast', target: 'skill', id: 'fireball' })).toThrow('化境重參');
+  });
+
+  it('殘卷眼力：藏著失傳之物的更容易遇上', () => {
+    const { life } = blessed({ relicEye: 2 });
+    expect([['slip'], ['fragment'], ['windScore', 'stones'], ['stones'], []].map((loot) => lootFavor(life, loot))).toEqual([1.7, 1.7, 1.7, 1, 1]);
+    const seen = (upgrades: Record<string, number>) => {
+      const hero = blessed(upgrades, [], { stage: 6 }).life;
+      return Array.from({ length: 1500 }, (_, seed) => {
+        const delve = { ...enterTower(hero, new Rng(seed)), floor: 3 };
+        retreatInTower({ ...born(1), life: { ...hero, delve } }, new Rng(seed), delve, true);
+        return delve.options.filter((id) => ['blankWall', 'gambler', 'mimicMirror', 'windBell'].includes(id)).length;
+      }).reduce((a, b) => a + b, 0);
+    };
+    expect(seen({ relicEye: 2 })).toBeGreaterThan(seen({}) * 1.2);
+  });
+
+  it('洞微神識：神識不及對方也能看穿，領域對撞時多算神識', () => {
+    const base = blessed({}, [], { stage: 12, maxStage: 12 }).life;
+    const spirit = boostedStats(playerFighter(base)).spirit;
+    const facing = (ratio: number) => {
+      const encounter = { enemyId: 'hollowSage', stage: 12, strength: 1, deadly: false };
+      encounter.strength = spirit / boostedStats(enemyFighter(encounter)).spirit / ratio;
+      return [0, 1, 2].map((level) => probe({ ...base, upgrades: level ? { piercingSense: level } : {} }, encounter).clear);
+    };
+    expect(facing(1.02)).toEqual([true, true, true]);
+    expect(facing(0.9)).toEqual([false, true, true]);
+    expect(facing(0.75)).toEqual([false, false, true]);
+    expect(facing(0.65)).toEqual([false, false, false]);
+    const { passives } = playerFighter({ ...base, upgrades: { piercingSense: 2 } });
+    expect(clashSpirit(100, passives)).toBeCloseTo(120);
+    const clash = (own: number) => clashDomains({ domain: 'swordDomain', spirit: own }, { domain: 'soulDomain', spirit: 100 }).crushedBy;
+    expect([clash(100), clash(clashSpirit(100, passives))]).toEqual([null, 'player']);
+  });
+
+  it('萬法隨心：煉虛後五種領域都能選', () => {
+    const sword = blessed({}, [], { stage: 15, ...arted('taibaiArt', null) }).life;
+    expect(openDomains(sword).map(({ id }) => id)).toEqual(['swordDomain']);
+    expect(openDomains({ ...sword, upgrades: { freeDomain: 1 } })).toHaveLength(5);
+  });
+
+  it('抗律道心：扣血、反震與劫雷都減輕，衰朽界域不變', () => {
+    const stats = { ...stageStats(12), attack: 1 };
+    const hero = (level: number): Fighter => ({ name: '甲', stats, elements: [], skills: [], realm: 4, luck: 5, attackName: '拳掌', passives: level ? [{ lawWard: level * 0.15 }] : [] });
+    const foe = (laws: LawId[]): Fighter => ({ ...hero(0), name: '乙', realm: 3, laws });
+    const suffered = (law: LawId, type: 'thunder' | 'ailment') => [0, 1, 2].map((level) =>
+      simulateBattle(hero(level), foe([law]), new Rng(1)).rounds.flatMap(({ lines }) => lines).find(({ action, hit }) => action.type === type && hit?.target === 'player')!.hit!.amount);
+    for (const amounts of [suffered('thunderCountdown', 'thunder'), suffered('qiDrought', 'ailment')]) {
+      expect(amounts[1]! / amounts[0]!).toBeCloseTo(0.85, 1);
+      expect(amounts[2]! / amounts[0]!).toBeCloseTo(0.7, 1);
+    }
+    const mirrored = [0, 2].map((level) => {
+      const giant = { ...hero(level), stats: { ...stats, attack: 1e5, speed: 1e4 } };
+      const { text } = simulateBattle(giant, { ...foe(['karmaMirror']), stats: { ...stats, hp: 1000 } }, new Rng(1)).rounds[0]!.lines.find(({ text: line }) => line.includes('因果如鏡'))!;
+      return Number(text.match(/承回(\d+)點/)![1]);
+    });
+    expect(mirrored[1]).toBeLessThanOrEqual(mirrored[0]!);
+  });
+
+  it('燃壽無悔：古宮每層只燃八年', () => {
+    const climb = (upgrades: Record<string, number>) => {
+      const save = blessed(upgrades, [], { location: 'invertedPalace', stage: 15, maxStage: 15, lifespanMonths: 20000 });
+      const inside = living(run(save, { type: 'delve' }));
+      return inside.life.lifespanMonths - living(run(inside, { type: 'explore', index: 0 })).life.lifespanMonths;
+    };
+    expect([climb({}), climb({ burnLifespanGrace: 1 })]).toEqual([180, 96]);
+  });
+
+  it('道韻長存：加成更厚，大境界失敗時留得住，成功後照樣用掉', () => {
+    const bearer = (level: number) => {
+      const save = blessed(level ? { daoEchoKeep: level } : {}, [], { stage: 14, maxStage: 14, lifespanMonths: 30000, defeatedBosses: ['qiEater', 'wingedRemains'], rhymes: ['qiEater', 'wingedRemains'] });
+      save.life.cultivation = requirementOf(save.life);
+      return save;
+    };
+    const bonus = (level: number) => previewBreakthrough(bearer(level).life).factors.find(({ label }) => label === '道韻')!.value;
+    expect([bonus(0), bonus(1), bonus(2)]).toEqual([expect.closeTo(0.11), expect.closeTo(0.15), expect.closeTo(0.19)]);
+    const after = (level: number, wanted: string) => search((seed) => {
+      const { save, outcome } = act({ ...bearer(level), rng: seed }, { type: 'breakthrough' });
+      return outcome?.type === wanted && save.phase === 'life' ? save.life.rhymes : undefined;
+    });
+    expect(after(0, 'failure')).toEqual([]);
+    expect(after(1, 'failure')).toEqual(['qiEater', 'wingedRemains']);
+    expect(after(1, 'success')).toEqual([]);
   });
 });
 

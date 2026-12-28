@@ -1,6 +1,6 @@
 import { sectlessStart, startingKit, wanderingStart } from './birth';
 import {
-  abodeRules, adventures, arts, balance, bosses, byId, clueEntries, consequences, domains, elements, elixirs, endings, enemies, expeditions, factionRules, gearItems, gearRules, heirlooms, laws, legacyPerks, legacyPhysiques, locations, map, origins, pages, perks, physiques, pills, plates, ranks, relicRules, relics, renamedPhysiques, scenarios, sectRules, sects, sectTrials, skillConditions, skills, spoils, tribulation, type BoonEffects, type LegacyPerk,
+  abodeRules, adventures, arts, balance, bosses, byId, clueEntries, consequences, domains, elements, elixirs, endings, enemies, expeditions, factionRules, gearItems, gearRules, heirlooms, laws, legacyPerks, legacyPhysiques, locations, map, origins, pages, perks, physiques, pills, plates, ranks, realms, relicRules, relics, renamedPhysiques, scenarios, sectRules, sects, sectTrials, skillConditions, skills, spoils, tribulation, type BoonEffects, type LegacyPerk,
 } from './data';
 import { bareHands } from './gear';
 import { newSave } from './game';
@@ -14,6 +14,7 @@ import { formCircle } from './circle';
 import { championFlag, freshStanding } from './sect';
 import { canLay } from './heirloom';
 import { wayOf } from './sect-trial';
+import { isWildArt, isWildSkill } from './wild';
 import type { Entry, Life, Save, TrialDelve } from './types';
 
 export const SAVE_KEY = 'scroll-of-longevity.save';
@@ -475,6 +476,30 @@ function upgradeFromV25(save: Json): void {
   save.version = 26;
 }
 
+/** 第 27 版：輪迴樹的中後期節點要看歷世到過哪裡、得過什麼 */
+function upgradeFromV26(save: Json): void {
+  const meta = requireObject(save.meta, 'meta');
+  requireArrays(meta, ['rootRealms', 'endingsSeen']);
+  // 每一世到過的大境界都記在 rootRealms，只能推估到該境界的初期
+  const realmStages = (meta.rootRealms as string[]).map((key) => realms.findIndex(({ id }) => id === key.split(':')[1]) * 3);
+  const settled = save.phase === 'settlement' ? Number(requireObject(save.settlement, 'settlement').maxStage) || 0 : 0;
+  Object.assign(meta, {
+    highestStageReached: Math.max(0, settled, ...realmStages), unlockedWildArts: [], unlockedWildSkills: [], tribulationSeen: false, heirArt: null,
+  });
+  save.version = 27;
+}
+
+function checkLegacy(meta: Json): void {
+  requireNumbers(meta, ['highestStageReached']);
+  checkStage(meta.highestStageReached);
+  requireArrays(meta, ['unlockedWildArts', 'unlockedWildSkills']);
+  const seen = meta.unlockedWildArts as string[];
+  if (!seen.every((id) => isWildArt(byId(arts, id)))) throw new Error('存檔欄位有誤：unlockedWildArts');
+  if (!(meta.unlockedWildSkills as string[]).every((id) => isWildSkill(byId(skills, id)))) throw new Error('存檔欄位有誤：unlockedWildSkills');
+  if (typeof meta.tribulationSeen !== 'boolean') throw new Error('存檔欄位有誤：tribulationSeen');
+  if (meta.heirArt !== null && !seen.includes(String(meta.heirArt))) throw new Error('存檔欄位有誤：heirArt');
+}
+
 /** 第 25 版試玩時一度能寄放技法，後來只收裝備與破境丹 */
 function dropKeptSkill(meta: Json): void {
   if ((meta.keptByPainter as Json | null | undefined)?.kind === 'skill') meta.keptByPainter = null;
@@ -713,7 +738,8 @@ export function parseSave(text: string): Save {
   if (save.version === 23) upgradeFromV23(save);
   if (save.version === 24) upgradeFromV24(save);
   if (save.version === 25) upgradeFromV25(save);
-  if (save.version !== 26) throw new Error('不支援這個存檔版本');
+  if (save.version === 26) upgradeFromV26(save);
+  if (save.version !== 27) throw new Error('不支援這個存檔版本');
   requireNumbers(save, ['rng', 'worldMonths']);
 
   const meta = requireObject(save.meta, 'meta');
@@ -730,6 +756,7 @@ export function parseSave(text: string): Save {
   checkDestined(meta.destined);
   dropKeptSkill(meta);
   checkPastLife(meta);
+  checkLegacy(meta);
   checkClues(meta);
   checkAbode(meta);
   requireArrays(meta, ['pages', 'echoes']);

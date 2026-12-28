@@ -1,6 +1,6 @@
 /** 以固定策略自動玩大量輪迴，檢查數值平衡：npm run simulate */
 import { choiceCost, openChoices } from '../src/core/adventure';
-import { abodeRules, adventures, arts, balance, bosses, byId, commons, domains, elixirs, expeditions, endings, factionRules, gearItems, heirlooms, locations, missions, origins, perks, physiqueGrades, physiques, rootGrades, routes, scenarios, sects, sectTrials, skills, type Location } from '../src/core/data';
+import { abodeRules, adventures, arts, balance, bosses, byId, commons, elixirs, endings, expeditions, factionRules, gearItems, heirlooms, locations, missions, origins, perks, physiqueGrades, physiques, rootGrades, routes, scenarios, sects, sectTrials, skills, type Location } from '../src/core/data';
 import { wornItem } from '../src/core/gear';
 import { simulateBattle } from '../src/core/battle';
 import { createLife } from '../src/core/birth';
@@ -13,14 +13,14 @@ import { reachable } from '../src/core/maze';
 import { isLanding, towerRoom, trialChance } from '../src/core/tower';
 import { bossAt, whyCannotChallenge } from '../src/core/bosses';
 import { canBurn } from '../src/core/palace';
-import { canUnfold, domainOf } from '../src/core/domains';
+import { canUnfold, domainOf, openDomains } from '../src/core/domains';
 import { hasArrived, heading, kindleCost, lampRisk, oilPrice, returnCost } from '../src/core/voyage';
 import { settlingMonthsLeft } from '../src/core/breakthrough';
 import { canEnterRealm } from '../src/core/expedition';
 import { choosePhysique, offerCost, redrawCost } from '../src/core/physique';
 import { specialOrigins } from '../src/core/origins';
 import { pillFor } from '../src/core/pills';
-import { isReachable, nextCost } from '../src/core/perks';
+import { nextCost, whyLocked } from '../src/core/perks';
 import { canAttain } from '../src/core/mastery';
 import { LAST_STAGE } from '../src/core/stages';
 import { canSettleArt, canStudy, canStudySecond, canUseSkill, resonancesOf, skillSlots } from '../src/core/arts';
@@ -37,6 +37,7 @@ import { approachCost, canAscend, duelWait, holderOf, preyOf, whyNoWrit, writTas
 import { canSeekRefuge, refugeCost, stipendOf } from '../src/core/discipline';
 import { checkChance, disputeWays, isTrial, trialOf, wayOf, whyCannotTry } from '../src/core/sect-trial';
 import type { Abode, CircleRole, Delve, Life, LivingSave, Save, TrialDelve } from '../src/core/types';
+import { heirArts } from '../src/core/wild';
 import { guardsOf, inTribulation, tribulationEncounter, whyCannotChoose, whyCannotGuard } from '../src/core/tribulation';
 import { whyCannotDetox } from '../src/core/toxicity';
 import { inAbode } from '../src/core/abode';
@@ -258,7 +259,7 @@ function tuneDomain(life: Life, encounter = life.encounter!): Action | undefined
   if (!canUnfold(life) || !encounter.laws?.length) return undefined;
   const rate = (domain: Life['loadout']['domain']) => estimateWinRate({ ...life, loadout: { ...life.loadout, domain } }, encounter, 60);
   const now = domainOf(life)!.id;
-  const best = domains.map(({ id }) => ({ id, rate: rate(id) })).reduce((a, b) => (b.rate > a.rate ? b : a));
+  const best = openDomains(life).map(({ id }) => ({ id, rate: rate(id) })).reduce((a, b) => (b.rate > a.rate ? b : a));
   return best.id !== now && best.rate > rate(now) + 0.05 ? { type: 'equip', loadout: { ...life.loadout, domain: best.id } } : undefined;
 }
 
@@ -563,7 +564,7 @@ function growTree(wander: boolean, players: number, lives: number): void {
       for (;;) {
         const { meta }: Save = save;
         const next = perks
-          .filter((perk) => !perk.unavailable && isReachable(meta, perk))
+          .filter((perk) => whyLocked(meta, perk) === null)
           .flatMap((perk) => ({ id: perk.id, cost: nextCost(meta, perk) ?? Infinity }))
           .sort((a, b) => a.cost - b.cost)[0]!;
         if (next.cost > meta.points) break;
@@ -575,6 +576,8 @@ function growTree(wander: boolean, players: number, lives: number): void {
         done = true;
         finished.push(save.meta.lives);
       }
+      const heir = heirArts(save.meta).at(-1);
+      if (heir) save = act(save, { type: 'chooseHeirArt', id: heir.id }).save;
       save = act(save, { type: 'reincarnate' }).save;
       let capped = false;
       while (save.phase === 'life') {
