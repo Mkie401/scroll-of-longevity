@@ -4,7 +4,7 @@ import { isComplete } from './clues';
 import { mainClues, tribulation, type Guard, type TribulationStep, type Ward } from './data';
 import { addChronicle, addLog, isAtCap } from './life';
 import { scaleStones } from './rewards';
-import { addMerit } from './sect';
+import { addMerit, sectOf } from './sect';
 import { stageName } from './stages';
 import { isHome } from './training';
 import type { Encounter, FinalChoice, GuardWay, Life, Meta, TribulationDelve } from './types';
@@ -51,7 +51,9 @@ export function prepareGuard(life: Life, way: GuardWay): void {
   const paid = guard.merit ? addMerit(life, -guard.merit) : undefined;
   life.stones -= stones;
   life.flags.push(guard.flag);
-  addLog(life, `${guard.text}${paid ?? `靈石 -${stones}`}。`, 'good');
+  // 大殿只顯示最後一則日誌，宗主的表態與立陣寫在同一則，貢獻的花費才看得到
+  const remark = way === 'sect' ? sectOf(life)?.leader?.guardLine ?? '' : '';
+  addLog(life, `${guard.text}${paid ?? `靈石 -${stones}`}。${remark}`, 'good');
   addChronicle(life, guard.chronicle, 'milestone');
 }
 

@@ -182,10 +182,13 @@ export function promote(life: Life, rng: Rng): void {
 /** 升上一階；進內門時定下三人組，降階後再升上來仍是同一批人 */
 export function raise(life: Life, rng: Rng): void {
   const next = nextRank(life)!;
+  const { name, leader } = sectOf(life)!;
   life.sect!.rank += 1;
   if (!life.sect!.circle) formCircle(life, rng);
-  addLog(life, `鐘聲三響，你自今日起是${sectOf(life)!.name}的${next.name}。`, 'good');
-  addChronicle(life, `晉升${sectOf(life)!.name}${next.name}。`, 'milestone');
+  addLog(life, `鐘聲三響，你自今日起是${name}的${next.name}。`, 'good');
+  const remark = leader?.promotionLines[String(life.sect!.rank)];
+  if (remark) addLog(life, remark);
+  addChronicle(life, `晉升${name}${next.name}。`, 'milestone');
 }
 
 /** 離開宗門：學過的都留著，鎮派功法不再往下傳授 */
@@ -204,11 +207,13 @@ export function departSect(life: Life, betrayed: boolean): void {
   if (!isOpenTo(life, locationOf(life))) life.location = map.ferry.from;
   if (!betrayed) {
     addLog(life, `你在山門前行了最後一禮。從此與${sect.name}兩不相欠。`);
+    if (sect.leader) addLog(life, sect.leader.leaveLine);
     addChronicle(life, `離開${sect.name}。`, 'milestone');
     return;
   }
   life.pursuit = { sect: sect.id, huntersLeft: sectRules.pursuit.hunters };
   if (sect.faction === 'demonic') life.flags.push(BETRAYER);
   addLog(life, `你趁夜離開。身後的山門燈火大作，追殺令已傳遍各地。`, 'bad');
+  if (sect.leader) addLog(life, sect.leader.leaveLine);
   addChronicle(life, `叛出${sect.name}，從此被追殺。`, 'milestone');
 }

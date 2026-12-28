@@ -37,6 +37,14 @@ export const sectFacts = (sect: Sect): [string, string][] => [
   ...heirlooms.filter((item) => item.sect === sect.id).map(({ name }): [string, string] => ['秘傳', name]),
 ];
 
+/** 大殿裡對宗主的認識：外門與內門只有傳聞，真傳知其名，長老才見過本人 */
+function leaderLine({ leader }: Sect, rank: number): Node[] {
+  if (!leader) return [];
+  const { name, rumor, creed, motto } = leader;
+  if (rank < 2) return [h('p', { class: 'note' }, rumor)];
+  return [h('p', { class: 'leader' }, h('b', {}, name), rank < ELDER ? rumor : `${creed}。「${motto}」`)];
+}
+
 /** 主畫面上宗門按鈕的說明 */
 export function sectNote(save: LivingSave, sect: Sect): string {
   const { life } = save;
@@ -170,6 +178,7 @@ export function openGround(context: AppContext, place: PlaceKind): void {
       const cost = scaleStones(life, sectRules.donation.stones);
       const needs = promotionNeeds(life);
       return [
+        ...leaderLine(sect, life.sect!.rank),
         h('p', { class: 'balance' }, `${rankOf(life)!.name}，可用貢獻 `, h('strong', {}, String(life.sect!.merit)), `，累計 ${life.sect!.totalMerit}`),
         h('h3', {}, '宗風'),
         ...(custom

@@ -468,6 +468,7 @@ button:disabled { cursor: not-allowed; }
 @keyframes peak-drift { from { transform: translateX(-40px); } to { transform: translateX(40px); } }
 .sect .button:disabled { border-style: dashed; opacity: 0.55; }
 .sect .result { padding: 6px 14px; border-left: 4px solid var(--malachite-line); background: var(--paper-light); }
+.sect .leader b { margin-right: 1em; }
 .sect .result.bad { border-color: var(--cinnabar); }
 @media (max-width: 1100px) { .ground-spot { transform: translate(-50%, -66%) scale(0.84); } .ground-spot svg { width: 58px; height: 49px; } }
 
