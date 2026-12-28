@@ -110,7 +110,7 @@ describe('殘札不是活人', () => {
       return meets(save, id);
     });
     expect([...met('danding', 0), ...met('danding', 50)]).toEqual([]);
-    expect(new Set([...met('zhenyue', 0), ...met('zhenyue', 50)]).size).toBe(stories.length);
+    expect(new Set([...met('canglan', 0), ...met('canglan', 50)]).size).toBe(stories.length);
   });
 
   it('不會替人擋災，舊存檔裡師父已經離去的也能重新研讀', () => {
