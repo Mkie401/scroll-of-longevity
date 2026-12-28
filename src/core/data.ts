@@ -970,6 +970,9 @@ export interface Condition {
   without?: string[];
   echoes?: string[];
   withoutEchoes?: string[];
+  /** 在宗門裡的階級；無門無派的人不符合 minRank */
+  minRank?: number;
+  maxRank?: number;
 }
 
 export interface Outcome extends Condition {
@@ -1045,6 +1048,8 @@ export interface Adventure {
   clue?: string;
   speaker?: string;
   text?: string;
+  /** 換一種說法：第一則條件相符的取代 text */
+  retellings?: (Condition & { text: string })[];
   asides?: Aside[];
   choices?: Choice[];
   outcomes?: Outcome[];

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isEligible } from '../src/core/adventure';
+import { describeAdventure, isEligible } from '../src/core/adventure';
 import { circleOf, formCircle, isAround, isGuarded, mentorOf, nameOf } from '../src/core/circle';
 import { adventures, byId, ranks, sectRules, sects, tribulation } from '../src/core/data';
 import { act, type Action } from '../src/core/game';
@@ -172,6 +172,21 @@ describe('玄爐真人', () => {
     expect(line(2, [])).not.toContain(known);
     expect(line(1, [AUTHOR])).toContain(leader.promotionLines[2]);
     expect(byId(adventures, leader.acquainted!.story).id).toBe(AUTHOR);
+  });
+
+  it('已是長老的人遇到殘札原主，開場與遞札記的回應不再重複相認，獎勵相同', () => {
+    const story = byId(adventures, AUTHOR);
+    const meet = (rank: number) => {
+      const save = trained(rank, { stage: 9, maxStage: 9, adventure: AUTHOR });
+      const { life } = after(save, { type: 'choose', index: 0 });
+      return { opening: describeAdventure(save, story), last: life.log.at(-1)!.text, insight: life.attributes.insight, renown: life.sect!.renown, mastery: life.mastery };
+    };
+    const [heir, elder] = [meet(2), meet(3)];
+    expect(heir.opening).toEqual([story.text]);
+    expect(heir.last).toContain('原來我當年那間舊丹房分給了你');
+    expect(elder.opening).toEqual([story.retellings![0]!.text]);
+    expect(elder.last).toContain('把後頭也續上了');
+    expect(elder).toMatchObject({ insight: heir.insight, renown: heir.renown, mastery: heir.mastery });
   });
 
   it('殘札原主只有元嬰的真傳遇得到，一世一次', () => {
