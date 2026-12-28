@@ -3,6 +3,7 @@ import { brew, takeMedicine } from './alchemy';
 import { createLife } from './birth';
 import { begin, chooseOption, meetAdventure, meetFate, type Story } from './adventure';
 import { beatAt } from './characters';
+import { seclusionNote } from './companion';
 import { circleOf, mentorOf } from './circle';
 import { stirCircle, visit } from './circle-story';
 import { boonFactor, boonSum } from './boons';
@@ -130,7 +131,7 @@ export const NAME_MAX = 8;
 
 export function newSave(seed: number): Save {
   return {
-    version: 24,
+    version: 25,
     rng: seed | 0,
     worldMonths: 0,
     phase: 'birth',
@@ -156,6 +157,8 @@ export function newSave(seed: number): Save {
       clues: [],
       pages: [],
       echoes: [],
+      lastCause: null,
+      keptByPainter: null,
       abode: null,
     },
   };
@@ -486,8 +489,12 @@ function sit(save: LivingSave, rng: Rng, months: number): ActionResult {
   }
   const lines = isRootless(life) ? texts.temper : texts;
   addLog(life, pickFresh(life, rng, elapsed >= 12 ? lines.sitLong : lines.sit));
-  // 一口氣坐得夠久，出關時人間已換了模樣
-  if (elapsed >= balance.worldlyMonths && !life.adventure && !life.encounter) addLog(life, rng.pick(texts.worldlyChanges));
+  // 一口氣坐得夠久，出關時人間已換了模樣；道侶來過的話，看見的是道侶留的字
+  if (elapsed >= balance.worldlyMonths && !life.adventure && !life.encounter) {
+    const note = seclusionNote(life, rng);
+    if (note) addLog(life, note, 'good');
+    else addLog(life, rng.pick(texts.worldlyChanges));
+  }
   announceFull(life);
   return { save, story: gather(stories) };
 }

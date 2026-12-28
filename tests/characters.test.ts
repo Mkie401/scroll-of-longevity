@@ -177,7 +177,7 @@ describe('主線線索', () => {
     delete old.meta.pages;
     delete old.meta.echoes;
     const save = living(parseSave(JSON.stringify(old)));
-    expect(save).toMatchObject({ version: 24, meta: { clues: ['taibai', 'danding'], pages: [], echoes: [] }, life: { clues: ['danding'] } });
+    expect(save).toMatchObject({ version: 25, meta: { clues: ['taibai', 'danding'], pages: [], echoes: [] }, life: { clues: ['danding'] } });
     expect(save.meta.clues.map((id) => byId(clueEntries, id).name)).toEqual(['正派秘辛．其一', '正派秘辛．其五']);
     expect(pages.length).toBeGreaterThan(0);
   });

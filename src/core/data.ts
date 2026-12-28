@@ -894,6 +894,9 @@ export type Effect =
   | { type: 'relic' }
   /** 取回上一世刻下印記的東西 */
   | { type: 'reclaim' }
+  /** 託澄雲把一件東西保管到下一世，與取回上一世託付的那一件 */
+  | { type: 'keepItem' }
+  | { type: 'retrieveKeptItem' }
   /** match 為靈根相合的宗門 */
   | { type: 'joinSect'; sect: string }
   /** enemyId 可用 @own 或 @rival 指同門或敵宗弟子，@local 指所在地的敵人 */
@@ -921,18 +924,23 @@ export type Effect =
   /** 叛出宗門 */
   | { type: 'leaveSect' };
 
-export interface Outcome {
+/** 依這一世的線頭與上一世的重大選擇，才會出現的選項或結果 */
+export interface Condition {
+  flags?: string[];
+  without?: string[];
+  echoes?: string[];
+  withoutEchoes?: string[];
+}
+
+export interface Outcome extends Condition {
   weight?: number;
   /** 此屬性越高，越容易得到這個結果 */
   favors?: AttributeId;
-  /** 依先前的選擇才會出現 */
-  flags?: string[];
-  without?: string[];
   text: string;
   effects: Effect[];
 }
 
-export interface Choice {
+export interface Choice extends Condition {
   label: string;
   hint?: string;
   /** 選擇前須付的靈石，隨境界放大 */
@@ -940,11 +948,10 @@ export interface Choice {
   outcomes: Outcome[];
 }
 
-/** 視先前的選擇補上的一段敘述；echoes 是上一世的選擇 */
-export interface Aside {
-  flags?: string[];
-  without?: string[];
-  echoes?: string[];
+/** 視先前的選擇補上的一段敘述；echoes 是上一世的選擇，lastCause 是上一世怎麼結束的（結局的 flag，沒有則為死因） */
+export interface Aside extends Condition {
+  lastCause?: string[];
+  withoutLastCause?: string[];
   text: string;
 }
 

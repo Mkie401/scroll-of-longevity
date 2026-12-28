@@ -1,5 +1,5 @@
 /** 以固定策略自動玩大量輪迴，檢查數值平衡：npm run simulate */
-import { choiceCost } from '../src/core/adventure';
+import { choiceCost, openChoices } from '../src/core/adventure';
 import { abodeRules, adventures, arts, balance, bosses, byId, commons, domains, elixirs, expeditions, factionRules, gearItems, heirlooms, locations, missions, origins, perks, physiqueGrades, physiques, rootGrades, routes, scenarios, sects, sectTrials, skills, type Location } from '../src/core/data';
 import { wornItem } from '../src/core/gear';
 import { simulateBattle } from '../src/core/battle';
@@ -274,7 +274,7 @@ function choose(save: LivingSave, wander: boolean): Action {
   }
   if (life.adventure) {
     // 在付得起的選項中輪流挑，讓每種結果都有機會出現
-    const options = byId(adventures, life.adventure).choices!.flatMap((choice, i) => (choiceCost(save, choice) <= life.stones ? [i] : []));
+    const options = openChoices(save, byId(adventures, life.adventure)).flatMap(({ choice, index }) => (choiceCost(save, choice) <= life.stones ? [index] : []));
     return { type: 'choose', index: options[save.worldMonths % options.length]! };
   }
   if (life.encounter) {

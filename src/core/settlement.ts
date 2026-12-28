@@ -80,6 +80,7 @@ export function settle(life: Life, meta: Meta, cause: DeathCause): Settlement {
 
   meta.lives += 1;
   meta.echoes = characters.flatMap(({ echoes }) => echoes).filter((id) => life.flags.includes(id));
+  meta.lastCause = ending.flag ?? cause;
   if (cause === 'beast' || cause === 'human' || cause === 'secretRealm' || cause === 'sectWar') meta.timesSlain += 1;
   const [skill] = Object.entries(life.mastery).sort(([, a], [, b]) => b - a);
   if (skill) [meta.lastSkill] = skill;

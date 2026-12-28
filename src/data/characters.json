@@ -19,5 +19,107 @@
       {"id": "healerLetter", "name": "一封遲來的信", "locations": ["harbor"], "minStage": 9, "flags": ["healerMet"], "without": ["healerHelped"], "reminder": "元嬰之後到東海的望潮港，或許會有人捎來消息。", "outcomes": [{"text": "港口的信差交給你一封信，收信人只寫著：容顏不改的故人。信裡說，師祖與師父都已入土，手稿停在很多年前的那一頁，再也沒有人續下去。末尾寫道：若仙師還記得那間醫館，得空時，回去看看吧。", "effects": [{"type": "flag", "id": "healerDone"}]}]},
       {"id": "healerGrave", "name": "醫館舊址", "locations": ["market"], "minStage": 9, "speaker": "舊牌匾", "reminder": "元嬰之後回落霞坊市，看看醫館還在不在。", "text": "巷尾的醫館早已沒有人了，只剩一塊看不清字的牌匾，和屋後的一座小墳。", "asides": [{"flags": ["healerHerb"], "text": "當年你隨手種下的那株藥草，已經長成了一大片，把碑文遮得嚴嚴實實。"}, {"flags": ["healerMet"], "without": ["healerHerb"], "text": "碑上只有一個名字，和四個字：行醫一世。"}, {"without": ["healerMet"], "text": "你不認得墓裡的人，卻無端覺得，自己本該早一點來。"}], "choices": [{"label": "在墓前坐一會兒", "hint": "不急著走", "outcomes": [{"text": "風吹過來，帶著很淡的藥香。你坐到日落，起身時替墳前添了一把土。", "effects": [{"type": "attribute", "id": "mood", "value": 1}]}]}, {"label": "把牌匾扶正", "hint": "舉手之勞", "outcomes": [{"text": "你拂去灰塵，看清了上面的字：問壽堂。", "effects": [{"type": "cultivation", "months": 6}]}]}]}
     ]
+  },
+  {
+    "id": "chengyun", "name": "澄雲", "hint": "落霞郡的蘆葦渡口，偶爾能見著一個蹲在石墩旁畫水線的散修。", "work": "山河眉批", "echoes": ["cyMargin", "cyCode", "cyDaoMate"],
+    "pages": [
+      {"id": "cyPage1", "title": "正文．其一：落霞水線", "preface": "素絹邊角微黃，筆跡清淡，墨色裡帶著河岸的潮氣。", "text": "「落霞郡蘆葦渡，水線較舊記北移三丈，岸下靈氣也薄了一分。卷上早有幾道極淡的底墨，不知是哪位前輩所留，偏偏落筆處與我起筆的習慣分毫不差。許是臨摹舊圖久了，手也跟著學壞了。」"},
+      {"id": "cyPage2", "title": "正文．其二：縮泉記", "preface": "紙面夾著細沙，幾條標記水脈的墨線被重複描過兩次。", "text": "「西漠沙驛以西、朔北寒關以南，三處舊圖標記的靈泉盡數內縮二十里。尋常修士只道荒年靈薄，可地脈不是雨水，不會無端乾涸。這片九州的地氣不像散了，倒像是被什麼從高處一點一點抽走了。」"},
+      {"id": "cyPage3", "title": "正文．其三：潮線外移", "preface": "絹面沾過海鹽，晾乾後微硬，字比前兩頁寫得慢。", "text": "「東海望潮港，海霧較舊墨又進逼三里。今夜臨海落筆，蘸滿靈力的墨總往天上飄，壓不進紙裡。我忽然想明白一件事：靈氣原不是這片土地自己長出來的，它不過是從上頭某道縫裡漏下來的殘流。如今，要麼那道縫快合上了，要麼上頭已經漏乾了。」"},
+      {"id": "cyPage4", "title": "正文．其四：焦邊圖考", "preface": "素絹四緣微捲發焦，並非火燒，倒像久置罡風中自然風化。", "text": "「踏入天外古域方知，並非我收圖不慎。素絹四緣焦黑之處，正與九州邊界塌陷的形狀嚴絲合縫。它記山川，便連山川將死也一併記了下來。我原以為自己在繪九州全圖，走到今日才看清，不過是在替這座將空的世界留一張遺像。」"},
+      {"id": "cyMargin1", "title": "眉批．其一：暗紅小字", "preface": "擠在《落霞水線》頁角的十餘字，墨色暗紅，與正文清淡筆意截然不同。", "text": "「渡口若遇一練氣修士，行路似有舊意，不必多問來歷，順手送他一程。\n字跡與我如出一轍，我卻全無記憶。素絹向來只留山川、不記人名，這行字能留在紙角，不知當初是用什麼磨的墨。」"},
+      {"id": "cyMargin2", "title": "眉批．其二：同源筆鋒", "preface": "夾在《潮線外移》頁縫之間，筆畫極穩，沒有半分猶疑。", "text": "「原來沒有什麼前輩。卷上那些替我省去百年彎路的舊批，全是我自己寫的。\n素絹留住了山河，卻留不住我記過的人。唯獨他不同——他一次次從頭走來，走進我還沒畫完的荒野裡，避開我還沒標出的死路。這座死水一樣的九州裡，總算有另一個人沒被時間洗乾淨。」"},
+      {"id": "cyMarginMissed", "title": "眉批．其三：未同行", "preface": "記在舊紅字的旁邊，筆墨極淡，幾乎快看不清。", "text": "「這世風急，他在渡口沒有停步。我也沒攔。\n各自趕路罷了。只是捲起圖時低頭看了一眼，紙角那行暗紅小字，好像比前些年又淡了半分。」"},
+      {"id": "cyMarginFinal", "title": "眉批．終頁：最後一寸", "preface": "整卷素絹的最頂端，畫至天外盡頭處仍留著一寸空白，底下落著兩行極細的暗紅小字。", "text": "「若這一回沒能跨過去，下一世見了面，只對我念那句畫背舊詞：『山河有盡，落筆無歸』。\n我會忘了你的臉，也會忘了我們走過的路。但這句話世上沒有第二個人知道。你念出來，我就信你。」"}
+    ],
+    "beats": [
+      {"id": "cyMeet", "name": "蘆葦渡寫生", "locations": ["reedFerry"], "maxStage": 2, "speaker": "澄雲", "reminder": "練氣時到落霞郡的蘆葦渡口走走，石墩旁常有個畫地圖的散修。", "text": "蘆葦渡口風涼。一名青衫散修蹲在石墩旁，展開一卷泛黃素絹，正對著河面細細落筆。紙上早已印著幾道極淡的舊水線，她見你駐足，抬頭淡淡頷首：這河道較舊圖又偏了三丈，過渡時留神暗流。", "asides": [
+        {"echoes": ["cyMargin"], "lastCause": ["lampOut"], "text": "她低頭掃過紙角一行暗紅小字，抬眼看你時停了半拍，從包袱裡取出兩罐未拆封的燈油擱在石墩上：東邊霧大，前人批註寫著，見了你就交給你。"},
+        {"echoes": ["cyMargin"], "lastCause": ["daoDeath"], "text": "她盯著紙角一行暗紅小字看了片刻，遞過來一截素色安神香：卷上批註說，遇見你便提醒一句——衝關時莫急，慢些走。"},
+        {"echoes": ["cyMargin"], "lastCause": ["sectWar"], "text": "她看了一眼你尚且空蕩的腰間，目光落回紙角那行暗紅小字，輕聲補了一句：批註沒寫名字，只叫我帶句話——別替不值得的人站最前面。"},
+        {"echoes": ["cyMargin"], "withoutLastCause": ["lampOut", "daoDeath", "sectWar"], "text": "她指尖停在紙角一行暗紅小字上，端詳你片刻，眉心微微一動：怪了，這行字明明像我寫的，寫的卻像是你。"}
+      ], "choices": [
+        {"label": "念出舊詞：「山河有盡，落筆無歸」", "hint": "前世留下的暗號，不必從頭試探", "echoes": ["cyCode"], "outcomes": [
+          {"text": "她的筆尖在素絹上猛然一頓，暈開一點墨痕。這八個字她只寫在無人見過的舊習作背面。她抬頭盯著你很久，終究把筆收進筆筒，輕輕嘆了口氣：原來紙角那行字，真是我自己留的。這一世，你打算往哪邊走？", "effects": [{"type": "page", "id": "cyPage1"}, {"type": "page", "id": "cyMargin1"}, {"type": "flag", "id": "cyMet"}, {"type": "flag", "id": "cyBond"}, {"type": "flag", "id": "cyDoubt"}, {"type": "flag", "id": "cyKnown"}, {"type": "attribute", "id": "insight", "value": 1}, {"type": "retrieveKeptItem"}]}
+        ]},
+        {"label": "替她擋開驚鳥，陪她沿河走一段", "hint": "多留片刻，聊聊這片水脈", "outcomes": [
+          {"echoes": ["cyMargin"], "text": "你們沿著河岸走了半日。她照舊介紹山川地脈，只是收圖時，順手把夾在卷裡的一個小布包遞給了你：說不清為什麼，總覺得這東西該還給你。", "effects": [{"type": "page", "id": "cyPage1"}, {"type": "page", "id": "cyMargin1"}, {"type": "flag", "id": "cyMet"}, {"type": "flag", "id": "cyBond"}, {"type": "cultivation", "months": 3}, {"type": "retrieveKeptItem"}]},
+          {"withoutEchoes": ["cyMargin"], "text": "你們沿著河岸走了半日。她叫澄雲，不入宗門，只靠親身丈量山河入道。臨別時她把剛乾的河岸草圖借你看了一眼，記下你幫她指出的那處暗礁。", "effects": [{"type": "page", "id": "cyPage1"}, {"type": "flag", "id": "cyMet"}, {"type": "flag", "id": "cyBond"}, {"type": "cultivation", "months": 3}]}
+        ]},
+        {"label": "聊兩句風土便拱手告辭", "hint": "點頭之交，各自趕路", "outcomes": [
+          {"echoes": ["cyMargin"], "text": "她沒有挽留，只低頭看了一眼紙角那行暗紅小字，安靜地捲起素絹：既是順路客，便各走各的吧。你轉身離開時，渡口的風把蘆葦吹倒了一片。", "effects": [{"type": "page", "id": "cyPage1"}, {"type": "page", "id": "cyMarginMissed"}, {"type": "flag", "id": "cyMet"}, {"type": "attribute", "id": "mood", "value": 1}]},
+          {"withoutEchoes": ["cyMargin"], "text": "她報了名字叫澄雲，點點頭便繼續低頭描水線。你謝過她的提醒，轉身上了渡船。", "effects": [{"type": "page", "id": "cyPage1"}, {"type": "flag", "id": "cyMet"}, {"type": "attribute", "id": "mood", "value": 1}]}
+        ]}
+      ]},
+      {"id": "cyDesert", "name": "沙下縮水圖", "locations": ["sandCity", "coldPass"], "minStage": 3, "maxStage": 8, "flags": ["cyMet"], "speaker": "澄雲", "reminder": "築基或金丹期到西漠沙驛城、朔北寒關城，或許會再遇見澄雲。", "text": "幾十年後在邊城茶寮再見，澄雲的氣息已悄悄與你相當。她把素絹壓在粗瓷碗下，指著邊境幾條細線給你看：靠著卷上那些前輩留下的舊批，我少走了許多彎路；只是近百年來，這幾處靈泉全往荒原深處縮了二十里。", "asides": [
+        {"flags": ["cyKnown"], "text": "她把一碗涼茶推到你手邊，順手在圖角圈出兩處未載於坊市地圖的險地：既已說開，這些新標的路便不必瞞你。"}
+      ], "choices": [
+        {"label": "陪她入險地邊緣補齊舊圖", "hint": "往返三個月，深入相交", "outcomes": [
+          {"flags": ["cyKnown"], "text": "三個月裡，你在外圍替她擋下兩撥妖獸，她把殘缺的地脈線逐一補全。夜裡對坐烤火時，她忽然笑了一聲：有你在前面探路，這張圖畫得比前幾回都快。", "effects": [{"type": "wait", "months": 3}, {"type": "page", "id": "cyPage2"}, {"type": "flag", "id": "cyBond"}, {"type": "cultivation", "months": 8}, {"type": "attribute", "id": "insight", "value": 1}]},
+          {"without": ["cyKnown"], "text": "行至一處無名沙坑前，你下意識拉住她往左繞了半丈，恰好避開底下的流沙裂隙。澄雲停下腳步，盯著你的背影看了很久：這處暗陷連我圖上都還沒落筆，你步子怎麼比我這個拿圖的還熟？", "effects": [{"type": "wait", "months": 3}, {"type": "page", "id": "cyPage2"}, {"type": "flag", "id": "cyBond"}, {"type": "flag", "id": "cyDoubt"}, {"type": "cultivation", "months": 6}]}
+        ]},
+        {"label": "交換些氣候見聞便別過", "hint": "留作過客，不深涉", "outcomes": [
+          {"text": "她把附近幾處風沙起落的時辰抄了一份給你，收好畫卷起身結帳：山高水遠，下回再見。", "effects": [{"type": "page", "id": "cyPage2"}, {"type": "stones", "value": 25}, {"type": "attribute", "id": "mood", "value": 1}]}
+        ]}
+      ]},
+      {"id": "cyHarbor", "name": "同源筆鋒", "locations": ["harbor"], "minStage": 9, "maxStage": 11, "flags": ["cyMet"], "speaker": "澄雲", "reminder": "元嬰期到東海望潮港，澄雲正在岸邊重描潮線。", "text": "望潮港的海霧比舊圖往岸邊推進了三里。澄雲靠在碼頭石欄旁，沒有急著動筆，只看著灰霧緩緩吞沒礁石。她說，近百年這片海的靈氣不是往土裡沉，而是在往天上漏。", "asides": [
+        {"flags": ["cyDoubt"], "without": ["cyKnown"], "text": "她忽然把素絹攤在石欄上，指著兩行筆跡——一行是今夜剛落墨的，一行是她以為的前輩遺墨，撇捺收鋒分毫不差。她抬眼看你，語氣平靜得近乎發冷：卷上那些舊線不是前輩留的，是我自己。而你這百年走的每一步，都在避開還沒發生的死路。你究竟活過幾回？"},
+        {"flags": ["cyKnown"], "text": "她合起素絹，看著遠處海天相接的灰線：如今這片九州，大概只有我們兩個還記得它從前不是這副模樣。"}
+      ], "choices": [
+        {"label": "如實相告，與她結為同行道侶", "hint": "共謀此事，攜手同行至終局", "flags": ["cyDoubt"], "without": ["cyKnown"], "outcomes": [
+          {"text": "你沒有隱瞞，把反覆重來的一切說了出來。海風吹過石欄，她聽完沉默了很久，沒有問天道為何如此，只是把素絹合上，輕輕按住你的手腕：這世間太長，一個人記著太累。既已認清了，往後的路，我同你一起走。", "effects": [{"type": "page", "id": "cyPage3"}, {"type": "page", "id": "cyMargin2"}, {"type": "flag", "id": "cyKnown"}, {"type": "flag", "id": "cyDaoMate"}, {"type": "flag", "id": "cyGuardReady"}, {"type": "attribute", "id": "mood", "value": 1}, {"type": "attribute", "id": "insight", "value": 1}]}
+        ]},
+        {"label": "如實相告，僅作同行知己", "hint": "不談情愛，只論同道", "flags": ["cyDoubt"], "without": ["cyKnown"], "outcomes": [
+          {"text": "你將反覆輪迴之事簡短道明。她聽完點了點頭，神色反而鬆了下來：難怪。有你這個同樣沒被洗乾淨的人在，我畫起這張舊圖，倒不至於覺得自己在發瘋。", "effects": [{"type": "page", "id": "cyPage3"}, {"type": "page", "id": "cyMargin2"}, {"type": "flag", "id": "cyKnown"}, {"type": "attribute", "id": "insight", "value": 1}]}
+        ]},
+        {"label": "問她可願與你結為同行道侶", "hint": "前世既已相認，此世攜手同行", "flags": ["cyKnown"], "without": ["cyDaoMate"], "outcomes": [
+          {"text": "海風吹散石欄上的霧氣。她看了你一會兒，輕輕把素絹收進袖中，點了點頭：就算我不記得前世，這百年一路走來，也夠我下定決心了。往後的路，我同你一起走。", "effects": [{"type": "page", "id": "cyPage3"}, {"type": "page", "id": "cyMargin2"}, {"type": "flag", "id": "cyDaoMate"}, {"type": "flag", "id": "cyGuardReady"}, {"type": "attribute", "id": "mood", "value": 1}, {"type": "attribute", "id": "insight", "value": 1}]}
+        ]},
+        {"label": "並肩看一陣海霧，聊聊古域後路", "hint": "以知己身分共議前路", "flags": ["cyKnown"], "outcomes": [
+          {"text": "你們在碼頭站到退潮。她把東海以北的異常氣流一一記下，約好待踏入化神後，在天外古域再會。", "effects": [{"type": "page", "id": "cyPage3"}, {"type": "page", "id": "cyMargin2"}, {"type": "cultivation", "months": 6}]}
+        ]},
+        {"label": "問她靈氣外漏之異", "hint": "只談地脈見聞", "without": ["cyDoubt", "cyKnown"], "outcomes": [
+          {"text": "她將剛落墨的潮線圖遞給你看了一遍，沒有多說什麼，只提醒你東海深處近年比往常更難辨方向。", "effects": [{"type": "page", "id": "cyPage3"}, {"type": "attribute", "id": "insight", "value": 1}]}
+        ]},
+        {"label": "只談海霧異狀，不多言己事", "hint": "維持淡淡相交", "without": ["cyKnown"], "outcomes": [
+          {"text": "她沒有追問，只淡淡笑了一下，將素絹捲好收進袖中：罷了，各人有各人的難處。你若要出海，記得多備幾罐燈油。", "effects": [{"type": "page", "id": "cyPage3"}, {"type": "cultivation", "months": 6}]}
+        ]}
+      ]},
+      {"id": "cyVoid", "name": "焦邊九州", "locations": ["voidPost"], "minStage": 12, "maxStage": 14, "flags": ["cyMet"], "speaker": "澄雲", "reminder": "化神期踏入天外古域的古域驛站，澄雲正在補畫九州邊界。", "text": "踏入化神後，落霞郡與山下的凡塵故人早已化作枯骨。你在冷清的古域驛站又見著澄雲。她將畫了數百年的素絹完整攤開——六州山河分毫畢現，唯獨整幅輿圖的四條邊緣全都焦黑翻捲，像正被外界一點點啃蝕。", "asides": [
+        {"flags": ["cyDaoMate"], "text": "她從袖中取出一小卷新繪的古域殘圖推到你面前：你閉關這些年，我把四處禁地外圍都走了一遍。那幾名老怪的法則脾氣，我都替你記在邊上了。"}
+      ], "choices": [
+        {"label": "與她同勘古域地脈，補畫邊界", "hint": "耗時半年，得古域道標見聞與修為", "flags": ["cyKnown"], "outcomes": [
+          {"text": "你們在荒原與裂隙邊緣行了半年。她落筆定下古域四方坐標，你替她震碎逼近的殘靈。收筆那晚，她望著頭頂毫無星光的天幕低聲道：原來我們不是在走上坡路，是在往一隻破碗的邊緣爬。", "effects": [{"type": "wait", "months": 6}, {"type": "page", "id": "cyPage4"}, {"type": "flag", "id": "cyVoidMapped"}, {"type": "cultivation", "months": 10}, {"type": "attribute", "id": "insight", "value": 1}]}
+        ]},
+        {"label": "問她這焦邊的來由", "hint": "聽她說完古域地脈異象", "outcomes": [
+          {"text": "她指著素絹邊緣一處焦痕：這不是火燒的。素絹記山川，山川若開始崩壞，紙就跟著焦了。她將這一頁考據抄予你，便獨自往古域深處行去。", "effects": [{"type": "page", "id": "cyPage4"}, {"type": "attribute", "id": "insight", "value": 1}]}
+        ]},
+        {"label": "拱手道一聲保重", "outcomes": [
+          {"text": "她微微頷首，重新把畫卷繫回背上：前頭風重，各自小心。", "effects": [{"type": "page", "id": "cyPage4"}, {"type": "attribute", "id": "mood", "value": 1}]}
+        ]}
+      ]},
+      {"id": "cyMarginBeat", "name": "破例留字", "locations": ["silentHall", "fallenTerrace"], "minStage": 15, "flags": ["cyKnown"], "speaker": "澄雲", "reminder": "煉虛期在天外古域的無聲殘殿或墜星台，澄雲有事問你。", "text": "見過墜星台與倒懸古宮裡的渡劫殘骸後，夜裡無風，澄雲在殘殿石階上磨開一硯濃墨。整卷素絹只剩不到兩成空白。她望著你，問得很輕：若這一回沒走過去、一切重來，下一世我又會忘得乾乾淨淨。你還要我認出你嗎？", "choices": [
+        {"label": "留一句吧", "hint": "她將以壽元與血磨墨，寫入跨世眉批，並可寄留一物至下一世", "outcomes": [
+          {"text": "她劃破指尖，把血滴進墨裡，在素絹紙角寫下十餘字，又輕聲念出一句無人聽過的舊詞：山河有盡，落筆無歸。她捲起畫卷，臉色白了半分，笑意卻比往常鬆快：記住了。下一世若我忘了你，念這八個字給我聽。有什麼捨不得遺失的東西，也可以先放進畫夾裡。", "effects": [{"type": "page", "id": "cyMarginFinal"}, {"type": "flag", "id": "cyMargin"}, {"type": "flag", "id": "cyCode"}, {"type": "keepItem"}, {"type": "attribute", "id": "mood", "value": 1}]}
+        ]},
+        {"label": "不必了，讓下一世的你輕鬆些", "hint": "不損她壽元，改取一幅《定界殘圖》助本世破敵", "outcomes": [
+          {"text": "她提著筆停了很久，終究把筆擱回硯台。她沒有問為什麼，只把剛落成的《定界殘圖》推到你面前：也好。那這一世，便盡力走完這一世的路。", "effects": [{"type": "page", "id": "cyMarginFinal"}, {"type": "flag", "id": "cyDomainScroll"}, {"type": "cultivation", "months": 12}]}
+        ]}
+      ]},
+      {"id": "cyFinalBlank", "name": "最後一寸留白", "locations": ["voidPost", "reedFerry"], "minStage": 17, "flags": ["cyMet"], "speaker": "澄雲", "reminder": "修為將至絕巔時，回古域驛站或蘆葦渡口再見澄雲一面。", "text": "整卷素絹已經畫到盡頭，只剩下最頂端的一寸空白。澄雲站在風裡，神色與多年前蘆葦渡初見時一樣平靜。", "asides": [
+        {"flags": ["cyDaoMate"], "text": "她看著那寸沒有落筆的素絹，輕聲問你：上頭是空是實，我們都快看見了。若是厭了這場沒有盡頭的輪迴，挑一座無名小山把這最後一寸留到老，也未嘗不可。"},
+        {"without": ["cyKnown"], "text": "她把畫卷收進布囊，朝你拱了拱手：九州我都畫完了。你比我走得遠，若上面真有東西，代我多看一眼。"}
+      ], "choices": [
+        {"label": "與她並肩面對終局", "hint": "攜手赴劫，終局時她將展卷護道", "flags": ["cyKnown"], "outcomes": [
+          {"text": "她把素絹重新展開，指尖停在那寸空白邊緣：好。既然畫了幾百年，最後這一筆，我陪你親眼看著它落下去。", "effects": [{"type": "flag", "id": "cyFinalCompanion"}, {"type": "attribute", "id": "mood", "value": 2}]}
+        ]},
+        {"label": "若無去處，便一起下山歸隱", "hint": "記下約定，歸隱時觸發《留白餘生》雙人結局", "flags": ["cyDaoMate"], "outcomes": [
+          {"text": "她聽完笑了一下，把筆插回腰間：那我先去南邊找一座靈氣最薄、沒人打擾的小山。你忙完手上的事，記得來。", "effects": [{"type": "flag", "id": "cyBlankRetire"}, {"type": "attribute", "id": "mood", "value": 2}]}
+        ]},
+        {"label": "拱手送別，各自走完最後一程", "outcomes": [
+          {"text": "沒有多餘的話。你們在風裡各自轉身，像最初在蘆葦渡那樣乾淨俐落。", "effects": [{"type": "cultivation", "months": 12}]}
+        ]}
+      ]}
+    ]
   }
 ]

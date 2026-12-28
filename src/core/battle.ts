@@ -34,6 +34,8 @@ export interface Fighter {
   domain?: DomainId;
   /** 這個人守著的殘界法則，對雙方都生效 */
   laws?: LawId[];
+  /** 開場的第一條戰報 */
+  prologue?: string;
 }
 
 /** 這一行發生的事，供畫面決定動作與特效 */
@@ -48,7 +50,7 @@ export type BattleAction =
   | { type: 'ailment'; status: 'burn' | 'chill' | 'poison' | 'sha' | 'tribulation' | 'drought' | 'decay' }
   /** 開場展開領域；兩座並立時是兩座，神識壓碎對方時只剩一座 */
   | { type: 'domain'; ids: DomainId[]; crushed: boolean }
-  /** 領域在回合之初改變了戰局 */
+  /** 戰場規則在開場或回合之初改變了 */
   | { type: 'shift' }
   /** 雷罰倒數落下的劫雷 */
   | { type: 'thunder' }
@@ -1657,7 +1659,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     return playerFirst ? [player, enemy] : [enemy, player];
   }
 
-  /** 開場的第一條戰報：領域展開、對撞或並立 */
+  /** 開場領域的戰報：展開、對撞或並立 */
   function unfold(): void {
     if (field.length === 0) return;
     const { crushedBy } = clash;
@@ -1714,7 +1716,10 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
   while (!over() && rounds.length < balance.battle.maxRounds) {
     lines = [];
     rounds.push({ number: rounds.length + 1, lines });
-    if (rounds.length === 1) unfold();
+    if (rounds.length === 1) {
+      for (const { prologue } of [playerInfo, enemyInfo]) if (prologue) say(null, { type: 'shift' }, prologue);
+      unfold();
+    }
     swapBuffs();
     for (const unit of [player, enemy]) {
       unit.history.push({ hp: unit.hp, qi: unit.qi, taken: unit.taken });

@@ -163,7 +163,11 @@ describe('奇遇', () => {
       for (const [index, choice] of (adventure.choices ?? []).entries()) {
         choice.outcomes.forEach(({ effects }) => effects.forEach(check));
         for (let seed = 0; seed < 20; seed++) {
-          const { save, story } = act(facing(adventure.id, {}, seed), { type: 'choose', index });
+          const before = facing(adventure.id, {}, seed);
+          // 有些選項要先有線頭，或上一世留下的約定才看得到
+          before.life.flags.push(...choice.flags ?? []);
+          before.meta.echoes.push(...choice.echoes ?? []);
+          const { save, story } = act(before, { type: 'choose', index });
           expect(story?.text).toBeTruthy();
           expect(living(save).life.adventure).toBeNull();
         }

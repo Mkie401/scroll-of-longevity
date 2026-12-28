@@ -124,5 +124,8 @@
     "clue": 15,
     "firstRealmByRoot": { "foundation": 1, "golden": 2, "nascent": 3, "soulFormation": 4, "voidRefining": 5 },
     "specialRootMultiplier": 1.5
+  },
+  "chengyun": {
+    "noteChance": 0.4
   }
 }

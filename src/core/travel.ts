@@ -14,6 +14,7 @@ import { whyRefusesElixir } from './toxicity';
 import { locationOf, travelMonths } from './map';
 import { enemyMastery, masteryLevel, practise, refineSkill } from './mastery';
 import { escapeMentor, foeName, isGuarded, spendGuard } from './circle';
+import { COMPANION, hasCompanion, spendCompanion, spendScroll, unfoldScroll } from './companion';
 import { takeElixir } from './alchemy';
 import { boonFactor, boonSum } from './boons';
 import { applyEffects, gainCultivation, inflict, learnArt, learnSkill, learnableArts, learnableSkills, priceOf, spoilEffects, whyUseless } from './rewards';
@@ -63,13 +64,22 @@ export function enemyFighter({ enemyId, stage, strength, foeHealth, domain, laws
   };
 }
 
+/** 敵人就位；帶著《定界殘圖》時，他的領域或一條法則開場就被抹去，記在玩家的開場戰報。預估勝算也走這裡，所以不動存檔 */
+function faceEnemy(life: Life, encounter: Encounter, player: Fighter): { enemy: Fighter; unfolded: boolean } {
+  const enemy = enemyFighter(encounter);
+  const scroll = unfoldScroll(life, enemy);
+  if (!scroll) return { enemy, unfolded: false };
+  player.prologue = scroll.text;
+  return { enemy: { ...enemy, domain: undefined, ...scroll.field }, unfolded: true };
+}
+
 /** 以固定種子試打多場估算勝算，不動用存檔的亂數，因此不會洩漏這一戰的結果。 */
 export function estimateWinRate(life: Life, encounter: Encounter, trials = 200, offer = false): number {
   const rng = new Rng(20261222);
   const player = encounter.deadly ? playerFighter(life) : spareFate(playerFighter(life));
   const vow = physiqueOf(life)?.vow;
   if (offer && vow) player.innates!.push(readyInnate(vow.innate));
-  const enemy = enemyFighter(encounter);
+  const { enemy } = faceEnemy(life, encounter, player);
   if (encounter.ownHealth) player.health = encounter.ownHealth;
   let wins = 0;
   for (let i = 0; i < trials; i++) {
@@ -354,7 +364,9 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false, offe
   const offered = offering ? offerCost(life) : null;
   if (offering) player.innates!.push(readyInnate(offerLifespan(life)));
   if (encounter.ownHealth) player.health = encounter.ownHealth;
-  const report = simulateBattle(player, enemyFighter(encounter), rng);
+  const { enemy: foeUnit, unfolded } = faceEnemy(life, encounter, player);
+  if (unfolded) spendScroll(life);
+  const report = simulateBattle(player, foeUnit, rng);
   const result: BattleResult = {
     report, deadly, enemyId: enemy.id, enemyStage: encounter.stage,
     playerName: life.name, playerStage: life.stage, notes: [],
@@ -429,7 +441,7 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false, offe
   }
 
   const inRealm = life.delve !== null;
-  const helped = !inRealm && (life.flags.includes(ALLY) || isGuarded(life));
+  const helped = !inRealm && (life.flags.includes(ALLY) || isGuarded(life) || hasCompanion(life));
   if (deadly && !helped && canRewind(life)) {
     notes.push(...rewindDeath(life));
     life.encounter = encounter;
@@ -469,6 +481,15 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false, offe
     Object.assign(result, { rescued: true, rescuer });
     addLog(life, `${rescuer}不知何時擋在了你的身前。他沒有回頭，只說：回去吃飯。${notes.join('，')}。`, 'bad');
     addChronicle(life, `死鬥中敗於${foe}，為師父所救。`, 'milestone');
+    return result;
+  }
+  if (deadly && !inRealm && hasCompanion(life)) {
+    spendCompanion(life);
+    notes.push(...applyEffects(save, rng, [{ type: 'loseCultivation', ratio: balance.adventure.rescueCultivationLoss }]).notes);
+    Object.assign(result, { rescued: true, rescuer: COMPANION });
+    addLog(life, `${texts.chengyun.guardDuel}${notes.length ? `${notes.join('，')}。` : ''}`, 'bad');
+    addChronicle(life, `死鬥中敗於${foe}，為${COMPANION}所救。`, 'milestone');
+    notes.push(...leaveMentor(life, encounter));
     return result;
   }
   if (deadly) {
