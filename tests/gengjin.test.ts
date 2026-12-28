@@ -65,14 +65,15 @@ describe('鐵牌當值', () => {
     expect(can(4, 'zhenyue')).toBe(false);
   });
 
-  it('在自家山門打坐時遇到，會打斷打坐；下山遊歷與在別處打坐都不會', () => {
+  it('宗門專屬奇遇只在自家山門打坐時遇到，會打斷打坐；下山遊歷與在別處打坐都不會', () => {
     const met = search((seed) => {
       const { life } = after({ ...disciple(1, { stage: 6, maxStage: 6, cultivation: 0, flags: ['mentor:strict'] }), rng: seed }, { type: 'sit', months: 12 });
       return life.adventure === DUTY ? life : undefined;
     });
     expect(met.location).toBe('gengjin');
     const own = adventures.filter(({ during, kinds, only }) => only && during === 'sit' && kinds?.[0] === 'sect');
-    expect(own).toHaveLength(15);
+    expect(own).toHaveLength(27);
+    expect(adventures.filter(({ during, only }) => only && !during)).toEqual([]);
     for (const story of own) {
       const sect = story.only![0]!;
       const at = (location: string) => disciple(2, { stage: 9, maxStage: 9, location }, sect);

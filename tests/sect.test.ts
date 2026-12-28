@@ -387,7 +387,7 @@ describe('第二批宗門', () => {
   });
 
   it('專屬奇遇只發生在自己的宗門', () => {
-    const can = (id: string) => isEligible(inSect({}, 1, membership(id)), byId(adventures, 'thunderPlatform'));
+    const can = (id: string) => isEligible(inSect({}, 1, membership(id)), byId(adventures, 'thunderPlatform'), { during: 'sit' });
     expect([can('jiuxiao'), can('lieyang')]).toEqual([true, false]);
   });
 
