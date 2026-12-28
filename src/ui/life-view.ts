@@ -6,9 +6,9 @@ import { infamyName } from '../core/demonic';
 import { canSeekRefuge, refugeCost } from '../core/discipline';
 import { fillNames, foeName, isGuarded, nameOf } from '../core/circle';
 import { choiceCost, describeAdventure, openChoices } from '../core/adventure';
-import { abodeRules, adventures, balance, byId, consequences, domains, elements, elixirs, endings, enemies, laws, map, pills, ranks, relics, sects, type Domain } from '../core/data';
+import { abodeRules, adventures, balance, byId, consequences, domains, elements, elixirs, endings, enemies, laws, map, pills, ranks, relics, sects, texts, type Domain } from '../core/data';
 import { inAbode, whyCannotOpen } from '../core/abode';
-import { COMPANION, hasCompanion, isDaoMate, scrollOf } from '../core/companion';
+import { COMPANION, hasCompanion, isDaoMate, hasScroll, unfoldScroll } from '../core/companion';
 import { describePassive, slotName, STAT_NAMES, wornGear } from '../core/gear';
 import { superbNote } from '../core/alchemy';
 import { describePill, pillCount, pillFor, pillsFor, superbCount } from '../core/pills';
@@ -425,7 +425,7 @@ export class LifeView {
           ['戰鬥', `攻擊 ${stats.attack}，防禦 ${stats.defense}，速度 ${stats.speed}，神識 ${stats.spirit}`],
           ['身份', standing(life)],
           ...(isDaoMate(life) ? [['道侶', `${COMPANION}，${hasCompanion(life) ? '還能替你擋下一次突破失敗的中重度後果或死鬥落敗' : '已經替你擋過一次劫難'}`] as [string, string]] : []),
-          ...(scrollOf(life) ? [[scrollOf(life)!.name, describePassive(scrollOf(life)!.passive)] as [string, string]] : []),
+          ...(hasScroll(life) ? [['定界殘圖', texts.chengyun.scrollHeld] as [string, string]] : []),
           ...(life.infamy ? [['惡名', `${life.infamy}，${infamyName(life)}`] as [string, string]] : []),
           ...(life.feuds.length ? [['仇家', life.feuds.map(({ sect, name }) => `${byId(sects, sect).name}${name}`).join('、')] as [string, string]] : []),
           ...(goldenCoreOf(life) ? [['金丹', `${goldenCoreOf(life)!.name}，元嬰後修為 ${goldenCoreOf(life)!.cultivation} 倍，全屬性 ${goldenCoreOf(life)!.combat} 倍`] as [string, string]] : []),
@@ -513,10 +513,12 @@ function fieldNotice(life: Life, encounter: Encounter): Node[] {
   const [own, foe] = [domainOf(life), encounter.domain && byId(domains, encounter.domain)];
   const rules = [...(foe ? [{ ...foe, kind: '領域' }] : []), ...(encounter.laws ?? []).map((id) => ({ ...byId(laws, id), kind: '法則' }))];
   if (!rules.length && !own) return [];
+  const scroll = unfoldScroll(life, encounter);
   return [h('div', { class: 'foresight field-notice' },
     h('b', {}, rules.length ? '此地規則' : '領域'),
     ...(rules.length ? [h('ul', {}, ...rules.map(({ name, kind, description }) => h('li', {}, h('b', {}, `${kind}．${name}`), description)))] : []),
-    ...(own ? [h('p', { class: 'note' }, clashNote(life, encounter, own))] : []))];
+    ...(scroll ? [h('p', { class: 'note' }, texts.chengyun.scrollReady.replace('{}', `「${scroll.erased}」`))] : []),
+    ...(own ? [h('p', { class: 'note' }, clashNote(life, scroll ? { ...encounter, domain: scroll.field.domain } : encounter, own))] : []))];
 }
 
 /** 自己的領域開場時會怎樣 */

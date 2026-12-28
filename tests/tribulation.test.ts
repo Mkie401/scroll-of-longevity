@@ -158,6 +158,28 @@ describe('渡劫', () => {
     expect([turns[0], turns[3], turns[6], turns[9]]).toEqual(['雷罰倒數', '因果鏡面', '靈氣斷流', '雷罰倒數']);
   });
 
+  it('定界殘圖排在護道之後，只抹平剩下的，用過即毀；輪替的法則少一條照樣輪轉', () => {
+    const opening = (step: 1 | 2 | 3, flags: string[]) => {
+      const save = facing(step, { flags: [...flags, 'cyDomainScroll'] });
+      const { save: after, battle } = act(save, { type: 'advanceTribulation' });
+      if (after.phase === 'life') expect(after.life.flags).not.toContain('cyDomainScroll');
+      return { field: battle!.report.field, lines: battle!.report.rounds.flatMap(({ lines }) => lines.map((line) => line.text)) };
+    };
+    const second = opening(2, []);
+    expect(second.field.domains).not.toContain('silenceDomain');
+    expect(second.field.laws).toEqual(['karmaMirror', 'decayingLife']);
+    // 殘圖與澄雲各寫一條，互不蓋掉
+    const both = opening(2, ['cyFinalCompanion']);
+    expect(both.field.laws).toEqual([]);
+    expect(both.lines[0]).toContain('定界殘圖');
+    expect(both.lines[1]).toContain('澄雲展卷');
+    const third = opening(3, []);
+    expect(third.field).toMatchObject({ laws: ['karmaMirror', 'qiDrought'], lawCycle: 3 });
+    expect(third.lines).toContainEqual(expect.stringContaining('「因果鏡面」先行'));
+    // 再加陣盤只剩一條，不再輪替
+    expect(opening(3, ['arrayGuard']).field.laws).toEqual(['karmaMirror']);
+  });
+
   it('過了一劫，傷勢帶進下一劫；三劫連過便來到斷橋前', () => {
     const won = (save: LivingSave) => search((seed) => {
       const { save: after } = act({ ...save, rng: seed * 7919 }, { type: 'advanceTribulation' });

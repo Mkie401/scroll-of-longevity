@@ -3,7 +3,7 @@ import { brew, takeMedicine } from './alchemy';
 import { createLife } from './birth';
 import { begin, chooseOption, meetAdventure, meetFate, type Story } from './adventure';
 import { beatAt } from './characters';
-import { leaveNote } from './companion';
+import { seclusionNote } from './companion';
 import { circleOf, mentorOf } from './circle';
 import { stirCircle, visit } from './circle-story';
 import { boonFactor, boonSum } from './boons';
@@ -446,12 +446,8 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
       return { save, story: stirCircle(save, rng, balance.rest.months) };
     }
     case 'breakthrough': {
-      const before = life.ageMonths;
       const outcome = attemptBreakthrough(save, rng, action.pill, action.burn);
-      if (outcome.type !== 'death') {
-        leaveNote(life, rng, life.ageMonths - before);
-        return { save, outcome };
-      }
+      if (outcome.type !== 'death') return { save, outcome };
       const cause = outcome.consequence ? 'daoDeath' : 'lifespan';
       return { ...end(save, cause), outcome };
     }
@@ -524,9 +520,12 @@ function sit(save: LivingSave, rng: Rng, months: number): ActionResult {
   }
   const lines = isRootless(life) ? texts.temper : texts;
   addLog(life, pickFresh(life, rng, elapsed >= 12 ? lines.sitLong : lines.sit));
-  // 一口氣坐得夠久，出關時人間已換了模樣
-  if (elapsed >= balance.worldlyMonths && !life.adventure && !life.encounter) addLog(life, rng.pick(texts.worldlyChanges));
-  leaveNote(life, rng, elapsed);
+  // 一口氣坐得夠久，出關時人間已換了模樣；道侶來過的話，看見的是道侶留的字
+  if (elapsed >= balance.worldlyMonths && !life.adventure && !life.encounter) {
+    const note = seclusionNote(life, rng);
+    if (note) addLog(life, note, 'good');
+    else addLog(life, rng.pick(texts.worldlyChanges));
+  }
   announceFull(life);
   return { save, story: gather(stories) };
 }
