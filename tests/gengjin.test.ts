@@ -72,14 +72,14 @@ describe('鐵牌當值', () => {
     });
     expect(met.location).toBe('gengjin');
     const own = adventures.filter(({ during, kinds, only }) => only && during === 'sit' && kinds?.[0] === 'sect');
-    expect(own).toHaveLength(31);
+    expect(own).toHaveLength(33);
     expect(adventures.filter(({ during, only }) => only && !during)).toEqual([]);
     for (const story of own) {
       const sect = story.only![0]!;
       const at = (location: string) => disciple(2, { stage: 9, maxStage: 9, location }, sect);
       expect(isEligible(at(byId(sects, sect).location), story, { during: 'sit' })).toBe(true);
       expect(isEligible(at(byId(sects, sect).location), story)).toBe(false);
-      for (const away of ['village', 'zhenyue']) expect(isEligible(at(away), story, { during: 'sit' })).toBe(false);
+      for (const away of ['village', sect === 'canglan' ? 'zhenyue' : 'canglan']) expect(isEligible(at(away), story, { during: 'sit' })).toBe(false);
     }
   });
 

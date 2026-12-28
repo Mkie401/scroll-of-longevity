@@ -131,7 +131,32 @@
         "guardLine": "赤陽真人一把扯開酒葫蘆，仰頭灌下最後一口烈酒，整座烈陽谷的地火隨之倒捲衝天：退後點！天上那道破雷，老頭子先替你接住一半！"
       } },
     { "id": "zhenyue", "name": "鎮嶽門", "faction": "righteous", "element": "earth", "location": "zhenyue", "art": "zhenyueArt", "skills": ["earthSpike", "petrify", "mountainCrush"], "disciple": "zhenyueDisciple",
-      "style": "氣血渾厚，控制最強", "joinText": "三千級石階，你走了一整天。守門人這才開口：到了，就是自己人。" },
+      "style": "氣血渾厚，控制最強", "joinText": "三千級石階，你走了一整天。守門人這才開口：到了，就是自己人。",
+      "mentorStory": "zhenyueTakeWatch", "mentorName": "聽印長老",
+      "mentorAbout": { "strict": "目盲而骨硬，教你以雙掌頂門，偏重防禦與熟練度", "hermit": "目盲而心靜，教你貼石聽門，偏重悟性與沉澱" },
+      "circleVisit": {
+        "strict": {
+          "text": "你提著飯盒走下第三道石門替聽印長老換班。這三個月裡門後數度傳來沉悶撞擊，你雙掌抵石、以重土靈力硬頂回去，收功時只覺筋骨與卸力手法又厚重了幾分。",
+          "effects": [{ "type": "mastery", "points": 20 }, { "type": "cultivation", "months": 3 }]
+        },
+        "hermit": {
+          "text": "你提著飯盒下到第三道石門，與聽印長老並肩在鐵燈下靜坐了三個月。你在岩石微震裡辨識門後滲出的規則殘響，心神鎖得穩如磐石，對功法的理解悄然深了一層。",
+          "effects": [{ "type": "attribute", "id": "insight", "value": 1 }, { "type": "cultivation", "months": 3 }]
+        }
+      },
+      "leader": {
+        "name": "嶽門主",
+        "rumor": "傳聞山腹地底共有九道鎮封石門，尋常長老最多走到第七道。沒人見過嶽門主，只聽說他終年獨坐在第九道門前，門後便是上古禁域。",
+        "creed": "門後之物，不可言，不可視，不可放行；寧以己身作石，永鎮此關",
+        "motto": "路斷了可以慢慢找，但門一旦開了，誰都走不了。總得有人留下來，替人間把這道門壓穩。",
+        "promotionLines": {
+          "1": "內門名牌發下時，多了一盞燃著幽微土黃火焰的舊鐵燈。執事沉聲交代：明日起下第三道石門輪值，記得低頭走路，別往縫裡看。",
+          "2": "真傳令牌是一塊極沉的黑玄石，邊角刻著極細的鎮封古紋。執事說，憑此牌可下至第七道石門，門後的事，出了山門半個字也不准提。",
+          "3": "你第一次走下第九道石門。嶽門主坐在黑碑前的小石凳上，將半枚刻滿古紋的鎮門石印推給你：長老不是拿來享清福的。往後我若撐不住了，這張石凳歸你坐。"
+        },
+        "leaveLine": "你繳回鐵燈走下三千級石階那日，沒有長老相送。行至山腳時，耳畔極輕地傳來一道沉厚如石的聲音：外頭怎麼走隨你，唯獨門後的事，爛在肚子裡。",
+        "guardLine": "嶽門主並未飛身上天，只是雙掌重重按進第九道門前的黑石，整條山脈的沉壓之力轟然貫入你腳下：九道封門連上古遺禍都壓得住，區區一道天雷，也想越界？"
+      } },
     { "id": "taibai", "name": "太白劍宮", "faction": "righteous", "element": "sword", "location": "taibai", "art": "taibaiArt", "skills": ["swordQi", "myriadSwords", "oneSword"], "disciple": "taibaiDisciple",
       "style": "捨守為攻，御劍追擊", "joinText": "執事領你站在懸劍殿外，仰望裡頭密密麻麻的前人遺劍，隨後遞給你一柄尋常白鐵劍：先用這把劍站穩外門。等進了內門，再看看殿裡有沒有劍肯理你。",
       "joinGear": "taibaiStandard", "mentorStory": "taibaiChooseMentor",

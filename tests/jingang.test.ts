@@ -61,7 +61,7 @@ describe('晨鐘授拳', () => {
       expect(nameOf(save.life, 'mentor')).toBe('苦行方丈');
       expect(texts(after(save, { type: 'visit', who: 'mentor' })).at(-1)).toContain('與苦行方丈的情誼');
     }
-    const other = disciple(1, { flags: ['mentor:hermit'] }, 'zhenyue');
+    const other = disciple(1, { flags: ['mentor:hermit'] }, 'canglan');
     expect(nameOf(other.life, 'mentor')).toBe(circleOf(other.life)!.names.hermit);
     const { life } = disciple(1);
     expect(nameOf(life, 'rival')).toBe(circleOf(life)!.names.rival);
