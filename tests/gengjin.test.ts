@@ -7,7 +7,7 @@ import { Rng } from '../src/core/rng';
 import { freshStanding } from '../src/core/sect';
 import { prepareGuard } from '../src/core/tribulation';
 import type { Life, LivingSave } from '../src/core/types';
-import { born, living } from './helpers';
+import { born, living, search } from './helpers';
 
 const leader = byId(sects, 'gengjin').leader!;
 const CHOOSE = 'gengjinChooseMentor';
@@ -60,9 +60,26 @@ describe('分司受印', () => {
 
 describe('鐵牌當值', () => {
   it('只在築基中期到元嬰後期的庚金宗弟子身上發生，可以重複', () => {
-    const can = (stage: number, sect?: string) => isEligible(disciple(0, { stage, maxStage: stage, adventures: [DUTY] }, sect), byId(adventures, DUTY));
+    const can = (stage: number, sect?: string) => isEligible(disciple(0, { stage, maxStage: stage, adventures: [DUTY] }, sect), byId(adventures, DUTY), { during: 'sit' });
     expect([3, 4, 11, 12].map((stage) => can(stage))).toEqual([false, true, true, false]);
     expect(can(4, 'zhenyue')).toBe(false);
+  });
+
+  it('在自家山門打坐時遇到，會打斷打坐；下山遊歷與在別處打坐都不會', () => {
+    const met = search((seed) => {
+      const { life } = after({ ...disciple(1, { stage: 6, maxStage: 6, cultivation: 0, flags: ['mentor:strict'] }), rng: seed }, { type: 'sit', months: 12 });
+      return life.adventure === DUTY ? life : undefined;
+    });
+    expect(met.location).toBe('gengjin');
+    const own = adventures.filter(({ during, kinds, only }) => only && during === 'sit' && kinds?.[0] === 'sect');
+    expect(own).toHaveLength(15);
+    for (const story of own) {
+      const sect = story.only![0]!;
+      const at = (location: string) => disciple(2, { stage: 9, maxStage: 9, location }, sect);
+      expect(isEligible(at(byId(sects, sect).location), story, { during: 'sit' })).toBe(true);
+      expect(isEligible(at(byId(sects, sect).location), story)).toBe(false);
+      for (const away of ['village', 'zhenyue']) expect(isEligible(at(away), story, { during: 'sit' })).toBe(false);
+    }
   });
 
   it('巡山長修為、熟練與貢獻，核帳得靈石與心境', () => {
@@ -91,7 +108,7 @@ describe('鐵鋒老祖', () => {
   });
 
   it('百年鐵帳只有元嬰的真傳遇得到，一世一次', () => {
-    const can = (rank: number, change: Partial<Life> = {}) => isEligible(disciple(rank, change), byId(adventures, LEDGER));
+    const can = (rank: number, change: Partial<Life> = {}) => isEligible(disciple(rank, change), byId(adventures, LEDGER), { during: 'sit' });
     expect([can(2, { stage: 8 }), can(1, { stage: 9 }), can(2, { stage: 9 }), can(2, { stage: 9, adventures: [LEDGER] })]).toEqual([false, false, true, false]);
   });
 

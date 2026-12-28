@@ -70,7 +70,7 @@ describe('晨鐘授拳', () => {
 
 describe('鐵鐘試拳', () => {
   it('只在築基中期到元嬰後期的金剛寺弟子身上發生，可以重複', () => {
-    const can = (stage: number, sect?: string) => isEligible(disciple(0, { stage, maxStage: stage, adventures: [BELL] }, sect), byId(adventures, BELL));
+    const can = (stage: number, sect?: string) => isEligible(disciple(0, { stage, maxStage: stage, adventures: [BELL] }, sect), byId(adventures, BELL), { during: 'sit' });
     expect([3, 4, 11, 12].map((stage) => can(stage))).toEqual([false, true, true, false]);
     expect(can(4, 'zhenyue')).toBe(false);
   });
@@ -100,7 +100,7 @@ describe('苦行方丈', () => {
   });
 
   it('暴雨拍鐘只有元嬰的真傳遇得到，一世一次', () => {
-    const can = (rank: number, change: Partial<Life> = {}) => isEligible(disciple(rank, change), byId(adventures, STORM));
+    const can = (rank: number, change: Partial<Life> = {}) => isEligible(disciple(rank, change), byId(adventures, STORM), { during: 'sit' });
     expect([can(2, { stage: 8 }), can(1, { stage: 9 }), can(2, { stage: 9 }), can(2, { stage: 9, adventures: [STORM] })]).toEqual([false, false, true, false]);
   });
 
