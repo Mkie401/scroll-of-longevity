@@ -3,7 +3,7 @@ import { between, clamp, mix, tube } from './ink';
 import { TONES, type EffectStyle, type Tone } from './palette';
 import { STAGE } from './scene';
 import type { Body, Facing } from './schools';
-import { washOf } from './sprites';
+import { surface, washOf } from './sprites';
 import { easeOut, type Layer, type Vfx } from './vfx';
 
 /**
@@ -185,6 +185,371 @@ export function mountain(fx: Vfx, x: number, bottom: number, fall: number, life:
   });
 }
 
+/** 金剛寺的器象一律古銅色：墨線勾勒，暗面疊一層赭 */
+const bronzeTone = (fx: Vfx): { line: string; fill: string; shade: string; shine: string } => (fx.palette.night
+  ? { line: '#d9bd84', fill: '#6f512c', shade: '#4b361d', shine: '#a98147' }
+  : { line: '#3a2714', fill: '#c0934f', shade: '#8a602c', shine: '#ecd199' });
+
+/** 一節節疊起來的手指或手掌：先勾邊、填色，再在下緣壓一道暗面 */
+function mold(ctx: Context, path: Path2D, fill: string, line: string, width = 3): void {
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = width;
+  ctx.strokeStyle = line;
+  ctx.fillStyle = fill;
+  ctx.fill(path);
+  ctx.stroke(path);
+}
+
+/** 一座孤峰自對手身後拔起，受拳勁貫穿後從中裂開，兩半各自滑落。strike 是拳到的時刻 */
+export function sunder(fx: Vfx, x: number, facing: Facing, strike: number): void {
+  const { rng } = fx;
+  // 夜裡整座山沉入暗處，只有輪廓與皴筆映著月色
+  const { deep, main, light } = fx.palette.night ? { deep: '#9c8a68', main: '#292620', light: '#3b362c' } : TONES.spike;
+  const TALL = 372;
+  const FALL = 760;
+  const image = surface(480, TALL + 40);
+  const left = [pt(-206, 0), pt(-176, -62), pt(-150, -84), pt(-128, -158), pt(-98, -180), pt(-78, -262), pt(-52, -286), pt(-30, -352), pt(-6, -TALL)];
+  const right = [pt(-6, -TALL), pt(14, -340), pt(32, -296), pt(62, -262), pt(76, -196), pt(112, -160), pt(126, -96), pt(168, -58), pt(204, 0)];
+  image.translate(240, TALL + 20);
+  image.fillStyle = light;
+  image.fill(polygon([...left, ...right]));
+  image.save();
+  image.clip(polygon([...left, ...right]));
+  image.fillStyle = main;
+  image.globalAlpha = 0.6;
+  image.fill(polygon([pt(-6, -TALL), pt(8, -286), pt(-12, -226), pt(22, -150), pt(2, -84), pt(34, 0), pt(220, 0), pt(220, -TALL)]));
+  image.fill(polygon([pt(-78, -262), pt(-60, -190), pt(-82, -120), pt(-64, 0), pt(-116, 0), pt(-122, -96), pt(-98, -180)]));
+  image.globalAlpha = 0.7;
+  // 斧劈皴：順著山勢側鋒掃下
+  for (let i = 0; i < 46; i++) {
+    const h = rng.range(0.06, 0.95);
+    const px = rng.range(-190, 190) * (1 - h);
+    const long = rng.range(18, 46);
+    image.fillStyle = deep;
+    image.fill(tube([pt(px, -TALL * h), pt(px + Math.sign(px) * long * 0.2, -TALL * h + long * 0.5), pt(px + Math.sign(px) * long * 0.34, -TALL * h + long)], [0.4, rng.range(1.4, 3.2), 0.2]));
+  }
+  image.restore();
+  fx.brush(image, left, 4.5, deep);
+  fx.brush(image, right, 6, deep);
+  // 裂口自拳到之處往上竄到峰頂；兩半沿同一條鋸齒線分開
+  const seam = [pt(26, 20), pt(-14, -46), pt(20, -104), pt(-20, -168), pt(16, -226), pt(-16, -290), pt(4, -340), pt(-6, -TALL - 16)];
+  const halves = ([-1, 1] as const).map((sign) => ({ sign, clip: polygon([...seam, pt(sign * 240, -TALL - 16), pt(sign * 240, 20)]) }));
+  const base = GROUND + 2;
+  fx.add(strike + FALL, (ctx, _, age) => {
+    const since = age - strike;
+    const risen = easeOut(during(age, 0, strike * 0.7));
+    const slide = during(since, 130, FALL) ** 1.8;
+    ctx.beginPath();
+    ctx.rect(x - 480, base - 460, 960, 460);
+    ctx.clip();
+    ctx.globalAlpha = Math.min(1, age / 160, (FALL - since) / 260) * 0.94;
+    const jolt = since > 0 && since < 130 ? Math.sin(since / 9) * 3 : 0;
+    for (const { sign, clip } of halves) {
+      ctx.save();
+      ctx.translate(x + sign * slide * 74 + jolt, base + (1 - risen) * TALL + slide * 210);
+      ctx.rotate(sign * slide * 0.3);
+      if (since > 0) ctx.clip(clip);
+      ctx.drawImage(image.canvas, -240, -TALL - 20);
+      ctx.restore();
+    }
+    if (since > 0 && since < 420) {
+      ctx.translate(x + jolt, base);
+      ctx.globalAlpha *= 1 - during(since, 160, 420);
+      const drawn = partly(seam.slice(1, -1), since / 110);
+      const gape = drawn.map((p, i) => ({ p, half: 11 * (1 - i / (seam.length - 2)) }));
+      ctx.fillStyle = fx.palette.night ? '#12100d' : '#2c241b';
+      ctx.fill(polygon([...gape.map(({ p, half }) => plus(p, -half, 0)), ...gape.map(({ p, half }) => plus(p, half, 0)).reverse()]));
+    }
+  }, 'back');
+  for (let i = 0; i < 9; i++) {
+    const h = rng.range(90, 330);
+    const spot = pt(x + rng.range(-46, 46), base - h);
+    fx.emit('rock', 'spike', spot, { vx: facing * rng.range(-0.04, 0.2), vy: -rng.range(0.02, 0.2), gravity: 0.0011, age: -(strike + 60 + h * 0.5), life: 760, size: rng.range(5, 12) });
+  }
+}
+
+/** 降魔杵自天而降釘入地面；tall 是露出地面的高度 */
+export function vajra(fx: Vfx, x: number, tall: number, delay: number, fall: number, life: number): void {
+  const { line, fill, shade, shine } = bronzeTone(fx);
+  const image = surface(120, 320);
+  image.translate(60, 0);
+  /** 左右對稱的輪廓：每項是半寬與高度 */
+  const turned = (profile: [number, number][]): Path2D => polygon([...profile.map(([w, y]) => pt(-w, y)), ...profile.map(([w, y]) => pt(w, y)).reverse()]);
+  const part = (path: Path2D, color = fill): void => {
+    mold(image, path, color, line, 2.6);
+    image.save();
+    image.clip(path);
+    image.globalAlpha = 0.75;
+    image.fillStyle = shade;
+    image.fillRect(6, 0, 60, 320);
+    image.fillStyle = shine;
+    image.fillRect(-9, 0, 3.4, 320);
+    image.restore();
+  };
+  // 三稜杵尖
+  part(turned([[24, 196], [27, 214], [15, 268], [1, 318]]));
+  image.strokeStyle = line;
+  image.lineWidth = 2;
+  image.stroke(new Path2D('M0 200V306M-13 204L-4 290M13 204L4 290'));
+  // 握柄：蓮座、束腰與圓珠
+  part(turned([[18, 178], [32, 186], [30, 198], [20, 204]]));
+  part(turned([[11, 132], [10, 156], [16, 180]]));
+  part(turned([[14, 118], [20, 126], [20, 134], [14, 142]]));
+  part(turned([[16, 84], [10, 100], [11, 120]]));
+  part(turned([[20, 70], [32, 78], [30, 88], [18, 94]]));
+  // 上端五股金剛：外側兩股向內收攏
+  for (const sign of [-1, 1]) part(tube([pt(sign * 14, 74), pt(sign * 34, 48), pt(sign * 28, 22), pt(sign * 5, 6)], [6, 7, 5.5, 1.5]));
+  part(turned([[2, 0], [8, 22], [6, 50], [10, 74]]));
+  const sunk = 320 - tall;
+  fx.add(life - delay, (ctx, _, age) => {
+    const drop = Math.min(1, age / fall) ** 2;
+    const since = age - fall;
+    const quiver = since > 0 && since < 260 ? Math.sin(since / 11) * 0.022 * (1 - since / 260) : 0;
+    ctx.translate(x, GROUND + 14);
+    ctx.beginPath();
+    ctx.rect(-90, -500, 180, 500);
+    ctx.clip();
+    ctx.globalAlpha = Math.min(1, (life - delay - age) / 300);
+    if (since < 90) {
+      ctx.fillStyle = shade;
+      const trail = ctx.globalAlpha;
+      ctx.globalAlpha = trail * 0.35 * Math.min(1, 1 - since / 90);
+      for (const off of [-22, -4, 18]) ctx.fill(tube([pt(off, mix(-760, -tall, drop)), pt(off, mix(-560, -tall + 60, drop))], [0.2, 4]));
+      ctx.globalAlpha = trail;
+    }
+    ctx.rotate(quiver);
+    ctx.drawImage(image.canvas, -60, mix(-700, -320 + sunk, drop));
+  }, 'front', delay);
+}
+
+/** 忿怒明王：正面、三目六臂的半身法相，自施法者身後現出 */
+export function wrath(fx: Vfx, x: number, life: number): void {
+  // 濃墨為底、泥金勾線，如紺紙金泥的佛畫
+  const { line, fill, shade, shine } = { line: '#d3ac62', fill: '#3d3026', shade: '#281f18', shine: '#6d5232' };
+  const fire = { main: '#7c3125', light: '#9c5a2c' };
+  const eyes = '#ecdcb0';
+  const [WIDE, TALL] = [520, 440];
+  const image = surface(WIDE, TALL);
+  image.lineCap = 'round';
+  image.translate(WIDE / 2, TALL);
+  const cast = (path: Path2D, color: string, edge: string, width: number): void => mold(image, path, color, edge, width * 0.62);
+  /** 同一筆左右各畫一次 */
+  const both = (draw: (sign: number) => void): void => {
+    for (const sign of [-1, 1]) {
+      image.save();
+      image.scale(sign, 1);
+      draw(sign);
+      image.restore();
+    }
+  };
+  const flesh = (path: Path2D, dark?: Path2D, width = 3): void => {
+    cast( path, fill, line, width);
+    if (!dark) return;
+    image.save();
+    image.clip(path);
+    image.globalAlpha = 0.6;
+    image.fillStyle = shade;
+    image.fill(dark);
+    image.restore();
+  };
+  const ink = (d: string, width: number, color = line): void => {
+    image.strokeStyle = color;
+    image.lineWidth = width * 0.62;
+    image.stroke(new Path2D(d));
+  };
+  /** 一條手臂：肩、上臂、肘、前臂、腕，再接上握緊的拳 */
+  const arm = (shoulder: Point, elbow: Point, wrist: Point, held?: () => void): void => {
+    const upper = tube([shoulder, between(shoulder, elbow, 0.45), elbow], [25, 27, 16]);
+    const fore = tube([elbow, between(elbow, wrist, 0.35), wrist], [17, 21, 11.5]);
+    const under = (a: Point, b: Point): Path2D => tube([plus(a, 6, 13), plus(between(a, b, 0.5), 5, 15), plus(b, 4, 9)], [9, 12, 7]);
+    flesh(upper, under(shoulder, elbow));
+    flesh(fore, under(elbow, wrist));
+    const angle = Math.atan2(wrist.y - elbow.y, wrist.x - elbow.x);
+    for (const [at, half] of [[0.86, 15], [0.42, 25]] as const) {
+      const from = at > 0.5 ? elbow : shoulder;
+      const to = at > 0.5 ? wrist : elbow;
+      const spot = between(from, to, at);
+      const turn = Math.atan2(to.y - from.y, to.x - from.x);
+      image.save();
+      image.translate(spot.x, spot.y);
+      image.rotate(turn);
+      const cuff = new Path2D();
+      cuff.roundRect(-5, -half, 10, half * 2, 4);
+      cast( cuff, shine, line, 2.2);
+      image.restore();
+    }
+    image.save();
+    image.translate(wrist.x, wrist.y);
+    image.rotate(angle);
+    image.save();
+    image.rotate(-angle);
+    held?.();
+    image.restore();
+    flesh(new Path2D('M-4 -14C4 -21 22 -22 30 -15C36 -8 36 10 30 16C22 22 4 20 -4 13Z'), new Path2D('M0 6H40V24H0Z'), 2.8);
+    for (const y of [-8, 1, 9]) ink(`M17 ${y}H33`, 2);
+    ink('M8 -15C15 -9 16 2 11 10', 2.2);
+    image.restore();
+  };
+  const prong = (): void => {
+    for (const end of [-1, 1]) {
+      const claws = new Path2D();
+      claws.addPath(tube([pt(2, end * 14), pt(-15, end * 34), pt(-3, end * 58)], [4, 5, 1]));
+      claws.addPath(tube([pt(2, end * 14), pt(19, end * 34), pt(7, end * 58)], [4, 5, 1]));
+      claws.addPath(tube([pt(2, end * 12), pt(2, end * 40), pt(2, end * 66)], [5, 5, 1]));
+      cast( claws, shine, line, 2.2);
+    }
+  };
+  const blade = (): void => {
+    cast( polygon([pt(-7, -10), pt(-10, -92), pt(2, -122), pt(14, -92), pt(11, -10)]), shine, line, 2.4);
+    ink('M2 -14V-108', 1.8);
+    cast( polygon([pt(-20, -20), pt(24, -20), pt(17, -10), pt(-13, -10)]), fill, line, 2.2);
+  };
+
+  // 飄帶自肩後繞過頭頂，兩端垂在臂外
+  both(() => {
+    const scarf = tube([pt(70, -236), pt(150, -268), pt(176, -196), pt(150, -130), pt(186, -70), pt(170, -14)], [5, 9, 11, 9, 11, 1]);
+    cast( scarf, fire.main, line, 2.2);
+  });
+  both((sign) => arm(pt(62, -238), pt(128, -286), pt(150, -352), sign > 0 ? blade : prong));
+  both(() => arm(pt(68, -218), pt(146, -218), pt(204, -262)));
+  // 身軀：寬肩、胸肌與束腰
+  both(() => {
+    flesh(new Path2D('M-1 -262C30 -262 66 -256 88 -234C96 -204 82 -164 66 -130C58 -100 60 -60 66 0H-1Z'), new Path2D('M58 -250C74 -200 48 -170 42 -130C36 -90 44 -50 46 0H120V-250Z'));
+    ink('M4 -192C28 -178 60 -182 72 -206', 3);
+    ink('M10 -160C24 -152 36 -152 46 -158M10 -134C22 -127 32 -127 42 -132M9 -108C20 -102 30 -102 38 -106', 2);
+  });
+  image.fillStyle = fill;
+  image.fillRect(-2.5, -258, 5, 258);
+  ink('M0 -232V-90', 2.2);
+  both(() => arm(pt(74, -222), pt(106, -146), pt(42, -116)));
+  // 瓔珞
+  ink('M-58 -250C-40 -204 40 -204 58 -250', 7);
+  ink('M-58 -250C-40 -204 40 -204 58 -250', 3.4, shine);
+  for (const [px, py] of [[-34, -224], [0, -212], [34, -224]] as const) {
+    const bead = new Path2D();
+    bead.arc(px, py, px ? 5.5 : 8.5, 0, TAU);
+    cast( bead, px ? line : fire.main, line, 2);
+  }
+  // 頭：焰髮、五官
+  for (const [px, lean, tall] of [[-34, -26, 34], [34, 26, 34], [-20, -15, 50], [20, 15, 50], [0, 0, 64]] as const) {
+    cast( tube([pt(px, -334), pt(px + lean * 0.8, -346 - tall * 0.4), pt(px + lean * 0.6, -346 - tall)], [13, 10, 0.5]), Math.abs(px) === 20 ? fire.light : fire.main, line, 2.4);
+  }
+  both(() => flesh(new Path2D('M36 -306C48 -314 52 -296 47 -280C45 -262 38 -258 35 -270Z'), undefined, 2.6));
+  flesh(new Path2D('M-40 -322C-38 -344 38 -344 40 -322C43 -298 40 -274 28 -258C18 -246 -18 -246 -28 -258C-40 -274 -43 -298 -40 -322Z'), new Path2D('M20 -345C34 -310 22 -280 8 -246H60V-345Z'));
+  const crown = new Path2D('M-43 -324C-20 -334 20 -334 43 -324L41 -336C32 -350 26 -346 22 -356C14 -348 8 -352 0 -366C-8 -352 -14 -348 -22 -356C-26 -346 -32 -350 -41 -336Z');
+  cast( crown, shine, line, 2.6);
+  both(() => {
+    // 倒豎的濃眉壓著怒目
+    image.fillStyle = line;
+    image.fill(new Path2D('M4 -299C14 -306 26 -315 37 -316C36 -307 24 -300 6 -293Z'));
+    cast( new Path2D('M8 -290C16 -298 27 -299 33 -294C28 -286 15 -284 8 -290Z'), eyes, line, 2);
+    image.fillStyle = shade;
+    image.beginPath();
+    image.arc(20, -291.5, 3.4, 0, TAU);
+    image.fill();
+    ink('M8 -274C14 -272 24 -270 30 -262', 2.2);
+  });
+  ink('M-4 -294L-9 -276C-6 -271 6 -271 9 -276L4 -294', 2.4);
+  cast( new Path2D('M0 -320C5 -313 5 -307 0 -301C-5 -307 -5 -313 0 -320Z'), fire.main, line, 1.8);
+  // 下抿的嘴與兩枚獠牙
+  cast( new Path2D('M-19 -255C-13 -266 13 -266 19 -255C11 -260 -11 -260 -19 -255Z'), eyes, line, 2.4);
+  both(() => cast(new Path2D('M9 -260L13 -271L16 -257Z'), eyes, line, 1.4));
+  ink('M-7 -251C-3 -249 3 -249 7 -251', 2.4);
+  // 腰以下漸漸隱去，不與身前的人相疊
+  const veil = image.createLinearGradient(0, -150, 0, -40);
+  veil.addColorStop(0, 'rgba(0,0,0,0)');
+  veil.addColorStop(1, 'rgba(0,0,0,1)');
+  image.globalCompositeOperation = 'destination-out';
+  image.fillStyle = veil;
+  image.fillRect(-WIDE / 2, -150, WIDE, 150);
+
+  fx.add(life, (ctx, _, age) => {
+    const shown = easeOut(Math.min(1, age / 260));
+    const grown = mix(0.7, 0.86, shown);
+    ctx.translate(x, GROUND);
+    ctx.scale(grown, grown);
+    ctx.globalAlpha = Math.min(shown, (life - age) / 320) * 0.95;
+    ctx.drawImage(image.canvas, -WIDE / 2, -TALL + (1 - shown) * 40);
+  }, 'back');
+}
+
+/** 金剛身後的火輪：一圈細環，外緣一枚枚火焰紋 */
+export function halo(fx: Vfx, at: Point, radius: number, life: number): void {
+  const { line, fill, shine } = bronzeTone(fx);
+  const fire = solidTone(fx, 'fire');
+  const COUNT = 18;
+  fx.add(life, (ctx, _, age) => {
+    ctx.translate(at.x, at.y);
+    ctx.rotate(fx.calm ? 0 : age / 5200);
+    ctx.globalAlpha = Math.min(1, (life - age) / 320) * 0.85;
+    for (let i = 0; i < COUNT; i++) {
+      const open = easeOut(during(age, i * 14, i * 14 + 220));
+      if (open <= 0) continue;
+      ctx.save();
+      ctx.rotate((i / COUNT) * TAU);
+      const tall = (i % 2 ? 34 : 50) * open + Math.sin(age / 80 + i) * 3;
+      const tongue = tube([pt(-4, -radius), pt(5, -radius - tall * 0.45), pt(-3, -radius - tall)], [9, 6.5, 0.2]);
+      mold(ctx, tongue, i % 2 ? fire.light : fire.main, line, 1.8);
+      ctx.restore();
+    }
+    const drawn = easeOut(Math.min(1, age / 300)) * TAU;
+    for (const [r, width, color] of [[radius, 7, line], [radius, 3.6, fill], [radius - 12, 1.8, shine]] as const) {
+      ctx.lineWidth = width;
+      ctx.strokeStyle = color;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, drawn);
+      ctx.stroke();
+    }
+  }, 'back');
+}
+
+/** 拳勁破空：數道彎月狀的氣浪往前推開 */
+export function shockwave(fx: Vfx, at: Point, facing: Facing, reach: number): void {
+  const { deep, main } = fx.tone('spike');
+  for (const i of [0, 1, 2]) {
+    fx.add(360, (ctx, t) => {
+      const go = easeOut(t);
+      ctx.translate(at.x + facing * go * reach * (0.55 + i * 0.3), at.y);
+      ctx.scale(facing, 1);
+      ctx.globalAlpha = (1 - t) * (0.95 - i * 0.2);
+      const tall = (54 + i * 20) * (0.5 + go * 0.75);
+      const bow = [-1, -0.55, 0, 0.55, 1].map((s) => pt(-(s * s) * tall * 0.62, s * tall));
+      ctx.fillStyle = i % 2 ? main : deep;
+      ctx.fill(tube(bow, [0.2, 6, 10 - i * 2, 6, 0.2].map((w) => w * (1 - t * 0.6))));
+    }, 'front', i * 45);
+  }
+}
+
+/** 地面沿一線崩裂，石板次第掀起 */
+export function rupture(fx: Vfx, from: number, to: number, travel: number): void {
+  const { rng } = fx;
+  const { deep, main, light } = solidTone(fx, 'spike');
+  const count = Math.max(4, Math.round(Math.abs(to - from) / 34));
+  const line = Array.from({ length: count + 1 }, (_, i) => pt(mix(from, to, i / count), GROUND + 8 + (i % 2 ? 7 : -5) + rng.range(-3, 3)));
+  fx.add(travel + 1100, (ctx, _, age) => {
+    ctx.globalAlpha = Math.min(1, (travel + 1100 - age) / 500) * 0.85;
+    const drawn = partly(line, Math.min(1, age / travel));
+    ctx.fillStyle = deep;
+    ctx.fill(tube(drawn, drawn.map((_, i) => 4.4 * (1 - (i / (count + 1)) * 0.8))));
+  }, 'ground');
+  for (let i = 1; i <= count; i++) {
+    const spot = line[i]!;
+    const [tall, half, lean] = [rng.range(28, 58) * (1 - (i / count) * 0.45), rng.range(11, 18), Math.sign(to - from) * rng.range(8, 24)];
+    const life = 560;
+    fx.add(life, (ctx, t, age) => {
+      // 掀起、頓一下再落回
+      const up = easeOut(Math.min(1, age / 110)) * (1 - during(t, 0.5, 1) ** 2);
+      const at = (a: number, s: number): Point => pt(spot.x + a * half + lean * s * up, spot.y - tall * s * up);
+      const slab = [at(-1, 0), at(-0.8, 0.8), at(-0.1, 1), at(0.85, 0.66), at(1, 0)];
+      ctx.globalAlpha = Math.min(1, (1 - t) * 4);
+      mold(ctx, polygon(slab), light, deep, 2);
+      ctx.fillStyle = main;
+      ctx.fill(polygon([at(0.1, 0), at(-0.1, 1), at(0.85, 0.66), at(1, 0)]));
+    }, i % 2 ? 'front' : 'back', (i / count) * travel);
+    if (i % 2) fx.emit('rock', 'spike', spot, { vx: rng.range(-0.08, 0.08), vy: -rng.range(0.2, 0.38), gravity: 0.0013, age: -(i / count) * travel, life: 560, size: rng.range(2.5, 5) });
+  }
+}
+
 // ---- 水與冰 ----
 
 /** 一道浪貼地推進：浪頭捲起，浪身三筆水紋 */
@@ -230,6 +595,147 @@ export function wave(fx: Vfx, from: number, to: number, height: number, travel: 
       ctx.fill();
     }
   }, layer, delay);
+}
+
+/** 水漫全場：前後兩層水面，浪紋各自起伏 */
+export function sea(fx: Vfx, depth: number, life: number): void {
+  const { deep, main, light } = solidTone(fx, 'water');
+  for (const [layer, height, base, phase] of [['back', depth, GROUND + 2, 0], ['front', depth * 0.62, GROUND + 30, 2.4]] as const) {
+    fx.add(life, (ctx, _, age) => {
+      const level = height * easeOut(Math.min(1, age / 620)) * (1 - during(age, life - 460, life) ** 2);
+      const top = Array.from({ length: 24 }, (_, i) => {
+        const x = -30 + i * 50;
+        return pt(x, base - level + (Math.sin(x / 74 + age / 170 + phase) * 8 + Math.sin(x / 31 - age / 120) * 3) * Math.min(1, level / 24));
+      });
+      ctx.globalAlpha = layer === 'back' ? 0.72 : 0.6;
+      ctx.fillStyle = main;
+      ctx.fill(polygon([...top, pt(STAGE.width + 60, STAGE.height + 60), pt(-60, STAGE.height + 60)]));
+      ctx.globalAlpha = Math.min(1, level / 20) * 0.85;
+      fx.brush(ctx, top, 3.6, deep);
+      for (const [down, width, color] of [[9, 2.6, light], [20, 1.5, deep]] as const) {
+        for (let i = 1; i + 4 < top.length; i += 6) fx.brush(ctx, top.slice(i, i + 5).map((p) => plus(p, down * 1.4, down)), width, color);
+      }
+    }, layer);
+  }
+}
+
+/** 遮天巨浪：先立起，再橫掃，浪頭如爪，最後整面拍下 */
+export function greatWave(fx: Vfx, from: number, to: number, height: number, rise: number, sweep: number, crash: number): void {
+  const { rng } = fx;
+  const { deep, main, light } = solidTone(fx, 'water');
+  const foam = fx.palette.night ? '#c3d6d6' : '#f1f3ea';
+  const facing = Math.sign(to - from);
+  const life = rise + sweep + crash;
+  // 以浪高為單位：外緣由浪尾到浪尖，內緣由浪尖回到浪腳
+  const outer = [pt(-1.5, 0.04), pt(-1.12, -0.16), pt(-0.78, -0.44), pt(-0.46, -0.78), pt(-0.12, -0.99), pt(0.2, -1), pt(0.45, -0.85), pt(0.56, -0.62)];
+  const inner = [pt(0.42, -0.68), pt(0.24, -0.74), pt(0.08, -0.62), pt(0, -0.42), pt(0.04, -0.2), pt(0.24, 0.04)];
+  const claws = Array.from({ length: 17 }, (_, i) => ({ s: 0.42 + (i / 16) * 0.58, reach: rng.range(0.075, 0.15), bend: rng.range(0.4, 0.9), phase: rng.range(0, TAU) }));
+  const spray = Array.from({ length: 22 }, () => ({ x: rng.range(-0.3, 0.7), y: rng.range(-1.12, -0.7), size: rng.range(1.6, 4.6), phase: rng.range(0, TAU) }));
+  const on = (line: Point[], s: number): Point => {
+    const at = clamp(s, 0, 0.9999) * (line.length - 1);
+    return between(line[Math.floor(at)]!, line[Math.floor(at) + 1]!, at % 1);
+  };
+  fx.add(life, (ctx, _, age) => {
+    const up = easeOut(Math.min(1, age / rise));
+    const go = during(age, rise * 0.55, rise + sweep) ** 1.7;
+    const fall = during(age, rise + sweep, life) ** 1.8;
+    ctx.translate(mix(from, to, go), GROUND + 34);
+    ctx.scale(facing, 1);
+    const tall = height * (0.12 + up * 0.88);
+    // 拍下時浪頂往前栽，浪身跟著塌
+    const place = ({ x, y }: Point): Point => {
+      const high = Math.max(0, -y);
+      const swell = Math.sin(age / 150 + x * 3) * 4 * high;
+      return pt(x * height * 0.86 + high * high * height * (go * 0.12 + fall * 0.62) + swell, y * tall * (1 - fall * 0.78 * high));
+    };
+    const [edge, belly] = [outer.map(place), inner.map(place)];
+    ctx.globalAlpha = Math.min(1, age / 160, (life - age) / 130) * 0.93;
+    const body = new Path2D();
+    const all = [...edge, ...belly];
+    body.moveTo(all[0]!.x, all[0]!.y);
+    all.slice(1).forEach((p, i) => {
+      const next = all[i + 2];
+      if (next) body.quadraticCurveTo(p.x, p.y, (p.x + next.x) / 2, (p.y + next.y) / 2);
+      else body.lineTo(p.x, p.y);
+    });
+    body.closePath();
+    ctx.fillStyle = main;
+    ctx.fill(body);
+    // 浪腹的水紋順著卷勢，一道深一道淺
+    ctx.save();
+    ctx.clip(body);
+    for (let i = 0; i < 7; i++) {
+      const mixin = 0.12 + i * 0.125;
+      const stripe = [0, 0.22, 0.44, 0.66, 0.84, 1].map((s) => place(between(on(outer, s), on([...inner].reverse(), s), mixin)));
+      fx.brush(ctx, stripe, i % 2 ? 11 : 6, i % 2 ? light : deep, i % 2 ? 0.62 : 0.85);
+    }
+    ctx.restore();
+    fx.brush(ctx, edge, 7, deep);
+    fx.brush(ctx, belly, 4.5, deep);
+    // 浪頭的爪狀白沫
+    ctx.lineWidth = 1.7;
+    ctx.strokeStyle = deep;
+    ctx.fillStyle = foam;
+    for (const { s, reach, bend, phase } of claws) {
+      const root = place(on(outer, s));
+      const length = reach * height * (0.4 + up * 0.6) * (0.92 + Math.sin(age / 90 + phase) * 0.08);
+      const angle = mix(-0.7, 1.75, during(s, 0.42, 1));
+      const hook = tube([plus(root, -Math.cos(angle) * 9, -Math.sin(angle) * 9), plus(root, Math.cos(angle) * length * 0.55, Math.sin(angle) * length * 0.55), plus(root, Math.cos(angle + bend) * length, Math.sin(angle + bend) * length)], [length * 0.3, length * 0.2, 0.4]);
+      ctx.stroke(hook);
+      ctx.fill(hook);
+    }
+    for (const { x, y, size, phase } of spray) {
+      const p = place(pt(x + 0.08 + Math.sin(age / 260 + phase) * 0.03, y + Math.cos(age / 200 + phase) * 0.03));
+      ctx.beginPath();
+      ctx.arc(p.x, p.y - 8, size * up, 0, TAU);
+      ctx.fill();
+    }
+  });
+}
+
+/** 巨浪拍落後，海水繞著對手旋成一道水龍捲：上寬下窄，前後兩面分開畫，人被捲在當中 */
+export function whirl(fx: Vfx, body: Body, height: number, life: number): void {
+  const { rng } = fx;
+  const { deep, main, light } = solidTone(fx, 'water');
+  const foam = fx.palette.night ? '#a9c6c8' : '#eef4ef';
+  const COUNT = 48;
+  const bands = Array.from({ length: COUNT }, (_, i) => ({
+    s: (i + rng.range(0, 0.7)) / COUNT, start: rng.range(0, TAU), long: rng.range(1.8, 3.2), thick: rng.range(9, 20), speed: rng.range(0.85, 1.25), color: [main, light, main, deep, foam][i % 5]!,
+  }));
+  const radius = (s: number): number => 48 + s ** 1.4 * 104;
+  for (const front of [false, true]) {
+    fx.add(life, (ctx, t, age) => {
+      const up = easeOut(during(t, 0, 0.24)) * height;
+      const loose = during(t, 0.76, 1);
+      ctx.globalAlpha = Math.min(1, age / 100, (1 - loose) * 1.4) * (front ? 0.9 : 0.8);
+      for (const { s, start, long, thick, speed, color } of bands) {
+        const turn = start + (age / 1000) * 11 * speed * (1.3 - s * 0.5);
+        const reach = radius(s) * (1 + loose * 0.5);
+        const cx = body.x + Math.sin(age / 210 + s * 2.6) * 13 * s;
+        const cy = GROUND + 4 - up * s + loose * s * 40;
+        // 一圈水紋分成前後兩半：sin 大於零的在人身前
+        let run: Point[] = [];
+        const flush = (): void => {
+          if (run.length > 2) {
+            const weight = thick * (0.55 + s * 0.6);
+            ctx.fillStyle = color;
+            ctx.fill(tube(run, run.map((_, i) => 0.4 + Math.sin((i / (run.length - 1)) * Math.PI) * weight * 0.5)));
+          }
+          run = [];
+        };
+        for (let i = 0; i <= 12; i++) {
+          const angle = turn + (i / 12) * long;
+          if (Math.sin(angle) > 0 === front) run.push(pt(cx + Math.cos(angle) * reach, cy + Math.sin(angle) * reach * 0.24 - (i / 12) * 9));
+          else flush();
+        }
+        flush();
+      }
+    }, front ? 'front' : 'back');
+  }
+  for (let i = 0; i < 14; i++) {
+    const side = i % 2 ? 1 : -1;
+    fx.emit('drop', 'water', pt(body.x + side * 80, GROUND - rng.range(0.3, 0.95) * height), { vx: side * rng.range(0.1, 0.26), vy: -rng.range(0.05, 0.2), gravity: 0.0009, age: -life * (0.2 + i * 0.045), life: 460, size: rng.range(2.2, 4.4) });
+  }
 }
 
 /** 一枚冰稜：直立的多面晶體 */

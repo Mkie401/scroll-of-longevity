@@ -38,6 +38,9 @@ export const POSES = {
   windup: { rot: 0, lean: -5, head: 3, armF: [-32, 84], armB: [46, 46], legF: [15, -15], legB: [-19, -20], wrist: 60 },
   jab: { fist: true, rot: 0, lean: 11, head: -3, armF: [86, 2], armB: [-22, 64], legF: [28, -22], legB: [-28, -4] },
   cross: { fist: true, rot: 0, lean: 14, head: -4, armF: [-10, 78], armB: [88, 0], legF: [30, -24], legB: [-30, -4] },
+  // 拳收腰後蓄滿，再沉馬一拳打直
+  draw: { fist: true, rot: 0, lean: -4, head: 4, armF: [44, 60], armB: [-58, 104], legF: [40, -48], legB: [-34, -18], crouch: 0.8 },
+  smash: { fist: true, rot: 0, lean: 24, head: -12, armF: [-46, 84], armB: [90, -1], legF: [52, -54], legB: [-46, -4], crouch: 0.5 },
   kick: { fist: true, rot: 0, lean: -11, head: 6, armF: [30, 50], armB: [-34, 30], legF: [64, -6], legB: [-6, -10] },
   // 沉身斂劍於後，力蓄在後腿
   coil: { rot: 0, lean: 7, head: -6, armF: [-52, 34], armB: [52, 62], legF: [34, -44], legB: [-22, -40], wrist: -52, crouch: 1 },
@@ -58,6 +61,8 @@ export const POSES = {
   invoke: { rot: 0, lean: -5, head: -10, armF: [-30, 8], armB: [152, 16], legF: [13, -9], legB: [-14, -8], wrist: -166 },
   // 紮馬沉身，雙拳收在腰際
   brace: { fist: true, rot: 0, lean: 1, head: 2, armF: [-34, 96], armB: [-24, 92], legF: [38, -44], legB: [-34, -14], wrist: -120 },
+  // 沉馬，雙臂交叉架在面前
+  guard: { fist: true, rot: 0, lean: 5, head: 4, armF: [52, 92], armB: [64, 74], legF: [38, -42], legB: [-34, -14], wrist: -100 },
   // 雙袖向兩側徐徐張開
   open: { rot: 0, lean: -5, head: -7, armF: [-62, -12], armB: [68, 22], legF: [11, -8], legB: [-12, -6], wrist: -150 },
   // 劍指點出，後袖拂開

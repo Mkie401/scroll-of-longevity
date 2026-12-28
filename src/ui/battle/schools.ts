@@ -375,60 +375,108 @@ function jagged(fx: Vfx, from: Point, to: Point, rough: number, depth: number, s
   return points;
 }
 
-function electric(fx: Vfx, ctx: Context, path: Path2D, width: number): void {
-  const { deep, core } = fx.tone('bolt');
-  ctx.lineJoin = 'miter';
-  ctx.lineCap = 'round';
-  for (const [scale, color] of [[2.6, deep], [1, core]] as const) {
-    ctx.lineWidth = width * scale;
-    ctx.strokeStyle = color;
-    ctx.stroke(path);
+/** 電光的一段主幹或分岔：由粗到細的折角長條，width 是起點的寬度 */
+interface Bolt { points: Point[]; width: number }
+
+/** 折角銳利的長條；圓滑的 tube 會讓電光看起來像樹枝 */
+function shaft({ points, width }: Bolt, grow: number): Path2D {
+  const last = points.length - 1;
+  const [near, far]: [Point[], Point[]] = [[], []];
+  points.forEach((p, i) => {
+    const [a, b] = [points[Math.max(0, i - 1)]!, points[Math.min(last, i + 1)]!];
+    const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    // 粗細忽寬忽窄，末端收成一點
+    const half = (width / 2) * (1 - (i / last) ** 1.6 * 0.72) * (i % 2 ? 1.18 : 0.8) + grow;
+    const reach = i === last ? grow * 0.5 : half;
+    near.push(pt(p.x - ((b.y - a.y) / length) * reach, p.y + ((b.x - a.x) / length) * reach));
+    far.push(pt(p.x + ((b.y - a.y) / length) * reach, p.y - ((b.x - a.x) / length) * reach));
+  });
+  const path = new Path2D();
+  polyline(path, [...near, ...far.reverse()]);
+  path.closePath();
+  return path;
+}
+
+/** 濃墨為鞘、淡紫為身、月白為芯；靠墨色襯出亮，不用發光 */
+function electric(fx: Vfx, ctx: Context, bolts: Bolt[]): void {
+  const { deep, main, core } = TONES.bolt;
+  // 夜裡墨鞘會沒入天色，改用沉一階的紫
+  const sheath = fx.palette.night ? deep : '#25222f';
+  for (const [grow, color] of [[2.6, sheath], [0, main]] as const) {
+    ctx.fillStyle = color;
+    for (const bolt of bolts) ctx.fill(shaft(bolt, grow));
   }
+  ctx.fillStyle = core;
+  for (const { points, width } of bolts) ctx.fill(shaft({ points, width: width * 0.62 }, 0));
 }
 
 function polyline(path: Path2D, points: Point[]): void {
   points.forEach((p, i) => (i ? path.lineTo(p.x, p.y) : path.moveTo(p.x, p.y)));
 }
 
-export function arc(fx: Vfx, from: Point, to: Point, life: number, delay = 0): void {
-  const path = new Path2D();
-  polyline(path, jagged(fx, from, to, 9, 3));
+export function arc(fx: Vfx, from: Point, to: Point, life: number, delay = 0, width = 3): void {
+  const bolt = { points: jagged(fx, from, to, 12, 3), width };
   fx.add(life, (ctx, t) => {
-    ctx.globalAlpha = 1 - t;
-    electric(fx, ctx, path, 0.9);
+    ctx.globalAlpha = Math.min(1, (1 - t) * 1.8);
+    electric(fx, ctx, [bolt]);
   }, 'front', delay);
 }
 
-/** 一道電光由半空躍向目標，近處再分出一岔 */
-export function spark(fx: Vfx, from: Point, to: Point, life = 210, delay = 0, width = 1.6): void {
-  const path = new Path2D();
-  const trunk = jagged(fx, from, to, 34, 4, 1.5);
-  polyline(path, trunk);
-  const fork = trunk[Math.floor(trunk.length * 0.6)]!;
-  polyline(path, jagged(fx, fork, { x: fork.x + (to.x - from.x) * 0.2, y: fork.y + fx.rng.range(44, 84) }, 10, 3));
-  fx.add(life, (ctx, t) => {
-    ctx.globalAlpha = (1 - t) ** 0.8;
-    electric(fx, ctx, path, width);
-  }, 'front', delay);
-}
-
-/** 天雷：細銳的一道折線，劈落即散 */
-export function lightning(fx: Vfx, { x }: Body, heavy: boolean): void {
-  const trunk = jagged(fx, { x: x + fx.rng.range(-70, 70), y: -20 }, { x, y: STAGE.ground }, 46, 5);
-  const [main, forks] = [new Path2D(), new Path2D()];
-  polyline(main, trunk);
-  for (let i = 0; i < (heavy ? 4 : 2); i++) {
-    const root = trunk[fx.rng.int(5, trunk.length - 10)]!;
-    const side = i % 2 ? 1 : -1;
-    polyline(forks, jagged(fx, root, { x: root.x + side * fx.rng.range(34, 90), y: root.y + fx.rng.range(40, 100) }, 14, 3));
-  }
-  fx.add(230, (ctx, t) => {
-    ctx.globalAlpha = (1 - t) ** 0.8;
-    electric(fx, ctx, forks, 0.9);
-    electric(fx, ctx, main, heavy ? 2.4 : 1.8);
+/** 由主幹兩側岔出幾枝，愈靠末端愈短 */
+function forked(fx: Vfx, points: Point[], width: number, count: number, reach: number): Bolt[] {
+  const last = points.length - 1;
+  const heading = Math.atan2(points[last]!.y - points[0]!.y, points[last]!.x - points[0]!.x);
+  const branches = Array.from({ length: count }, (_, i): Bolt => {
+    const at = Math.min(last - 1, Math.max(1, Math.round(((i + 0.6) / count) * last * 0.82)));
+    const angle = heading + (i % 2 ? 1 : -1) * fx.rng.range(0.45, 0.95);
+    const length = reach * fx.rng.range(0.6, 1.1) * (1 - (at / last) * 0.4);
+    const root = points[at]!;
+    return { points: jagged(fx, root, pt(root.x + Math.cos(angle) * length, root.y + Math.sin(angle) * length), 20, 3, 1), width: width * 0.42 };
   });
-  fx.spray('streak', 'bolt', { x, y: STAGE.ground }, 6, { direction: -Math.PI / 2, spread: 2.4, speed: [0.1, 0.35], size: [1.5, 2.6] });
-  fx.decal('scorch', { x, y: 0 }, 'bolt', heavy ? 58 : 44);
+  return [...branches, { points, width }];
+}
+
+/** 粗細不同的兩道電光先後閃現：先是引路的細線，再是劈實的主雷，熄滅前又跳一下 */
+function discharge(fx: Vfx, make: () => Bolt[], life: number, delay = 0): void {
+  const [strike, echo] = [make(), make()];
+  const LEAD = 40;
+  fx.add(life, (ctx, t, age) => {
+    if (age < LEAD) {
+      electric(fx, ctx, strike.map(({ points, width }) => ({ points, width: width * 0.22 })));
+      return;
+    }
+    // 中途換一次形，斷續才像電光
+    const second = t > 0.42 && t < 0.62;
+    ctx.globalAlpha = t > 0.36 && t < 0.42 ? 0.25 : Math.min(1, (1 - t) * 2.2);
+    electric(fx, ctx, (second ? echo : strike).map(({ points, width }) => ({ points, width: width * (second ? 0.6 : 1 - t * 0.45) })));
+  }, 'front', delay);
+}
+
+/** 一道電光由半空躍向目標 */
+export function spark(fx: Vfx, from: Point, to: Point, life = 260, delay = 0, width = 9): void {
+  discharge(fx, () => forked(fx, jagged(fx, from, to, 40, 4, 1.3), width, width > 6 ? 4 : 2, 90), life, delay);
+}
+
+/** 落雷處：電蛇貼地竄開，碎石與焦煙騰起 */
+function grounding(fx: Vfx, x: number, heavy: boolean): void {
+  const y = STAGE.ground + 6;
+  for (let i = 0; i < (heavy ? 6 : 4); i++) {
+    const side = i % 2 ? 1 : -1;
+    const reach = fx.rng.range(50, 90) * (heavy ? 1.5 : 1);
+    arc(fx, { x, y }, { x: x + side * reach, y: y + fx.rng.range(-12, 16) }, 190, 45 + i * 28, heavy ? 6 : 4);
+  }
+  const floor = { x, y };
+  fx.spray('rock', 'spike', floor, heavy ? 9 : 4, { direction: -Math.PI / 2, spread: 2, speed: [0.14, heavy ? 0.46 : 0.3], gravity: 0.0013, size: [2, heavy ? 5.5 : 3.5], life: [380, 680] });
+  fx.lift('smoke', 'bolt', floor, heavy ? 5 : 2, heavy ? 66 : 34, 14);
+  fx.decal('scorch', { x, y: 0 }, 'bolt', heavy ? 104 : 62);
+  if (heavy) fx.decal('crack', { x, y: 0 }, 'bolt', 92);
+}
+
+/** 天雷：自天頂直劈到地 */
+export function lightning(fx: Vfx, { x }: Body, heavy: boolean): void {
+  const top = { x: x + fx.rng.range(-60, 60), y: -24 };
+  discharge(fx, () => forked(fx, jagged(fx, top, { x, y: STAGE.ground + 6 }, heavy ? 70 : 54, 4), heavy ? 40 : 24, heavy ? 6 : 3, heavy ? 150 : 100), heavy ? 380 : 280);
+  grounding(fx, x, heavy);
 }
 
 /** 皴法岩峰破土而出：一側留白、一側皴擦 */

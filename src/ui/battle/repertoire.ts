@@ -179,7 +179,34 @@ async function surf(cue: Cue, waves: number, height: number): Promise<void> {
   await stage.wait(260);
 }
 const tideSurge: Show = (cue) => surf(cue, Math.min(2, cue.hits), 92);
-const boundlessWaves: Show = (cue) => surf(cue, Math.min(3, cue.hits), 150);
+
+/** 滄海倒灌：水漫全場，一道遮天巨浪自身後立起，越過頭頂拍下，海水再繞著對手旋成水龍捲 */
+const boundlessWaves: Show = async (cue) => {
+  const { stage, fx, actor, target, hits, land } = cue;
+  const [RISE, SWEEP, BREAK] = [760, 420, 260];
+  const SURGE = 125;
+  const total = RISE + SWEEP + BREAK + hits * SURGE;
+  forms.sea(fx, 54, total + 420);
+  forms.greatWave(fx, actor.x - actor.facing * 170, target.x - actor.facing * 120, 372, RISE, SWEEP, BREAK);
+  // 人隨水勢浮起
+  void stage.tween(RISE, (t) => {
+    actor.lift = 38 * t * t * (3 - 2 * t);
+  });
+  await chant(cue, RISE - 90, 'invoke');
+  await command(cue);
+  await stage.wait(SWEEP + BREAK * 0.45);
+  stage.shake(7, { x: 0, y: 1 });
+  void stage.tween(700, (t) => {
+    actor.lift = 38 * (1 - t);
+  });
+  forms.whirl(fx, target, 330, hits * SURGE + 520);
+  await stage.wait(110);
+  for (let i = 0; i < hits; i++) {
+    land((i + 1) / hits);
+    await stage.wait(SURGE);
+  }
+  await stage.wait(380);
+};
 
 // ---- 烈陽谷 ----
 
@@ -356,16 +383,18 @@ const palmThunder: Show = async (cue) => {
   const { stage, fx, actor, target, land } = cue;
   const at = above(actor, 104, 30, actor.facing);
   schools.gather(fx, () => at, 'bolt', 380, 5, 0.7);
-  // 電光在半空聚成一團，愈跳愈密
-  for (let i = 0; i < 9; i++) {
-    const angle = i * 2.3;
-    schools.arc(fx, { x: at.x + Math.cos(angle) * 22, y: at.y + Math.sin(angle) * 20 }, { x: at.x - Math.cos(angle + 0.5) * 22, y: at.y - Math.sin(angle + 0.5) * 20 }, 120, 120 + i * 42);
+  // 電光在半空聚成一團，愈跳愈密、愈粗
+  for (let i = 0; i < 12; i++) {
+    const [angle, reach] = [i * 2.3, 24 + i * 1.6];
+    schools.arc(fx, { x: at.x + Math.cos(angle) * reach, y: at.y + Math.sin(angle) * reach }, { x: at.x - Math.cos(angle + 0.5) * reach, y: at.y - Math.sin(angle + 0.5) * reach }, 130, 90 + i * 36, 3 + i * 0.35);
   }
   await chant(cue, 470);
   await command(cue);
-  schools.spark(fx, at, target.chest, 240, 0, 2);
-  schools.spark(fx, at, { x: target.x, y: target.chest.y + 30 }, 180, 70, 1);
-  fx.decal('scorch', feet(target), 'bolt', 44);
+  schools.spark(fx, at, target.chest, 330, 0, 28);
+  await stage.wait(50);
+  // 電勁透體，再從腳下竄入地面
+  for (const side of [-1, 1]) schools.arc(fx, target.chest, { x: target.x + side * 52, y: GROUND + 6 }, 230, 60, 7);
+  fx.decal('scorch', feet(target), 'bolt', 74);
   land(1);
   await stage.wait(320);
 };
@@ -376,12 +405,13 @@ const thunderStep: Show = async (cue) => {
   // 身化電光，在場中閃了兩處再回到原位
   let last = { ...actor.chest };
   for (const offset of [150, -70, 0]) {
-    schools.arc(fx, { x: actor.x, y: GROUND }, { x: actor.x + 8, y: actor.chest.y - 60 }, 170);
+    schools.arc(fx, { x: actor.x, y: GROUND }, { x: actor.x + 8, y: actor.chest.y - 60 }, 190, 0, 14);
     actor.opacity = 0;
     await stage.wait(70);
     actor.x = actor.home + actor.facing * offset;
     const next = { x: actor.x, y: last.y };
-    schools.spark(fx, last, next, 220, 0, 1.2);
+    schools.spark(fx, last, next, 260, 0, 17);
+    fx.decal('scorch', feet(actor), 'bolt', 46);
     last = next;
     actor.opacity = 1;
     void stage.pose(actor, offset ? 'dash' : 'idle', 90, 'snap');
@@ -397,15 +427,18 @@ const ninthThunder: Show = async (cue) => {
   forms.stormCloud(fx, target.x, 64, 1650);
   await chant(cue, 640, 'invoke');
   // 雲中先有兩道悶雷
-  schools.arc(fx, { x: target.x - 80, y: 60 }, { x: target.x + 10, y: 84 }, 200);
-  schools.arc(fx, { x: target.x + 96, y: 56 }, { x: target.x + 20, y: 88 }, 200, 130);
+  schools.arc(fx, { x: target.x - 80, y: 60 }, { x: target.x + 10, y: 84 }, 220, 0, 6);
+  schools.arc(fx, { x: target.x + 96, y: 56 }, { x: target.x + 20, y: 88 }, 220, 130, 7);
   await stage.wait(240);
   await command(cue);
   schools.lightning(fx, { ...target, x: target.x - 42 }, false);
   await stage.wait(120);
   schools.lightning(fx, { ...target, x: target.x + 38 }, false);
-  await stage.wait(130);
+  // 前兩道只是引路，停一息才落主雷
+  await stage.wait(240);
   schools.lightning(fx, target, true);
+  await stage.wait(45);
+  stage.shake(9, { x: 0, y: 1 });
   land(1);
   await stage.wait(480);
 };
@@ -442,49 +475,73 @@ const frozenWorld: Show = async (cue) => {
 
 // ---- 金剛寺 ----
 
+/** 對手身後拔起一座孤峰；一拳貫穿，人倒飛，山從中裂開 */
 const crushingFist: Show = async (cue) => {
   const { stage, fx, actor, target, land } = cue;
-  await closeQuarters(cue, 420, async () => {
-    await stage.pose(actor, cue.beast ? 'coil' : 'windup', 130, 'gather');
-    await stage.wait(60);
-    await stage.pose(actor, cue.beast ? 'pounce' : 'cross', 70, 'snap');
-    schools.fistWind(fx, actor.hand, actor.facing);
-    // 拳勁透體而出，在身後震開
-    const back = { x: target.x + actor.facing * 26, y: target.chest.y };
-    for (const i of [0, 1, 2]) fx.ring({ x: back.x + actor.facing * i * 26, y: back.y }, 'spike', 50 + i * 18, { delay: i * 55, life: 300, width: 2.6 - i * 0.5 });
-    fx.decal('crack', feet(target), 'spike', 74);
-    fx.spray('rock', 'spike', { x: target.x, y: GROUND }, 5, { direction: -Math.PI / 2, spread: 1.8, speed: [0.12, 0.3], gravity: 0.0012, size: [2, 4] });
+  const { facing } = actor;
+  const COCK = 430;
+  await closeQuarters(cue, 340, async () => {
+    forms.sunder(fx, target.x + facing * 70, facing, COCK + 60);
+    fx.lift('rock', 'spike', feet(actor), 6, 90, 5);
+    await stage.pose(actor, cue.beast ? 'coil' : 'draw', 240, 'gather');
+    await stage.wait(COCK - 240);
+    await stage.pose(actor, cue.beast ? 'pounce' : 'smash', 60, 'snap');
+    const fist = { x: target.x - facing * 26, y: target.chest.y };
+    forms.shockwave(fx, fist, facing, 230);
+    forms.rupture(fx, target.x - facing * 10, target.x + facing * 260, 260);
+    stage.shake(10, { x: facing, y: 0.3 });
     land(1);
+    // 整個人被打得離地倒飛
+    void stage.move(target, target.x + facing * 118, 330);
+    void stage.leap(target, 34, 330);
   });
-  await stage.wait(280);
+  await stage.wait(720);
 };
 
+/** 三根降魔杵接連釘進身前的地裡，排成一道鐵壁 */
 const ironWall: Show = async (cue) => {
   const { stage, fx, actor } = cue;
-  await stage.pose(actor, cue.beast ? 'coil' : 'brace', 200, 'gather');
-  // 鐵色由腳漫上來，走遍全身後一聲悶響
-  void stage.coat(actor, 'iron', 420, 520, 0.72);
-  await stage.wait(400);
-  fx.ring(actor.chest, 'spark', 112, { life: 420, width: 2.6 });
-  fx.ring(feet(actor), 'spark', 128, { flat: 0.24, layer: 'ground', life: 480 });
-  fx.lift('smoke', 'spike', feet(actor), 3, 60, 6);
-  stage.shake(2, { x: 0, y: 1 });
-  await stage.wait(620);
+  const [FALL, BEAT, LIFE] = [170, 150, 1500];
+  await stage.pose(actor, cue.beast ? 'raise' : 'invoke', 220, 'gather');
+  void stage.billow(actor, 1, 200);
+  const spots = [{ off: 82, tall: 236 }, { off: 176, tall: 236 }, { off: 129, tall: 286 }];
+  spots.forEach(({ off, tall }, i) => forms.vajra(fx, actor.x + actor.facing * off, tall, i * BEAT, FALL, LIFE));
+  await stage.wait(FALL);
+  for (const [i, { off }] of spots.entries()) {
+    const last = i === spots.length - 1;
+    const floor = { x: actor.x + actor.facing * off, y: GROUND + 10 };
+    fx.decal('crack', floor, 'spike', last ? 120 : 76);
+    fx.spray('rock', 'spike', floor, last ? 9 : 5, { direction: -Math.PI / 2, spread: 2.2, speed: [0.14, 0.4], gravity: 0.0013, size: [2.5, 5.5], life: [400, 700] });
+    fx.lift('smoke', 'spike', floor, 3, 60, 8);
+    stage.shake(last ? 8 : 4, { x: 0, y: 1 });
+    if (!last) await stage.wait(BEAT);
+  }
+  void stage.pose(actor, cue.beast ? 'slam' : 'guard', 110, 'snap');
+  void stage.billow(actor, 0, 260);
+  void stage.coat(actor, 'bronze', 200, 640, 0.5);
+  await stage.wait(LIFE - FALL - BEAT * 2 - 120);
 };
 
+/** 躍起震地，身化古銅；背後火輪中現出三目六臂的忿怒明王 */
 const tyrantBody: Show = async (cue) => {
   const { stage, fx, actor } = cue;
-  await Promise.all([stage.pose(actor, cue.beast ? 'coil' : 'brace', 320, 'gather'), stage.gather(actor, 'spike', 420, 7)]);
-  // 氣勁由體內震開：地裂石起，衣袂倒捲
-  fx.decal('crack', feet(actor), 'spike', 104);
-  fx.ring(feet(actor), 'spike', 150, { flat: 0.24, layer: 'ground', life: 460, width: 3 });
-  fx.lift('rock', 'spike', feet(actor), 10, 78, 10);
-  void stage.coat(actor, 'bronze', 240, 520, 0.6);
-  fx.bleed({ x: actor.x, y: actor.chest.y + 30 }, 'spike', 150);
-  stage.shake(3, { x: 0, y: 1 });
-  await stage.wait(760);
+  await stage.pose(actor, 'coil', 220, 'gather');
+  void stage.pose(actor, cue.beast ? 'raise' : 'loom', 200);
+  await stage.leap(actor, 64, 330);
+  void stage.pose(actor, cue.beast ? 'slam' : 'brace', 70, 'snap');
+  stage.shake(8, { x: 0, y: 1 });
+  forms.rupture(fx, actor.x, actor.x + 190, 200);
+  forms.rupture(fx, actor.x, actor.x - 190, 200);
+  fx.decal('crack', feet(actor), 'spike', 130);
+  fx.lift('smoke', 'spike', feet(actor), 5, 100, 8);
+  void stage.coat(actor, 'bronze', 260, 1050, 0.62);
+  await stage.wait(120);
+  forms.halo(fx, { x: actor.x, y: GROUND - 236 }, 132, 1500);
+  forms.wrath(fx, actor.x, 1500);
+  void stage.billow(actor, 1, 300);
+  await stage.wait(1270);
   void stage.billow(actor, 0, 300);
-  await stage.wait(180);
+  await stage.wait(260);
 };
 
 // ---- 丹鼎閣 ----
@@ -835,7 +892,19 @@ async function exhume(cue: Cue, hands: number): Promise<void> {
   await stage.wait(700 + hands * 50);
 }
 const raiseCorpse: Show = (cue) => exhume(cue, 2);
-const corpseTide: Show = (cue) => exhume(cue, 6);
+
+/** 不是一具兩具：身後整片地裂開，黑壓壓的屍群一齊站起 */
+const corpseTide: Show = async (cue) => {
+  const { stage, fx, actor } = cue;
+  await chant(cue, 420, 'invoke');
+  await command(cue, 'bid');
+  forms.rupture(fx, actor.x, actor.x - actor.facing * 330, 340);
+  forms.rupture(fx, actor.x, actor.x + actor.facing * 150, 240);
+  stage.horde(actor, 1500);
+  stage.shake(4, { x: 0, y: 1 });
+  fx.lift('smoke', 'corpse', { x: actor.x - actor.facing * 130, y: GROUND }, 7, 190, 10);
+  await stage.wait(1380);
+};
 
 const corpseBlast: Show = (cue) => detonate(cue, () => {
   const { fx, target } = cue;

@@ -193,6 +193,39 @@ export class Stage {
     }, 'back');
   }
 
+  /** 屍群自主人身後的土裡一一站起，愈遠愈暗 */
+  horde(actor: Actor, life: number): void {
+    const look = { robe: '#4c5038', trim: '#8f9a70', skin: '#8a957f', feature: 'masked', scale: 0.92, bulk: 1.05 } as const;
+    const postures = [{ ...(POSES.charge as Pose), lean: 12 }, { ...(POSES.raise as Pose), lean: 14, head: 12 }, { ...(POSES.dizzy as Pose), armF: [82, 6], armB: [70, 4] } as Pose];
+    const { palette } = this.scene;
+    const images = postures.map((pose, i) => {
+      const image = surface(FRAME.width, FRAME.height);
+      drawFigure(image, { look, pose, x: FRAME.x, lift: 0, facing: actor.facing, flash: 0, opacity: 1, shadow: false, line: palette.line }, FRAME.y, i * 400);
+      image.globalCompositeOperation = 'source-atop';
+      image.fillStyle = alpha(palette.night ? '#20271f' : '#2c3024', 0.42);
+      image.fillRect(0, 0, FRAME.width, FRAME.height);
+      return image.canvas;
+    });
+    const spots = [-330, -262, -206, -150, -96, 74, 128];
+    spots.forEach((offset, i) => {
+      const ahead = i % 2 === 0;
+      const [size, base] = ahead ? [0.98, STAGE.ground + 14] : [0.84, STAGE.ground - 4];
+      const x = actor.x + actor.facing * offset;
+      const delay = 90 + ((i * 3) % 7) * 70;
+      this.fx.add(life - delay, (ctx, t, age) => {
+        const up = easeOut(Math.min(1, age / 420));
+        const sway = Math.sin(age / 130 + i * 1.8) * 3;
+        ctx.globalAlpha = Math.min(1, ((1 - t) * (life - delay)) / 300);
+        ctx.beginPath();
+        ctx.rect(x - 200, base - 400, 400, 402);
+        ctx.clip();
+        ctx.translate(x + sway + actor.facing * t * 26, base + (1 - up) * 190);
+        ctx.scale(size, size);
+        ctx.drawImage(images[i % 3]!, -FRAME.x, -FRAME.y);
+      }, 'back', delay);
+    });
+  }
+
   /** 召喚物站在主人身後，前後交錯 */
   minionAt(side: Side, index: number): Point {
     const { home, facing } = this.actors[side];
