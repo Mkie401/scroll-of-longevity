@@ -96,7 +96,7 @@ describe('拜師與三人組', () => {
   });
 
   it('情誼決定走向，探望每人每年一次', () => {
-    const save = disciple(1, { stage: 7, maxStage: 7, ageMonths: 400 });
+    const save = disciple(1, { sect: 'canglan', stage: 7, maxStage: 7, ageMonths: 400 });
     circleOf(save.life)!.lastMet = 400;
     expect(can(save, 'masterLegacy')).toBe(false);
     const visited = after(save, { type: 'visit', who: 'mentor' });
