@@ -69,18 +69,18 @@ describe('晨鐘授拳', () => {
 });
 
 describe('方丈一直都在', () => {
-  it('不會遇到師父過世、離去、咳病與奪舍，其餘共用劇情照舊', () => {
+  it('不會遇到不合方丈的共用劇情，只保留師父的茶', () => {
     const at = (sect: string, bond: number) => {
       const save = disciple(1, { stage: 9, maxStage: 9, flags: ['mentor:hermit'] }, sect);
       circleOf(save.life)!.bond.mentor = bond;
       return save;
     };
-    for (const [id, bond] of [['masterLegacy', 60], ['hermitWound', 0], ['hermitParting', 0]] as const) {
+    for (const [id, bond] of [['masterLegacy', 60], ['hermitWound', 0], ['hermitShield', 0], ['hermitParting', 0]] as const) {
       expect(meets(at('jingang', bond), id)).toBe(false);
       expect(meets(at('changqing', bond), id)).toBe(true);
     }
     for (const id of ['magnateGifts', 'magnatePulse', 'magnateRoom', 'magnatePill', 'magnateSeize']) expect(byId(adventures, id).except).toContain('jingang');
-    for (const id of ['masterGuidance', 'hermitShield']) expect(meets(at('jingang', 0), id)).toBe(true);
+    expect(meets(at('jingang', 0), 'masterGuidance')).toBe(true);
   });
 });
 
