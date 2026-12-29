@@ -1,9 +1,10 @@
 import { boonSum } from './boons';
 import { addBond, addRenown, isAround, nameOf, RIVAL_GONE, TRUSTED } from './circle';
 import type { Story } from './adventure';
-import { ancestorPages, byId, names, ranks, sectTrials, type SectTrial, type TrialTier, type TrialWay } from './data';
+import { ancestorPages, byId, ranks, sectTrials, type SectTrial, type TrialTier, type TrialWay } from './data';
 import { leaveWith, lootFavor, lootName, pack } from './haul';
 import { addChronicle, addLog, clampAttribute } from './life';
+import { newcomer } from './names';
 import type { Rng } from './rng';
 import { addMerit, sectOf } from './sect';
 import { requireHall, scheduleOf, type TournamentSchedule } from './sect-hall';
@@ -114,7 +115,7 @@ function proceed(save: LivingSave, rng: Rng, delve: TrialDelve, told: boolean): 
 function meetRival(life: Life, rng: Rng, delve: TrialDelve): void {
   const { loot, text } = rivalry[delve.kind];
   const rival = isAround(life, 'rival') && rng.chance(rivalry.rivalChance);
-  const name = rival ? nameOf(life, 'rival') : rng.pick(names.surnames) + rng.pick(names.given);
+  const name = rival ? nameOf(life, 'rival') : newcomer(life, rng);
   const pool = Object.values(templates[delve.kind].tiers).flatMap((tier) => tier.loot).map(({ id }) => id);
   delve.disputed = true;
   delve.dispute = { name, rival, loot: rng.pick(loot), carried: rng.sample([...new Set(pool)], rivalry.stolen), fighting: false };

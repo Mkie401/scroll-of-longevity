@@ -429,6 +429,8 @@ export interface Life {
   /** 魔道行事累積的惡名，離宗後仍在 */
   infamy: number;
   feuds: Feud[];
+  /** 用過的人名，由舊到新，含自己與前幾世見過的 */
+  metNames: string[];
   training: Training;
   /** 這一世得到的宗門秘傳 */
   heirlooms: string[];
@@ -576,13 +578,15 @@ export interface Meta {
   lineage: string | null;
   /** 上一世得過的丹方 */
   lastRecipes: string[];
+  /** 前幾世用過的人名，由舊到新，結算時更新；取名時避開 */
+  pastNames: string[];
   /** 走到秘境最深處卻沒遇上異寶的次數，遇上後歸零 */
   treasureMisses: number;
   collection: Collection;
 }
 
 interface SaveBase {
-  version: 33;
+  version: 34;
   /** 亂數狀態一併存檔，重新整理也無法改變結果 */
   rng: number;
   worldMonths: number;
