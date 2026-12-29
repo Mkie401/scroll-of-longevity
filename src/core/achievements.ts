@@ -36,7 +36,7 @@ function measure(condition: AchievementCondition, meta: Meta, life: Life | null)
     case 'abode':
       return yes(meta.abode !== null);
     case 'abodeFull':
-      return yes(meta.abode !== null && abodeRules.facilities.every(({ id }) => improveCost(meta.abode!, id) === null));
+      return yes(meta.abode !== null && abodeRules.facilities.every(({ id }) => improveCost({ abode: meta.abode }, id) === null));
     case 'superb':
       return yes((life?.superb.length ?? 0) > 0);
     case 'mastery':

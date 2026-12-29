@@ -11,7 +11,7 @@ import { meetEnemy } from './foes';
 import { gainGear, rollGear } from './gear';
 import { addCultivation, clampAttribute, embracesAll, isFull, isRootless, monthlyGain, traitsOf } from './life';
 import { gainMastery, MASTERY_MAX, masteryLevel, masteryName, masteryPoints } from './mastery';
-import { gainPill, rollPill } from './pills';
+import { gainPill, recipeName, rollPill } from './pills';
 import { keepItem, retrieveItem } from './companion';
 import { describeRelic } from './relic-effects';
 import { boonFactor } from './boons';
@@ -55,7 +55,7 @@ export function gainMedicine(life: Life, { id, name, description }: Elixir): str
 /** 照著丹方，丹房等級不夠也能煉 */
 function learnRecipe(life: Life, id: string): string {
   life.recipes.push(id);
-  return `得到${byId<{ id: string; name: string }>([...pills, ...elixirs], id).name}的丹方`;
+  return `得到${recipeName(id)}的丹方`;
 }
 
 export function inflict(save: LivingSave, rng: Rng, id: string): string | undefined {

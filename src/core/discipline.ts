@@ -1,5 +1,6 @@
 import { begin } from './adventure';
 import { adventures, arts, byId, enemies, factionRules, sects, skills } from './data';
+import { boonFactor } from './boons';
 import { addLog, clampAttribute, traitsOf } from './life';
 import { applyEffects, scaleStones } from './rewards';
 import type { Rng } from './rng';
@@ -93,7 +94,7 @@ export function offenseOf(life: Life): string | null {
 export function stirCliff(save: LivingSave, rng: Rng, months: number): boolean {
   const { life } = save;
   if (!months || !isHome(life) || life.encounter || life.adventure || life.delve || !offenseOf(life)) return false;
-  if (!rng.chance(1 - (1 - cliff.monthlyChance) ** months)) return false;
+  if (!rng.chance(1 - (1 - cliff.monthlyChance * boonFactor(life, 'exposureFactor')) ** months)) return false;
   addLog(life, `執法長老查明你${offenseOf(life)}。`, 'bad');
   begin(save, rng, byId(adventures, 'cliff'));
   return true;

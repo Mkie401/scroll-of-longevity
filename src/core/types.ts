@@ -570,13 +570,19 @@ export interface Meta {
   tribulationSeen?: boolean;
   /** 偏門承緒選定、投胎時帶上的野外功法 */
   heirArt: string | null;
+  /** 下一世要走的本命道途 */
+  route: string | null;
+  /** 上一世以真傳或長老之身終老的宗門 */
+  lineage: string | null;
+  /** 上一世得過的丹方 */
+  lastRecipes: string[];
   /** 走到秘境最深處卻沒遇上異寶的次數，遇上後歸零 */
   treasureMisses: number;
   collection: Collection;
 }
 
 interface SaveBase {
-  version: 31;
+  version: 33;
   /** 亂數狀態一併存檔，重新整理也無法改變結果 */
   rng: number;
   worldMonths: number;

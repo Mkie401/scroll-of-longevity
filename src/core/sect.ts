@@ -15,6 +15,8 @@ import type { Life, Membership, Meta } from './types';
 export const BETRAYER = 'betrayer';
 /** 在某個宗門的大比奪過魁 */
 export const championFlag = (sect: string): string => `champion:${sect}`;
+/** 上一世在這個宗門終老，這一世又回來了 */
+export const lineageFlag = (sect: string): string => `lineage:${sect}`;
 const NOTICED = 'sectNoticed';
 const TAINTED = 'demon';
 
@@ -76,9 +78,13 @@ export const freshStanding = (): Pick<Membership, 'circle' | 'renown' | 'duty' |
 /** 入門：傳授鎮派功法之外的外門技法，功法須以貢獻兌換 */
 export function enterSect(life: Life, meta: Meta, sect: Sect, rng: Rng): string[] {
   const notes = [`拜入${sect.name}`];
-  const merit = life.flags.includes(NOTICED) ? sectRules.noticedMerit : 0;
+  const merit = (life.flags.includes(NOTICED) ? sectRules.noticedMerit : 0) + boonSum(life, 'joinMerit');
   life.flags = life.flags.filter((flag) => flag !== NOTICED);
   life.sect = { id: sect.id, rank: 0, merit, totalMerit: merit, joinedAge: life.ageMonths, ...freshStanding() };
+  if (meta.lineage === sect.id && boonSum(life, 'lineageMerit')) {
+    life.flags.push(lineageFlag(sect.id));
+    notes.push('門中還有人記得你的名號');
+  }
   if (!meta.sectsJoined.includes(sect.id)) meta.sectsJoined.push(sect.id);
   const first = byId(skills, sect.skills[0]!);
   masterCopied(life, first.id);
@@ -105,12 +111,15 @@ function learnFromRivals(life: Life, sect: Sect, rng: Rng): string[] {
   return [`暗中習得敵對陣營的技法「${byId(skills, id).name}」`];
 }
 
+/** 這一次會派出幾批追兵 */
+export const huntersFor = (life: Life): number => Math.max(1, sectRules.pursuit.hunters - boonSum(life, 'fewerHunters'));
+
 /** 裝著敵對陣營的技法行走，可能遭人識破而被追殺 */
 export function expose(life: Life, rng: Rng): string[] {
-  if (!life.crossSkill || traitsOf(life).ignoreAlignmentSkillLimit || !life.loadout.skills.includes(life.crossSkill) || life.pursuit || !rng.chance(boonSum(life, 'exposure'))) return [];
+  if (!life.crossSkill || traitsOf(life).ignoreAlignmentSkillLimit || !life.loadout.skills.includes(life.crossSkill) || life.pursuit || !rng.chance(boonSum(life, 'exposure') * boonFactor(life, 'exposureFactor'))) return [];
   const source = sects.find(({ skills: taught }) => taught.includes(life.crossSkill!))!;
   const hunters = rng.pick(rivalsOf(source).filter(({ id }) => id !== life.sect?.id));
-  life.pursuit = { sect: hunters.id, huntersLeft: sectRules.pursuit.hunters };
+  life.pursuit = { sect: hunters.id, huntersLeft: huntersFor(life) };
   const text = `有人認出你的${byId(skills, life.crossSkill).name}，${hunters.name}派出了追兵`;
   addLog(life, `${text}。`, 'bad');
   addChronicle(life, `正魔雙修遭識破，被${hunters.name}追殺。`, 'bad');
@@ -194,7 +203,7 @@ export function raise(life: Life, rng: Rng): void {
   const next = nextRank(life)!;
   const { name, leader } = sectOf(life)!;
   life.sect!.rank += 1;
-  if (!life.sect!.circle) formCircle(life, rng);
+  if (!life.sect!.circle) formCircle(life, rng, boonSum(life, 'circleBond'));
   addLog(life, `鐘聲三響，你自今日起是${name}的${next.name}。`, 'good');
   const rank = String(life.sect!.rank);
   const known = leader?.acquainted;
@@ -223,7 +232,7 @@ export function departSect(life: Life, betrayed: boolean): void {
     addChronicle(life, `離開${sect.name}。`, 'milestone');
     return;
   }
-  life.pursuit = { sect: sect.id, huntersLeft: sectRules.pursuit.hunters };
+  life.pursuit = { sect: sect.id, huntersLeft: huntersFor(life) };
   if (sect.faction === 'demonic') life.flags.push(BETRAYER);
   addLog(life, `你趁夜離開。身後的山門燈火大作，追殺令已傳遍各地。`, 'bad');
   if (sect.leader) addLog(life, sect.leader.leaveLine);

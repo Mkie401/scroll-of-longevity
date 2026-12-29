@@ -41,6 +41,7 @@ import hearsayJson from '../data/hearsay.json';
 import tribulationJson from '../data/tribulation.json';
 import type { ArtPassive } from './art-rules';
 import type { RelicPassive, RelicRules } from './relic-rules';
+import type { WayPassive } from './way-rules';
 import { readPhysique, type InnateEffect, type Physique, type PhysiquePassive, type RawPhysique } from './physique-rules';
 import type { AbodeFacilityId, AttributeId, CircleRole, CombatId, DeathCause, EncounterKind, EnemyKind, FinalChoice, GearSlot, GuardWay, HallId, Mentor, Tier, TrialKind } from './types';
 
@@ -309,6 +310,45 @@ export interface BoonEffects {
   loreFactor?: number;
   /** 投胎時帶一門見過的野外功法、技法 */
   heirArt?: number;
+  /** 拜入宗門時自帶的貢獻，與升內門時三人組的情誼 */
+  joinMerit?: number;
+  circleBond?: number;
+  /** 進本宗秘境頭一次不花貢獻 */
+  freeTrial?: number;
+  /** 再入上一世終老的宗門時，差事貢獻的加成 */
+  lineageMerit?: number;
+  /** 洞府升級花費的倍率 */
+  abodeCostFactor?: number;
+  brewBonus?: number;
+  superbFactor?: number;
+  /** 帶一張上一世的丹方 */
+  heirRecipe?: number;
+  /** 遇到裝備的機率倍率；得到的裝備是否挑靈根；開局自帶幾階的裝備 */
+  gearFactor?: number;
+  gearFit?: number;
+  startingGearTier?: number;
+  /** 秘境裡多帶的氣力、水與燈火，失手時行囊多留下的比例，與交手時的傷害 */
+  realmSupply?: number;
+  haulKept?: number;
+  realmDamage?: number;
+  /** 佩劍時的暴擊機率 */
+  swordCritical?: number;
+  /** 血鬥、守位與魔令時的傷害，與在魔宗每一階的傷害 */
+  duelDamage?: number;
+  rankDamage?: number;
+  /** 魔令節外生枝、門規與雙修被識破的機率倍率 */
+  mishapFactor?: number;
+  exposureFactor?: number;
+  /** 每世能不看貢獻領幾次魔令 */
+  writWaiver?: number;
+  /** 惡名帶來的收穫加成提高的比例；惡名滿時的攻擊加成 */
+  infamyFactor?: number;
+  infamyAttack?: number;
+  feudFactor?: number;
+  /** 追殺時少幾批追兵 */
+  fewerHunters?: number;
+  /** 魔令得手時學會目標宗門技法的機率 */
+  writSteal?: number;
   heirSkill?: number;
   /** 神識探查的門檻降低的比例 */
   probeEase?: number;
@@ -603,7 +643,7 @@ export interface Formation {
   power: number;
 }
 
-export interface Passive extends PhysiquePassive, ArtPassive, RelicPassive {
+export interface Passive extends PhysiquePassive, ArtPassive, RelicPassive, WayPassive {
   stats?: Partial<Record<CombatId, number>>;
   /** 每回合回復的最大氣血比例 */
   regen?: number;
@@ -1889,6 +1929,8 @@ export const gearRules = gearJson as unknown as {
     betterChance: number;
     /** 只加成其他靈根的裝備，出現權重的倍率 */
     mismatchFactor: number;
+    /** 有「神兵擇主」時改用的權重 */
+    fittedFactor: number;
     /** 沒有新裝備可得時改給的靈石 */
     spareStones: number;
     find: { calm: number; win: { normal: number; deadly: number } };
@@ -2108,8 +2150,8 @@ export const goods: Good[] = (shopJson as unknown as (Omit<Good, 'elixir'> & { e
   return { ...good, name: pill.name, description: `${pill.description}，丹毒 +${pill.toxicity}`, effects: pill.effects, elixir: pill };
 });
 /** 輪迴樹分成兩頁，沒寫的分支在第一頁 */
-export const perkPages: { id: string; name: string }[] = perksJson.pages;
-export const perkBranches: { id: string; name: string; page?: string }[] = perksJson.branches;
+export const perkPages: { id: string; name: string; note?: string }[] = perksJson.pages;
+export const perkBranches: { id: string; name: string; page?: string; /** 本命道途的分支，只有投胎時選了這條路才有作用 */ route?: string }[] = perksJson.branches;
 
 export function byId<T extends { id: string }>(items: readonly T[], id: string): T {
   const item = items.find((candidate) => candidate.id === id);

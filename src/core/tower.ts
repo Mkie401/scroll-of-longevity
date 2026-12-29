@@ -1,3 +1,4 @@
+import { boonSum } from './boons';
 import { byId, expeditions, type TowerRoom } from './data';
 import { meetEnemy } from './foes';
 import { offerTreasure } from './treasure-offer';
@@ -35,8 +36,11 @@ function rollOptions(life: Life, floor: number, rng: Rng): string[] {
   });
 }
 
+/** 上塔時的氣力，也是回復的上限 */
+export const fullVigor = (life: Life): number => rules.vigor + boonSum(life, 'realmSupply');
+
 export const enterTower = (life: Life, rng: Rng): TowerDelve =>
-  ({ kind: 'tower', floor: 0, vigor: rules.vigor, options: rollOptions(life, 1, rng), chosen: null, haul: [] });
+  ({ kind: 'tower', floor: 0, vigor: fullVigor(life), options: rollOptions(life, 1, rng), chosen: null, haul: [] });
 
 function climb(life: Life, delve: TowerDelve, rng: Rng, floors = 1): void {
   delve.floor += floors;
@@ -68,7 +72,7 @@ export function climbTower(save: LivingSave, rng: Rng, delve: TowerDelve, index:
   climb(save.life, delve, rng, passed ? room.climb : 1);
   const notes = passed ? pack(delve.haul, room.loot) : [];
   if (passed && room.climb) notes.push('一躍過了兩層');
-  if (room.vigor && delve.vigor < rules.vigor) {
+  if (room.vigor && delve.vigor < fullVigor(life)) {
     delve.vigor += room.vigor;
     notes.push(`氣力 +${room.vigor}`);
   }

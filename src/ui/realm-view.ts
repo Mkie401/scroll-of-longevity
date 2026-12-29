@@ -4,16 +4,16 @@ import { remainingMonths } from '../core/life';
 import { locationOf } from '../core/map';
 import { burnYears, canBurn, wardenStage } from '../core/palace';
 import { stageName } from '../core/stages';
-import { reachable, seeThroughChance } from '../core/maze';
-import { isLanding, isSummit, towerRoom, trialChance } from '../core/tower';
+import { fullWater, reachable, seeThroughChance } from '../core/maze';
+import { fullVigor, isLanding, isSummit, towerRoom, trialChance } from '../core/tower';
 import type { CaveDelve, Delve, Life, LivingSave, MazeCell, MazeDelve, PalaceDelve, TowerDelve, TrialDelve, VoyageDelve } from '../core/types';
-import { hasArrived, heading, kindleCost, lampRisk, oilPrice, returnCost } from '../core/voyage';
+import { fullLamp, hasArrived, heading, kindleCost, lampRisk, oilPrice, returnCost } from '../core/voyage';
 import { isTrial } from '../core/sect-trial';
 import { treasureChance } from '../core/treasure-offer';
 import type { AppContext } from './app';
 import { openDialog } from './dialog';
 import { h, svg } from './dom';
-import { chineseNumber, duration, percent } from './format';
+import { chineseNumber, duration, percent, lostShare } from './format';
 import { realmArt, realmEmblem } from './realm-art';
 import { ATTRIBUTES, haulList, wayCard, type Exploring, type Fact, type RealmButton, type Run, type Way } from './realm-parts';
 import { tribulationScene, tribulationSupply } from './tribulation-view';
@@ -171,8 +171,8 @@ function mazeScene(life: Life, delve: MazeDelve, run: Run): Node[] {
 }
 
 /** 海圖：航跡、船上燈火照得到的範圍，以及各程返航所需的燈火 */
-function seaChart(delve: VoyageDelve): SVGSVGElement {
-  const { distance, returnPerLeague, lamp: full } = expeditions.voyage;
+function seaChart(delve: VoyageDelve, full: number): SVGSVGElement {
+  const { distance, returnPerLeague } = expeditions.voyage;
   const x = (leagues: number) => 66 + (leagues / distance) * 770;
   const y = (leagues: number) => 54 + Math.sin(leagues * 1.55) * 5;
   const course = (to: number) => `M${Array.from({ length: to * 6 + 1 }, (_, i) => `${x(i / 6).toFixed(1)} ${y(i / 6).toFixed(1)}`).join('L')}`;
@@ -201,7 +201,7 @@ function seaChart(delve: VoyageDelve): SVGSVGElement {
       svg('path', { d: 'M-24 0H24L15 12H-15ZM0 0V-30M0 -28L18 -6H0M-12 -4V-13M-15 -13H-9V-20H-15Z', class: 'boat' })));
 }
 
-function voyageScene(delve: VoyageDelve, run: Run): Node[] {
+function voyageScene(life: Life, delve: VoyageDelve, run: Run): Node[] {
   const { distance, defeatCost } = expeditions.voyage;
   const danger = (id: string): Way => {
     const { name, text, leagues, lamp } = heading(id);
@@ -220,7 +220,7 @@ function voyageScene(delve: VoyageDelve, run: Run): Node[] {
     : delve.options.map((id, index) => wayCard(danger(id), run({ type: 'explore', index }), index));
   return [h('div', { class: 'choices' },
     h('h2', {}, arrived ? '海的盡頭' : `無燈海，還有 ${distance - delve.leagues} 程`),
-    seaChart(delve),
+    seaChart(delve, fullLamp(life)),
     h('p', { class: stranded ? 'warning dire' : 'note' }, stranded
       ? `返航需要燈火 ${back}，你只剩 ${delve.lamp}，已經回不了頭。只能續燈，或繼續向前。`
       : `現在返航需要燈火 ${back}，離岸愈遠愈多。戰敗會再耗去燈火 ${defeatCost}。`),
@@ -303,11 +303,11 @@ const bead = (kind: GreatRealm['kind'], on: boolean): SVGSVGElement => {
 };
 
 /** 剩餘的氣力、水或燈火 */
-function supply(delve: GreatRealm): HTMLElement {
-  const { tower, maze, voyage } = expeditions;
-  const [label, value, full, low, loss] = delve.kind === 'tower' ? ['氣力', delve.vigor, tower.vigor, 2, '用盡會跌落，行囊遺落一半']
-    : delve.kind === 'maze' ? ['水囊', delve.water, maze.water, 4, '用盡會昏倒，行囊遺落一半']
-      : ['燈火', delve.lamp, voyage.lamp, voyage.low, '耗盡即身死，這一世就此結束'];
+function supply(life: Life, delve: GreatRealm): HTMLElement {
+  const { voyage } = expeditions;
+  const [label, value, full, low, loss] = delve.kind === 'tower' ? ['氣力', delve.vigor, fullVigor(life), 2, `用盡會跌落，行囊遺落${lostShare(life)}`]
+    : delve.kind === 'maze' ? ['水囊', delve.water, fullWater(life), 4, `用盡會昏倒，行囊遺落${lostShare(life)}`]
+      : ['燈火', delve.lamp, fullLamp(life), voyage.low, '耗盡即身死，這一世就此結束'];
   return h('div', { class: `supply ${delve.kind}${value <= low ? ' low' : ''}` },
     h('p', {}, h('b', {}, `${label} ${value}`), h('span', {}, loss)),
     h('div', { class: 'beads', 'aria-hidden': 'true' }, ...Array.from({ length: Math.max(full, value) }, (_, i) => bead(delve.kind, i < value))));
@@ -323,10 +323,10 @@ export function realmScene({ life, meta }: LivingSave, delve: Delve, run: Run): 
     return [realmArt(delve.kind), h('div', { class: 'realm-side' }, ...tribulationSupply(life, delve)), h('div', { class: 'realm-main' }, ...tribulationScene(life, meta, run))];
   }
   const main = life.encounter ? [] : isTrial(delve) ? trialScene(life, delve, run) : delve.kind === 'cave' ? caveScene(delve) : delve.kind === 'tower' ? towerScene(life, delve, run)
-    : delve.kind === 'maze' ? mazeScene(life, delve, run) : delve.kind === 'palace' ? palaceScene(life, delve) : voyageScene(delve, run);
+    : delve.kind === 'maze' ? mazeScene(life, delve, run) : delve.kind === 'palace' ? palaceScene(life, delve) : voyageScene(life, delve, run);
   return [
     realmArt(delve.kind),
-    h('div', { class: 'realm-side' }, ...(delve.kind === 'cave' ? [depthGauge(delve)] : [isTrial(delve) ? trialSupply(delve) : delve.kind === 'palace' ? lifespanGauge(life, delve) : supply(delve), haulList(delve)])),
+    h('div', { class: 'realm-side' }, ...(delve.kind === 'cave' ? [depthGauge(delve)] : [isTrial(delve) ? trialSupply(life, delve) : delve.kind === 'palace' ? lifespanGauge(life, delve) : supply(life, delve), haulList(delve)])),
     h('div', { class: 'realm-main' }, ...main),
   ];
 }
@@ -335,7 +335,7 @@ export function realmScene({ life, meta }: LivingSave, delve: Delve, run: Run): 
 export function realmButtons(life: Life, delve: Exploring, run: Run): RealmButton[] {
   if (isTrial(delve)) return trialButtons(delve, run);
   const leave = (label: string, note: string, disabled = false): RealmButton => ({ id: 'leaveRealm', label, note, disabled, onClick: run({ type: 'leaveRealm' }) });
-  if (delve.kind === 'tower') return [isLanding(delve) ? leave('下塔', '行囊全數保留') : leave('躍出塔外', '行囊遺落一半')];
+  if (delve.kind === 'tower') return [isLanding(delve) ? leave('下塔', '行囊全數保留') : leave('躍出塔外', `行囊遺落${lostShare(life)}`)];
   if (delve.kind === 'maze') return [leave('走出沙海', '行囊全數保留')];
   if (delve.kind === 'palace') {
     const { floors } = expeditions.palace;
@@ -355,14 +355,14 @@ export function realmButtons(life: Life, delve: Exploring, run: Run): RealmButto
 }
 
 /** 避開眼前敵人的代價 */
-export const fleeNote = (delve: Exploring): string => isTrial(delve) ? trialFleeNote(delve) :
-  delve.kind === 'palace' ? '墜出古宮，行囊遺落一半' : delve.kind === 'tower' ? `氣力 -${expeditions.tower.fleeCost}，另尋他路` : delve.kind === 'maze' ? `水 -${expeditions.maze.fleeCost}，退回原處`
+export const fleeNote = (life: Life, delve: Exploring): string => isTrial(delve) ? trialFleeNote(delve) :
+  delve.kind === 'palace' ? `墜出古宮，行囊遺落${lostShare(life)}` : delve.kind === 'tower' ? `氣力 -${expeditions.tower.fleeCost}，另尋他路` : delve.kind === 'maze' ? `水 -${expeditions.maze.fleeCost}，退回原處`
     : `燈火 -${expeditions.voyage.fleeCost}${delve.lamp <= expeditions.voyage.fleeCost ? '，燈會熄滅' : ''}`;
 
-export const defeatNote = (delve: Exploring): string => {
+export const defeatNote = (life: Life, delve: Exploring): string => {
   const { tower, maze, voyage } = expeditions;
-  if (isTrial(delve)) return trialDefeatNote(delve);
-  if (delve.kind === 'palace') return '敗則受傷墜出古宮，行囊遺落一半';
+  if (isTrial(delve)) return trialDefeatNote(life, delve);
+  if (delve.kind === 'palace') return `敗則受傷墜出古宮，行囊遺落${lostShare(life)}`;
   if (delve.kind === 'tower') return `敗則氣力 -${tower.fightCost}${delve.vigor <= tower.fightCost ? '，會跌落' : ''}`;
   if (delve.kind === 'maze') return `敗則水 -${maze.defeatCost}${delve.water <= maze.defeatCost ? '，會昏倒' : ''}`;
   return `敗則燈火 -${voyage.defeatCost}${delve.lamp <= voyage.defeatCost ? '，即身死' : ''}`;
@@ -371,28 +371,28 @@ export const defeatNote = (delve: Exploring): string => {
 /** 戰敗會讓燈火耗盡，等同死鬥 */
 export const isFatal = (delve: Exploring): boolean => delve.kind === 'voyage' && delve.lamp <= expeditions.voyage.defeatCost;
 
-const RULES: Record<GreatRealm['kind'] | 'palace', string[]> = {
+const rulesOf = (life: Life): Record<GreatRealm['kind'] | 'palace', string[]> => ({
   palace: [
     `共${chineseNumber(expeditions.palace.floors.length)}層。每上一層須燃去{years}年壽元，壽元不足就無法深入。`,
     '每層都有守關的渡劫殘骸，與改不掉的殘界法則。規則事先看得見，可以先整備再上去。',
-    '守關戰不會送命，但落敗會受傷墜出，行囊遺落一半。兩層之間離開，行囊全數保留。',
+    `守關戰不會送命，但落敗會受傷墜出，行囊遺落${lostShare(life)}。兩層之間離開，行囊全數保留。`,
   ],
   tower: [
     `共${chineseNumber(expeditions.tower.floors)}層，每層三條路選一條，選了就不能回頭。愈往上，路愈險。`,
-    `你有 ${expeditions.tower.vigor} 點氣力，戰敗與失手都會消耗。用盡就會跌落塔外，受傷並遺落一半行囊。`,
+    `你有 ${fullVigor(life)} 點氣力，戰敗與失手都會消耗。用盡就會跌落塔外，受傷，行囊遺落${lostShare(life)}。`,
     `每${chineseNumber(expeditions.tower.landing)}層有一處平臺，在那裡離開能保住整個行囊。`,
   ],
   maze: [
-    `在水用盡之前，找出${chineseNumber(expeditions.maze.palaces)}座宮殿裡唯一真的那一座。每走一步耗去一份水，你帶了 ${expeditions.maze.water} 份。`,
+    `在水用盡之前，找出${chineseNumber(expeditions.maze.palaces)}座宮殿裡唯一真的那一座。每走一步耗去一份水，你帶了 ${fullWater(life)} 份。`,
     '綠洲、寶光與宮殿都可能是海市蜃樓。悟性愈高，愈容易看破；殘碑會指出一座假的宮殿。',
-    '水用盡會昏倒，受傷並遺落一半行囊。隨時可以帶著所得離開。',
+    `水用盡會昏倒，受傷，行囊遺落${lostShare(life)}。隨時可以帶著所得離開。`,
   ],
   voyage: [
     `朝著未知的迷霧前進${chineseNumber(expeditions.voyage.distance)}程。每次只看得到三個方向的跡象，不知道會遇上什麼。`,
-    `燈火隨航程消耗，你有 ${expeditions.voyage.lamp} 點。返航也要燈火，離岸愈遠要得愈多。`,
+    `燈火隨航程消耗，你有 ${fullLamp(life)} 點。返航也要燈火，離岸愈遠要得愈多。`,
     `燈火不足時，可以用修為續燈，每趟最多${chineseNumber(expeditions.voyage.kindle.max)}次。`,
   ],
-};
+});
 
 /** 進入前說明規則；出海另可添購燈油 */
 export function openRealmEntry(save: LivingSave, { dispatch }: AppContext): void {
@@ -423,7 +423,7 @@ export function openRealmEntry(save: LivingSave, { dispatch }: AppContext): void
     className: `realm-entry ${realm}`,
     body: [
       h('div', { class: 'entry-head' }, realmEmblem(realm), h('p', {}, location.description)),
-      h('ol', { class: 'entry-rules' }, ...RULES[realm].map((rule) => h('li', {}, rule.replace('{years}', chineseNumber(burnYears(life)))))),
+      h('ol', { class: 'entry-rules' }, ...rulesOf(life)[realm].map((rule) => h('li', {}, rule.replace('{years}', chineseNumber(burnYears(life)))))),
       ...(realm === 'voyage' ? [
         h('div', { class: 'entry-danger' }, h('b', {}, '死'), h('p', { class: 'warning' }, '燈火耗盡就會死，這一世直接結束。盡頭的守燈者也是死鬥。')),
         h('div', { class: 'entry-oil' }, h('b', {}, '添購燈油'), store),

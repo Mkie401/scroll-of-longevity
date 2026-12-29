@@ -45,7 +45,7 @@ describe('洞府', () => {
 
   it('逐級升到頂，跨世保留，下一世築基就能用', () => {
     let save = home({}, { array: 4, furnace: 0, chamber: 0 });
-    const cost = improveCost(save.meta.abode!, 'array')!;
+    const cost = improveCost(save.life, 'array')!;
     save = living(run(save, { type: 'improveAbode', facility: 'array' }));
     expect(save.life.stones).toBe(100000 - cost);
     expect(() => act(save, { type: 'improveAbode', facility: 'array' })).toThrow('極致');

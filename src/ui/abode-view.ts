@@ -108,7 +108,7 @@ export function openFacility({ currentSave, dispatch }: AppContext, id: AbodeFac
 
   function upgrade({ life, meta }: LivingSave): HTMLElement {
     const abode = meta.abode!;
-    const cost = improveCost(abode, id);
+    const cost = improveCost(life, id);
     const level = abode[id];
     return h('li', {},
       h('div', {}, h('b', {}, level ? `${level} 級，共 ${costs.length} 級` : '尚未修建'),

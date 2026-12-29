@@ -1,5 +1,5 @@
 import { canStudy } from './arts';
-import { boonSum } from './boons';
+import { boonFactor, boonSum } from './boons';
 import { bodyAllowsSkill } from './crippled';
 import { meetAdventure, type Story } from './adventure';
 import { fillNames, isAround } from './circle';
@@ -11,7 +11,7 @@ import { applyEffects, gainCultivation, learnArt, learnSkill, scaleStones, whyUs
 import { gainPill, isPillUseful } from './pills';
 import { takeElixir } from './alchemy';
 import type { Rng } from './rng';
-import { addMerit, championFlag, departSect, expose, rankOf, rivalsOf, sectOf } from './sect';
+import { addMerit, championFlag, departSect, expose, lineageFlag, rankOf, rivalsOf, sectOf } from './sect';
 import { realmIndex } from './stages';
 import { advanceMonth } from './time';
 import { customOf, growBody } from './training';
@@ -32,7 +32,8 @@ export interface MissionResult {
 
 /** 練氣弟子只分得到輕省的活，貢獻也少 */
 export const missionMerit = (life: Life, { merit }: Mission): number =>
-  Math.round(merit * (realmIndex(life.stage) === 0 ? sectRules.juniorMerit : 1) * infamyReward(life));
+  Math.round(merit * (realmIndex(life.stage) === 0 ? sectRules.juniorMerit : 1) * infamyReward(life)
+    * (life.sect && life.flags.includes(lineageFlag(life.sect.id)) ? 1 + boonSum(life, 'lineageMerit') : 1));
 
 export function doMission(save: LivingSave, rng: Rng, id: string): MissionResult {
   const { life } = save;
@@ -64,7 +65,7 @@ export function doMission(save: LivingSave, rng: Rng, id: string): MissionResult
     return { died: false };
   }
   const gained = gainCultivation(life, mission.cultivation ?? 0);
-  const found = rng.chance(gearChance) ? applyEffects(save, rng, [{ type: 'gear' }]).notes : [];
+  const found = rng.chance(gearChance * boonFactor(life, 'gearFactor')) ? applyEffects(save, rng, [{ type: 'gear' }]).notes : [];
   const paid = mission.stones ? applyEffects(save, rng, [{ type: 'stones', value: mission.stones }]).notes : [];
   const notes = [addMerit(life, missionMerit(life, mission)), ...paid, whole(gained) > 0 && `修為增加 ${whole(gained)}`, ...found].filter(Boolean);
   addLog(life, `${mission.text}${texts.sectCalm}${notes.join('，')}。`);

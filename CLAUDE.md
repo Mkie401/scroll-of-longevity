@@ -12,7 +12,7 @@
 - `npm test`：測試；單檔用 `npx vitest run tests/game.test.ts`
 - `npm run typecheck`：型別檢查
 - `npm run build`：產生單一檔案 `dist/index.html`，雙擊即可玩
-- `npm run simulate`：自動玩數千世，改數值後用它檢查平衡；加 `-- --origins` 只跑無靈根與六個特殊出身，加 `-- --physiques` 比較各體質的戰力，加 `-- --relics` 比較飾品
+- `npm run simulate`：自動玩數千世，改數值後用它檢查平衡；加 `-- --origins` 只跑無靈根與六個特殊出身，加 `-- --physiques` 比較各體質的戰力，加 `-- --relics` 比較飾品，加 `-- --without=trades,ways,demonic` 從滿級輪迴樹拿掉幾頁來比較
 
 ## 結構
 
@@ -76,6 +76,7 @@
 - 跨世加成（`boons.ts`）：輪迴樹的節點與情境、特殊出身共用 `BoonEffects`，飾品不在內，規則一律用 `boonSum`、`boonFactor` 讀取，不要分開算；開關或擇優而不該相加的（提早輔修、輔修係數）用 `boonBest`
 - 輪迴樹（`perks.json`、`perks.ts`）：內容是使用者寫定的，不要自行增減或改價格。`upgrades` 是強化節點，`valuesByLevel` 每一項是該級的總值，不逐級相加；`scenarios` 是情境，解鎖後每世選擇開關，結算點數加成在 `pointBonusPct`。資料的效果 `type` 由 `perks.ts` 翻譯成 `BoonEffects`。`note` 是補充說明，`pending` 是部分效果未開放，`unavailable` 是整個不能買、也不擋後面的節點；系統做好後拿掉並補上翻譯。投胎時鎖定到 `life.upgrades`、`life.scenarios`，之後的調整只影響下一世。介面上「天賦」專指戰鬥中的靈根天賦，不要用來稱呼輪迴樹節點
 - 輪迴樹的「道途」頁（`perks.json` 的 `pages`、分支的 `page`）：十三個中後期節點，種類與效果由使用者寫定，價格是 Claude 先定。`minStageReached` 對 `meta.highestStageReached`、`requireTribulationSeen` 對 `meta.tribulationSeen`，未達成的由 `isRevealed` 判定，畫面只畫剪影，不能透露名稱與效果；`requireUnlocked` 是看得到但還不能買
+- 輪迴樹的「百業」「本命」「魔途」三頁：前兩頁的方向由使用者選定，節點內容、數值與價格是 Claude 先定，可以調整，沒有境界門檻。本命的分支寫 `route`（對應 `physiques.json` 的 `routes`），每世只走 `meta.route` 那一條，投胎時由 `perks.ts` 的 `lockedUpgrades` 濾掉其餘，規則裡不必再判斷；戰鬥被動在 `way-rules.ts`。看處境才生效的加成（佩劍、秘境交手、血鬥與魔令、位階、惡名）由 `fighter.ts` 的 `situational` 換成被動。`meta.lineage` 是上一世以真傳或長老之身終老的宗門，`meta.lastRecipes` 是上一世的丹方，都在結算時更新。追兵批數用 `huntersFor`，秘境的起始資源用 `fullVigor`、`fullWater`、`fullLamp`，失手遺落的比例用 `lossRate`（畫面用 `lostShare`），不要直接讀設定
 - 野外功法與技法（`wild.ts`）：不屬宗門、不是秘傳的功法與 `rank: "wander"` 的技法，結算時併入 `meta.unlockedWildArts`、`unlockedWildSkills`；偏門承緒選定的記在 `meta.heirArt`，投胎時由 `inheritWild` 帶上。「殘卷眼力」要加權的奇遇與戰利品由 `lore.ts` 的 `isLore` 判斷，秘境戰利品的權重經過 `haul.ts` 的 `lootFavor`。`lore.ts` 不能引用其他規則模組，否則會循環載入
 - 圖鑑（`collection.ts`、`ui/codex-view.ts`、`ui/collection-view.ts`）：歷世得到過的功法、技法、裝備、秘傳、陣盤與丹藥記在 `meta.collection`，由 `act` 在每次行動後比對這一世的持有物統一記錄，新增取得途徑不必另外寫；當場用掉、不進持有物的（`takeElixir`）才要自己呼叫 `addToCollection`。飾品直接讀 `meta.relics`。「收藏」分頁直接列出資料檔的全部內容，未取得只顯示問號、類型、品階與屬性，不透露名稱與效果；「見聞」分頁是書架（`ui/bookshelf-view.ts`，使用者要求一個項目一本書）：線索、人物、祖師遺刻與每一類奇遇各一冊，新增奇遇類別會自動多一冊，翻開後以 CSS 分欄排成一頁頁。見聞跨世保留，查不到當時的人名，奇遇文字一律經過 `core/hearsay.ts` 的 `recall` 把 `{elder}` 等換成通用稱呼；讀起來不通順的在 `hearsay.json` 的 `fits` 另外指定，新增代名字的奇遇要讀過一遍。品階的算法在 `ui/item-grade.ts`，與整備畫面共用
 - 成就（`achievements.json`、`achievements.ts`、`ui/achievement-view.ts`）：圖鑑的「成就」分頁，未達成的也直接列出條件與進度。`condition` 由 `measure` 換算成進度與所需。`act` 每次行動後以 `noteAchievements` 比對，達成當下就記進 `meta.achievements` 並寫進日誌，之後失去條件也算數；結算時才算得出的由 `settleAchievements` 寫進大事紀。走完秘境記 `conqueredFlag`。成就不給輪迴點（使用者決定），獎勵形式由使用者決定中，不要自行補。新增成就只加資料；除原有十二個以外，種類與名稱是 Claude 先定

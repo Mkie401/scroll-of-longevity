@@ -1,6 +1,6 @@
 import { pastCause, sectlessStart, startingKit, wanderingStart } from './birth';
 import {
-  abodeRules, adventures, arts, balance, bosses, byId, clueEntries, consequences, domains, elements, elixirs, endings, enemies, expeditions, factionRules, gearItems, gearRules, heirlooms, laws, legacyPerks, legacyPhysiques, locations, map, origins, pages, perks, physiques, pills, plates, ranks, realms, relicRules, relics, renamedPhysiques, scenarios, sectRules, sects, sectTrials, skillConditions, skills, spoils, treasures, tribulation, type BoonEffects, type LegacyPerk,
+  abodeRules, adventures, arts, balance, bosses, byId, clueEntries, consequences, domains, elements, elixirs, endings, enemies, expeditions, factionRules, gearItems, gearRules, heirlooms, laws, legacyPerks, legacyPhysiques, locations, map, origins, pages, perks, physiques, pills, plates, ranks, realms, relicRules, relics, renamedPhysiques, routes, scenarios, sectRules, sects, sectTrials, skillConditions, skills, spoils, treasures, tribulation, type BoonEffects, type LegacyPerk,
 } from './data';
 import { bareHands } from './gear';
 import { freshRelicState } from './relic-effects';
@@ -574,7 +574,23 @@ function checkTreasures(life: Json): void {
   if (life.imprint !== null) byId<{ id: string }>(laws, String(life.imprint));
 }
 
+/** 第 32 版：輪迴樹加入百業、本命與魔途 */
+function upgradeFromV31(save: Json): void {
+  Object.assign(requireObject(save.meta, 'meta'), { route: null, lineage: null, lastRecipes: [] });
+  save.version = 32;
+}
+
+/** 第 32 版的輪迴樹試玩檔還沒有飾品改版，缺的欄位在這裡補上 */
+function upgradeFromV32(save: Json): void {
+  if (requireObject(save.meta, 'meta').purse === undefined) upgradeFromV30(save);
+  save.version = 33;
+}
+
 function checkLegacy(meta: Json): void {
+  if (meta.route !== null) byId(routes, String(meta.route));
+  if (meta.lineage !== null) byId(sects, String(meta.lineage));
+  requireArrays(meta, ['lastRecipes']);
+  (meta.lastRecipes as string[]).forEach((id) => byId(abodeRules.recipes, id));
   requireNumbers(meta, ['highestStageReached', 'treasureMisses']);
   checkStage(meta.highestStageReached);
   requireArrays(meta, ['unlockedWildArts', 'unlockedWildSkills']);
@@ -838,7 +854,9 @@ export function parseSave(text: string): Save {
   if (save.version === 28) upgradeFromV28(save);
   if (save.version === 29) upgradeFromV29(save);
   if (save.version === 30) upgradeFromV30(save);
-  if (save.version !== 31) throw new Error('不支援這個存檔版本');
+  if (save.version === 31) upgradeFromV31(save);
+  if (save.version === 32) upgradeFromV32(save);
+  if (save.version !== 33) throw new Error('不支援這個存檔版本');
   requireNumbers(save, ['rng', 'worldMonths']);
 
   const meta = requireObject(save.meta, 'meta');

@@ -5,10 +5,12 @@ import { addChronicle, addLog, clampAttribute, isRootless, rootName } from './li
 import { rollOrigin } from './origins';
 import { drawPhysiques, freshBody } from './physique';
 import type { Rng } from './rng';
+import { lockedUpgrades } from './perks';
+import { recipeName } from './pills';
 import { enterSect } from './sect';
 import { untrained } from './training';
 import { canUseSkill, skillSlots } from './arts';
-import { boonAttribute, boonFactor, boonRootPool, boonSum, type Boons } from './boons';
+import { boonAttribute, boonBest, boonFactor, boonRootPool, boonSum, type Boons } from './boons';
 import { isWorldly } from './keepsake';
 import { freshRelicState, relicSum } from './relic-effects';
 import { relicSlots } from './relics';
@@ -114,6 +116,14 @@ function grantHeritage(life: Life, meta: Meta, rng: Rng): void {
   const { startingGear, clue } = byId(origins, life.originId);
   const token = startingGear && rollGear(life, rng, startingGear);
   if (token) addLog(life, `家傳的信物：${gainGear(life, token)}。`, 'good');
+  const tier = boonBest(life, 'startingGearTier');
+  const old = tier ? rollGear(life, rng, undefined, false, tier) : null;
+  if (old) addLog(life, `襁褓裡壓著一件舊物，摸上去竟有些熟悉。${gainGear(life, old)}。`, 'good');
+  if (boonSum(life, 'heirRecipe') && meta.lastRecipes.length) {
+    const recipe = rng.pick(meta.lastRecipes);
+    life.recipes.push(recipe);
+    addLog(life, `你還沒學會寫字，就先背得出「${recipeName(recipe)}」的方子。`, 'good');
+  }
   const note = clue && gainClue({ life, meta }, clue);
   if (note) addLog(life, `${note}。全文收在圖鑑裡。`, 'good');
 }
@@ -132,7 +142,7 @@ function rereadSlip(life: Life, { slip }: Meta): void {
 
 export function createLife(rng: Rng, meta: Meta): Life {
   const worn = meta.equipped.slice(0, relicSlots(meta));
-  const legacy = { upgrades: { ...meta.upgrades }, scenarios: [...meta.scenariosOn] };
+  const legacy = { upgrades: lockedUpgrades(meta), scenarios: [...meta.scenariosOn] };
   const origin = rollOrigin(rng, meta, legacy);
   const boons = { ...legacy, originId: origin.id };
   const roots = rollRoots(rng, origin, boons);
