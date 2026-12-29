@@ -59,6 +59,17 @@ describe('魔道奪位', () => {
     expect(() => act(member('lieyang', 0), { type: 'challenge' })).toThrow('沒有可爭的位子');
   });
 
+  it('正派關押同門、推舉真傳的共用劇情不會落到魔道頭上', () => {
+    const inner = { stage: 6, maxStage: 6 };
+    const met = (sect: string, id: string, during: 'sit' | 'circle') => {
+      const save = member(sect, 1, inner);
+      save.life.flags.push('rival:met');
+      return isEligible(save, byId(adventures, id), { during });
+    };
+    for (const { id } of demons) expect([met(id, 'lostJunior', 'sit'), met(id, 'rivalSeat', 'circle')], id).toEqual([false, false]);
+    expect([met('canglan', 'lostJunior', 'sit'), met('canglan', 'rivalSeat', 'circle')]).toEqual([true, true]);
+  });
+
   it('血鬥只看境界；勝則接下位子並當場拜師，敗則身死', () => {
     const save = member('wanhun', 0);
     save.life.sect!.totalMerit = 0;
