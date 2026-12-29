@@ -29,6 +29,7 @@ import realmsJson from '../data/realms.json';
 import relicsJson from '../data/relics.json';
 import treasuresJson from '../data/treasures.json';
 import rootsJson from '../data/roots.json';
+import assemblyJson from '../data/assembly.json';
 import trialsJson from '../data/sect-trials.json';
 import groundsJson from '../data/sect-grounds.json';
 import sectsJson from '../data/sects.json';
@@ -45,7 +46,7 @@ import type { RelicPassive, RelicRules } from './relic-rules';
 import type { ImmortalPassive } from './immortal-rules';
 import type { WayPassive } from './way-rules';
 import { readPhysique, type InnateEffect, type Physique, type PhysiquePassive, type PhysiqueTraits, type RawPhysique } from './physique-rules';
-import type { AbodeFacilityId, AttributeId, CircleRole, CombatId, DeathCause, EncounterKind, EnemyKind, FinalChoice, GearSlot, GuardWay, HallId, Mentor, Tier, TrialKind } from './types';
+import type { AbodeFacilityId, AttributeId, CircleRole, CombatId, DeathCause, EncounterKind, EnemyKind, FinalChoice, GearSlot, GuardWay, HallId, Mentor, Sequel, Tier, TrialKind } from './types';
 
 export interface Realm {
   id: string;
@@ -622,6 +623,8 @@ export interface Skill {
   anyRoot?: boolean;
   /** 宗門的外門、內門、真傳技法；wander 只由奇遇與秘境取得，secret 是宗門秘傳 */
   rank: 'outer' | 'inner' | 'true' | 'wander' | 'secret';
+  /** 另有來歷，不會隨機得到 */
+  unique?: boolean;
   /** 投胎時可能自帶的入門技法 */
   starter?: boolean;
   cooldown: number;
@@ -858,6 +861,8 @@ export interface Character {
   echoes: string[];
   pages: Page[];
   beats: Beat[];
+  /** 劇情裡的戰鬥分出勝負之後接著發生的一段，由 fight 效果的 sequel 指定 */
+  sequels?: Adventure[];
 }
 
 export type HeirloomRequirement =
@@ -1047,7 +1052,7 @@ export type Effect =
   /** match 為靈根相合的宗門 */
   | { type: 'joinSect'; sect: string }
   /** enemyId 可用 @own 或 @rival 指同門或敵宗弟子，@kindred 指修你同一路魔功的人，@local 指所在地的敵人；name 是對手的稱呼 */
-  | { type: 'fight'; enemyId: string; offset: number; strength: number; deadly: boolean; spoils?: string; kind?: EncounterKind; who?: CircleRole; name?: string; laws?: LawId[] }
+  | { type: 'fight'; enemyId: string; offset: number; strength: number; deadly: boolean; spoils?: string; kind?: EncounterKind; who?: CircleRole; name?: string; laws?: LawId[]; sequel?: Sequel }
   /** 與三人組某一位的情誼，負數為交惡 */
   | { type: 'bond'; who: CircleRole; value: number }
   /** 在門中的聲望 */
@@ -1068,6 +1073,8 @@ export type Effect =
   | { type: 'body'; hp: number; defense: number }
   /** 在思過崖受過罰，這筆帳就此了結 */
   | { type: 'atone' }
+  /** 論道會上回復氣血的比例 */
+  | { type: 'mend'; value: number }
   /** 叛出宗門 */
   | { type: 'leaveSect' };
 
@@ -1120,10 +1127,10 @@ export interface Aside extends Condition {
   text: string;
 }
 
-/** kin 為妖獸放行時，delve 為踏入秘境時，fate 為躲不掉的宿命，aftermath 為從前做下的事的餘波 */
+/** sequel 為劇情戰鬥的後續，kin 為妖獸放行時，delve 為踏入秘境時，fate 為躲不掉的宿命，aftermath 為從前做下的事的餘波 */
 export type Occasion =
   | 'travel' | 'sit' | 'settle' | 'story' | 'crisis' | 'keepsake' | 'kin' | 'delve' | 'fate'
-  | 'circle' | 'court' | 'writ' | 'cliff' | 'aftermath';
+  | 'circle' | 'court' | 'writ' | 'cliff' | 'sequel' | 'assembly' | 'aftermath';
 
 /** 奇遇。日常小奇遇只有 outcomes，其餘由玩家在 choices 中選擇 */
 export interface Adventure {
@@ -2113,14 +2120,63 @@ export const scenarioCategories: { id: string; name: string }[] = perksJson.scen
 export const legacyPerks = legacyPerksJson.nodes as unknown as LegacyPerk[];
 export const characters: Character[] = (charactersJson as unknown as Character[]).map((person) => ({
   ...person, beats: person.beats.map((beat) => ({ ...beat, category: 'story', during: 'story', weight: 1 })),
+  ...(person.sequels && { sequels: person.sequels.map((sequel) => ({ ...sequel, category: 'story', during: 'sequel', weight: 1 })) }),
 }));
 /** 各宗祖師留在碑上的話，讀過也跨世保留 */
 export const ancestorPages: (Page & { sect: string })[] = sectTrials.sects.flatMap(({ sect, name, words = [] }) => words.map((text, i) => ({
   id: `${sect}Words${i + 1}`, sect, title: `${byId(sects, sect).name}祖師遺刻，其${['一', '二'][i]}`, preface: `刻在${name}最深處的一塊碑上。`, text,
 })));
-export const pages: Page[] = [...characters.flatMap((person) => person.pages), ...ancestorPages];
+/** 論道會的場外事。when 為發生的時機，group、competing 限定組別與是否還在籤表上 */
+export interface AssemblyScene extends Adventure {
+  when: ('night' | 'break' | 'watch' | 'banquet' | 'guest' | 'escort')[];
+  nights?: number[];
+  group?: number;
+  competing?: boolean;
+  /** 夜裡選擇時看到的一句話 */
+  teaser: string;
+}
+export const assembly = {
+  ...assemblyJson,
+  scenes: assemblyJson.scenes.map((scene) => ({ ...scene, category: 'assembly', during: 'assembly', weight: 1 })),
+} as unknown as {
+  name: string;
+  location: string;
+  schedule: { periodMonths: number; openMonths: number; offsetMonths: number };
+  months: number;
+  /** 開鑼的消息只告訴修為在這以下的人 */
+  heraldUntil: number;
+  groups: { id: string; name: string; stages: [number, number]; /** 哪一天上臺 */ day: number; /** 魁首讀到的線索碎片 */ clue: string; prizes: string[] }[];
+  days: string[];
+  rounds: string[];
+  /** 以貢獻換本宗名額的價錢 */
+  seatPrice: number;
+  qualifier: { sect: number; rogue: number };
+  strengths: number[];
+  spread: number;
+  /** 兩場之間自然回復，與特地療傷再回復的比例 */
+  recover: number;
+  treat: number;
+  nightActs: number;
+  meditation: number;
+  /** 摸清對手之後，開打時他剩餘氣血的比例 */
+  opening: { scouted: number; steps: number };
+  /** 皇族之女在第幾輪遇上，與她各種態度的強弱偏差 */
+  heir: { round: number; stranger: number; friend: number; foe: number };
+  rogues: string[];
+  rules: { id: string; name: string; text: string; energy?: number }[];
+  /** 依勝場數 */
+  rewards: { merit: number[]; stones: number[]; renown: number };
+  wagers: { flag: string; win: Effect[]; text: string }[];
+  wagerWins: number;
+  /** 散會時清掉的旗標 */
+  passing: string[];
+  texts: Record<'herald' | 'opening' | 'drawer' | 'ruleText' | 'champion' | 'beaten' | 'yielded' | 'seatWon' | 'seatLost' | 'seatBought' | 'seatFree' | 'watch' | 'scout' | 'treat' | 'meditate' | 'dawn' | 'leave' | 'award' | 'awardSeat' | 'stele' | 'steleAgain' | 'steleQuiet' | 'closing' | 'closingChampion' | 'closingRest', string>;
+  pages: Page[];
+  scenes: AssemblyScene[];
+};
+export const pages: Page[] = [...characters.flatMap((person) => person.pages), ...ancestorPages, ...assembly.pages];
 /** 人物劇情也是奇遇，共用選項、存檔與圖鑑的規則 */
-export const adventures = [...adventuresJson.adventures as Adventure[], ...characters.flatMap(({ beats }) => beats)];
+export const adventures = [...adventuresJson.adventures as Adventure[], ...characters.flatMap(({ beats, sequels = [] }) => [...beats, ...sequels]), ...assembly.scenes];
 export const adventureCategories: { id: string; name: string }[] = adventuresJson.categories;
 export const spoils = adventuresJson.spoils as { id: string; effects: Effect[] }[];
 /** 見聞書架：線索、人物與祖師遺刻三冊的說明，以及奇遇文案裡人名的通用稱呼 */

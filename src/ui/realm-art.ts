@@ -183,6 +183,30 @@ function arena(): Element[] {
   ];
 }
 
+/** 論道會：城中央的圓臺，十二宗的旗號圍著它 */
+function assembly(): Element[] {
+  const rng = new Rng(31);
+  const roof = (x: number, y: number, half: number) => svg('g', {},
+    shape(`M${x - half} ${y}Q${x - half * 0.5} ${y - 6} ${x - half * 0.42} ${y - 34}H${x + half * 0.42}Q${x + half * 0.5} ${y - 6} ${x + half} ${y}Z`, 'near'),
+    shape(`M${x - half * 0.74} ${y}H${x + half * 0.74}V600H${x - half * 0.74}Z`, 'mid'),
+    shape(`M${x - half * 0.4} ${y + 18}V${y + 44}M${x} ${y + 18}V${y + 44}M${x + half * 0.4} ${y + 18}V${y + 44}M${x - half * 0.74} ${y + 56}H${x + half * 0.74}`, 'texture'));
+  return [
+    canvas('ground',
+      svg('defs', {}, soft('assembly-mist', 'mist'), soft('assembly-glow', 'glow')),
+      blob('assembly-glow', 780, 150, 280, 180), svg('circle', { cx: 780, cy: 140, r: 34, class: 'orb' }),
+      ...([[120, 170, 280], [420, 120, 280], [1120, 140, 300], [1330, 190, 230]] as const).map(([x, top, half]) => peak(rng, 'far', x, top, half, false)),
+      ...([[70, 316, 110], [270, 340, 96], [470, 326, 104], [1090, 330, 104], [1290, 312, 112]] as const).map(([x, y, half]) => roof(x, y, half))),
+    clouds('assembly', 'slow', [260, 400, 440, 44], [1010, 392, 460, 42]),
+    canvas('ground',
+      ...[360, 460, 560, 1000, 1100, 1200].map((x, i) => banner(x, 236 + [26, 12, 0, 0, 12, 26][i]!, 120)),
+      ...[210, 300, 1260, 1330].map((x) => banner(x, 296, 118)), banner(110, 316, 112), banner(660, 230, 120),
+      svg('ellipse', { cx: 780, cy: 520, rx: 640, ry: 96, class: 'mid' }), shape('M140 500V600H1420V500A640 96 0 0 1 140 500Z', 'near'),
+      svg('ellipse', { cx: 780, cy: 500, rx: 640, ry: 92, class: 'near' }),
+      shape('M260 500A520 70 0 0 0 1300 500A520 70 0 0 0 260 500M480 500A300 38 0 0 0 1080 500A300 38 0 0 0 480 500M780 430V462M780 538V570M260 500H480M1080 500H1300', 'texture')),
+    clouds('assembly', 'fast', [180, 552, 420, 34], [960, 558, 520, 30]),
+  ];
+}
+
 /** 岩壁上的一簇晶石 */
 const crystals = (x: number, y: number, size: number, flip = 1): SVGGElement => svg('g', { transform: `translate(${x} ${y}) scale(${size} ${size * flip})` },
   shape('M-30 6L-36 -26L-24 -44L-12 -24L-8 6ZM-12 8L-10 -58L4 -84L18 -56L16 8ZM14 8L22 -30L36 -46L42 -22L34 8Z', 'crystal'),
@@ -307,7 +331,7 @@ function tribulation(): Element[] {
   ];
 }
 
-const SCENES: Record<RealmKind, () => Element[]> = { tribulation, cave, tower, maze, voyage, palace, arena, vein, stele };
+const SCENES: Record<RealmKind, () => Element[]> = { tribulation, cave, tower, maze, voyage, palace, arena, vein, stele, assembly };
 const painted = new Map<RealmKind, HTMLElement>();
 
 /** 秘境的遠景與暗角。每種只畫一次，之後沿用同一個節點，動效才不會在每次行動後重頭開始 */
@@ -326,6 +350,7 @@ const EMBLEMS: Record<RealmKind, string> = {
   tower: 'M20 56L23 14H41L44 56M14 56H50M16 45H48L44 41H20ZM17 33H47L43 29H21ZM19 21H45L41 17H23ZM24 14L32 5L40 14ZM28 56V49Q32 45 36 49V56',
   maze: 'M10 34V25H6L15 16L24 25H20V34M25 34V18H20L32 5L44 18H39V34M44 34V25H40L49 16L58 25H54V34M4 42Q14 35 24 42T44 42T60 41M9 52Q20 45 31 52T55 52',
   palace: 'M8 8H56L52 14H12ZM16 14V28M26 14V28M38 14V28M48 14V28M4 25Q12 28 18 36H46Q52 28 60 25M22 36V44M42 36V44M14 42Q20 44 25 50H39Q44 44 50 42M32 50V60',
+  assembly: 'M6 46A26 9 0 0 0 58 46A26 9 0 0 0 6 46V52A26 9 0 0 0 58 52V46M12 38V10H22V26L17 22L12 26M52 38V10H42V26L47 22L52 26M32 36V6H40V20L36 17L32 20M22 46A10 3 0 0 0 42 46A10 3 0 0 0 22 46',
   arena: 'M6 52H58M12 52V44H52V52M18 44V12M46 44V12M18 14H8V32L13 28L18 32M46 14H56V32L51 28L46 32M26 38L38 18M38 38L26 18M24 34L30 40M40 34L34 40',
   vein: 'M14 54L10 34L18 22L26 34L24 54ZM24 54L26 20L34 6L42 20L40 54ZM40 54L44 36L52 28L56 40L50 54ZM34 6V54M4 54H60',
   stele: 'M18 52V16Q20 7 32 6Q44 7 46 16V52M10 58V52H54V58ZM26 16V40M32 14V44M38 16V36',

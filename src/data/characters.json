@@ -218,5 +218,593 @@
         ]}
       ]}
     ]
+  },
+  {
+    "id": "royalHeir",
+    "name": "皇族之女",
+    "hint": "落霞坊市的牌樓下新貼了一張皇榜，畫著一個戴帷帽的人。",
+    "work": "鎮淵舊聞",
+    "echoes": ["prSaved", "prAllied", "prBetrayed", "prSeized"],
+    "pages": [
+      {
+        "id": "prEdict",
+        "title": "皇榜",
+        "preface": "朱印還沒有乾透，漿糊是新的，底下壓著好幾張舊的。",
+        "text": "「有逆賊竊走鎮國秘寶，潛逃在外。見者格殺勿論，提首級來見者，賞靈石千枚。\n藏匿不報者，同罪。」\n榜上沒有寫她偷的是什麼，也沒有寫她姓什麼。"
+      },
+      {
+        "id": "prSeaTalk",
+        "title": "跑海人的話",
+        "preface": "茶棚的帳紙背面，字是你自己記的。",
+        "text": "「東海那頭的天，這半年紅得不對。夜裡羅盤自己轉，魚往岸上跳。\n老人說，早年也有過一回。後來宮裡來了一條大船，出海時吹吹打打，回來時少了一個人，天就好了。」"
+      },
+      {
+        "id": "prAnchor",
+        "title": "活陣眼",
+        "preface": "她說完就後悔了，這幾句是你事後默下來的。",
+        "text": "「祖上修為不夠，殺不了它，只好拿自己的血當鎖。鎖住了，就要一直鎖下去。\n每隔百年，要有一個人坐到陣眼裡，把修為和壽元都燒完。\n選中的人，從小要學很多規矩。沒有一條，是教人怎麼活的。」"
+      },
+      {
+        "id": "prOldMethod",
+        "title": "鎖淵古卷",
+        "preface": "沙國的文字，她逐字譯給你聽，譯到一半停了很久。",
+        "text": "「其物既殘，可封，亦可斬。\n封之以血，血盡則復開，代代如是。斬之，則須持珏者親入淵底，與之相搏。\n前人非不知此法，知而不敢耳。故立血鎖，以後人之命，易今人之安。」"
+      },
+      {
+        "id": "prHalfMethod",
+        "title": "半頁古卷",
+        "preface": "從沙裡搶出來的，邊緣還在往下掉沙。",
+        "text": "「其物既殘，可封，亦可——」\n後面撕掉了。她把這半頁看了一夜，天亮時說：夠了，知道還有另一條路，就夠了。"
+      }
+    ],
+    "beats": [
+      {
+        "id": "prPoster",
+        "name": "牌樓下的皇榜",
+        "locations": ["market"],
+        "maxStage": 2,
+        "reminder": "練氣時到落霞坊市走走，牌樓下新貼了一張皇榜。",
+        "text": "落霞坊市的牌樓下圍了一圈人。新貼的皇榜蓋著朱印，說有逆賊竊走鎮國秘寶，格殺勿論。畫像上的人戴著帷帽，只露出半截下頷。隔壁茶棚裡，幾個跑海的商人正壓低了聲音說話，說的是東海。",
+        "asides": [
+          {"echoes": ["prBetrayed"], "text": "你多看了畫像一眼，袖口無端一熱。低頭看時，什麼也沒有。"},
+          {"echoes": ["prSeized"], "withoutEchoes": ["prBetrayed"], "text": "畫像上的人明明沒有露出眼睛，你卻覺得，她在等你先把頭低下去。"},
+          {
+            "echoes": ["prSaved"],
+            "withoutEchoes": ["prBetrayed", "prSeized"],
+            "text": "你看著畫像，無端覺得畫師畫錯了。她推人的時候，手勁要大得多。這念頭來得沒有道理。"
+          },
+          {
+            "echoes": ["prAllied"],
+            "withoutEchoes": ["prBetrayed", "prSeized", "prSaved"],
+            "text": "你看著畫像，無端想起一間染坊的後院，滿院子的布都是青的。你從沒去過那種地方。"
+          }
+        ],
+        "choices": [
+          {
+            "label": "擠到前頭，把皇榜讀完",
+            "hint": "看看究竟丟了什麼",
+            "outcomes": [
+              {
+                "text": "榜文寫得很兇，卻處處含糊。旁邊的老人勸你別記這張臉：記住了，往後見著她，報也不是，不報也不是。",
+                "effects": [{"type": "page", "id": "prEdict"}, {"type": "cultivation", "months": 3}]
+              }
+            ]
+          },
+          {
+            "label": "到茶棚坐下，聽他們說東海",
+            "hint": "一碗茶錢，換幾句海上的話",
+            "outcomes": [
+              {
+                "text": "商人說到一半，看見官差走過，立刻改口聊起了鹽價。你把聽到的記在帳紙背面，茶已經涼了。",
+                "effects": [{"type": "page", "id": "prSeaTalk"}, {"type": "cultivation", "months": 3}]
+              }
+            ]
+          },
+          {
+            "label": "不湊這個熱鬧",
+            "hint": "與你無關",
+            "outcomes": [{"text": "你繞過人群。漿糊的味道跟著你走了半條街。", "effects": [{"type": "cultivation", "months": 2}]}]
+          }
+        ]
+      },
+      {
+        "id": "prEscort",
+        "name": "高價的護送",
+        "locations": ["city"],
+        "minStage": 3,
+        "maxStage": 5,
+        "speaker": "帷帽散修",
+        "reminder": "築基期間到中洲的天衍城，有人在茶樓上高價雇人護送。",
+        "text": "天衍城的茶樓上，一名戴帷帽的散修把一整袋靈石推到你面前：送我出城，別問緣由。還沒走到城門，巷子兩頭已經各站了幾個黑衣人。劍光一起，她忽然在你背上狠狠推了一把，把你送到劍尖前頭，自己轉身就跑。你側身讓過，反手扯住她的袖子。帷帽落地，那張臉與皇榜上的畫像對上了；她懷裡露出半枚暗青色的古玉，刻著龍紋。",
+        "asides": [
+          { "flags": ["asmVeil"], "without": ["asmAccused"], "text": "這隻手你認得。論道會上那名帷帽散修握劍時，也是這個樣子。" },
+          { "flags": ["asmAccused"], "text": "她一眼就認出了你：慶功宴上使眼色的人。現在城裡敢接這筆買賣的，也只剩你這種人了。" }
+        ],
+        "choices": [
+          {
+            "label": "扣住她，逼問皇室為何要殺她",
+            "hint": "與她結盟，得一門皇室秘術",
+            "outcomes": [
+              {
+                "text": "你把她拖進染坊的後院，問她到底偷了什麼。她盯著你看了很久，才開口：東海底下鎖著一樣東西，鎖了很多年。鎖要拿人去餵，百年一個，都是我家的人。這一回輪到我。我不想死，也不想讓下一個人替我死，就這樣。巷外的腳步聲漸漸遠了。買賣談得很快：你不說出去，她教你一手皇室用來鎖東西的法門。",
+                "effects": [
+                  {"type": "skill", "rank": "inner", "id": "abyssSeal"},
+                  {"type": "page", "id": "prAnchor"},
+                  {"type": "flag", "id": "prMet"},
+                  {"type": "flag", "id": "prAllied"}
+                ]
+              }
+            ]
+          },
+          {
+            "label": "鬆開手，把她交給暗衛",
+            "hint": "得皇室重賞；她會記住你",
+            "outcomes": [
+              {
+                "text": "你側身讓出路來。領頭的暗衛朝你點了點頭，把她按在地上，取走了那枚古玉。她沒有掙扎，也沒有求你，只在被押著經過時碰了一下你的衣袖，像是要站穩。賞賜當晚就送到了：一箱靈石，一件封著御印的法寶。你洗了三遍手，袖口上那一點青色，始終沒有洗掉。",
+                "effects": [
+                  {"type": "stones", "value": 60},
+                  {"type": "gear", "tier": 2},
+                  {"type": "flag", "id": "prBetrayed"}
+                ]
+              }
+            ]
+          },
+          {
+            "label": "先帶她殺出去，帳之後再算",
+            "hint": "與皇室暗衛一戰",
+            "outcomes": [
+              {
+                "text": "你把她往身後一拽，拔出兵刃。她愣了一下：我剛才推的是你。你說記得，回頭再算。",
+                "effects": [
+                  {
+                    "type": "fight",
+                    "enemyId": "royalGuard",
+                    "offset": 0,
+                    "strength": 1.05,
+                    "deadly": false,
+                    "sequel": {"won": "prEscortWon", "lost": "prEscortLost"}
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "prDesert",
+        "name": "地宮裡的供奉",
+        "locations": ["sunkenCity"],
+        "minStage": 6,
+        "maxStage": 8,
+        "flags": ["prMet"],
+        "speaker": "皇族之女",
+        "reminder": "金丹期間到西漠的沉沙古國，她正在地宮裡找一卷古法。",
+        "text": "沉沙古國的地宮裡，她正跪在倒塌的書架間翻找殘卷，聽見腳步先握住了劍，看清是你才鬆開。她說這裡有一卷古法，能封住東海，不必再拿人去填。話沒說完，身後的石門開了。來的是皇室供奉，獨自一人，沒有拔劍：殿下，鎖已經鬆了。中洲邊境三個縣，井水全是黑的。他轉頭看你：道友以為她偷的是一塊玉？那是天下的門閂。",
+        "asides": [
+          {"flags": ["prSaved"], "text": "她朝你這邊挪了半步，正好擋住供奉看你的視線。這一回，她沒有推你。"},
+          {"flags": ["prAllied"], "text": "她沒有回頭，只低聲問你：買賣還算數嗎？"},
+          {"flags": ["asmRubbing"], "text": "書架邊攤著一張拓紙，邊角已經磨毛了。那是你替她從魁首碑上拓下來的。" },
+          { "flags": ["asmShielded"], "text": "供奉的袖口還留著一圈淡淡的酒漬。他也看見你在看。" },
+          { "flags": ["asmAccused"], "text": "天衍城慶功宴那一晚的事，她沒有提，只是一直站在你搆不到的地方。" }
+        ],
+        "choices": [
+          {
+            "label": "再信她一次，替她擋下供奉",
+            "hint": "與皇室供奉一戰，此後遭中洲通緝",
+            "outcomes": [
+              {
+                "text": "你站到她身前。供奉嘆了口氣，終於把手放到了劍上：那便是欽犯的同黨了。她在你身後翻書的手，忽然快了起來。",
+                "effects": [
+                  {
+                    "type": "fight",
+                    "enemyId": "royalEnvoy",
+                    "offset": 0,
+                    "strength": 1.3,
+                    "deadly": false,
+                    "sequel": {"won": "prTrustWon", "lost": "prTrustLost"}
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "label": "勸她先交回古玉，由你保她不死",
+            "hint": "單挑皇室供奉，勝了逼他立下心魔誓言",
+            "outcomes": [
+              {
+                "text": "你說井水等不了，玉可以還，人不能死。她沒有答話。供奉看了你一會兒，解下外袍：空口無憑。道友若勝得過老夫，老夫便立這個誓。",
+                "effects": [
+                  {
+                    "type": "fight",
+                    "enemyId": "royalEnvoy",
+                    "offset": 0,
+                    "strength": 1.2,
+                    "deadly": false,
+                    "sequel": {"won": "prOathWon", "lost": "prOathLost"}
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "label": "先救中洲百姓，奪下她的古玉",
+            "hint": "與她一戰，得皇室重賞；此後形同陌路",
+            "outcomes": [
+              {
+                "text": "你朝她伸出手。她看著那隻手，像是早就料到，又像是一直盼著不是你。她往後退了一步，拔出劍來。",
+                "effects": [
+                  {
+                    "type": "fight",
+                    "enemyId": "royalHeir",
+                    "offset": 0,
+                    "strength": 1.1,
+                    "deadly": false,
+                    "sequel": {"won": "prSeizeWon", "lost": "prSeizeLost"}
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "prAmbush",
+        "name": "沙中旗陣",
+        "locations": ["sunkenCity", "quicksand", "halfMoon", "caves"],
+        "minStage": 6,
+        "maxStage": 8,
+        "flags": ["prBetrayed"],
+        "speaker": "皇族之女",
+        "reminder": "你把她交給了皇室，袖口的青色至今洗不掉。金丹之後若去西漠，小心些。",
+        "text": "袖口那一點青色忽然燙了起來。陣旗一面接一面從沙裡立起，把來路與去路都封死了。她從旗陣後走出來，瘦了許多，眼底有一圈洗不掉的黑：他們拿走的那枚是假的。真的一直埋在這裡，和我一起等。我每天都在想，先來的會是他們，還是你。",
+        "choices": [
+          {
+            "label": "拔劍",
+            "hint": "死鬥，落敗則此世終結",
+            "outcomes": [
+              {
+                "text": "她點了點頭，竟像是鬆了一口氣：好。這樣我就不用再想了。",
+                "effects": [
+                  {
+                    "type": "fight",
+                    "enemyId": "royalHeir",
+                    "offset": 0,
+                    "strength": 1.1,
+                    "deadly": true,
+                    "sequel": {"won": "prAmbushWon", "lost": "prAmbushLost"}
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "label": "把當年的賞賜加倍還給她",
+            "hint": "破財和解",
+            "stones": 80,
+            "outcomes": [
+              {
+                "text": "她把靈石倒進沙裡，一枚一枚看著它們沉下去：原來我值這麼多。沉到最後一枚，她抬手拔了一面旗，替你讓出一條路：走吧。往後見了面，不必打招呼。袖口的青色，淡得看不見了。",
+                "effects": [{"type": "flag", "id": "prReconciled"}, {"type": "attribute", "id": "mood", "value": 1}]
+              }
+            ]
+          },
+          {
+            "label": "放下兵刃，受她一掌",
+            "hint": "以傷和解，經脈受損",
+            "outcomes": [
+              {
+                "text": "她走到你面前，抬起手，停了很久才落下來。你吐了一口血，沒有躲。她看著自己的手掌，慢慢把手收回袖中：當年你要是也猶豫這麼久，就好了。旗陣一面一面倒了下去。",
+                "effects": [
+                  {"type": "affliction", "id": "meridian"},
+                  {"type": "flag", "id": "prReconciled"},
+                  {"type": "cultivation", "months": 6}
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "sequels": [
+      {
+        "id": "prEscortWon",
+        "name": "出城十里",
+        "speaker": "皇族之女",
+        "text": "最後一名暗衛退進巷子裡時，天已經亮了。出城十里，她才停下來，背對著你說：方才推你那一下，對不起，我習慣了。然後她把話說完了：東海底下鎖著一樣東西，鎖了很多年。鎖要拿人去餵，百年一個，都是我家的人。這一回輪到她。",
+        "choices": [
+          {
+            "label": "問她往後打算怎麼辦",
+            "hint": "得她的信物，約好再會",
+            "outcomes": [
+              {
+                "text": "她說要去西漠，那裡有一座沉在沙裡的古國，藏書比皇宮還老。她從髮間取下一枚玉扣，塞進你手裡：拿著，日後換了臉我也認得你。我欠你一次，不算在靈石裡。",
+                "effects": [
+                  {"type": "gear", "id": "dragonClasp"},
+                  {"type": "page", "id": "prAnchor"},
+                  {"type": "flag", "id": "prMet"},
+                  {"type": "flag", "id": "prSaved"},
+                  {"type": "cultivation", "months": 6}
+                ]
+              }
+            ]
+          },
+          {
+            "label": "說好的靈石，照算",
+            "hint": "兩不相欠",
+            "outcomes": [
+              {
+                "text": "她怔了怔，忽然笑出聲來，把整袋靈石都拋給了你：你這個人很好，明碼標價。走出去很遠了，她又回過頭：西漠，沉沙古國。你要是路過，我請你喝水。",
+                "effects": [
+                  {"type": "stones", "value": 45},
+                  {"type": "page", "id": "prAnchor"},
+                  {"type": "flag", "id": "prMet"},
+                  {"type": "flag", "id": "prSaved"}
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "prEscortLost",
+        "name": "折回來的人",
+        "speaker": "皇族之女",
+        "text": "你被打翻在地，劍尖已經到了喉前。一團青煙忽然在巷子裡炸開。本該跑遠了的人又折了回來，拖著你鑽進水溝，一路都在罵你逞強。",
+        "choices": [
+          {
+            "label": "問她為什麼回來",
+            "hint": "聽她把話說完",
+            "outcomes": [
+              {
+                "text": "她擰著袖子上的髒水，半天才說：我推過你一次了。她把一枚玉扣塞給你，又告訴你：東海底下鎖著一樣東西，鎖了很多年。鎖要拿人去餵，百年一個，都是我家的人。這一回輪到她。她要去西漠的沉沙古國找別的法子。你要是還願意認得我，她說，就拿著這個。",
+                "effects": [
+                  {"type": "gear", "id": "dragonClasp"},
+                  {"type": "page", "id": "prAnchor"},
+                  {"type": "flag", "id": "prMet"},
+                  {"type": "flag", "id": "prSaved"}
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "prTrustWon",
+        "name": "不必活祭的古法",
+        "speaker": "皇族之女",
+        "text": "供奉按著傷口退到門邊，沒有再出手：老臣回去會照實說。邊境的井，也請殿下記得。他走後很久，她才把攥皺的那一卷攤開。燈下看得很清楚：祖上不是找不到別的法子，是不敢用。",
+        "choices": [
+          {
+            "label": "「那就下去，把它斬了。」",
+            "hint": "與她約在東海",
+            "outcomes": [
+              {
+                "text": "她把古卷折好收進懷裡，貼著那枚玉：你說得好像是去買菜。過了一會兒，她又說：等你到了元嬰，東海見。你要是不來，我就自己去。",
+                "effects": [
+                  {"type": "page", "id": "prOldMethod"},
+                  {"type": "flag", "id": "prMethod"},
+                  {"type": "flag", "id": "prBroke"},
+                  {"type": "flag", "id": "prWanted"},
+                  {"type": "cultivation", "months": 14}
+                ]
+              }
+            ]
+          },
+          {
+            "label": "問她怕不怕",
+            "hint": "陪她坐到天亮",
+            "outcomes": [
+              {
+                "text": "怕，她答得很快。從小就怕，怕到後來，連怕都是規矩的一部分。她靠著書架坐下，把劍橫在膝上：可是剛才你站在前面的時候，我忘了怕。",
+                "effects": [
+                  {"type": "page", "id": "prOldMethod"},
+                  {"type": "flag", "id": "prMethod"},
+                  {"type": "flag", "id": "prBroke"},
+                  {"type": "flag", "id": "prWanted"},
+                  {"type": "attribute", "id": "mood", "value": 1},
+                  {"type": "cultivation", "months": 8}
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "prTrustLost",
+        "name": "塌下來的沙",
+        "speaker": "皇族之女",
+        "text": "你撐著書架，站不起來。供奉伸手去取古玉，她卻先一步把它按在地宮的陣眼上。玉紋亮了一下，整座地宮的沙一齊往下塌。等你們從沙裡爬出來，供奉已經不見，那卷古法也只剩她手裡攥著的半頁。",
+        "choices": [
+          {
+            "label": "半頁也是一條路",
+            "hint": "與她一同記下殘句",
+            "outcomes": [
+              {
+                "text": "她把半頁紙對著日頭看了又看。皇榜很快會多畫一張臉，她說，這回是我連累你。你說畫像別畫得太難看就行。她笑了，沙子從頭髮裡簌簌地掉下來。",
+                "effects": [
+                  {"type": "page", "id": "prHalfMethod"},
+                  {"type": "flag", "id": "prBroke"},
+                  {"type": "flag", "id": "prWanted"},
+                  {"type": "cultivation", "months": 6}
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "prOathWon",
+        "name": "心魔誓言",
+        "speaker": "皇族之女",
+        "text": "供奉收劍認輸，當著你的面以心魔立誓：只取秘寶，不傷殿下性命。她把古玉放進他手裡，放得很慢。人走之後，她在空書架下坐了很久：你說得對，井水等不了。只是下一回，能不能先問我？",
+        "choices": [
+          {
+            "label": "「是我欠你一句。」",
+            "hint": "坦然認錯",
+            "outcomes": [
+              {
+                "text": "她沒有說原諒，也沒有說不原諒，只把身旁的灰拍了拍，讓出一塊坐的地方。邊境的井水，過了半個月才慢慢清了。",
+                "effects": [
+                  {"type": "flag", "id": "prSpared"},
+                  {"type": "attribute", "id": "mood", "value": 1},
+                  {"type": "cultivation", "months": 8}
+                ]
+              }
+            ]
+          },
+          {
+            "label": "「換了你，也會這麼做。」",
+            "hint": "各有各的難處",
+            "outcomes": [
+              {
+                "text": "她想了想，點了頭：會。所以我才生氣。她起身拍去膝上的沙，先走了。邊境的井水，過了半個月才慢慢清了。",
+                "effects": [
+                  {"type": "flag", "id": "prSpared"},
+                  {"type": "attribute", "id": "insight", "value": 1},
+                  {"type": "cultivation", "months": 8}
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "prOathLost",
+        "name": "沒有立下的誓",
+        "speaker": "皇族之女",
+        "text": "你輸了半招。供奉的劍還沒有收，她已經走上前，自己把古玉遞了出去：夠了，別再打他了。供奉接過玉，向她行了一禮，沒有立誓，只說宮裡會斟酌。",
+        "choices": [
+          {
+            "label": "扶著牆，送她出地宮",
+            "hint": "她暫且平安，誓言卻沒有立下",
+            "outcomes": [
+              {
+                "text": "天亮時她要走了。斟酌的意思，她說，就是還沒有挑好日子。她把水囊留給你，自己往風沙裡去，一次也沒有回頭。",
+                "effects": [
+                  {"type": "flag", "id": "prSpared"},
+                  {"type": "flag", "id": "prUnsworn"},
+                  {"type": "cultivation", "months": 6}
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "prSeizeWon",
+        "name": "皇室的車隊",
+        "speaker": "皇室供奉",
+        "text": "她的劍斷了。你從她手裡取下古玉時，她沒有看你，只問了一句：那幾口井，你親眼見過嗎？三日後，皇室的車隊接她往東海去。謝你的賞賜堆滿了半間屋子，最上頭放著一頂舊帷帽，不知是誰擱進去的。",
+        "choices": [
+          {
+            "label": "收下賞賜",
+            "hint": "得皇室重賞與聲望",
+            "outcomes": [
+              {
+                "text": "供奉替你念完了禮單，唯獨跳過那頂帷帽。你問起時，他看了很久：許是收拾的人弄錯了。他沒有拿走。",
+                "effects": [
+                  {"type": "gear", "tier": 3},
+                  {"type": "stones", "value": 90},
+                  {"type": "renown", "value": 20},
+                  {"type": "flag", "id": "prSeized"}
+                ]
+              }
+            ]
+          },
+          {
+            "label": "只留下那頂帷帽",
+            "hint": "其餘退回",
+            "outcomes": [
+              {
+                "text": "供奉沒有勸你。車隊走遠之後，風把帷帽上的紗吹起來，你伸手按住，才發現裡側縫了一行小字，是出城的路。",
+                "effects": [
+                  {"type": "attribute", "id": "insight", "value": 1},
+                  {"type": "renown", "value": 20},
+                  {"type": "flag", "id": "prSeized"},
+                  {"type": "cultivation", "months": 14}
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "prSeizeLost",
+        "name": "停在喉前的劍",
+        "speaker": "皇族之女",
+        "text": "你敗了。她的劍停在你喉前，只要再進一寸。就是這一停，供奉從背後制住了她。古玉落在地上，滾到你的手邊。",
+        "choices": [
+          {
+            "label": "把古玉交給供奉",
+            "hint": "得皇室賞賜；她被押往東海",
+            "outcomes": [
+              {
+                "text": "她被帶走時說：我以為你跟他們不一樣，所以才停的。供奉留下一袋靈石，沒有數，你也沒有數。",
+                "effects": [
+                  {"type": "stones", "value": 50},
+                  {"type": "renown", "value": 10},
+                  {"type": "flag", "id": "prSeized"}
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "prAmbushWon",
+        "name": "倒下的旗陣",
+        "speaker": "皇族之女",
+        "text": "旗陣倒了。她跪在沙裡，把真的那枚古玉攥得很緊，忽然笑了起來：他們不敢殺我，怕沒有人去填那個窟窿。你倒是敢。動手吧。下一個是我妹妹，她今年剛滿十六。",
+        "choices": [
+          {
+            "label": "收起兵刃，讓她走",
+            "hint": "放她一條生路",
+            "outcomes": [
+              {
+                "text": "她在原地跪了很久，像是沒有聽懂。你走出旗陣時，身後傳來一聲很輕的：為什麼。你沒有答，因為你也不知道。袖口的青色，在日頭底下慢慢淡了。",
+                "effects": [
+                  {"type": "flag", "id": "prReleased"},
+                  {"type": "attribute", "id": "mood", "value": 1},
+                  {"type": "cultivation", "months": 10}
+                ]
+              }
+            ]
+          },
+          {
+            "label": "了結這段恩怨",
+            "hint": "從此再無此人",
+            "outcomes": [
+              {
+                "text": "沙子蓋上來得很快。那枚古玉也沉了下去，你翻找了三日，什麼也沒有找到。袖口的青色還在，只是再也不燙了。",
+                "effects": [
+                  {"type": "flag", "id": "prSlain"},
+                  {"type": "stones", "value": 60},
+                  {"type": "cultivation", "months": 15}
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "prAmbushLost",
+        "name": "先記著",
+        "speaker": "皇族之女",
+        "text": "你從旗陣的缺口裡脫身，跌跌撞撞走到天黑。她沒有追來。回頭望去，沙丘上立著一個人影，正一面一面把旗子拔起來。",
+        "choices": [
+          {
+            "label": "繼續走，不要回頭",
+            "hint": "這筆帳還沒有完",
+            "outcomes": [
+              {
+                "text": "天亮時你在靴子裡找到一張字條，不知是什麼時候放進去的，上頭只有三個字：先記著。",
+                "effects": [{"type": "flag", "id": "prHunted"}, {"type": "cultivation", "months": 3}]
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 ]

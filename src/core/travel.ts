@@ -2,9 +2,11 @@ import { simulateBattle, type Fighter } from './battle';
 import { begin, meetAdventure, meetAftermath, meetFate, type Story } from './adventure';
 import { beatAt } from './characters';
 import { canStudy, canStudySecond, canUseSkill, skillSlots } from './arts';
-import { adventures, arts, balance, byId, domains, enemies, gearRules, goods, immortal, sects, skillConditions, skills, talents, texts, type Art, type Passive, type Skill } from './data';
+import { adventures, arts, assembly, balance, byId, domains, enemies, gearRules, goods, immortal, sects, skillConditions, skills, talents, texts, type Art, type Passive, type Skill } from './data';
 import { payFate, payStones, playerFighter, profileOf, readyInnate, spareFate, type BattleResult } from './fighter';
 import { addChronicle, addLog, remainingMonths, stageStats, traitsOf } from './life';
+import { carryBout } from './assembly';
+import { underRule } from './assembly-rules';
 import { carryWounds } from './sect-trial';
 import { canLay, passTrial } from './heirloom';
 import { retreatInRealm, winInRealm } from './expedition';
@@ -45,7 +47,7 @@ import { whole } from './numbers';
 /** 救下柳青禾後得到的信符 */
 export const ALLY = 'ally';
 
-export function enemyFighter({ enemyId, stage, strength, foeHealth, domain, laws, lawCycle, prologue }: Encounter): Fighter {
+export function enemyFighter({ enemyId, stage, strength, foeHealth, domain, laws, lawCycle, prologue, rule }: Encounter): Fighter {
   const enemy = byId(enemies, enemyId);
   const passives = talents.filter((t) => t.root === enemy.element).map((t) => t.passive);
   let known = enemy.skills;
@@ -57,7 +59,7 @@ export function enemyFighter({ enemyId, stage, strength, foeHealth, domain, laws
     const layer = byId(arts, sect.art).layers?.[Math.min(realm, 3) - 1];
     if (layer) passives.push(layer.passive);
   }
-  return {
+  return underRule({
     name: enemy.name,
     stats: stageStats(stage, enemy.stats, strength * balance.travel.strengthByRealm[realmIndex(stage)]!),
     elements: [enemy.element],
@@ -73,7 +75,7 @@ export function enemyFighter({ enemyId, stage, strength, foeHealth, domain, laws
     ...(lawCycle && { lawCycle }),
     ...(prologue && { prologue }),
     ...(enemy.asking && { asking: enemy.asking }),
-  };
+  }, rule);
 }
 
 /** 敵人就位；帶著《定界殘圖》時，他的領域或一條法則開場就被抹去，記在玩家的開場戰報。預估勝算也走這裡，所以不動存檔 */
@@ -228,9 +230,9 @@ export function gapReward(life: Life, enemyStage: number): number {
 }
 
 /** 高出一個大境界以上，尋常對手只看一眼就能逼退。牽涉恩怨、任務、戰利品或秘境的對手嚇不走 */
-export function canIntimidate(life: Life, { stage, deadly, kind, spoils, merit, who, name }: Encounter): boolean {
+export function canIntimidate(life: Life, { stage, deadly, kind, spoils, sequel, merit, who, name }: Encounter): boolean {
   const realm = realmIndex(life.stage);
-  return realm >= balance.intimidate.realm && realmIndex(stage) < realm && !deadly && !kind && !spoils && !merit && !who && !name && !life.delve;
+  return realm >= balance.intimidate.realm && realmIndex(stage) < realm && !deadly && !kind && !spoils && !sequel && !merit && !who && !name && !life.delve;
 }
 
 /** 以威壓逼退眼前的敵人，不花時間也不受傷；對方有時會丟下靈石 */
@@ -266,7 +268,7 @@ function leaveMentor(life: Life, encounter: Encounter): string[] {
 }
 
 /** 收手或讓出就能了結的場合，不必真的跑得掉；道標強敵動手前也隨時能退；同門比試不算，不能逃的體質得打完 */
-const CONCEDABLE: Encounter['kind'][] = ['prison', 'usurper', 'writClaim', 'boss', 'enforcer', 'scourge'];
+const CONCEDABLE: Encounter['kind'][] = ['prison', 'usurper', 'writClaim', 'boss', 'enforcer', 'scourge', 'assembly'];
 
 /** 體質太重，眼前這個敵人避不開 */
 export const isCornered = (life: Life): boolean =>
@@ -276,8 +278,21 @@ export const isCornered = (life: Life): boolean =>
 export const hearsBell = (life: Life): boolean =>
   Boolean(life.encounter?.deadly && !life.delve && !isCornered(life) && ![...CONCEDABLE, 'tribulation'].includes(life.encounter.kind) && chargesLeft(life, 'bells'));
 
+/** 劇情戰鬥分出勝負，接著發生後面那一段 */
+function followUp(save: LivingSave, rng: Rng, sequel: Encounter['sequel'], won: boolean): void {
+  const next = won ? sequel?.won : sequel?.lost;
+  if (next) begin(save, rng, byId(adventures, next));
+}
+
 /** 避開眼前的敵人；回傳是否因此喪命（海上燈火耗盡） */
 export function avoidEncounter(save: LivingSave, rng: Rng): boolean {
+  const sequel = save.life.encounter?.sequel;
+  const died = withdraw(save, rng);
+  if (!died) followUp(save, rng, sequel, false);
+  return died;
+}
+
+function withdraw(save: LivingSave, rng: Rng): boolean {
   const { life } = save;
   const encounter = requireEncounter(life);
   const { deadly, kind } = encounter;
@@ -287,7 +302,7 @@ export function avoidEncounter(save: LivingSave, rng: Rng): boolean {
   life.encounter = null;
   const cost = life.delve && retreatInRealm(save, rng, true);
   if (cost) {
-    addLog(life, `${texts.travelAvoid}${cost.notes.join('，')}。`);
+    addLog(life, `${kind === 'assembly' ? assembly.texts.yielded : texts.travelAvoid}${cost.notes.join('，')}。`);
     return cost.died;
   }
   if (kind === 'boss') {
@@ -398,6 +413,13 @@ function rewindDeath(life: Life): string[] {
 const GRUDGES: Encounter['kind'][] = ['feud', 'pursuit', 'usurper'];
 
 export function fightEncounter(save: LivingSave, rng: Rng, burning = false, offering = false): BattleResult {
+  const sequel = save.life.encounter?.sequel;
+  const result = resolveFight(save, rng, burning, offering);
+  if (!result.slainBy && !result.rewound) followUp(save, rng, sequel, result.report.winner === 'player');
+  return result;
+}
+
+function resolveFight(save: LivingSave, rng: Rng, burning: boolean, offering: boolean): BattleResult {
   const { life } = save;
   const encounter = requireEncounter(life);
   const enemy = byId(enemies, encounter.enemyId);
@@ -426,6 +448,7 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false, offe
   life.encounter = null;
   const remaining = (report.rounds.at(-1)?.lines.at(-1)?.hp.player ?? report.maxHp.player) / report.maxHp.player;
   carryWounds(life.delve, remaining);
+  carryBout(life.delve, remaining);
   if (burning) notes.push('燃去兩成餘壽');
   if (offered) notes.push(`獻去壽元 ${Math.round(offered / 12)} 年`);
   notes.push(...practise(life, report));
@@ -520,7 +543,7 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false, offe
     const cost = retreatInRealm(save, rng, false);
     if (cost) {
       notes.push(...cost.notes);
-      addLog(life, `${rng.pick(texts.travelLose)}${notes.length ? `${notes.join('，')}。` : ''}`, 'bad');
+      addLog(life, `${encounter.kind === 'assembly' ? assembly.texts.beaten : rng.pick(texts.travelLose)}${notes.length ? `${notes.join('，')}。` : ''}`, 'bad');
       if (cost.died) result.slainBy = 'secretRealm';
       return result;
     }
