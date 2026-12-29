@@ -85,6 +85,16 @@
   "enemyChance": { "righteous": 0.15, "demonic": 0.35 },
   "noticedMerit": 30,
   "heirWeights": { "matched": 4, "other": 1 },
+  "sharedStories": [
+    {
+      "id": "mentor", "stories": ["masterGuidance", "masterLegacy", "hermitWound", "hermitShield", "hermitParting"],
+      "retiredBy": ["gengjin", "lieyang", "zhenyue", "taibai", "lingshuang", "jingang", "danding", "taiqing"]
+    },
+    {
+      "id": "daily", "stories": ["lostJunior", "scripture", "armoryFire", "pillTrial", "villageAid"],
+      "retiredBy": ["gengjin", "lieyang", "zhenyue", "lingshuang", "jingang", "danding", "taiqing"]
+    }
+  ],
   "sects": [
     { "id": "gengjin", "name": "庚金宗", "faction": "righteous", "element": "metal", "location": "gengjin", "art": "gengjinArt", "skills": ["goldenBell", "goldSlash", "goldRend"], "disciple": "gengjinDisciple",
       "style": "防禦厚重，單發極強", "joinText": "執事遞給你一塊沉甸甸的鐵牌：本宗弟子，先學站穩，再學出手。",
