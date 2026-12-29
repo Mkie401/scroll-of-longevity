@@ -16,7 +16,7 @@ import { wayCard, type RealmButton, type Run, type Way } from './realm-parts';
 
 const { groups, rounds: roundNames } = assembly;
 const sectName = (id: string | null): string => (id ? byId(sects, id).name : '散修');
-const from = ({ sect, name }: Entrant): string => `${sectName(sect)}　${name}`;
+const from = ({ sect, name, heir }: Entrant): string => (heir && heir !== 'foe' ? name : `${sectName(sect)}　${name}`);
 
 /** 一件事寫成一張牌 */
 function cardOf(save: LivingSave, delve: AssemblyDelve, option: AssemblyOption): Way {

@@ -36,7 +36,7 @@ export interface Sequel {
 
 /** 遊歷遇上、尚未決定迎戰或避開的敵人 */
 /** 宗門帶來的戰鬥：戰爭、大比、離宗比試與追殺 */
-export type EncounterKind = 'war' | 'tournament' | 'leaving' | 'pursuit' | 'heirloom' | 'prison' | 'quota' | 'blood' | 'usurper' | 'writ' | 'writClaim' | 'feud' | 'boss' | 'tribulation' | 'arena' | 'tithe' | 'enforcer' | 'assembly';
+export type EncounterKind = 'war' | 'tournament' | 'leaving' | 'pursuit' | 'heirloom' | 'prison' | 'quota' | 'blood' | 'usurper' | 'writ' | 'writClaim' | 'feud' | 'boss' | 'tribulation' | 'arena' | 'tithe' | 'enforcer' | 'scourge' | 'assembly';
 
 /** 師門三人組：師父、同期的同門、掌權長老 */
 export type CircleRole = 'mentor' | 'rival' | 'elder';
@@ -393,6 +393,16 @@ export interface BodyState {
   overcame: boolean;
   /** 從上一世帶來的技法，不拘靈根都能施展 */
   inherited: string | null;
+  /** 仙體解開了幾道封印，與還封著的天生靈根 */
+  unsealed: number;
+  sealedRoots: string[];
+  /** 每解一道封印選定的仙人能力，依封印的次序 */
+  powers: string[];
+  /** 奪歲用過的次數與蛻殼最近用在哪個大境界 */
+  reaped: { realm: number; used: number };
+  shedRealm: number;
+  /** 雙域的第二座領域；null 為自動 */
+  secondDomain: DomainId | null;
 }
 
 /** 飾品在這一世的狀態 */
@@ -656,11 +666,13 @@ export interface Meta {
   pastNames: string[];
   /** 走到秘境最深處卻沒遇上異寶的次數，遇上後歸零 */
   treasureMisses: number;
+  /** 連續幾世沒有遇上仙體，遇上後歸零 */
+  immortalMisses: number;
   collection: Collection;
 }
 
 interface SaveBase {
-  version: 35;
+  version: 36;
   /** 亂數狀態一併存檔，重新整理也無法改變結果 */
   rng: number;
   worldMonths: number;

@@ -1111,7 +1111,7 @@ button:disabled { cursor: not-allowed; }
 .encounter[hidden], .log[hidden], .dialogue[hidden] { display: none; }
 .dialogue { height: 172px; overflow-y: auto; padding-right: 8px; }
 .offer section { display: flex; gap: 10px; align-items: center; padding: 3px 0; }
-.offer section > :first-child { flex: none; width: 44px; height: 44px; }
+.offer section > :first-child:not(p) { flex: none; width: 44px; height: 44px; }
 .offer p { margin: 0; font-size: 0.95rem; line-height: 1.45; }
 .dialogue h2 { font-size: 1.25rem; font-weight: normal; line-height: 1.5; }
 .log li:not(:last-child) { opacity: 0.78; }
@@ -1489,6 +1489,7 @@ button:disabled { cursor: not-allowed; }
 .physique.dao { --tone: var(--grade-3); }
 .physique.saint { --tone: var(--grade-1); }
 .physique.chaos { --tone: var(--grade-chaos); }
+.physique.none { --tone: var(--ink); grid-column: 1 / -1; }
 .physique:hover { background: var(--paper-hover); }
 .physique[aria-pressed='true'] { background: var(--paper-hover); outline: 2px solid var(--ink); outline-offset: 1px; }
 .physique-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }

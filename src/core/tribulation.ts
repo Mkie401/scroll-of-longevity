@@ -1,7 +1,8 @@
 import type { BattleReport } from './battle';
 import { boonSum } from './boons';
+import { dueSeal, powerOf, tribulationStrength } from './immortal';
 import { isComplete } from './clues';
-import { mainClues, tribulation, type Guard, type TribulationStep, type Ward } from './data';
+import { immortal, mainClues, tribulation, type Guard, type TribulationStep, type Ward } from './data';
 import { addChronicle, addLog, isAtCap } from './life';
 import { scaleStones } from './rewards';
 import { addMerit, sectOf } from './sect';
@@ -59,9 +60,11 @@ export function prepareGuard(life: Life, way: GuardWay): void {
 
 export function startTribulation(life: Life, meta: Meta): void {
   if (!isAtCap(life)) throw new Error('修行尚未圓滿');
-  life.delve = { kind: 'tribulation', step: 1, health: 1, qi: 1 };
+  if (dueSeal(life)) throw new Error('天罰未過');
+  const skipped = powerOf(life, 'treadHeaven') !== undefined;
+  life.delve = { kind: 'tribulation', step: skipped ? 2 : 1, health: 1, qi: 1 };
   meta.tribulationSeen = true;
-  addLog(life, `${texts.start}${steps[0]!.text}`, 'bad');
+  addLog(life, `${texts.start}${skipped ? `${immortal.texts.tread}${steps[1]!.text}` : steps[0]!.text}`, 'bad');
   addChronicle(life, texts.startChronicle, 'milestone');
 }
 
@@ -74,7 +77,7 @@ export const wardFor = (life: Life, { wards }: TribulationStep): Ward | undefine
 export function tribulationEncounter(life: Life & { delve: TribulationDelve }, step = stepOf(life.delve)): Encounter {
   const ward = wardFor(life, step);
   return {
-    enemyId: step.enemy, stage: tribulation.stage, strength: step.strength, deadly: true, kind: 'tribulation',
+    enemyId: step.enemy, stage: tribulation.stage, strength: step.strength * tribulationStrength(life), deadly: true, kind: 'tribulation',
     laws: step.laws.filter((id) => !ward?.laws.includes(id)),
     ...(step.domain && !ward?.domain && { domain: step.domain }),
     ...(step.lawCycle && { lawCycle: step.lawCycle }),

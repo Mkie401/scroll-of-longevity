@@ -20,6 +20,15 @@
   { "id": "lampSlain", "name": "燈滅人散", "cause": "secretRealm", "flag": "lampOut", "points": 5,
     "hint": "在無燈海耗盡燈火",
     "text": "最後一點火光熄了。霧裡多了一盞忽遠忽近的燈，等著下一個迷路的人。" },
+  {
+    "id": "scourged",
+    "name": "天地不容",
+    "cause": "human",
+    "flag": "scourged",
+    "points": 15,
+    "hint": "身負仙體，敗於天罰",
+    "text": "雲散之後，地上什麼也沒有留下，連影子也沒有。附近的人只記得那天忽然放晴，靈氣像鬆了一口氣，緩緩流回原處。"
+  },
   { "id": "realmSlain", "name": "葬身秘境", "cause": "secretRealm", "points": 0,
     "hint": "探險秘境時隕落",
     "text": "洞口的霧又聚攏了，沒有人注意到少了一個人。後來進去的人說，壁上多了一道影子。" },

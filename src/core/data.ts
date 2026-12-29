@@ -22,6 +22,7 @@ import originsJson from '../data/origins.json';
 import platesJson from '../data/plates.json';
 import perksJson from '../data/perks.json';
 import legacyPerksJson from '../data/perks-v13.json';
+import immortalJson from '../data/immortal.json';
 import physiquesJson from '../data/physiques.json';
 import pillsJson from '../data/pills.json';
 import realmsJson from '../data/realms.json';
@@ -42,8 +43,9 @@ import hearsayJson from '../data/hearsay.json';
 import tribulationJson from '../data/tribulation.json';
 import type { ArtPassive } from './art-rules';
 import type { RelicPassive, RelicRules } from './relic-rules';
+import type { ImmortalPassive } from './immortal-rules';
 import type { WayPassive } from './way-rules';
-import { readPhysique, type InnateEffect, type Physique, type PhysiquePassive, type RawPhysique } from './physique-rules';
+import { readPhysique, type InnateEffect, type Physique, type PhysiquePassive, type PhysiqueTraits, type RawPhysique } from './physique-rules';
 import type { AbodeFacilityId, AttributeId, CircleRole, CombatId, DeathCause, EncounterKind, EnemyKind, FinalChoice, GearSlot, GuardWay, HallId, Mentor, Sequel, Tier, TrialKind } from './types';
 
 export interface Realm {
@@ -646,7 +648,7 @@ export interface Formation {
   power: number;
 }
 
-export interface Passive extends PhysiquePassive, ArtPassive, RelicPassive, WayPassive {
+export interface Passive extends PhysiquePassive, ArtPassive, RelicPassive, WayPassive, ImmortalPassive {
   stats?: Partial<Record<CombatId, number>>;
   /** 每回合回復的最大氣血比例 */
   regen?: number;
@@ -2061,7 +2063,42 @@ export const tribulation = tribulationJson as unknown as {
   };
   choices: FinalOption[];
 };
-export const enemies: Enemy[] = [...enemiesJson as Enemy[], ...bosses.map(({ enemy }) => enemy)];
+/** 仙人能力；不在戰鬥中生效的，數值寫在各自的欄位 */
+export interface Power {
+  id: string;
+  name: string;
+  description: string;
+  passive?: Passive;
+  /** 化毒：丹毒滿時的攻擊 */
+  attack?: number;
+  /** 奪歲：奪走對手境界壽元的比例，與每個大境界的次數 */
+  years?: number;
+  times?: number;
+  /** 分身：一次閉關最多幾趟，每趟帶回所學與引來奇遇的機率 */
+  trips?: number;
+  loot?: number;
+  tale?: number;
+}
+/** 仙體的一道封印：壓在身上的代價，與解開它要打贏的天罰 */
+export interface Seal {
+  name: string;
+  burden: { traits?: PhysiqueTraits; passive?: Passive; lifespanFactor?: number };
+  /** 解開之後拿回什麼 */
+  release: string;
+  /** 解開時二選一的仙人能力 */
+  powers: Power[];
+  trial: { strength: number; laws?: LawId[]; text: string; won: string; enemy: Enemy };
+}
+export const immortal = immortalJson as unknown as {
+  /** 出現在待選體質裡的機率，與每落空一世增加多少 */
+  appearance: { base: number; step: number };
+  /** 每解一道封印，修練倍率與屬性提高多少 */
+  growth: { cultivation: { base: number; step: number }; stats: { base: number; step: number; ids: CombatId[] } };
+  body: RawPhysique;
+  seals: Seal[];
+  texts: { gather: string; retreat: string; awaken: string; shed: string; tread: string; avatar: string; defeat: string; defeatChronicle: string };
+};
+export const enemies: Enemy[] = [...enemiesJson as Enemy[], ...bosses.map(({ enemy }) => enemy), ...immortal.seals.map(({ trial }) => trial.enemy)];
 export const domainRules = domainsJson as unknown as {
   /** 從這個階段起能展開領域 */
   unlockStage: number;
@@ -2157,7 +2194,23 @@ export const map = mapJson as unknown as {
   secretRealm: { floors: RealmFloor[] };
 };
 export const { locations } = map;
-export const physiques: Physique[] = (physiquesJson.physiques as unknown as RawPhysique[]).map((raw) => readPhysique(raw, physiquesJson.rules.desperateRatio));
+/** 仙體解開幾道封印時的樣子，以解開的數目為索引 */
+export const immortalForms: Physique[] = Array.from({ length: immortal.seals.length + 1 }, (_, unsealed) => {
+  const { growth: { cultivation, stats }, body, seals } = immortal;
+  const burdens = seals.slice(unsealed).map(({ burden }) => burden);
+  const value = Math.round((stats.base + stats.step * unsealed) * 100) / 100;
+  const change: Passive = { stats: Object.fromEntries(stats.ids.map((id) => [id, value])) };
+  const form = readPhysique({
+    ...body,
+    passive: value > 0 ? change : {},
+    lifespanFactor: burdens.reduce((product, { lifespanFactor = 1 }) => product * lifespanFactor, 1),
+    traits: Object.assign({}, body.traits, ...burdens.map(({ traits }) => traits), { lockRootMultiplier: Math.round((cultivation.base + cultivation.step * unsealed) * 100) / 100 }),
+  }, physiquesJson.rules.desperateRatio);
+  return { ...form, fixed: [...form.fixed, ...(value < 0 ? [change] : []), ...burdens.flatMap(({ passive }) => passive ?? [])] };
+});
+/** 分品階、能抽得到的體質 */
+export const gradedPhysiques: Physique[] = (physiquesJson.physiques as unknown as RawPhysique[]).map((raw) => readPhysique(raw, physiquesJson.rules.desperateRatio));
+export const physiques: Physique[] = [...gradedPhysiques, immortalForms[0]!];
 /** 第 12 版以前的體質對應到第 19 版的哪一種，再由 renamedPhysiques 換成現在的 */
 export const legacyPhysiques: Record<string, string> = physiquesJson.legacy;
 /** 第 19 版的 12 種體質對應到現在的哪一種 */

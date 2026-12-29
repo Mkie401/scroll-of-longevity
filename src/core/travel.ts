@@ -2,7 +2,7 @@ import { simulateBattle, type Fighter } from './battle';
 import { begin, meetAdventure, meetFate, type Story } from './adventure';
 import { beatAt } from './characters';
 import { canStudy, canStudySecond, canUseSkill, skillSlots } from './arts';
-import { adventures, assembly, arts, balance, byId, domains, enemies, gearRules, goods, sects, skillConditions, skills, talents, texts, type Art, type Passive, type Skill } from './data';
+import { adventures, arts, assembly, balance, byId, domains, enemies, gearRules, goods, immortal, sects, skillConditions, skills, talents, texts, type Art, type Passive, type Skill } from './data';
 import { payFate, payStones, playerFighter, profileOf, readyInnate, spareFate, type BattleResult } from './fighter';
 import { addChronicle, addLog, remainingMonths, stageStats, traitsOf } from './life';
 import { carryBout } from './assembly';
@@ -40,6 +40,7 @@ import { defeatBoss } from './bosses';
 import { passTribulation } from './tribulation';
 import { canUnfold, openDomains } from './domains';
 import { seizeSkill } from './facility';
+import { canShed, fallToScourge, powerOf, reapYears, unseal } from './immortal';
 import type { Encounter, Life, LivingSave, Loadout } from './types';
 import { whole } from './numbers';
 
@@ -80,9 +81,17 @@ export function enemyFighter({ enemyId, stage, strength, foeHealth, domain, laws
 /** 敵人就位；帶著《定界殘圖》時，他的領域或一條法則開場就被抹去，記在玩家的開場戰報。預估勝算也走這裡，所以不動存檔 */
 function faceEnemy(life: Life, encounter: Encounter, player: Fighter): { enemy: Fighter; unfolded: boolean } {
   const enemy = enemyFighter(encounter);
+  if (powerOf(life, 'borrowedForm')) {
+    // 借形：抄下最耗靈力的一門，已經會的就借下一門
+    const borrowed = enemy.skills.filter(({ id }) => !player.skills.some((own) => own.id === id)).sort((a, b) => b.qiCost - a.qiCost)[0];
+    if (borrowed) {
+      player.skills.push({ ...borrowed, condition: undefined });
+      player.prologue = `${player.name}照著${enemy.name}的樣子，借來了${borrowed.name}。`;
+    }
+  }
   const scroll = unfoldScroll(life, enemy);
   if (!scroll) return { enemy, unfolded: false };
-  player.prologue = scroll.text;
+  player.prologue = `${player.prologue ?? ''}${scroll.text}`;
   return { enemy: { ...enemy, domain: undefined, ...scroll.field }, unfolded: true };
 }
 
@@ -259,7 +268,7 @@ function leaveMentor(life: Life, encounter: Encounter): string[] {
 }
 
 /** 收手或讓出就能了結的場合，不必真的跑得掉；道標強敵動手前也隨時能退；同門比試不算，不能逃的體質得打完 */
-const CONCEDABLE: Encounter['kind'][] = ['prison', 'usurper', 'writClaim', 'boss', 'enforcer', 'assembly'];
+const CONCEDABLE: Encounter['kind'][] = ['prison', 'usurper', 'writClaim', 'boss', 'enforcer', 'scourge', 'assembly'];
 
 /** 體質太重，眼前這個敵人避不開 */
 export const isCornered = (life: Life): boolean =>
@@ -299,6 +308,10 @@ function withdraw(save: LivingSave, rng: Rng): boolean {
   if (kind === 'boss') {
     // 強敵守在原處，不追來人
     addLog(life, texts.bossRetreat);
+    return false;
+  }
+  if (kind === 'scourge') {
+    addLog(life, immortal.texts.retreat);
     return false;
   }
   if (kind === 'tournament') {
@@ -347,7 +360,7 @@ function withdraw(save: LivingSave, rng: Rng): boolean {
   return false;
 }
 
-function learnSomething(life: Life, rng: Rng, innerWeight: number): string | undefined {
+export function learnSomething(life: Life, rng: Rng, innerWeight: number): string | undefined {
   const { outerWeight, artWeight } = balance.travel;
   type Loot = { kind: 'skill'; item: Skill } | { kind: 'art'; item: Art };
   const pool: Loot[] = [
@@ -481,6 +494,8 @@ function resolveFight(save: LivingSave, rng: Rng, burning: boolean, offering: bo
     const earned = encounter.merit && addMerit(life, encounter.merit);
     if (earned) notes.push(earned);
     if (encounter.kind === 'boss') notes.push(...defeatBoss(save, rng, encounter.enemyId));
+    if (deadly) notes.push(...reapYears(life, encounter.stage));
+    if (encounter.kind === 'scourge') notes.push(...unseal(save));
     if (encounter.kind === 'leaving') departSect(life, false);
     if (encounter.kind === 'pursuit' && life.pursuit) {
       life.pursuit.huntersLeft -= 1;
@@ -507,6 +522,12 @@ function resolveFight(save: LivingSave, rng: Rng, burning: boolean, offering: bo
     return result;
   }
 
+  if (encounter.kind === 'scourge') {
+    // 衝著這副身子來的，誰也替不了
+    fallToScourge(life, enemy.name);
+    result.slainBy = enemy.kind;
+    return result;
+  }
   const inRealm = life.delve !== null;
   const lifesaver = lifesaverOf(life);
   const helped = lifesaver || hasDoll(life) || (!inRealm && (life.flags.includes(ALLY) || isGuarded(life) || hasCompanion(life)));
@@ -531,6 +552,16 @@ function resolveFight(save: LivingSave, rng: Rng, burning: boolean, offering: bo
   // 被人救下也好，僥倖走脫也好，位子與魔令都保不住
   if (encounter.kind === 'usurper') notes.push(loseSeat(life));
   if (encounter.kind === 'writ' || encounter.kind === 'writClaim') notes.push(...failWrit(life, rng, encounter.kind));
+  if (deadly && canShed(life)) {
+    // 每個大境界都能再用，排在只能用一次的前面
+    life.bodyState.shedRealm = realmIndex(life.stage);
+    notes.push(...applyEffects(save, rng, [{ type: 'loseCultivation', ratio: balance.adventure.rescueCultivationLoss }]).notes);
+    Object.assign(result, { rescued: true, rescue: immortal.texts.shed });
+    addLog(life, `${immortal.texts.shed}${notes.length ? `${notes.join('，')}。` : ''}`, 'bad');
+    addChronicle(life, `${inRealm ? `在${locationOf(life).name}中` : '死鬥中'}敗於${foe}，蛻殼脫身。`, 'milestone');
+    notes.push(...leaveMentor(life, encounter));
+    return result;
+  }
   if (deadly && hasDoll(life)) {
     // 買來的命先用，也不欠誰人情；在秘境裡也有用
     spendDoll(life);

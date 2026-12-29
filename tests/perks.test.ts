@@ -117,7 +117,8 @@ describe('輪迴樹', () => {
     const first = reborn(prepared(5)).life;
     expect(first.physiqueDraw!.options).toHaveLength(3);
     let save = reborn(prepared(5, { upg_reshape_body: 2 }));
-    expect(new Set(save.life.physiqueDraw!.options).size).toBe(5);
+    // 仙體另外擲骰，不佔這五個位子
+    expect(new Set(save.life.physiqueDraw!.options.filter((id) => id !== 'immortalBody')).size).toBe(5);
     for (let i = 0; i < 3; i++) {
       expect(redrawCost(save.life)).toBe(0);
       save = living(run(save, { type: 'redrawPhysique' }));
