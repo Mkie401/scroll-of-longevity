@@ -37,6 +37,7 @@ import conditionsJson from '../data/conditions.json';
 import skillsJson from '../data/skills.json';
 import talentsJson from '../data/talents.json';
 import texts from '../data/texts.json';
+import hearsayJson from '../data/hearsay.json';
 import tribulationJson from '../data/tribulation.json';
 import type { ArtPassive } from './art-rules';
 import { readPhysique, type InnateEffect, type Physique, type PhysiquePassive, type RawPhysique } from './physique-rules';
@@ -1969,6 +1970,13 @@ export const pages: Page[] = [...characters.flatMap((person) => person.pages), .
 export const adventures = [...adventuresJson.adventures as Adventure[], ...characters.flatMap(({ beats }) => beats)];
 export const adventureCategories: { id: string; name: string }[] = adventuresJson.categories;
 export const spoils = adventuresJson.spoils as { id: string; effects: Effect[] }[];
+/** 見聞書架：線索、人物與祖師遺刻三冊的說明，以及奇遇文案裡人名的通用稱呼 */
+export const hearsay = hearsayJson as {
+  books: { id: 'clues' | 'characters' | 'ancestors'; name: string; note: string }[];
+  names: Record<string, string>;
+  /** 通用稱呼放進去不通順的奇遇，另外指定 */
+  fits: Record<string, Record<string, string>>;
+};
 export const map = mapJson as unknown as {
   start: string;
   /** realm 是這一州對應的大境界（realms 的次序），州內敵人都落在其中 */

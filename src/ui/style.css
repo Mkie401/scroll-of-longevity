@@ -50,6 +50,15 @@
   --hp: var(--cinnabar);
   --hp-lost: #f0c869;
   --qi: #2f7aa3;
+  --cloth-0: #2b4259;
+  --cloth-1: #7e3527;
+  --cloth-2: #3c6552;
+  --cloth-3: #7a5a2c;
+  --cloth-4: #35606f;
+  --cloth-5: #5c3b4d;
+  --cloth-6: #4b4a42;
+  --cloth-ink: #eadcb9;
+  --niche: #cdb98a;
   --grade-0: #75684c;
   --grade-1: #94620f;
   --grade-2: #1f5474;
@@ -118,6 +127,15 @@
   --hp: #6e4640;
   --hp-lost: #7d7050;
   --qi: #40596a;
+  --cloth-0: #2c353e;
+  --cloth-1: #40312e;
+  --cloth-2: #2e3a34;
+  --cloth-3: #3c362a;
+  --cloth-4: #2d3a3f;
+  --cloth-5: #3a3037;
+  --cloth-6: #35353a;
+  --cloth-ink: #85847f;
+  --niche: #17181a;
   --grade-0: #4b4a47;
   --grade-1: #5f5134;
   --grade-2: #34495a;
@@ -1536,8 +1554,78 @@ button:disabled { cursor: not-allowed; }
 /* 圖鑑：上方篩選，中間格子可捲動，下方是選中的說明 */
 .slip.codex { width: min(1080px, 100% - 32px); max-width: none; max-height: calc(100vh - 32px); padding: 18px 28px; }
 .codex .tabs .button { padding: 2px 18px; }
-.codex-page { height: clamp(320px, 100vh - 244px, 640px); }
-.hearsay { height: 100%; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--wood) transparent; }
+.codex-page { height: clamp(320px, 100vh - 256px, 640px); }
+.hearsay { display: flex; flex-direction: column; gap: 8px; height: 100%; }
+/* 見聞書架：兩層木架，一冊一個項目；翻開後以分欄排成左右兩頁 */
+.bookcase { display: flex; flex: 1; flex-direction: column; min-height: 0; border: 10px solid var(--wood); border-bottom-width: 0; background: var(--niche); }
+.shelf { display: flex; flex: 1; align-items: flex-end; gap: 5px; min-height: 0; padding: 10px 18px 0; border-bottom: 12px solid var(--wood); }
+[data-cloth='0'] { --cloth: var(--cloth-0); }
+[data-cloth='1'] { --cloth: var(--cloth-1); }
+[data-cloth='2'] { --cloth: var(--cloth-2); }
+[data-cloth='3'] { --cloth: var(--cloth-3); }
+[data-cloth='4'] { --cloth: var(--cloth-4); }
+[data-cloth='5'] { --cloth: var(--cloth-5); }
+[data-cloth='6'] { --cloth: var(--cloth-6); }
+.book {
+  position: relative;
+  display: flex;
+  flex: 0 1 calc(84px + var(--thick) * 0.5px);
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--tall);
+  min-width: 0;
+  padding: 20px 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 3px 3px 0 0;
+  background: var(--cloth);
+  color: var(--cloth-ink);
+  transition: transform 140ms ease-out;
+}
+/* 書脊上下兩道綁線 */
+.book::before, .book::after { content: ''; position: absolute; left: 0; right: 0; height: 4px; border: solid var(--cloth-ink); border-width: 1px 0; opacity: 0.5; }
+.book::before { top: 8px; }
+.book::after { bottom: 8px; }
+.book:hover, .book:focus-visible { transform: translateY(-8px); }
+.book .label { display: flex; align-items: center; min-height: 0; padding: 8px 5px; background: var(--paper); color: var(--ink); font-size: 1.12rem; line-height: 1.3; letter-spacing: 0.08em; writing-mode: vertical-rl; white-space: nowrap; }
+.book small { font-size: 0.82rem; line-height: 1.6; font-variant-numeric: tabular-nums; }
+.book.blank .label { color: var(--ink-soft); background: var(--silk-deep); }
+/* 視窗矮時收緊書脊，最長的書名也放得下 */
+@media (max-height: 860px) {
+  .shelf { padding-top: 6px; }
+  .book { height: max(var(--tall), 93%); padding: 15px 0 13px; }
+  .book .label { padding: 4px 5px; font-size: 0.95rem; letter-spacing: 0; }
+}
+@media (max-height: 700px) {
+  .book small { display: none; }
+  .book .label { font-size: 0.85rem; }
+}
+.ornament { flex: none; height: 74%; margin: 0 6px 0 auto; }
+.ornament .jar { fill: var(--cloth-4); }
+.ornament .roll { fill: var(--paper); stroke: var(--line); }
+.ornament .knob { fill: var(--wood); }
+.ornament .trace { fill: none; stroke: var(--cloth-ink); stroke-width: 2; opacity: 0.6; }
+.open-book { position: relative; flex: 1; min-height: 0; padding: 8px 10px; background: var(--cloth); }
+.open-book::after { content: ''; position: absolute; top: 8px; bottom: 8px; left: 50%; width: 1px; background: var(--line); }
+.leaves { height: 100%; padding: 0; overflow: hidden; border: solid var(--paper-light); border-width: 18px 28px; background: var(--paper-light); columns: 2; column-gap: 56px; column-fill: auto; line-height: 1.75; }
+.leaves:focus-visible { outline: 2px solid var(--cloth-ink); outline-offset: 2px; }
+.leaves header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; padding-bottom: 4px; border-bottom: 1px solid var(--ink-soft); }
+.leaves header h3 { margin: 0; font-size: 1.35rem; font-weight: normal; }
+.leaves header span { color: var(--ink-soft); }
+.leaves ul { margin: 0; padding: 0; list-style: none; }
+.leaves ul > li { padding: 10px 0; border-bottom: 1px solid var(--line); break-inside: avoid; }
+.leaves li p { margin: 0; color: var(--ink-soft); font-size: 0.95rem; }
+.leaves .reading { padding: 2px 0 2px 14px; background: none; line-height: 1.75; }
+.leaves .reading h3 { font-size: 1.05rem; }
+.leaves .reading p:not(.note) { color: var(--ink); }
+.leaves > .note { margin: 8px 0; }
+.book-foot { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.book-foot .button { padding: 2px 16px; }
+.book-foot .button:disabled { opacity: 0.4; }
+.book-foot .button:first-child { margin-right: auto; }
+.book-foot .button:last-child { margin-left: 0; }
+.book-foot::after { content: ''; flex: 0 0 106px; margin-left: auto; }
+.folio { min-width: 8em; text-align: center; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 .collection { display: flex; flex-direction: column; gap: 8px; height: 100%; }
 .sieve { display: flex; flex-wrap: wrap; gap: 2px 32px; }
 .sieve div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 4px; }
@@ -1550,10 +1638,8 @@ button:disabled { cursor: not-allowed; }
 .tile.unknown > span { align-self: center; font-size: 1.7rem; line-height: 1; color: var(--ink-soft); }
 .tile.unknown b { background: none; color: var(--ink-soft); }
 .codex .reading { margin: 4px 0; }
-.codex details { margin-top: 6px; }
-.codex summary { cursor: pointer; color: var(--azurite); }
 .fragments { margin: 6px 0 0; padding-left: 1.6em; line-height: 1.8; }
-.loadout .fragments li { display: list-item; padding: 0; border: 0; }
+.fragments li { padding: 0; }
 .fragments .missing { color: var(--ink-soft); }
 .gains { display: flex; flex-wrap: wrap; gap: 4px 20px; color: var(--azurite); }
 
