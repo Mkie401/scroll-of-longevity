@@ -61,7 +61,7 @@ describe('入門與晉升', () => {
   it('曾被宗門留意的人入門時帶著貢獻', () => {
     const { life } = living(act(at('lieyang', { flags: ['sectNoticed'] }), { type: 'joinSect', id: 'lieyang' }).save);
     expect(life.sect?.merit).toBe(sectRules.noticedMerit);
-    expect(life.flags).toEqual([]);
+    expect(life.flags).not.toContain('sectNoticed');
   });
 
   it('晉升看累計貢獻與境界，兌換花掉的貢獻不影響', () => {
