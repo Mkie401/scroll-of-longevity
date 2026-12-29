@@ -26,7 +26,7 @@
     {"sect": "wuxiang", "id": "myriadPrison", "name": "萬法牢獄", "minRank": 1, "description": "牢裡關的是各派正道弟子。規矩很簡單：打贏他，他的本事就是你的。", "options": [{"id": "prisonDuel", "label": "提審俘虜", "months": 3, "stones": 0, "text": "鐵門在你身後鎖上。對面的人抬起頭，慢慢站了起來。", "effect": {"type": "prison", "strength": 1}}]}
   ],
   "customs": [
-    {"sect": "gengjin", "text": "宗門大比的貢獻加五成。每勝一場，這一世的氣血與防禦各 +0.5%，最多累積二十場。", "boutMerit": 1.5, "boutGrowth": {"hp": 0.005, "defense": 0.005, "max": 20}},
+    {"sect": "gengjin", "text": "宗門大比的貢獻加五成。每勝一場，這一世的氣血與防禦都略有長進，累積二十場時各 +10%。", "boutMerit": 1.5, "boutGrowth": {"hp": 0.005, "defense": 0.005, "max": 20}},
     {"sect": "changqing", "text": "在宗門內靜養，經脈受損的恢復時間減半。", "meridianRest": 2},
     {"sect": "canglan", "text": "在水域遊歷時，奇遇機率提高五成；在坊市買東西時，有一成機率另遇機緣。", "waters": ["pool", "reedFerry", "marsh", "halfMoon", "sea", "harbor", "whiteSand", "merfolkBay", "shipGrave", "seaEye", "mirage"], "waterFactor": 1.5, "tradeChance": 0.1},
     {"sect": "lieyang", "text": "突破大境界前的心魔戰中，首回合的傷害提高五成。", "demonOnset": 0.5},

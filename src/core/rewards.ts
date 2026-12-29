@@ -22,6 +22,7 @@ import { LAST_STAGE, realmIndex } from './stages';
 import { advanceMonth } from './time';
 import { whyCannotDose } from './toxicity';
 import type { AttributeId, Life, LivingSave } from './types';
+import { percent, whole } from './numbers';
 
 const ATTRIBUTE_NAMES: Record<AttributeId, string> = { insight: '悟性', mood: '心境', luck: '運氣' };
 
@@ -173,7 +174,7 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
   const notes: string[] = [];
   const cultivate = (months: number) => {
     const gained = gainCultivation(life, months);
-    if (gained >= 0.05) notes.push(`修為增加 ${gained.toFixed(1)}`);
+    if (whole(gained)) notes.push(`修為增加 ${whole(gained)}`);
   };
   for (const effect of effects) {
     switch (effect.type) {
@@ -183,7 +184,7 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
       case 'loseCultivation': {
         const lost = life.cultivation * effect.ratio;
         life.cultivation -= lost;
-        if (lost >= 0.05) notes.push(`修為損失 ${lost.toFixed(1)}`);
+        if (whole(lost)) notes.push(`修為損失 ${whole(lost)}`);
         break;
       }
       case 'stones': {
@@ -262,7 +263,7 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
         const before = settledBonus(life);
         life.settledMonths += Math.min(effect.months, settlingMonthsLeft(life));
         const deepened = settledBonus(life) - before;
-        if (deepened > 0) notes.push(`沉澱加深，突破成功率 +${+(deepened * 100).toFixed(1)}%`);
+        if (deepened > 0) notes.push(`沉澱加深，突破成功率 +${percent(deepened)}`);
         break;
       }
       case 'page':

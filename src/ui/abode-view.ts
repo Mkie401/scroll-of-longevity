@@ -8,6 +8,7 @@ import { alchemyPanel } from './alchemy-view';
 import type { AppContext } from './app';
 import { openDialog } from './dialog';
 import { h, svg } from './dom';
+import { percent } from './format';
 import { HEIGHT, WIDTH } from './ink-land';
 
 /** 三處設施在畫面上的位置，單位為百分比：左、上、寬、高 */
@@ -124,7 +125,7 @@ export function openFacility({ currentSave, dispatch }: AppContext, id: AbodeFac
     body.replaceChildren(
       h('p', { class: 'note' }, text),
       ...(result ? [h('p', { class: `result ${result.kind}`, role: 'status' }, result.text)] : []),
-      h('p', { class: 'balance' }, '靈石 ', h('strong', {}, String(life.stones)), id === 'array' && (isRootless(life) ? '，無靈根打坐不吃靈氣，只算結丹評分' : `，此處打坐倍率 ${+auraOf(life).toFixed(2)}`)),
+      h('p', { class: 'balance' }, '靈石 ', h('strong', {}, String(life.stones)), id === 'array' && (isRootless(life) ? '，無靈根打坐不吃靈氣，只算結丹評分' : `，此處打坐倍率 ${percent(auraOf(life))}`)),
       h('ul', {}, upgrade(save)),
       ...(id === 'furnace' ? alchemyPanel(life, (action) => act(action, action.type === 'brew' ? action.recipe : ''), () => {
         render();

@@ -1,6 +1,7 @@
 import { abodeRules, balance, byId, locations } from './data';
 import { addChronicle, addLog } from './life';
 import type { Abode, AbodeFacilityId, Life, LivingSave } from './types';
+import { percent } from './numbers';
 
 const { facilities, openStage, openCost, site, name } = abodeRules;
 
@@ -47,14 +48,12 @@ export function improveAbode({ life, meta }: LivingSave, id: AbodeFacilityId): v
   addLog(life, `你投入 ${cost} 靈石，${facility.name}修至 ${meta.abode[id]} 級。`, 'good');
 }
 
-const percent = (value: number): string => `${+(value * 100).toFixed(1)}%`;
-
 /** 設施在某一級的作用，給玩家看的說明 */
 export function describeFacility(id: AbodeFacilityId, level: number): string {
   if (level === 0) return '尚未修建';
   const value = byId(facilities, id).values[level - 1]!;
   switch (id) {
-    case 'array': return `打坐倍率 +${value.toFixed(2)}，結丹評分 +${level * balance.goldenCore.arrayScore}`;
+    case 'array': return `打坐倍率 +${percent(value)}，結丹評分 +${level * balance.goldenCore.arrayScore}`;
     case 'furnace': return `可煉 ${abodeRules.recipes.filter((recipe) => recipe.level <= level).length} 種丹藥${value ? `，成功率 +${percent(value)}` : ''}`;
     case 'chamber': return `突破成功率 +${percent(value)}`;
   }
