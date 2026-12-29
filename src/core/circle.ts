@@ -1,4 +1,5 @@
 import { adventures, byId, sectRules, sects } from './data';
+import { hasForgotten } from './heaven-rules';
 import { newcomer } from './names';
 import type { Rng } from './rng';
 import { realmIndex } from './stages';
@@ -106,7 +107,7 @@ export const stanceOf = (life: Life): Stance => (life.flags.includes('elder:radi
 
 /** 隱脈師父此刻是否還能出手護你，每個大境界一次；書護不了人 */
 export const isGuarded = (life: Life): boolean =>
-  mentorOf(life) === 'hermit' && !mentorBookOf(life) && isAround(life, 'mentor') && !circleOf(life)!.guarded.includes(realmIndex(life.stage));
+  mentorOf(life) === 'hermit' && !mentorBookOf(life) && isAround(life, 'mentor') && !hasForgotten(life, 'mentor') && !circleOf(life)!.guarded.includes(realmIndex(life.stage));
 
 /** 師父擋災時的專屬說法，沒寫的宗門是親自趕來 */
 export const guardWords = (life: Life) => (life.sect ? byId(sects, life.sect.id).mentorGuard : undefined);

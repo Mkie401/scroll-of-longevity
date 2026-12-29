@@ -5,6 +5,7 @@ import { addLog } from './life';
 import { stirUsurper } from './demonic';
 import { stirCliff } from './discipline';
 import { stirTithe } from './tithe';
+import { hasForgotten } from './heaven-rules';
 import { applyEffects } from './rewards';
 import type { Rng } from './rng';
 import { sectOf } from './sect';
@@ -25,6 +26,8 @@ export function stirCircle(save: LivingSave, rng: Rng, months: number): Story | 
   const circle = circleOf(life);
   if (!circle || !isHome(life) || life.encounter || life.adventure || life.delve) return undefined;
   if (!mentorOf(life)) return begin(save, rng, byId(adventures, mentorStory(life)));
+  // 有人已經不認得你，這些人之間的事就接不下去
+  if ((['mentor', 'rival', 'elder'] as const).some((who) => hasForgotten(life, who))) return undefined;
   const { monthlyChance, gapMonths } = sectRules.circle;
   if (life.ageMonths - circle.lastMet < gapMonths || !adventures.some((a) => isEligible(save, a, { during: 'circle' }))) return undefined;
   if (!rng.chance(1 - (1 - monthlyChance) ** months)) return undefined;
@@ -36,6 +39,7 @@ export function whyCannotVisit(save: LivingSave, who: CircleRole): string | null
   const { life } = save;
   if (!isHome(life)) return '須回到自家山門';
   if (!isAround(life, who)) return '人已不在';
+  if (hasForgotten(life, who)) return '已不認得你';
   return visitWait(life, who) ? '不久前才去過' : null;
 }
 

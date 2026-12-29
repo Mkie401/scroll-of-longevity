@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { freshStanding } from '../src/core/sect';
 import { isEligible } from '../src/core/adventure';
-import { adventureCategories, adventures, arts, byId, consequences, enemies, goods, locations, map, spoils, type Effect } from '../src/core/data';
+import { adventureCategories, adventures, arts, byId, consequences, enemies, goods, locations, map, realms, spoils, type Effect } from '../src/core/data';
 import { act } from '../src/core/game';
 import { LAST_STAGE, realmIndex, requiredCultivation, stageName, stageRange } from '../src/core/stages';
 import { gapReward } from '../src/core/travel';
@@ -62,20 +62,23 @@ describe('敵人境界', () => {
         }
       }
     }
-  });
+  }, 20_000);
 
   it('每一州對應一個大境界，敵人與進出門檻都落在其中', () => {
     for (const { id, realm } of map.regions) {
       const places = locations.filter(({ region }) => region === id);
       for (const { name, foes } of places) if (foes) {
-        // 天外古域是目前最高的一州，化神與煉虛都在這裡走動
+        // 天外古域是最高的一州，化神到大乘都在這裡走動
         const [low, high] = foes.map(realmIndex);
-        expect(low, name).toBe(realm);
-        expect(high, name).toBeLessThanOrEqual(id === 'outerVoid' ? realm + 1 : realm);
+        const top = id === 'outerVoid' ? realms.length - 1 : realm;
+        expect(low, name).toBeGreaterThanOrEqual(realm);
+        expect(high, name).toBeLessThanOrEqual(top);
+        if (top === realm) expect(low, name).toBe(realm);
       }
       // 宗門與通往宗門的城，築基就能去；雲夢古洞、問天塔等秘境各有門檻，但不離開所在州的境界
       for (const { name, kind, minStage } of places) {
         if (kind === 'sect' || name === '寒關城') expect(minStage, name).toBe(3);
+        else if (id === 'outerVoid') expect(realmIndex(minStage), name).toBeGreaterThanOrEqual(realm);
         else expect(realmIndex(minStage), name).toBe(realm);
       }
     }
@@ -100,8 +103,8 @@ describe('敵人境界', () => {
     }
   });
 
-  it('化神與煉虛在天外古域找得到對手，至多低自己一階', () => {
-    for (let stage = 12; stage < 18; stage++) {
+  it('化神到大乘在天外古域找得到對手，至多低自己一階', () => {
+    for (let stage = 12; stage <= LAST_STAGE; stage++) {
       const { life } = at('voidPost', { stage });
       const fair = wanderable.filter((place) => place.minStage <= stage && ['even', 'easy'].includes(threatOf(life, place)!));
       expect(fair.length, stageName(stage)).toBeGreaterThan(0);

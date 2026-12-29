@@ -12,6 +12,7 @@ import {
 import { recordCollection } from './collection';
 import { relicSum } from './relic-effects';
 import { keepsakesOf } from './keepsake';
+import { leaveRemnant } from './legends';
 import { addChronicle, naturalRoots } from './life';
 import { pointBonus } from './perks';
 import { realmIndex } from './stages';
@@ -68,6 +69,7 @@ export function settle(life: Life, meta: Meta, cause: DeathCause): Settlement {
   meta.purse = Math.max(0, life.stones);
   meta.slip = relicSum(life, 'slipKept') ? life.relicState.copied : null;
   recordCollection(meta, life);
+  if (cause === 'tribulation') meta.past = leaveRemnant(life);
   meta.echoes = characters.flatMap(({ echoes }) => echoes).filter((id) => life.flags.includes(id));
   meta.lastCause = ending.flag ?? cause;
   meta.lineage = life.sect && life.sect.rank >= TRUE_DISCIPLE ? life.sect.id : null;

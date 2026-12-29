@@ -400,10 +400,126 @@ const spider: Painter = (ink, { lunge, strike, rear, nod, sink, stride, sway, ti
   return { hand: fang, chest: shift(thorax, -8, -4), tip: fang };
 };
 
-const BEASTS: Record<Exclude<Look['feature'], 'human' | 'masked'>, Painter> = { fox, bear, python, ape, eagle, spider };
+/** 吞舟鯤：半身浮出墨浪，張口時下顎落到水面 */
+const whale: Painter = (ink, { lunge, strike, rear, nod, sink, sway, time }, look, colors) => {
+  const h = 1 - sink * 0.5;
+  const b = 1 + (look.bulk - 1.4) * 0.5;
+  const gape = Math.max(strike, rear) * 17;
+  const back = PT(-34 + lunge * 6, (-60 + sway * 2) * h);
+  const brow = PT(38 + lunge * 15, (-66 - rear * 16 + nod * 7 + sway * 2) * h);
+  const flick = wave(time, 520) * 6;
+  // 尾鰭自浪後翹起
+  const root = PT(-92, (-46 + sway) * h);
+  ink.shape([
+    tube([shift(back, -12, 4), root, PT(-112, (-74 + flick) * h)], [22 * b, 10, 5]),
+    tube([PT(-112, (-72 + flick) * h), PT(-126, (-92 + flick) * h), PT(-146, (-96 + flick) * h)], [5, 7, 0.6]),
+    tube([PT(-112, (-72 + flick) * h), PT(-104, (-96 + flick) * h), PT(-90, (-108 + flick) * h)], [5, 7, 0.6]),
+  ], colors.robe);
+  const jaw = ink.shape(tube([shift(back, 22, 24), shift(brow, -4, 29 + gape * 0.6), shift(brow, 40, 22 + gape)], [15 * b, 14 * b, 4]), colors.skin);
+  ink.wash(jaw, shift(brow, 0, 44), shift(brow, 0, 14), 0.4);
+  const body = ink.shape([
+    tube([shift(back, -34, 8), shift(back, -8, 0), shift(back, 28, -3), brow, shift(brow, 30, 6), shift(brow, 46, 12)], [18 * b, 32 * b, 37 * b, 32 * b, 20 * b, 7]),
+    tube([shift(back, -4, -30 * b), shift(back, -16, -46 * b), shift(back, -30, -50 * b)], [11, 6, 0.6]),
+  ], colors.robe);
+  ink.wash(body, shift(back, 0, -40), shift(back, 0, 22), 0.58);
+  // 腹下一道道的喉褶
+  for (const i of [0, 1, 2, 3]) ink.stroke([shift(brow, 34 - i * 5, 26 + gape * 0.8 - i), shift(brow, 4 - i * 8, 32 + gape * 0.5 + i), shift(back, 34 - i * 7, 34)], 1.1, 0.5);
+  ink.stroke([shift(brow, 45, 15), shift(brow, 22, 17), shift(brow, -6, 14)], 1.8, 0.9);
+  eye(ink, shift(brow, 2, 5), 3.4, colors.trim);
+  // 背上附著的藤壺，像一片舊礁石
+  for (const [x, y, r] of [[-20, -22, 3], [-8, -27, 4], [6, -25, 2.6], [24, -28, 3.2], [40, -24, 2.4]] as const) ink.shape(tube([shift(back, x, y * b), shift(back, x + 2, y * b - 2)], [r, r * 0.7]), colors.trim, 0.8);
+  const fin = between(PT(brow.x - 20, -14), PT(brow.x + 46, brow.y + 34), strike);
+  const flipper = ink.shape(tube([shift(brow, -26, 24), between(shift(brow, -22, 34), fin, 0.5), fin], [14 * b, 11, 1.5]), colors.robe);
+  ink.wash(flipper, fin, shift(brow, -26, 24), 0.4);
+  // 身下的墨浪
+  for (const [x, y, w] of [[-84, -8, 46], [-20, -12, 58], [52, -8, 48]] as const) {
+    const lap = wave(time, 460, x) * 3;
+    const crest = ink.shape(tube([PT(x - w, -1), PT(x - w * 0.4, y + lap), PT(x + w * 0.3, y - 4 + lap), PT(x + w, -1)], [1, 8, 9, 1]), colors.skin, 1.1);
+    ink.wash(crest, PT(x, 4), PT(x, y - 8), 0.35);
+    ink.stroke([PT(x - w * 0.5, y + 2 + lap), PT(x, y - 4 + lap), PT(x + w * 0.5, y + 3 + lap)], 1.4, 0.8, colors.trim);
+  }
+  return { hand: shift(brow, 44, 18), chest: shift(back, 26, 4), tip: shift(brow, 50, 18) };
+};
+
+/** 九首虺：盤身為座，九頸錯落，醒著的那一首最前 */
+const hydra: Painter = (ink, { lunge, strike, rear, nod, sink, time }, look, colors) => {
+  const h = 1 - sink * 0.6;
+  const b = Math.sqrt(look.bulk);
+  const flick = wave(time, 480) * 5;
+  ink.shape(tube([PT(-34, -12), PT(-76, -9), PT(-102, -20 * h), PT(-110 + flick, -42 * h)], [13 * b, 9, 5, 0.6]), colors.robe);
+  const base = PT(-12 + lunge * 5, -40 * h);
+  // 由後往前畫，後排的頭小一些、暗一些
+  const heads = [[-74, -92, 0.7], [-52, -128, 0.74], [-18, -152, 0.78], [22, -156, 0.78], [56, -130, 0.8], [-34, -104, 0.86], [4, -122, 0.9], [66, -88, 0.92], [44, -100, 1.08]] as const;
+  let mouth = PT(0, 0);
+  heads.forEach(([x, y, size], i) => {
+    const front = i === heads.length - 1;
+    const reach = front ? strike * 40 : strike * 10;
+    const drift = wave(time, 560 + i * 37, i * 1.7) * 4;
+    const head = PT(x + lunge * 14 + reach + drift, (y - rear * 12 + nod * 6 + (front ? strike * 20 : 0) + drift * 0.6) * h);
+    const from = shift(base, (x / 74) * 22, -8);
+    const neck = [from, PT(from.x + (x < 0 ? -12 : 10), mix(from.y, head.y, 0.45)), shift(head, -15 * size, 7), head];
+    const shape = ink.shape([tube(neck, [13 * size * b, 9 * size * b, 7 * size, 8 * size]), tube([shift(head, -3, 0), shift(head, 8 * size, 1), shift(head, 20 * size, 5 * size)], [8.6 * size, 7 * size, 2.6 * size])], front ? colors.robe : colors.skin, 1.3);
+    ink.wash(shape, head, from, front ? 0.42 : 0.6);
+    ink.stroke([shift(neck[1]!, 4 * size, 4), shift(neck[2]!, 2, 6 * size), shift(head, 4, 5 * size)], 2.6 * size, 0.7, colors.trim);
+    ink.stroke([shift(head, 20 * size, 7 * size), shift(head, 6 * size, 6 * size)], 1, 0.8);
+    // 腦後的兩道棘
+    ink.stroke([shift(head, -5 * size, -7 * size), shift(head, -14 * size, -13 * size)], 2 * size, 0.9);
+    ink.stroke([shift(head, 0, -8 * size), shift(head, -6 * size, -16 * size)], 1.7 * size, 0.9);
+    // 遠處的頭還閉著眼
+    if (i > 4) eye(ink, shift(head, 5 * size, -1), 2.6 * size, '#c9a24a');
+    else ink.stroke([shift(head, 2 * size, -1), shift(head, 8 * size, 0)], 1.2, 0.8);
+    if (front) mouth = shift(head, 22, 6);
+  });
+  const body = ink.shape([
+    tube([PT(-58, -14), PT(-30, -30 * h), shift(base, 8, 0), PT(34, -26 * h), PT(50, -11)], [12 * b, 23 * b, 28 * b, 21 * b, 10]),
+    tube([PT(-54, -9), PT(-10, -7), PT(46, -8), PT(62, -7)], [9, 11, 10, 3]),
+  ], colors.robe);
+  ink.wash(body, PT(0, 0), PT(0, -56 * h), 0.55);
+  for (const x of [-40, -26, -12, 2, 16, 30]) ink.stroke([PT(x - 6, -20), PT(x, -25), PT(x + 6, -20)], 1.6, 0.6);
+  for (const x of [-32, -18, -4, 10, 24]) ink.stroke([PT(x - 6, -31 * h), PT(x, -36 * h), PT(x + 6, -31 * h)], 1.4, 0.5);
+  return { hand: mouth, chest: shift(base, 4, -6), tip: shift(mouth, 6, 2) };
+};
+
+/** 負天龜：背上馱著一座長了樹的小山，頭低低探出 */
+const turtle: Painter = (ink, { lunge, strike, rear, nod, sink, stride, sway }, look, colors) => {
+  const h = 1 - sink * 0.35;
+  const b = 1 + (look.bulk - 1.5) * 0.4;
+  const middle = PT(-14 + lunge * 6, (-48 + sway) * h);
+  const paw = between(PT(48 + stride * 8, -5), PT(78, -40 - rear * 20), strike);
+  ink.shape([...leg(PT(-34, -28), PT(-42, -5), -4, [15, 13, 12], 9), ...leg(PT(22, -28), PT(26, -5), 3, [14, 12, 11], 9)], colors.skin, 1.2);
+  const head = PT(76 + lunge * 12 + strike * 12 - sink * 14, (-42 - rear * 18 + nod * 7) * h);
+  const neck = ink.shape([
+    tube([PT(34, -34 * h), PT(56, -34 * h), shift(head, -6, 0), shift(head, 8, 2), shift(head, 19, 7)], [17, 12, 11, 10, 4]),
+    ...leg(PT(-56, -28), PT(-66 - stride * 6, -5), -5, [17, 14, 13], 11), ...leg(PT(36, -28), paw, 5, [17, 14, 12], 12),
+    tube([PT(-74, -24), PT(-92, -16), PT(-102, -10)], [8, 5, 0.6]),
+  ], colors.skin);
+  ink.wash(neck, PT(0, 0), PT(0, -46), 0.45);
+  for (const x of [42, 50, 58]) ink.stroke([PT(x, -44 * h), PT(x + 3, -36 * h), PT(x, -28 * h)], 1.1, 0.5);
+  ink.stroke([shift(head, 20, 9), shift(head, 8, 9)], 1.2, 0.8);
+  eye(ink, shift(head, 7, -1), 3, colors.trim);
+  // 殼分兩層：下緣的裙甲與隆起的山背
+  const dome = ink.shape(tube([shift(middle, -58, 14), shift(middle, -36, -6), shift(middle, 0, -18), shift(middle, 36, -6), shift(middle, 56, 14)], [12, 34 * b, 44 * b, 33 * b, 11]), colors.robe);
+  ink.wash(dome, shift(middle, 0, 26), shift(middle, 0, -56), 0.55);
+  for (const x of [-38, -13, 13, 38]) {
+    const top = shift(middle, x, -30 + Math.abs(x) * 0.42);
+    ink.stroke([shift(top, -11, 13), shift(top, -9, -6), shift(top, 1, -13), shift(top, 11, -5), shift(top, 11, 13), shift(top, 0, 20), shift(top, -11, 13)], 1.7, 0.65);
+  }
+  const rim = ink.shape(tube([shift(middle, -72, 20), shift(middle, -30, 27), shift(middle, 28, 27), shift(middle, 68, 18)], [4, 8, 8, 4]), colors.trim, 1.3);
+  ink.wash(rim, shift(middle, 0, 36), shift(middle, 0, 18), 0.35);
+  // 背上的樹都朝同一個方向斜
+  for (const [x, y, size] of [[-30, -46, 0.8], [-10, -58, 1.15], [12, -59, 0.95], [28, -50, 0.7]] as const) {
+    const foot = shift(middle, x, y * b);
+    const crown = shift(foot, -9 * size, -22 * size);
+    ink.stroke([foot, shift(foot, -3 * size, -11 * size), crown], 2.6 * size, 0.95);
+    ink.shape([tube([shift(crown, -11 * size, 3), crown, shift(crown, 9 * size, 2)], [3 * size, 6 * size, 2.4 * size]), tube([shift(crown, -8 * size, -6 * size), shift(crown, 4 * size, -7 * size)], [3 * size, 3.6 * size])], ink.wet, 0.6);
+  }
+  return { hand: shift(paw, 6, 0), chest: shift(middle, 20, 0), tip: shift(paw, 14, 0) };
+};
+
+const BEASTS: Record<Exclude<Look['feature'], 'human' | 'masked'>, Painter> = { fox, bear, python, ape, eagle, spider, whale, hydra, turtle };
 
 /** 站立時身軀向前探出的長度，近身時用來留出距離 */
-export const BEAST_FRONT: Record<Exclude<Look['feature'], 'human' | 'masked'>, number> = { fox: 72, bear: 84, python: 60, ape: 52, eagle: 44, spider: 66 };
+export const BEAST_FRONT: Record<Exclude<Look['feature'], 'human' | 'masked'>, number> = { fox: 72, bear: 84, python: 60, ape: 52, eagle: 44, spider: 66, whale: 88, hydra: 66, turtle: 90 };
 
 /** 異獸：重剪影、墨毛與神態，座標以腳下為原點、朝前為 +x */
 export function drawBeast(ink: Ink, beast: Beast): Spots {

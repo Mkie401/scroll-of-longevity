@@ -1,6 +1,7 @@
 import { facilityValue } from './abode';
 import { attunedRoot } from './arts';
-import { balance, byId, consequences, elements, heavenlyGrades, immortalForms, locations, origins, physiques, ranks, rootGrades, sects, type RootElement, type RootGrade } from './data';
+import { balance, byId, consequences, elements, heaven, heavenlyGrades, immortalForms, locations, origins, physiques, ranks, rootGrades, sects, type RootElement, type RootGrade } from './data';
+import { drainOf, isVeiled } from './heaven-rules';
 import { boonCombat, boonFactor, boonSum } from './boons';
 import { relicSum } from './relic-effects';
 import type { Physique, PhysiqueTraits } from './physique-rules';
@@ -147,13 +148,14 @@ export function cultivationMultiplier(life: Life): number {
   );
 }
 
-/** 所在地的打坐倍率；洞府的聚靈陣另有加成；在自家山門依階級另有加成，外人只能在山腳打坐。無靈根與聚不住靈氣的體質，到哪裡都一樣 */
+/** 所在地的打坐倍率；坐空了的地方靈氣稀薄；洞府的聚靈陣另有加成；在自家山門依階級另有加成，外人只能在山腳打坐。無靈根與聚不住靈氣的體質，到哪裡都一樣 */
 export function auraOf(life: Life): number {
   if (isRootless(life) || traitsOf(life).ignoreAura) return 1;
   const { aura, kind, id } = byId(locations, life.location);
-  if (kind !== 'sect') return aura + facilityValue(life, 'array');
-  if (!life.sect || byId(sects, life.sect.id).location !== id) return 1;
-  return aura + ranks[life.sect.rank]!.aura;
+  const left = 1 - drainOf(life);
+  if (kind !== 'sect') return (aura + facilityValue(life, 'array')) * left;
+  if (!life.sect || byId(sects, life.sect.id).location !== id) return left;
+  return (aura + ranks[life.sect.rank]!.aura) * left;
 }
 
 /** 打坐一個月的平均修為 */
@@ -164,7 +166,7 @@ export function monthlyGain(life: Life): number {
 }
 
 /** 打坐一個月的平均修為；情境與體質的倍率只影響打坐，不影響以打坐月數計算的其他收穫 */
-export const sittingGain = (life: Life): number => monthlyGain(life) * boonFactor(life, 'sitFactor') * (traitsOf(life).sitFactor ?? 1);
+export const sittingGain = (life: Life): number => monthlyGain(life) * boonFactor(life, 'sitFactor') * (traitsOf(life).sitFactor ?? 1) * (isVeiled(life) ? heaven.veil.cultivation : 1);
 
 export function remainingMonths(life: Life): number {
   return Math.max(0, life.lifespanMonths - life.ageMonths);

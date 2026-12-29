@@ -1,4 +1,5 @@
 import { balance, bodyConsequences, byId, consequences, elements, elixirRules, enemies, map, origins, pills, rootGrades, talents, texts, type Consequence, type Pill } from './data';
+import { advanceTrace } from './heaven';
 import { abodeSite, facilityValue } from './abode';
 import { activeResonances } from './arts';
 import { crippledOf } from './crippled';
@@ -375,6 +376,7 @@ export function attemptBreakthrough(save: LivingSave, rng: Rng, pill?: string, b
     if (forming && !life.abode) addLog(life, `丹成之後，你想有個自己的地方。聽說${abodeSite().name}的地脈適合開闢洞府。`);
     const clue = clueFromBreakthrough(life, meta, rng);
     if (clue) addLog(life, `${gainClue(save, clue)}。`, 'good');
+    advanceTrace(life);
     if (preview.major) gatherScourge(life);
     if (preview.major && majorBreakthroughNemesis) summonNemesis(life, rng);
     return { type: 'success', title: target, text: core ? `${text}丹田之中，一枚${core}緩緩成形。` : text, ...(clue && { clue }), ...(demon && { battle: demon.battle }), ...(report && { core: report }), ...(stolen && { stolen }) };

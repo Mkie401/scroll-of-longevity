@@ -1,6 +1,7 @@
 import { STATUS_NAMES, ascendBonus, defianceOf, statusesOf, type BattleStatus } from './battle-status';
 import { asInnate, balance, byId, domainRules, domains, elementName, elements, laws as allLaws, minions, skillConditions, type Asking, type ControlStatus, type Domain, type DomainId, type DomainRules, type Formation, type Innate, type LawId, type LawRules, type Minion, type Passive, type Plight, type RootGrade, type Skill, type SkillConditionId, type SkillEffect, type WanderEffect } from './data';
 import { STAT_NAMES } from './gear';
+import { LEGEND_KEYS, type LegendPassive } from './legend-rules';
 import type { Rng } from './rng';
 import type { CombatId } from './types';
 
@@ -46,6 +47,8 @@ export interface Fighter {
   prologue?: string;
   /** 問天人的打法 */
   asking?: Asking;
+  /** 打滿幾回合就各自退開；省略為尋常的回合上限 */
+  bout?: number;
 }
 
 /** 這一行發生的事，供畫面決定動作與特效 */
@@ -231,6 +234,12 @@ export interface Unit extends Fighter {
   asked: boolean;
   /** 不再問天之後疊了幾層急促 */
   haste: number;
+  /** 後期強敵的規則：悔過幾次、記下的帳、斷了幾首、倒下後還剩一擊沒出、錯開過劫雷 */
+  undone: number;
+  ledger: number[];
+  severed: number;
+  standing: 'ready' | 'risen' | 'spent';
+  sidestepped: boolean;
   /** 戰場規則此刻落在身上的樣子，只供顯示：還有幾回合輪到自己挨劫雷、靈氣已斷、五行正反轉 */
   field: { thunderIn: number | null; parched: boolean; inverted: boolean };
 }
@@ -322,7 +331,8 @@ function createUnit(side: Side, fighter: Fighter, foe: Fighter, rng: Rng): Unit 
     momentum: null, forbidden: null, lastCast: null, dazedAt: -Infinity, scattered: { spent: 0, refund: 0 },
     eluded: false, familiar: new Set(), repaid: 0,
     edge: 0, scales: fighter.passives.find(({ scale }) => scale)?.scale?.times ?? 0, rebuked: false,
-    debts: [], deferred: 0, hexagram: null, foreseen: false, mirrored: null, asked: false, haste: 0, field: { thunderIn: null, parched: false, inverted: false },
+    debts: [], deferred: 0, hexagram: null, foreseen: false, mirrored: null, asked: false, haste: 0,
+    undone: 0, ledger: [], severed: 0, standing: 'ready', sidestepped: false, field: { thunderIn: null, parched: false, inverted: false },
   };
 }
 
@@ -343,7 +353,7 @@ type PassiveFlag = 'freezeImmune' | 'slowImmune' | 'burnImmune' | 'noShield' | '
 const has = (unit: Unit, key: PassiveFlag): boolean => unit.passives.some((passive) => passive[key]);
 
 /** 借光、竭澤、問卦這類一門功法一條規則的被動；主修與輔修不會是同一門，取第一個即可 */
-const ruleOf = <K extends 'debt' | 'yielding' | 'drought' | 'augury' | 'mirror' | 'simplicity' | 'lastGuard' | 'minionBurn' | 'pursuitBurn' | 'edge' | 'hourglass' | 'scale' | 'rebuke' | 'calm' | 'swallow' | 'returned'>(unit: Unit, key: K): Passive[K] =>
+const ruleOf = <K extends 'debt' | 'yielding' | 'drought' | 'augury' | 'mirror' | 'simplicity' | 'lastGuard' | 'minionBurn' | 'pursuitBurn' | 'edge' | 'hourglass' | 'scale' | 'rebuke' | 'calm' | 'swallow' | 'returned' | keyof LegendPassive>(unit: Unit, key: K): Passive[K] =>
   unit.passives.find((passive) => passive[key])?.[key];
 
 const burnsOn = ({ dots }: Unit): number => dots.filter(({ status }) => status === 'burn').length;
@@ -369,10 +379,10 @@ const uphillBonus = (unit: Unit, key: 'damagePerStage' | 'guardPerStage'): numbe
   unit.uphill * unit.passives.reduce((sum, { reverseSuppression }) => sum + (reverseSuppression?.[key] ?? 0), 0);
 
 /** 開戰時就算定的效果，奪不走 */
-const SETTLED: (keyof Passive)[] = ['stats', 'bodyAttack', 'formation', 'realmGuard', 'undying', 'fated', 'nullify', 'companion', 'openingPoison', 'mindful', 'ward', 'minions', 'defenseAttack', 'spiritDefense', 'mirror', 'openingBleed', 'edge', 'hourglass', 'scale', 'rebuke', 'calm', 'swordReturn', 'calmSea', 'freeSwords', 'openingShield', 'wellspring', 'hush', 'returned', 'eludeFirst'];
+const SETTLED: (keyof Passive)[] = ['stats', 'bodyAttack', 'formation', 'realmGuard', 'undying', 'fated', 'nullify', 'companion', 'openingPoison', 'mindful', 'ward', 'minions', 'defenseAttack', 'spiritDefense', 'mirror', 'openingBleed', 'edge', 'hourglass', 'scale', 'rebuke', 'calm', 'swordReturn', 'calmSea', 'freeSwords', 'openingShield', 'wellspring', 'hush', 'returned', 'eludeFirst', ...LEGEND_KEYS];
 
 function baseStatOf(unit: Unit, stat: CombatId): number {
-  const bonus = unit.modifiers.reduce((sum, m) => sum + (m.stat === stat ? m.value : 0), stat === 'spirit' ? defianceOf(unit, 'spirit') : stat === 'defense' ? ascendBonus(unit) : 0);
+  const bonus = unit.modifiers.reduce((sum, m) => sum + (m.stat === stat ? m.value : 0), stat === 'spirit' ? defianceOf(unit, 'spirit') : stat === 'defense' ? ascendBonus(unit) : stat === 'speed' ? unit.severed * (ruleOf(unit, 'heads')?.speed ?? 0) : 0);
   return unit.stats[stat] * Math.max(0.1, 1 + bonus);
 }
 
@@ -538,7 +548,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
   /** 離下一道劫雷還有幾回合 */
   const countdown = (now: number): number => thunderRules.every - 1 - ((now - 1) % thunderRules.every);
   /** 殘界法則落在這個人身上的份量 */
-  const lawBite = (unit: Unit): number => 1 - passiveSum(unit, 'lawWard');
+  const lawBite = (unit: Unit): number => Math.max(0, 1 - passiveSum(unit, 'lawWard'));
   /** 雷罰倒數此刻認定的一方 */
   const condemned = (): Unit => {
     if (has(player, 'lawless') !== has(enemy, 'lawless')) return has(player, 'lawless') ? enemy : player;
@@ -585,6 +595,8 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
   const vary = (unit: Unit) => rng.vary(balance.battle.variance, luckBias(unit));
 
   function hurt(target: Unit, amount: number): number {
+    // 憑最後一口氣站起來的人，出完那一招才會倒
+    if (target.standing === 'risen') return 0;
     const force = Math.max(1, Math.round(amount));
     const held = Math.min(target.shield.amount, force);
     target.shield.amount -= held;
@@ -600,6 +612,12 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
       target.reborn = true;
       const quake = Math.max(0, ...target.passives.map((passive) => passive.quake ?? 0));
       if (quake) aftershock += subdue(opponent(target), 'stun', quake);
+    }
+    if (target.hp <= 0 && target.standing === 'ready' && ruleOf(target, 'lastStand')) {
+      target.hp = 1;
+      target.standing = 'risen';
+      Object.assign(target, { control: null, confused: 0, dots: [], poison: { stacks: 0, amount: 0 } });
+      aftershock += `${target.name}倒了下去，又慢慢站了起來。`;
     }
     return dealt;
   }
@@ -1340,7 +1358,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
       if (actor.freeCasts === 0 && onSword(actor, skill)) actor.freeSwords -= 1;
       if (!isInnate(actor, skill)) actor.freeCasts = Math.max(0, actor.freeCasts - 1);
       const hastened = Math.max(0, skill.cooldown - Math.floor(passiveSum(actor, 'haste')));
-      const cooldown = Math.max(Math.min(1, hastened), hastened - passiveSum(actor, 'swift') - actor.hasty.value);
+      const cooldown = Math.max(Math.min(1, hastened), hastened - passiveSum(actor, 'swift') - actor.hasty.value - Math.floor(actor.severed / (ruleOf(actor, 'heads')?.every ?? Infinity)));
       actor.cooldowns.set(skill.id, cooldown + 1 + (isInnate(actor, skill) ? 0 : slowness));
     }
     if (!gratis && !isInnate(actor, skill) && has(target, 'eludeFirst') && !target.eluded) {
@@ -1637,9 +1655,21 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     say(null, { type: 'ailment', status: 'tribulation' }, `劫雲認得${unit.name}，頭一道雷先劈在自己身上，損失${amount}點氣血。`, { target: unit.side, amount });
   }
 
+  /** 九首：氣血跌過一段就斷一首，之後回復也接不回來 */
+  function sever(unit: Unit): void {
+    const heads = ruleOf(unit, 'heads');
+    if (!heads || unit.hp <= 0) return;
+    const lost = Math.min(heads.count - 1, Math.floor(missing(unit) * heads.count));
+    if (lost <= unit.severed) return;
+    unit.severed = lost;
+    if (heads.lose) unit.skills = unit.skills.slice(0, heads.count - lost);
+    say(null, { type: 'shift' }, heads.lose ? `${unit.name}又斷一首，只剩${heads.count - lost}顆頭，出手更快了。` : `獸核一燙，${unit.name}的身法快了幾分。`);
+  }
+
   /** 每次有人行動之後：碎裂的護盾反擊，跌破門檻的神通發動 */
   function react(): void {
     for (const unit of [player, enemy]) {
+      sever(unit);
       const broken = unit.shattered;
       unit.shattered = false;
       if (broken && unit.shield.reflect > 0 && !over()) {
@@ -1660,6 +1690,24 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
   const isForbidden = ({ forbidden }: Unit): boolean => forbidden !== null && rounds.length >= forbidden.from;
 
   function takeTurn(actor: Unit): void {
+    if (actor.standing === 'risen') {
+      const last = asInnate(ruleOf(actor, 'lastStand')!);
+      actor.goesFirst = false;
+      useSkill(actor, opponent(actor), last, true);
+      actor.standing = 'spent';
+      actor.hp = 0;
+      say(null, { type: 'shift' }, `${actor.name}出完這一招，再沒有力氣站著了。`);
+      return;
+    }
+    if (ruleOf(actor, 'shell')) {
+      say(actor.side, { type: 'ask' }, `${actor.name}伏著不動，連眼睛也沒有睜開。`);
+      return;
+    }
+    const ledger = ruleOf(actor, 'ledger');
+    if (ledger?.idle && rounds.length <= ledger.rounds) {
+      say(actor.side, { type: 'ask' }, `${actor.name}不閃不避，低頭在帳上添了一筆。`);
+      return;
+    }
     if (actor.control) {
       actor.dazedAt = rounds.length;
       say(actor.side, { type: 'disabled' }, `${actor.name}因${actor.control.name}無法行動。`);
@@ -1738,9 +1786,84 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
       unit.edge = Math.max(unit.edge, need);
       if (waiting.length || need) say(null, { type: 'recover', side: unit.side }, `${unit.name}的星砂漏倒轉，${[waiting.length && '所有技法的冷卻歸零', need && '劍意存滿'].filter(Boolean).join('，')}。`);
     }
+    const maw = ruleOf(unit, 'engulf');
+    if (maw && rounds.length % maw.every === 0) engulf(unit, maw.own ?? false);
     const calm = ruleOf(unit, 'calm');
     if (!calm || rounds.length % calm.every !== 0 || !cleansable(unit, has(opponent(unit), 'stubbornPoison'))) return;
     say(null, { type: 'recover', side: unit.side }, `${unit.name}握緊定海砂，心浪漸平，${cleanseOne(unit)}`);
+  }
+
+  /** 洗去一個人身上的好處或壞處，召喚物算好處；傳回有沒有洗掉什麼 */
+  function strip(unit: Unit, { good, bad }: { good: boolean; bad: boolean }): boolean {
+    const before = isBuffed(unit) || unit.minions.length > 0;
+    const sick = cleansable(unit, false);
+    if (good) {
+      const none = () => ({ value: 0, roundsLeft: 0 });
+      unit.losses += unit.minions.length;
+      Object.assign(unit, { shield: { amount: 0, reflect: 0 }, wards: 0, reprisal: 0, minions: [], guarding: none(), thorns: none(), renewing: none(), empowered: none(), momentum: null, freeCasts: 0 });
+      unit.modifiers = unit.modifiers.filter(({ value }) => value < 0);
+    }
+    if (bad) {
+      Object.assign(unit, { dots: [], poison: { stacks: 0, amount: 0 }, control: null, confused: 0, exposed: { value: 0, roundsLeft: 0 }, seals: new Map() });
+      unit.modifiers = unit.modifiers.filter(({ value }) => value > 0);
+    }
+    return (good && before) || (bad && sick);
+  }
+
+  /** 吞舟：大口一張，場上附著的東西都不見了 */
+  function engulf(unit: Unit, own: boolean): void {
+    const taken = [strip(unit, { good: !own, bad: true }), strip(opponent(unit), { good: true, bad: !own })];
+    if (!taken.some(Boolean)) return;
+    say(null, { type: 'shift' }, own ? `${unit.name}的獸核鳴了一聲，自己身上的晦氣與${opponent(unit).name}的護持都被吞了進去。` : `${unit.name}張開大口，雙方的護盾、增益、傷病與召喚物一併被吞了進去。`);
+  }
+
+  /** 借法：先把對手最強的一門拿來用一次 */
+  function borrow(unit: Unit): void {
+    const rule = ruleOf(unit, 'borrow');
+    const foe = opponent(unit);
+    const lent = rule && !over() && strongestOf(unit, foe);
+    if (!lent) return;
+    foe.seals.set(lent.id, rule.rounds);
+    say(null, { type: 'shift' }, `${unit.name}攤開手掌，${foe.name}的${lent.name}落進了掌心。`);
+    useSkill(unit, foe, lent, true);
+  }
+
+  /** 回合落定之後：記帳與還帳、數雷、山影壓頂，最後才輪到悔棋 */
+  function settleLegends(): void {
+    const now = rounds.length;
+    for (const unit of [player, enemy]) {
+      if (over()) return;
+      const foe = opponent(unit);
+      const ledger = ruleOf(unit, 'ledger');
+      if (ledger && now <= ledger.rounds) unit.ledger.push(Math.max(0, unit.taken - unit.history.at(-1)!.taken));
+      const owed = ledger && now > ledger.rounds ? unit.ledger[now - ledger.rounds - 1] : undefined;
+      if (ledger && owed) {
+        const amount = hurt(foe, owed * ledger.ratio);
+        say(unit.side, { type: 'attack', critical: false }, `${unit.name}翻開帳簿第${now - ledger.rounds}筆，照數奉還，${foe.name}受到${amount}點傷害。`, { target: foe.side, amount });
+      }
+      const tally = ruleOf(unit, 'tally');
+      if (tally && now % tally.every === 0 && !over()) {
+        const suffered = (one: Unit) => one.taken - pastOf(one, tally.every - 1).taken;
+        const slack = suffered(unit) >= suffered(foe) ? unit : foe;
+        strikeDown(slack, slack.stats.hp * tally.power, `數到第${tally.every}下，劫雷劈向出手較輕的${slack.name}`);
+      }
+      const crush = ruleOf(unit, 'crush');
+      if (crush && now === crush.at && !over()) {
+        const before = foe.hp;
+        if (crush.ratio) hurt(foe, foe.hp * crush.ratio);
+        else foe.hp = 0;
+        say(unit.side, { type: 'attack', critical: false }, crush.ratio ? `山影自${unit.name}身後立起，壓了下來，${foe.name}受到${before - foe.hp}點傷害。` : `${unit.name}翻過身來。${foe.name}抬起頭，看見整座山落了下來。`, { target: foe.side, amount: before - foe.hp });
+      }
+    }
+    for (const unit of [player, enemy]) {
+      const undo = ruleOf(unit, 'undo');
+      if (!undo || over() || unit.undone >= undo.times || unit.hp >= unit.stats.hp * undo.under || now < undo.rounds) continue;
+      const past = [player, enemy].map((one) => pastOf(one, undo.rounds - 1));
+      if (past[unit === player ? 0 : 1]!.hp <= unit.hp) continue;
+      unit.undone += 1;
+      [player, enemy].forEach((one, i) => Object.assign(one, { hp: past[i]!.hp, qi: past[i]!.qi }));
+      say(null, { type: 'shift' }, `${unit.name}說：「這幾手不算。」雙方的氣血與靈力退回${undo.rounds}回合前。`);
+    }
   }
 
   function endRound(unit: Unit): void {
@@ -1906,6 +2029,17 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     say(null, { type: 'shift' }, `上下倒轉，${notes.join('')}`);
   }
 
+  /** 劫雷落在這個人頭上；錯開過落點的人能躲掉第一道 */
+  function strikeDown(target: Unit, force: number, words: string): void {
+    if (ruleOf(target, 'sidestep') && !target.sidestepped) {
+      target.sidestepped = true;
+      say(null, { type: 'thunder' }, `${words}，${target.name}早一步錯開了落點，雷落在空處。`);
+      return;
+    }
+    const amount = hurt(target, force * lawBite(target));
+    say(null, { type: 'thunder' }, `${words}，劈去${amount}點氣血。`, { target: target.side, amount });
+  }
+
   /** 雷罰倒數：回合數到了，劫雷落在該落的人身上 */
   function callThunder(): void {
     const thunder = lawOf('thunderCountdown');
@@ -1923,8 +2057,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     const target = struck;
     const might = Math.max(...[player, enemy].flatMap((unit) => [statOf(unit, 'attack'), statOf(unit, 'spirit')]));
     const reason = has(opponent(target), 'lawless') ? '才是外來之物' : player.realm === enemy.realm ? '生機最盛' : '修為越線';
-    const amount = hurt(target, might * thunder.power * lawBite(target));
-    say(null, { type: 'thunder' }, `第${rounds.length}回合，殘缺劫雷落下，認定${target.name}${reason}，劈去${amount}點氣血。`, { target: target.side, amount });
+    strikeDown(target, might * thunder.power, `第${rounds.length}回合，殘缺劫雷落下，認定${target.name}${reason}`);
   }
 
   /** 靈氣斷流：沒有靈氣可借，只好燒自己 */
@@ -1943,7 +2076,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
   for (const unit of [player, enemy]) for (const { companion } of unit.passives) if (companion) summon(unit, companion, 1);
   const opening = scene();
 
-  while (!over() && rounds.length < balance.battle.maxRounds) {
+  while (!over() && rounds.length < (enemyInfo.bout ?? balance.battle.maxRounds)) {
     lines = [];
     rounds.push({ number: rounds.length + 1, lines });
     if (rounds.length === 1) {
@@ -1968,6 +2101,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
       resign(unit);
       stirRelics(unit);
       if (rounds.length === 1) awaken(unit, 'opening');
+      if (rounds.length === 1) borrow(unit);
       const ready = rounds.length === 1 && !has(unit, 'noShield') ? Math.round(unit.stats.hp * passiveSum(unit, 'openingShield') * shieldFactor) : 0;
       if (ready > 0) {
         unit.shield.amount += ready;
@@ -1992,6 +2126,8 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     callThunder();
     react();
     openCage();
+    react();
+    settleLegends();
     react();
   }
 

@@ -3,7 +3,8 @@ import type { BattleReport, Fighter } from './battle';
 import { boonFactor, boonPassives, boonSum } from './boons';
 import { crippledOf } from './crippled';
 import { domainOf, secondDomainOf } from './domains';
-import { byId, factionRules, innateSkills, origins, sects, skills, talents, type Innate, type Passive, type Talent } from './data';
+import { byId, factionRules, heaven, legends, innateSkills, origins, sects, skills, talents, type Craft, type Innate, type Passive, type Talent } from './data';
+import { isVeiled } from './heaven-rules';
 import { describePassive, wornGear, wornItem } from './gear';
 import { activeHeirlooms } from './heirloom';
 import { powersOf } from './immortal';
@@ -47,6 +48,8 @@ export interface BattleResult {
   slainBy?: DeathCause;
   /** 死鬥落敗但被救過的道友救下 */
   rescued?: boolean;
+  /** 與兇獸打滿了回合，各自退開 */
+  parted?: boolean;
   /** 死劫被回溯，敵人還在眼前 */
   rewound?: boolean;
   /** 出手相救的師父；省略為柳青禾 */
@@ -95,6 +98,18 @@ function situational(life: Life): Passive[] {
   return [...(damage ? [{ damage }] : []), ...(critical ? [{ critical }] : []), ...(attack ? [{ stats: { attack } }] : [])];
 }
 
+/** 向老祖學來的看家本領，與裝備上嵌著的獸核 */
+export const legendGifts = ({ legends: { craft, cores } }: Life, worn: string[]): Craft[] => [
+  ...(craft ? [byId(legends, craft).craft!] : []),
+  ...worn.flatMap((id) => (cores[id] ? [byId(legends, cores[id]).core!] : [])),
+];
+
+/** 天劫的破綻用在這一劫上 */
+function breachPassives({ delve }: Life): Passive[] {
+  const way = delve?.kind === 'tribulation' ? delve.breach?.way : undefined;
+  return way === 'sight' ? [{ lawWard: heaven.breaches.lawWard }] : way === 'miss' ? [{ sidestep: true }] : [];
+}
+
 export function playerFighter(life: Life): Fighter {
   const passives = activeTalents(life).map((talent) => talent.passive);
   const innates = [physiqueOf(life)?.innate, traitsOf(life).talentsSealed ? undefined : byId(origins, life.originId).innate].filter((innate) => innate !== undefined);
@@ -106,6 +121,7 @@ export function playerFighter(life: Life): Fighter {
   const crippled = crippledOf(life);
   if (crippled) passives.push(crippled.boon.passive);
   passives.push(...activeArts(life).map(({ passive }) => passive), ...activeResonances(life).flatMap(({ passive }) => passive ?? []), ...possessions(life), ...trainingPassives(life), ...toxicPassives(life));
+  passives.push(...legendGifts(life, wornGear(life).map(({ id }) => id)).map(({ passive }) => passive), ...breachPassives(life));
   return {
     name: life.name,
     // 演武時帶著上一場的傷
@@ -127,17 +143,17 @@ export function playerFighter(life: Life): Fighter {
     stones: life.stones,
     attackName: crippled?.bodiless ? '神念' : wornItem(life, 'sword')?.name ?? '拳掌',
     innates: innates.map(readyInnate),
-    domain: domainOf(life)?.id,
-    ...(secondDomainOf(life) && { secondDomain: secondDomainOf(life)!.id }),
+    // 斂息的人不能展開領域
+    ...(!isVeiled(life) && { domain: domainOf(life)?.id, ...(secondDomainOf(life) && { secondDomain: secondDomainOf(life)!.id }) }),
     ...(life.imprint && { imprint: life.imprint }),
   };
 }
 
 /** 戰鬥畫面上列出的功法、天賦、技法與隨身之物 */
 export const profileOf = (life: Life): Pick<BattleResult, 'arts' | 'talents' | 'skills' | 'gear' | 'heirlooms' | 'relics' | 'origin' | 'physique'> => ({
-  arts: activeArts(life).map(({ art, second }) => ({
+  arts: legendGifts(life, wornGear(life).map(({ id }) => id)).map(({ name, description }) => ({ name, description })).concat(activeArts(life).map(({ art, second }) => ({
     name: second ? `${art.name}（輔修）` : art.name, description: describeArt(life, art),
-  })).concat(activeResonances(life).map(({ name, description }) => ({ name: `共鳴．${name}`, description }))),
+  })).concat(activeResonances(life).map(({ name, description }) => ({ name: `共鳴．${name}`, description })))),
   talents: [...activeTalents(life), ...(crippledOf(life) ? [crippledOf(life)!.boon] : [])].map(({ name, passive }) => ({ name, description: describePassive(passive) }))
     .concat(powersOf(life).map(({ name, description }) => ({ name: `仙體．${name}`, description }))),
   skills: usableSkills(life).map((id) => ({ id, mastery: masteryLevel(life, id), branch: activeBranch(life, id)?.id })),
