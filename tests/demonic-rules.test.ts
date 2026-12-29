@@ -200,7 +200,7 @@ describe('血稅', () => {
   });
 });
 
-describe('第 34 版存檔', () => {
+describe('第 35 版存檔', () => {
   it('血稅從讀檔時起算，還沒比完的大比照舊比完', () => {
     const save = member('xuesha', 0, { tournament: 1, lastTournament: 1, encounter: { enemyId: byId(sects, 'xuesha').disciple, stage: 3, strength: 0.05, deadly: false, kind: 'tournament' } });
     const old = JSON.parse(JSON.stringify(save));
@@ -208,6 +208,13 @@ describe('第 34 版存檔', () => {
     for (const key of ['arena', 'lastTithe', 'titheNoted']) delete old.life.sect[key];
     const now = living(parseSave(JSON.stringify(old)));
     expect(now.life.sect).toMatchObject({ arena: null, lastTithe: 400, titheNoted: -1 });
+    // 血擂的試玩檔標成第 34 版，沒有人名紀錄，血稅的進度要留著
+    const trial = JSON.parse(JSON.stringify(member('xuesha')));
+    trial.version = 34;
+    trial.life.sect.lastTithe = 321;
+    delete trial.life.metNames;
+    delete trial.meta.pastNames;
+    expect(living(parseSave(JSON.stringify(trial))).life).toMatchObject({ metNames: [trial.life.name], sect: { lastTithe: 321 } });
     expect(after(now, { type: 'avoid' }).life).toMatchObject({ tournament: null, encounter: null });
     now.life.sect!.arena = { wins: 9, merit: 0, stones: 0, months: 0, health: 1, fallen: null };
     expect(() => parseSave(JSON.stringify(now))).toThrow('arena');

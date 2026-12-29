@@ -72,6 +72,7 @@ export function settle(life: Life, meta: Meta, cause: DeathCause): Settlement {
   meta.lastCause = ending.flag ?? cause;
   meta.lineage = life.sect && life.sect.rank >= TRUE_DISCIPLE ? life.sect.id : null;
   meta.lastRecipes = [...life.recipes];
+  meta.pastNames = [...life.metNames];
   if (cause === 'beast' || cause === 'human' || cause === 'secretRealm' || cause === 'sectWar' || cause === 'tribulation') meta.timesSlain += 1;
   const [skill] = Object.entries(life.mastery).sort(([, a], [, b]) => b - a);
   if (skill) [meta.lastSkill] = skill;

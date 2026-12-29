@@ -14,6 +14,7 @@ import { Rng } from './rng';
 import { LAST_STAGE } from './stages';
 import { addToCollection, checkCollection, emptyCollection, recordCollection } from './collection';
 import { formCircle } from './circle';
+import { rememberNames } from './names';
 import { championFlag, freshStanding } from './sect';
 import { canLay } from './heirloom';
 import { wayOf } from './sect-trial';
@@ -318,6 +319,7 @@ function upgradeFromV15(save: Json): void {
 
 function checkFaction(life: Json): void {
   requireNumbers(life, ['infamy']);
+  checkNames(life.metNames);
   requireArrays(life, ['feuds']);
   for (const entry of life.feuds as unknown[]) {
     const feud = requireObject(entry, 'feuds');
@@ -415,6 +417,7 @@ function upgradeFromV18(save: Json): void {
       plates: [], fragments: 0, infamy: 0, feuds: [], ...life,
       stones: Math.max(0, Number(life.stones)),
       flags: (life.flags as string[]).filter((flag) => flag !== 'master' && flag !== 'sworn'),
+      metNames: [String(life.name)],
     });
     if (life.sect !== null) {
       const sect = requireObject(life.sect, 'sect');
@@ -592,19 +595,37 @@ function upgradeFromV32(save: Json): void {
   save.version = 33;
 }
 
-/** 第 34 版：魔道的血擂與血稅。舊存檔的稅從現在起算，還沒比完的大比照舊比完 */
+/** 第 34 版：記住用過的人名；進行中的一世從還認得的人記起 */
 function upgradeFromV33(save: Json): void {
+  requireObject(save.meta, 'meta').pastNames = [];
   if (save.phase === 'life') {
-    const { sect, ageMonths } = requireObject(save.life, 'life');
-    if (sect) {
-      const own = requireObject(sect, 'sect');
-      Object.assign(own, { arena: null, lastTithe: byId(sects, String(own.id)).faction === 'demonic' ? ageMonths : -1, titheNoted: -1 });
-    }
+    const life = requireObject(save.life, 'life') as unknown as Life;
+    const people = [life.name, ...Object.values(life.sect?.circle?.names ?? {}), ...(life.feuds ?? []).map(({ name }) => name), life.sect?.writ?.name, life.encounter?.name];
+    life.metNames = rememberNames([], ...people.filter((name) => typeof name === 'string'));
   }
   save.version = 34;
 }
 
+/** 第 35 版：魔道的血擂與血稅。舊存檔的稅從現在起算，還沒比完的大比照舊比完 */
+function upgradeFromV34(save: Json): void {
+  // 血擂的試玩檔也標成第 34 版，還沒有記人名
+  if (requireObject(save.meta, 'meta').pastNames === undefined) upgradeFromV33(save);
+  if (save.phase === 'life') {
+    const { sect, ageMonths } = requireObject(save.life, 'life');
+    if (sect && (sect as Json).arena === undefined) {
+      const own = requireObject(sect, 'sect');
+      Object.assign(own, { arena: null, lastTithe: byId(sects, String(own.id)).faction === 'demonic' ? ageMonths : -1, titheNoted: -1 });
+    }
+  }
+  save.version = 35;
+}
+
+function checkNames(value: unknown): void {
+  if (!Array.isArray(value) || !value.every((name) => typeof name === 'string')) throw new Error('存檔欄位有誤：names');
+}
+
 function checkLegacy(meta: Json): void {
+  checkNames(meta.pastNames);
   if (meta.route !== null) byId(routes, String(meta.route));
   if (meta.lineage !== null) byId(sects, String(meta.lineage));
   requireArrays(meta, ['lastRecipes']);
@@ -875,7 +896,8 @@ export function parseSave(text: string): Save {
   if (save.version === 31) upgradeFromV31(save);
   if (save.version === 32) upgradeFromV32(save);
   if (save.version === 33) upgradeFromV33(save);
-  if (save.version !== 34) throw new Error('不支援這個存檔版本');
+  if (save.version === 34) upgradeFromV34(save);
+  if (save.version !== 35) throw new Error('不支援這個存檔版本');
   requireNumbers(save, ['rng', 'worldMonths']);
 
   const meta = requireObject(save.meta, 'meta');

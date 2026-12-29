@@ -1,6 +1,7 @@
-import { addFeud, addInfamy, isDemonic, someone } from './demonic';
+import { addFeud, addInfamy, isDemonic } from './demonic';
 import { factionRules, sectTrials } from './data';
 import { addChronicle, addLog } from './life';
+import { newcomer } from './names';
 import { applyEffects, inflict } from './rewards';
 import type { Rng } from './rng';
 import { addMerit, expose, sectOf } from './sect';
@@ -47,7 +48,7 @@ export function enterArena(save: LivingSave, rng: Rng): void {
   life.lastTournament = tournamentSchedule(save.worldMonths).edition;
   life.sect!.arena = { wins: 0, merit: 0, stones: 0, months: 0, health: 1, fallen: null };
   addLog(life, rules.openText);
-  life.encounter = { ...arenaFoe(life), name: someone(rng) };
+  life.encounter = { ...arenaFoe(life), name: newcomer(life, rng) };
 }
 
 function addToPot(run: ArenaRun, share: number): void {
@@ -92,7 +93,7 @@ export function decideFallen(save: LivingSave, rng: Rng, way: ArenaFate): void {
 export function continueArena(life: Life, rng: Rng): void {
   const run = requirePause(life);
   if (run.fallen !== null) throw new Error('先處置倒下的人');
-  life.encounter = { ...arenaFoe(life, run), name: someone(rng) };
+  life.encounter = { ...arenaFoe(life, run), name: newcomer(life, rng) };
 }
 
 /** 端碗走人，彩頭這時才到手 */

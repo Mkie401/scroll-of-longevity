@@ -1,7 +1,8 @@
-import { isDemonic, someone } from './demonic';
+import { isDemonic } from './demonic';
 import { byId, factionRules, sects } from './data';
 import { ELDER } from './duty';
 import { addLog, remainingMonths } from './life';
+import { newcomer } from './names';
 import { scaleStones } from './rewards';
 import type { Rng } from './rng';
 import { addMerit, rivalsOf, sectOf } from './sect';
@@ -96,7 +97,7 @@ export function payTithe(save: LivingSave, rng: Rng, way: TitheWay): boolean {
       if (advanceMonth(save, rng, 'travel')) return true;
     }
     const prey = rng.pick(rivalsOf(sect));
-    const name = someone(rng);
+    const name = newcomer(life, rng);
     life.encounter = { ...captiveOf(life, prey.id), name };
     addLog(life, text.replace('{prey}', prey.name).replace('{name}', name), 'bad');
     return false;

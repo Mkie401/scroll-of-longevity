@@ -170,7 +170,7 @@ export const NAME_MAX = 8;
 
 export function newSave(seed: number): Save {
   return {
-    version: 34,
+    version: 35,
     rng: seed | 0,
     worldMonths: 0,
     phase: 'birth',
@@ -209,6 +209,7 @@ export function newSave(seed: number): Save {
       route: null,
       lineage: null,
       lastRecipes: [],
+      pastNames: [],
       treasureMisses: 0,
       collection: emptyCollection(),
     },
