@@ -221,11 +221,11 @@ describe('魔途', () => {
   });
 });
 
-describe('第 30 版存檔', () => {
+describe('第 32 版存檔', () => {
   it('補上道途、舊宗門與丹方；亂填的讀不進來', () => {
     const save = born(2);
     const old = JSON.parse(JSON.stringify(save));
-    old.version = 28;
+    old.version = 30;
     for (const key of ['route', 'lineage', 'lastRecipes']) delete old.meta[key];
     expect(parseSave(JSON.stringify(old))).toEqual(save);
     for (const change of [{ route: 'nope' }, { lineage: 'nope' }, { lastRecipes: ['nope'] }]) {

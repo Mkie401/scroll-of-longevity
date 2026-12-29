@@ -9,6 +9,7 @@ import { fullVigor, isLanding, isSummit, towerRoom, trialChance } from '../core/
 import type { CaveDelve, Delve, Life, LivingSave, MazeCell, MazeDelve, PalaceDelve, TowerDelve, TrialDelve, VoyageDelve } from '../core/types';
 import { fullLamp, hasArrived, heading, kindleCost, lampRisk, oilPrice, returnCost } from '../core/voyage';
 import { isTrial } from '../core/sect-trial';
+import { treasureChance } from '../core/treasure-offer';
 import type { AppContext } from './app';
 import { openDialog } from './dialog';
 import { h, svg } from './dom';
@@ -427,7 +428,7 @@ export function openRealmEntry(save: LivingSave, { dispatch }: AppContext): void
         h('div', { class: 'entry-danger' }, h('b', {}, '死'), h('p', { class: 'warning' }, '燈火耗盡就會死，這一世直接結束。盡頭的守燈者也是死鬥。')),
         h('div', { class: 'entry-oil' }, h('b', {}, '添購燈油'), store),
       ] : []),
-      h('p', { class: 'note' }, `一世只能去一次，中途離開也算。探索耗時${duration(expeditions.months)}。走到最後可得${realm === 'palace' ? '一條主線線索與' : ''}一件從未得過的飾品，跨世保留，每一世可選幾件帶上。`),
+      h('p', { class: 'note' }, `一世只能去一次，中途離開也算。探索耗時${duration(expeditions.months)}。走到最後可得${realm === 'palace' ? '一條主線線索與' : ''}一件從未得過的飾品，跨世保留，每一世可選幾件帶上。最深處另有 ${percent(treasureChance(save.meta))} 的機會遇上只留這一世的異寶，沒遇上的話下次機會更高。`),
     ],
     choices: [
       { label: '踏入秘境', primary: true, onChoose: () => dispatch(realm === 'voyage' ? { type: 'delve', oil: jars } : { type: 'delve' }) },

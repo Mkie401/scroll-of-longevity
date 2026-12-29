@@ -6,7 +6,7 @@ import { infamyName } from '../core/demonic';
 import { canSeekRefuge, refugeCost } from '../core/discipline';
 import { fillNames, foeName, isGuarded, nameOf } from '../core/circle';
 import { choiceCost, describeAdventure, openChoices } from '../core/adventure';
-import { abodeRules, adventures, balance, byId, consequences, domains, elements, elixirs, endings, enemies, laws, map, pills, ranks, relics, sects, texts, type Asking, type Domain } from '../core/data';
+import { abodeRules, adventures, balance, byId, consequences, domains, elements, elixirs, endings, enemies, laws, map, pills, ranks, relics, sects, texts, treasureRules, treasures, type Asking, type Domain, type Treasure } from '../core/data';
 import { inAbode, whyCannotOpen } from '../core/abode';
 import { COMPANION, hasCompanion, isDaoMate, hasScroll, unfoldScroll } from '../core/companion';
 import { describePassive, slotName, STAT_NAMES, wornGear } from '../core/gear';
@@ -18,12 +18,14 @@ import { demonWinRate } from '../core/inner-demon';
 import { coreTable } from './outcome';
 import { canEnterRealm } from '../core/expedition';
 import {
-  goldenCoreOf, isAtCap, isFull, remainingMonths, requirementOf, rootName, sittingGain,
+  goldenCoreOf, isAtCap, isFull, naturalRoots, remainingMonths, requirementOf, rootName, sittingGain,
   traitsOf,
 } from '../core/life';
 import { offerCost } from '../core/physique';
 import { MEDICINE } from '../core/rewards';
 import { locationOf } from '../core/map';
+import { heldTreasures, lifesaverOf } from '../core/treasure';
+import { canGraft, canRefine, treasureNote, treasureOptions } from '../core/treasure-offer';
 import { paceOf } from '../core/pace';
 import { realmIndex, stageName } from '../core/stages';
 import type { Affliction, Encounter, Life, LivingSave } from '../core/types';
@@ -41,6 +43,8 @@ import type { AppContext } from './app';
 import { openDialog } from './dialog';
 import { h } from './dom';
 import { ageYears, chineseNumber, duration, percent, tally, whole, worldDate } from './format';
+import { relicIcon } from './item-icon';
+import { describeTreasure, treasureFact } from './treasure-text';
 import { openLoadout } from './loadout-view';
 import { createGround } from './ground-view';
 import { createMap } from './map-view';
@@ -126,9 +130,10 @@ export class LifeView {
     const adventure = life.adventure ? byId(adventures, life.adventure) : null;
     const [speaker, role] = adventure ? [fillNames(life, adventure.speaker ?? adventure.name), adventure.during === 'story' && adventure.category === 'story' ? '故人' : adventure.during === 'crisis' ? '破局' : adventure.during === 'writ' ? '魔令目標' : '奇遇'] : [life.name, standing(life)];
     this.speaker.replaceChildren(h('div', { class: 'portrait', 'aria-hidden': 'true' }, speaker.slice(0, 1)), h('b', {}, speaker), h('span', {}, role));
-    this.dialogue.hidden = !adventure;
-    this.log.hidden = Boolean(adventure);
-    this.dialogue.replaceChildren(...(adventure ? [h('h2', {}, adventure.name), ...describeAdventure(save, adventure).map((text) => h('p', {}, text))] : []));
+    const offer = life.treasureOffer?.map((id) => byId(treasures, id));
+    this.dialogue.hidden = !adventure && !offer;
+    this.log.hidden = !this.dialogue.hidden;
+    this.dialogue.replaceChildren(...(adventure ? [h('h2', {}, adventure.name), ...describeAdventure(save, adventure).map((text) => h('p', {}, text))] : offer ? offerCards(life, offer) : []));
     this.log.replaceChildren(
       ...life.log.map((entry) => h('li', { class: entry.kind }, h('span', {}, ageYears(entry.age)), h('p', {}, entry.text))),
     );
@@ -137,7 +142,7 @@ export class LifeView {
     this.encounter.hidden = !life.encounter;
     this.encounter.replaceChildren(...(life.encounter ? encounterCard(life, life.encounter) : []));
 
-    this.actions.classList.toggle('facing', Boolean(life.encounter || life.adventure || life.delve));
+    this.actions.classList.toggle('facing', Boolean(life.encounter || life.adventure || life.delve || life.treasureOffer));
     const buttons = this.actionButtons(save);
     this.actions.classList.toggle('crowded', buttons.length > 8);
     this.actions.replaceChildren(...buttons.map((button) =>
@@ -196,7 +201,7 @@ export class LifeView {
     const quick = (label: string, onClick: () => void) =>
       h('button', { type: 'button', class: 'quick', onClick }, label);
     this.character.replaceChildren(
-      h('div', { class: 'identity' }, h('b', {}, life.name), h('span', {}, rootName(life.roots))),
+      h('div', { class: 'identity' }, h('b', {}, life.name), h('span', {}, rootName(life))),
       bar('氣血', stats.hp, 'hp', health),
       bar('靈力', stats.qi, 'qi'),
       h('p', { class: 'stones' }, h('span', {}, '靈石'), h('b', {}, String(life.stones))),
@@ -234,6 +239,19 @@ export class LifeView {
     const prepare: ActionButton = {
       id: 'loadout', label: '整備', note: '裝備與技法', onClick: () => openLoadout(this.context),
     };
+    if (life.treasureOffer) {
+      return [
+        ...life.treasureOffer.map((id) => byId(treasures, id)).flatMap((item): ActionButton[] => {
+          const options = treasureOptions(life, item);
+          const label = options && !item.imprint && naturalRoots(life).length === 1 ? '淬成天靈根' : null;
+          if (!options) return [{ id: item.id, label: `取${item.name}`, note: canRefine(life, item) ? '淬成天靈根' : item.graft && !canGraft(life, item) ? `化作${item.body!.name}` : item.graft ? '附生靈根' : '收下', onClick: run({ type: 'claimTreasure', id: item.id }) }];
+          if (!options.length) return [{ id: item.id, label: `取${item.name}`, note: '現在用不上', disabled: true, onClick: () => undefined }];
+          return options.map((option) => ({ id: `${item.id}-${option.id}`, label: item.name, note: label ?? (item.imprint ? `刻入${option.name}` : `洗去${option.name}靈根`), onClick: run({ type: 'claimTreasure', id: item.id, option: option.id }) }));
+        }),
+        prepare,
+        { id: 'leaveTreasure', label: '都不取', note: '空手離開', onClick: run({ type: 'claimTreasure', id: null }) },
+      ];
+    }
     if (life.adventure) {
       return openChoices(save, byId(adventures, life.adventure)).map(({ choice, index }) => {
         const cost = choiceCost(save, choice);
@@ -417,7 +435,7 @@ export class LifeView {
       body: [
         facts([
           ...originFacts(life),
-          ['靈根', [rootName(life.roots), rootSpeed(life), rootTraits(life)].filter(Boolean).join('，')],
+          ['靈根', [rootName(life), rootSpeed(life), rootTraits(life)].filter(Boolean).join('，')],
           ...(life.physique ? physiqueFacts(life) : []),
           ['悟性', `${life.attributes.insight}，影響修練速度與突破`],
           ['心境', `${life.attributes.mood}，影響突破，靜養最多回復到 ${Math.min(balance.attributeMax, life.birthMood + balance.rest.moodCapAboveBirth)}`],
@@ -443,6 +461,7 @@ export class LifeView {
           ...(life.toxicity > 0 ? [['丹毒', describeToxicity(life)] as [string, string]] : []),
           ...(life.abode ? [['洞府', abodeSummary(life.abode)] as [string, string]] : []),
           ...(life.flags.includes(MEDICINE) ? [['丹藥', '醫者的療傷丹，下次在戰鬥或奇遇中受傷時自動服下，免去傷勢'] as [string, string]] : []),
+          ...heldTreasures(life).map((item): [string, string] => ['異寶', `${item.name}，${treasureFact(life, item)}`]),
           ...life.relics.map((id) => byId(relics, id)).map((relic): [string, string] => ['飾品', `${relic.name}，${describeBoons(relic.effects)}`]),
           ...treeFacts(life),
           ...life.afflictions.map((a): [string, string] => {
@@ -467,6 +486,17 @@ export class LifeView {
 
 /** 洞府內部以這個名字與各宗門區分 */
 const ABODE = 'abode';
+
+/** 秘境最深處的異寶，擇一收下 */
+const offerCards = (life: Life, offer: Treasure[]): Node[] => [
+  h('h2', {}, offer.length > 1 ? '秘境異寶，只能取走一件' : '秘境異寶'),
+  // 先看得到每件的用處，來歷放在後面
+  h('div', { class: 'offer' }, ...offer.map((item) => {
+    const note = treasureNote(life, item);
+    return h('section', {}, relicIcon(item), h('p', {}, h('b', {}, item.name), item.graft && !canGraft(life, item) ? ' ' : ` ${describeTreasure(item)}。`, ...(note ? [h('span', { class: 'note' }, `${note}。`)] : [])));
+  }), ...(offer.some(({ imprint }) => imprint) ? laws.map(({ id, name }) => h('p', { class: 'note' }, `${name}：${treasureRules.imprints[id]}。`)) : [])),
+  ...offer.map(({ lore }) => h('p', { class: 'note' }, lore)),
+];
 
 /** 十年以上只說整年，按鈕才放得下 */
 const roughly = (months: number): string => `約${duration(months >= 120 ? Math.round(months / 12) * 12 : months)}`;
@@ -505,7 +535,8 @@ function encounterCard(life: Life, encounter: Encounter): Node[] {
     ...(encounter.deadly && !life.delve && life.flags.includes(ALLY)
       ? [h('p', { class: 'note' }, '柳青禾的信符還在懷中，落敗時可保住性命一次。')]
       : encounter.deadly && !life.delve && isGuarded(life) ? [h('p', { class: 'note' }, `落敗時，師父${nameOf(life, 'mentor')}會出手保住你的性命。`)]
-      : encounter.deadly && !life.delve && hasCompanion(life) ? [h('p', { class: 'note' }, `落敗時，${COMPANION}會展開素絹保住你的性命一次。`)] : []),
+      : encounter.deadly && !life.delve && hasCompanion(life) ? [h('p', { class: 'note' }, `落敗時，${COMPANION}會展開素絹保住你的性命一次。`)]
+      : encounter.deadly && encounter.kind !== 'tribulation' && lifesaverOf(life) ? [h('p', { class: 'note' }, '黃粱枕還在懷中，落敗時可保住性命一次。')] : []),
   ];
 }
 

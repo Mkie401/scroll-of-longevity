@@ -3,7 +3,7 @@ import { boonSum } from './boons';
 import { adventures, byId, expeditions, locations, map, texts } from './data';
 import { meetEnemy } from './foes';
 import { leaveWith } from './haul';
-import { addChronicle, addLog } from './life';
+import { addChronicle, addLog, conqueredFlag } from './life';
 import { locationOf } from './map';
 import { crossMaze, enterMaze, retreatInMaze, winInMaze } from './maze';
 import { ascend, enterPalace, retreatInPalace, winInPalace } from './palace';
@@ -12,6 +12,7 @@ import type { Rng } from './rng';
 import { advanceMonth } from './time';
 import { climbTower, enterTower, isLanding, retreatInTower, winInTower } from './tower';
 import type { CaveDelve, Life, LivingSave } from './types';
+import { offerTreasure } from './treasure-offer';
 import { isTrial, leaveTrial, retreatInTrial, tryWay, winInTrial } from './sect-trial';
 import { embark, kindle, retreatAtSea, sail, sailHome, winAtSea } from './voyage';
 
@@ -144,7 +145,9 @@ export function winInRealm(save: LivingSave, rng: Rng): string[] {
       delve.cleared = true;
       if (delve.floor === map.secretRealm.floors.length - 1) {
         life.delve = null;
+        life.flags.push(conqueredFlag(life.location));
         addChronicle(life, `走到${byId(map.locations, life.location).name}最深處，全身而退。`, 'milestone');
+        notes.push(...offerTreasure(save, rng));
       }
       return notes;
     }

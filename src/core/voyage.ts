@@ -1,6 +1,7 @@
 import { boonSum } from './boons';
 import { byId, expeditions, type Heading } from './data';
 import { meetEnemy } from './foes';
+import { offerTreasure } from './treasure-offer';
 import { leaveWith, lootFavor, pack } from './haul';
 import { addLog, requirementOf } from './life';
 import { priceOf } from './rewards';
@@ -106,7 +107,7 @@ export function winAtSea(save: LivingSave, rng: Rng, delve: VoyageDelve): string
   const { loot, boss } = delve.fight!;
   const notes = pack(delve.haul, loot);
   delve.fight = null;
-  return boss ? [...notes, ...leaveWith(save, rng, { text: rules.texts.triumph, triumph: true, told: true })] : notes;
+  return boss ? [...notes, ...leaveWith(save, rng, { text: rules.texts.triumph, triumph: true, told: true }), ...offerTreasure(save, rng)] : notes;
 }
 
 export function retreatAtSea(save: LivingSave, delve: VoyageDelve, fled: boolean): { notes: string[]; died: boolean } {

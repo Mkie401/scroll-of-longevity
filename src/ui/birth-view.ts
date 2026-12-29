@@ -93,7 +93,7 @@ export function destinyView(life: Life, context: AppContext, onStart: () => void
       'dl',
       { class: 'facts' },
       ...originFacts(life).map(([label, value]) => fact(label, value)),
-      fact('靈根', [rootName(life.roots), rootSpeed(life), rootTraits(life)].filter(Boolean).join('，')),
+      fact('靈根', [rootName(life), rootSpeed(life), rootTraits(life)].filter(Boolean).join('，')),
       fact('悟性', String(life.attributes.insight)),
       fact('心境', String(life.attributes.mood)),
       fact('運氣', String(life.attributes.luck)),

@@ -1,6 +1,6 @@
 import { facilityValue } from './abode';
-import { isAttuned } from './arts';
-import { balance, byId, consequences, elements, locations, origins, physiques, ranks, rootGrades, sects, type RootGrade } from './data';
+import { attunedRoot } from './arts';
+import { balance, byId, consequences, elements, heavenlyGrades, locations, origins, physiques, ranks, rootGrades, sects, type RootElement, type RootGrade } from './data';
 import { boonCombat, boonFactor, boonSum } from './boons';
 import type { Physique, PhysiqueTraits } from './physique-rules';
 import { LAST_STAGE, isMajorStage, realmIndex, realmOf, requiredCultivation, subMultiplier } from './stages';
@@ -11,6 +11,9 @@ const LOG_LIMIT = 60;
 /** 這一世服過丹藥 */
 export const PILL = 'pill';
 
+/** 走完一座秘境時留下的線頭，成就以此判定 */
+export const conqueredFlag = (place: string): string => `conquered:${place}`;
+
 export function clampAttribute(value: number): number {
   return Math.min(balance.attributeMax, Math.max(balance.attributeMin, value));
 }
@@ -20,6 +23,17 @@ export function rootGrade(roots: string[]): RootGrade {
   const grade = rootGrades.find((g) => g.special === special && g.count === roots.length);
   if (!grade) throw new Error(`沒有對應的靈根品級：${roots.join(',')}`);
   return grade;
+}
+
+/** 靈根的全貌：身上全部的，加上哪一種是附生、是否淬成天靈根 */
+export type Roots = Pick<Life, 'roots' | 'graft' | 'heavenly'>;
+
+/** 本命靈根，不含附生的。品級、純度與相剋都只看它 */
+export const naturalRoots = ({ roots, graft }: Pick<Roots, 'roots' | 'graft'>): string[] => (graft ? roots.filter((id) => id !== graft) : roots);
+
+export function gradeOf(life: Roots): RootGrade {
+  const grade = rootGrade(naturalRoots(life));
+  return life.heavenly ? heavenlyGrades.find(({ special }) => special === grade.special)! : grade;
 }
 
 const bodyOf = (life: Pick<Life, 'physique'>): Physique | null => (life.physique ? byId(physiques, life.physique) : null);
@@ -33,22 +47,33 @@ export const embracesAll = (life: Pick<Life, 'physique'>): boolean => bodyOf(lif
 /** 生來沒有靈根，走淬體一途 */
 export const isRootless = ({ roots }: Pick<Life, 'roots'>): boolean => roots.length === 0;
 
-/** 特殊靈根的代價；特殊靈根只會單獨出現 */
-export const rootDrawback = ({ roots }: Life) => (roots[0] ? byId(elements, roots[0]).drawback : undefined);
+/** 特殊靈根的代價，附生的也算；淬成天靈根的本命靈根沒有代價 */
+export function rootDrawback(life: Roots): NonNullable<RootElement['drawback']> | undefined {
+  const costs = life.roots.filter((id) => !(life.heavenly && id !== life.graft)).flatMap((id) => byId(elements, id).drawback ?? []);
+  if (costs.length <= 1) return costs[0];
+  const majorBonus = costs.reduce((sum, cost) => sum + (cost.majorBonus ?? 0), 0);
+  return Object.assign({}, ...costs, { combat: Object.assign({}, ...costs.map(({ combat }) => combat)) }, majorBonus && { majorBonus });
+}
+
+/** 主修附生靈根的功法時，比照特殊靈根的相合倍率 */
+export const GRAFT_MULTIPLIER = rootGrades.find(({ special }) => special)!.matchedMultiplier!;
 
 /** 靈根的修練倍率；特殊靈根要主修相合的功法才快，無靈根依淬體的固定曲線 */
 export function rootMultiplier(life: Life): number {
   const { lockRootMultiplier } = traitsOf(life);
   if (lockRootMultiplier) return lockRootMultiplier;
   if (isRootless(life)) return balance.tempering[realmIndex(life.stage)]!;
-  const { multiplier, matchedMultiplier } = rootGrade(life.roots);
-  return matchedMultiplier && isAttuned(life) ? matchedMultiplier : multiplier;
+  const { multiplier, matchedMultiplier = 0 } = gradeOf(life);
+  const root = attunedRoot(life);
+  return root ? Math.max(multiplier, root === life.graft ? GRAFT_MULTIPLIER : matchedMultiplier) : multiplier;
 }
 
-export function rootName(roots: string[]): string {
+export function rootName(life: Roots): string {
+  const roots = naturalRoots(life);
   if (roots.length === 0) return rootGrade(roots).name;
   const chars = roots.map((id) => byId(elements, id).name).join('');
-  return `${chars}．${rootGrade(roots).name}`;
+  const name = life.heavenly ? `天${chars}靈根` : `${chars}．${rootGrade(roots).name}`;
+  return life.graft ? `${name}，附生${byId(elements, life.graft).name}` : name;
 }
 
 export const goldenCoreOf = (life: Life) =>

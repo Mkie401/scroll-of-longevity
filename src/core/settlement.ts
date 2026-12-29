@@ -1,20 +1,17 @@
+import { settleAchievements } from './achievements';
 import {
-  achievements,
   balance,
   byId,
   characters,
   clueEntries,
   elements,
-  gearRules,
   endings,
   realms,
-  type Achievement,
   type Ending,
 } from './data';
 import { recordCollection } from './collection';
-import { wornGear } from './gear';
 import { keepsakesOf } from './keepsake';
-import { addChronicle } from './life';
+import { addChronicle, naturalRoots } from './life';
 import { pointBonus } from './perks';
 import { realmIndex } from './stages';
 import { recordWild } from './wild';
@@ -31,39 +28,20 @@ export function chooseEnding(life: Life, cause: DeathCause): Ending {
   return best;
 }
 
-function isAchieved({ condition }: Achievement, life: Life, meta: Meta): boolean {
-  switch (condition.type) {
-    case 'realm':
-      return realmIndex(life.maxStage) >= realms.findIndex((r) => r.id === condition.realm);
-    case 'lives':
-      return meta.lives >= condition.count;
-    case 'sameOrigin':
-      return Object.values(meta.originCounts).some((count) => count >= condition.count);
-    case 'overcomeRealm':
-      return life.overcameRealm;
-    case 'flag':
-      return life.flags.includes(condition.flag);
-    case 'geared':
-      return wornGear(life).length === gearRules.slots.length;
-    case 'slain':
-      return meta.timesSlain >= condition.count;
-  }
-}
-
 /** 真傳與長老，下一世的門中還記得 */
 const TRUE_DISCIPLE = 2;
 
 /** 無靈根自成一類 */
 const ROOTLESS = 'none';
 
-/** 靈根以種類分別計算，多靈根的每一種都各自領取。以投胎後曾持有的現有靈根為準。 */
+/** 附生的靈根不算。靈根以種類分別計算，多靈根的每一種都各自領取。以投胎後曾持有的現有靈根為準。 */
 function rootRewards(life: Life, meta: Meta): PointLine[] {
   const rewards: Record<string, number> = balance.points.firstRealmByRoot;
   const lines: PointLine[] = [];
   for (const realm of realms.slice(0, realmIndex(life.maxStage) + 1)) {
     const base = rewards[realm.id];
     if (base === undefined) continue;
-    for (const id of life.roots.length ? life.roots : [ROOTLESS]) {
+    for (const id of life.roots.length ? naturalRoots(life) : [ROOTLESS]) {
       const key = `${id}:${realm.id}`;
       if (meta.rootRealms.includes(key)) continue;
       meta.rootRealms.push(key);
@@ -108,11 +86,7 @@ export function settle(life: Life, meta: Meta, cause: DeathCause): Settlement {
   if (ending.points > 0) lines.push({ label: `結局：${ending.name}`, points: ending.points });
   lines.push(...life.clues.map((id) => ({ label: `線索：${byId(clueEntries, id).name}`, points: balance.points.clue })));
   lines.push(...rootRewards(life, meta));
-  for (const achievement of achievements) {
-    if (meta.achievements.includes(achievement.id) || !isAchieved(achievement, life, meta)) continue;
-    meta.achievements.push(achievement.id);
-    lines.push({ label: `成就：${achievement.name}`, points: achievement.points });
-  }
+  settleAchievements(meta, life);
 
   const bonus = pointBonus(life.scenarios);
   const earned = lines.reduce((total, line) => total + line.points, 0);
@@ -128,6 +102,8 @@ export function settle(life: Life, meta: Meta, cause: DeathCause): Settlement {
     name: life.name,
     originId: life.originId,
     roots: life.roots,
+    graft: life.graft,
+    heavenly: life.heavenly,
     ageMonths: life.ageMonths,
     maxStage: life.maxStage,
     endingId: ending.id,

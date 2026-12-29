@@ -1,4 +1,4 @@
-import { boonFactor } from './boons';
+import { boonFactor, type Boons } from './boons';
 import { abodeRules, balance, byId, locations } from './data';
 import { addChronicle, addLog } from './life';
 import type { AbodeFacilityId, Life, LivingSave } from './types';
@@ -17,9 +17,9 @@ export const facilityLevel = (life: Life, id: AbodeFacilityId): number => (inAbo
 export const facilityValue = (life: Life, id: AbodeFacilityId): number => byId(facilities, id).values[facilityLevel(life, id) - 1] ?? 0;
 
 /** 升到下一級的花費，已到頂為 null。洞府跨世保留，花費不隨境界變動 */
-export function improveCost(life: Life, id: AbodeFacilityId): number | null {
-  const cost = byId(facilities, id).costs[life.abode![id]];
-  return cost === undefined ? null : Math.round(cost * boonFactor(life, 'abodeCostFactor'));
+export function improveCost(owner: Boons & Pick<Life, 'abode'>, id: AbodeFacilityId): number | null {
+  const cost = byId(facilities, id).costs[owner.abode![id]];
+  return cost === undefined ? null : Math.round(cost * boonFactor(owner, 'abodeCostFactor'));
 }
 
 /** 還不能開闢的原因，可以時為 null */

@@ -26,6 +26,7 @@ import physiquesJson from '../data/physiques.json';
 import pillsJson from '../data/pills.json';
 import realmsJson from '../data/realms.json';
 import relicsJson from '../data/relics.json';
+import treasuresJson from '../data/treasures.json';
 import rootsJson from '../data/roots.json';
 import trialsJson from '../data/sect-trials.json';
 import groundsJson from '../data/sect-grounds.json';
@@ -186,20 +187,24 @@ export interface Ending {
 }
 
 export type AchievementCondition =
-  | { type: 'realm'; realm: string }
-  | { type: 'lives'; count: number }
-  | { type: 'sameOrigin'; count: number }
-  | { type: 'overcomeRealm' }
+  /** 到過某個大境界；rootless 限無靈根的一世 */
+  | { type: 'realm' | 'rootless'; realm: string }
   | { type: 'flag'; flag: string }
-  | { type: 'slain'; count: number }
-  /** 三個欄位都有裝備 */
-  | { type: 'geared' };
+  /** 走完某座秘境（地點 id） */
+  | { type: 'conquered'; place: string }
+  | { type: 'ending'; ending: string }
+  | { type: 'rank'; rank: string }
+  | { type: 'mastery'; level: number }
+  /** geared 為三個欄位都有裝備，superb 為手上有極品丹藥 */
+  | { type: 'tribulation' | 'overcomeRealm' | 'geared' | 'abode' | 'abodeFull' | 'superb' }
+  /** bosses 與 infamy 只看這一世，其餘跨世累計 */
+  | { type: 'lives' | 'sameOrigin' | 'origins' | 'slain' | 'severe' | 'bosses' | 'sects' | 'heirlooms' | 'infamy' | 'relics' | 'clues' | 'adventures' | 'collection' | 'endings'; count: number };
 
 export interface Achievement {
   id: string;
+  group: string;
   name: string;
   description: string;
-  points: number;
   condition: AchievementCondition;
 }
 
@@ -758,6 +763,31 @@ export interface Relic {
   effects: BoonEffects;
   look: { color: string; shape: TreasureShape };
   lore: string;
+}
+
+/** 秘境最深處的異寶，只留這一世 */
+export interface Treasure {
+  id: string;
+  name: string;
+  /** 出自哪一座秘境 */
+  realm: RealmKind;
+  /** 附生這種特殊靈根，原有的靈根不變 */
+  graft?: string;
+  /** 附生不了的人改為煉入肉身，整世都有這份能力 */
+  body?: { name: string; description: string; passive: Passive };
+  /** 洗去一種靈根；只有一種時淬成天靈根 */
+  wash?: boolean;
+  /** 死鬥落敗時保命一次 */
+  lifesaver?: boolean;
+  /** 多幾格技法欄位 */
+  skillSlots?: number;
+  /** 選一條殘界法則，只對敵人生效 */
+  imprint?: boolean;
+  passive?: Passive;
+  description: string;
+  lore: string;
+  gainText: string;
+  look: { color: string; shape: TreasureShape };
 }
 
 /** 主線線索，跨世保留。text 留空表示劇情還沒寫 */
@@ -1926,9 +1956,20 @@ export const elements: RootElement[] = rootsJson.elements;
 export const schools: School[] = rootsJson.schools;
 export const minions: Minion[] = minionsJson;
 export const rootGrades: RootGrade[] = rootsJson.grades;
+/** 海市靈泉淬成的天靈根：五行與特殊靈根各一種，投胎不會抽到 */
+export const heavenlyGrades: RootGrade[] = rootsJson.heavenly;
+export const treasureRules = treasuresJson as unknown as {
+  /** 走到秘境最深處時出現的機率，每落空一次加 step，跨世累積 */
+  chance: { base: number; step: number };
+  /** 法則刻在法印上時的說明 */
+  imprints: Record<LawId, string>;
+  treasures: Treasure[];
+};
+export const { treasures } = treasureRules;
 export const consequences = consequencesJson as Consequence[];
 export const endings = endingsJson as Ending[];
-export const achievements = achievementsJson as Achievement[];
+export const achievementGroups: { id: string; name: string }[] = achievementsJson.groups;
+export const achievements = achievementsJson.achievements as Achievement[];
 export const skills = skillsJson as unknown as Skill[];
 export const skillConditions = conditionsJson.conditions as SkillCondition[];
 export const arts = artsJson as Art[];

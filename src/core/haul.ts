@@ -1,6 +1,6 @@
 import { boonFactor, lossRate } from './boons';
 import { byId, expeditions } from './data';
-import { addChronicle, addLog } from './life';
+import { addChronicle, addLog, conqueredFlag } from './life';
 import { locationOf } from './map';
 import { applyEffects, enrich } from './rewards';
 import { isLore } from './lore';
@@ -30,6 +30,7 @@ export function leaveWith(save: LivingSave, rng: Rng, { text, half = false, triu
   const kept = half ? rng.sample(delve.haul, Math.ceil(delve.haul.length * (1 - lossRate(life)) - 1e-9)) : delve.haul;
   life.delve = null;
   const notes = kept.flatMap((id) => applyEffects(save, rng, enrich(life, byId(expeditions.loot, id).effects)).notes);
+  if (triumph) life.flags.push(conqueredFlag(life.location));
   if (triumph) notes.push(...applyEffects(save, rng, [{ type: 'relic' }]).notes);
   const lost = delve.haul.length - kept.length;
   if (lost) notes.push(`${lost} 樣東西遺落在途中`);

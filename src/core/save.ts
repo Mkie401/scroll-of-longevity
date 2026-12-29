@@ -1,10 +1,10 @@
 import { sectlessStart, startingKit, wanderingStart } from './birth';
 import {
-  abodeRules, adventures, arts, balance, bosses, byId, clueEntries, consequences, domains, elements, elixirs, endings, enemies, expeditions, factionRules, gearItems, gearRules, heirlooms, laws, legacyPerks, legacyPhysiques, locations, map, origins, pages, perks, physiques, pills, plates, ranks, realms, relicRules, relics, renamedPhysiques, routes, scenarios, sectRules, sects, sectTrials, skillConditions, skills, spoils, tribulation, type BoonEffects, type LegacyPerk,
+  abodeRules, adventures, arts, balance, bosses, byId, clueEntries, consequences, domains, elements, elixirs, endings, enemies, expeditions, factionRules, gearItems, gearRules, heirlooms, laws, legacyPerks, legacyPhysiques, locations, map, origins, pages, perks, physiques, pills, plates, ranks, realms, relicRules, relics, renamedPhysiques, routes, scenarios, sectRules, sects, sectTrials, skillConditions, skills, spoils, treasures, tribulation, type BoonEffects, type LegacyPerk,
 } from './data';
 import { bareHands } from './gear';
 import { newSave } from './game';
-import { rootGrade } from './life';
+import { naturalRoots, rootGrade } from './life';
 import { pillFor } from './pills';
 import { drawPhysiques, freshBody } from './physique';
 import { swordInsights, untrained } from './training';
@@ -66,7 +66,11 @@ function checkCharacter(value: Json): void {
   byId(origins, String(value.originId));
   const roots = value.roots as string[];
   roots.forEach((id) => byId(elements, id));
-  rootGrade(roots);
+  const { graft, heavenly } = value;
+  if (typeof heavenly !== 'boolean') throw new Error('存檔欄位有誤：heavenly');
+  if (graft !== null && !(roots.includes(String(graft)) && byId(elements, String(graft)).special)) throw new Error('存檔欄位有誤：graft');
+  const grade = rootGrade(naturalRoots({ roots, graft: graft as string | null }));
+  if (heavenly && grade.count !== 1) throw new Error('存檔欄位有誤：heavenly');
   checkStage(value.maxStage);
   checkEntries(value.chronicle);
 }
@@ -514,16 +518,44 @@ function upgradeFromV27(save: Json): void {
     const life = requireObject(save.life, 'life');
     requireArrays(life, ['knownArts', 'knownSkills', 'heirlooms', 'plates', 'pills', 'medicines']);
     requireArrays(requireObject(life.gear, 'gear'), ['owned']);
-    recordCollection(old, life as unknown as Life);
+    recordCollection(old, { ...(life as unknown as Life), treasures: [] });
   }
   save.version = 28;
 }
 
-/** 第 30 版：輪迴樹加入百業、本命與魔途。第 29 版保留給秘境特別獎，兩者互不相干 */
-function upgradeFromV29(save: Json): void {
+/** 第 29 版加入秘境異寶、附生靈根與天靈根 */
+function upgradeFromV28(save: Json): void {
   const meta = requireObject(save.meta, 'meta');
-  Object.assign(meta, { route: null, lineage: null, lastRecipes: [] });
+  meta.treasureMisses = 0;
+  requireObject(meta.collection, 'collection').treasures = [];
+  const unchanged = { graft: null, heavenly: false };
+  if (save.phase === 'life') Object.assign(requireObject(save.life, 'life'), { ...unchanged, treasures: [], treasureOffer: null, imprint: null });
+  if (save.phase === 'settlement') Object.assign(requireObject(save.settlement, 'settlement'), unchanged);
+  save.version = 29;
+}
+
+/** 第 30 版把附生不了的靈根寶物改為煉入肉身的專屬能力 */
+function upgradeFromV29(save: Json): void {
+  if (save.phase === 'life') requireObject(save.life, 'life').embodied = [];
   save.version = 30;
+}
+
+function checkTreasures(life: Json): void {
+  requireArrays(life, ['treasures']);
+  (life.treasures as string[]).forEach((id) => byId(treasures, id));
+  requireArrays(life, ['embodied']);
+  if (!(life.embodied as string[]).every((id) => (life.treasures as string[]).includes(id) && byId(treasures, id).body)) throw new Error('存檔欄位有誤：embodied');
+  if (life.treasureOffer !== null) {
+    requireArrays(life, ['treasureOffer']);
+    (life.treasureOffer as string[]).forEach((id) => byId(treasures, id));
+  }
+  if (life.imprint !== null) byId<{ id: string }>(laws, String(life.imprint));
+}
+
+/** 第 32 版：輪迴樹加入百業、本命與魔途。第 31 版留給飾品改版，兩者互不相干 */
+function upgradeToV32(save: Json): void {
+  Object.assign(requireObject(save.meta, 'meta'), { route: null, lineage: null, lastRecipes: [] });
+  save.version = 32;
 }
 
 function checkLegacy(meta: Json): void {
@@ -531,7 +563,7 @@ function checkLegacy(meta: Json): void {
   if (meta.lineage !== null) byId(sects, String(meta.lineage));
   requireArrays(meta, ['lastRecipes']);
   (meta.lastRecipes as string[]).forEach((id) => byId(abodeRules.recipes, id));
-  requireNumbers(meta, ['highestStageReached']);
+  requireNumbers(meta, ['highestStageReached', 'treasureMisses']);
   checkStage(meta.highestStageReached);
   requireArrays(meta, ['unlockedWildArts', 'unlockedWildSkills']);
   const seen = meta.unlockedWildArts as string[];
@@ -791,8 +823,10 @@ export function parseSave(text: string): Save {
   if (save.version === 25) upgradeFromV25(save);
   if (save.version === 26) upgradeFromV26(save);
   if (save.version === 27) upgradeFromV27(save);
-  if (save.version === 28) upgradeFromV29(save);
-  if (save.version !== 30) throw new Error('不支援這個存檔版本');
+  if (save.version === 28) upgradeFromV28(save);
+  if (save.version === 29) upgradeFromV29(save);
+  if (save.version === 30) upgradeToV32(save);
+  if (save.version !== 32) throw new Error('不支援這個存檔版本');
   requireNumbers(save, ['rng', 'worldMonths']);
 
   const meta = requireObject(save.meta, 'meta');
@@ -836,6 +870,7 @@ export function parseSave(text: string): Save {
     checkTraining(life);
     checkPhysique(life);
     checkRelics(life);
+    checkTreasures(life);
     checkClues(life);
     checkHeirlooms(life);
     checkAbode(life);

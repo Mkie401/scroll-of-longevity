@@ -1,6 +1,7 @@
 import { boonSum } from './boons';
 import { byId, expeditions, type TowerRoom } from './data';
 import { meetEnemy } from './foes';
+import { offerTreasure } from './treasure-offer';
 import { leaveWith, lootFavor, pack } from './haul';
 import { addLog } from './life';
 import { inflict } from './rewards';
@@ -82,7 +83,7 @@ export function climbTower(save: LivingSave, rng: Rng, delve: TowerDelve, index:
 export function winInTower(save: LivingSave, rng: Rng, delve: TowerDelve): string[] {
   const notes = pack(delve.haul, towerRoom(delve.chosen!).loot);
   delve.chosen = null;
-  if (isSummit(delve)) return [...notes, ...leaveWith(save, rng, { text: rules.texts.triumph, triumph: true, told: true })];
+  if (isSummit(delve)) return [...notes, ...leaveWith(save, rng, { text: rules.texts.triumph, triumph: true, told: true }), ...offerTreasure(save, rng)];
   climb(save.life, delve, rng);
   return notes;
 }
