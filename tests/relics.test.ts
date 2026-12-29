@@ -326,8 +326,8 @@ it('第 30 版的存檔補上飾品狀態，壞掉的狀態會被拒絕', () => 
   delete old.meta.purse;
   delete old.meta.slip;
   const loaded = living(parseSave(JSON.stringify(old)));
-  expect(loaded).toMatchObject({ version: 35, meta: { purse: 0, slip: null }, life: { relicState: { past: 'daoDeath', wick: 'unlit' } } });
-  expect(parseSave(JSON.stringify(outdated(save, 13))).version).toBe(35);
+  expect(loaded).toMatchObject({ version: 36, meta: { purse: 0, slip: null }, life: { relicState: { past: 'daoDeath', wick: 'unlit' } } });
+  expect(parseSave(JSON.stringify(outdated(save, 13))).version).toBe(36);
   loaded.life.relicState.compass = 'nothing';
   expect(() => parseSave(JSON.stringify(loaded))).toThrow('relicState');
 });
@@ -340,15 +340,15 @@ it('第 32 版的輪迴樹試玩檔補上飾品狀態，已有的不動', () => 
   delete trial.life.relicState;
   delete trial.meta.purse;
   delete trial.meta.slip;
-  expect(living(parseSave(JSON.stringify(trial)))).toMatchObject({ version: 35, meta: { purse: 0, slip: null, route: 'sword' }, life: { relicState: { wick: 'unlit' } } });
+  expect(living(parseSave(JSON.stringify(trial)))).toMatchObject({ version: 36, meta: { purse: 0, slip: null, route: 'sword' }, life: { relicState: { wick: 'unlit' } } });
 
   const whole = JSON.parse(JSON.stringify(save));
   whole.version = 32;
   whole.meta.purse = 7;
-  expect(living(parseSave(JSON.stringify(whole)))).toMatchObject({ version: 35, meta: { purse: 7 } });
+  expect(living(parseSave(JSON.stringify(whole)))).toMatchObject({ version: 36, meta: { purse: 7 } });
 
   const relicTrial = JSON.parse(JSON.stringify(whole));
   relicTrial.version = 31;
   for (const key of ['route', 'lineage', 'lastRecipes']) delete relicTrial.meta[key];
-  expect(living(parseSave(JSON.stringify(relicTrial)))).toMatchObject({ version: 35, meta: { purse: 7, route: null, lineage: null, lastRecipes: [] } });
+  expect(living(parseSave(JSON.stringify(relicTrial)))).toMatchObject({ version: 36, meta: { purse: 7, route: null, lineage: null, lastRecipes: [] } });
 });

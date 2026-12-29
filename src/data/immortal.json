@@ -1,0 +1,220 @@
+{
+  "appearance": { "base": 0.03, "step": 0.01 },
+  "growth": { "cultivation": { "base": 2.1, "step": 0.03 }, "stats": { "base": -0.3, "step": 0.09, "ids": ["hp", "attack", "defense"] } },
+  "body": {
+    "id": "immortalBody",
+    "name": "仙體",
+    "grade": "none",
+    "lore": "你落地那日，方圓百里的靈氣一齊退開，像潮水避著一塊礁石。這副身子本不屬於此世。天地認得出來，便一道一道，把它封了起來。",
+    "passive": {},
+    "traits": { "tribulationFactor": 1.1 }
+  },
+  "seals": [
+    {
+      "name": "塵根封",
+      "burden": { "traits": { "rootsSealed": true } },
+      "release": "天生的靈根歸位",
+      "powers": [
+        { "id": "trueSight", "name": "仙瞳", "description": "對手每場施放的第一門技法必定落空", "passive": { "eludeFirst": true } },
+        { "id": "borrowedForm", "name": "借形", "description": "每場開戰時抄下對手最強的一門技法，這一場歸你用" }
+      ],
+      "trial": {
+        "strength": 0.72,
+        "text": "你剛築基，頭頂便聚起一小片雲。雲不大，只罩著你一個人。",
+        "won": "雲散了。丹田裡有什麼鬆動了一下，你頭一次覺得，靈氣肯往身上來。",
+        "enemy": {
+          "id": "scourgeWind",
+          "name": "天罰・逐風",
+          "kind": "human",
+          "element": "wood",
+          "weight": 0,
+          "minRealm": 1,
+          "attackName": "風刃",
+          "skills": ["vineBind"],
+          "stats": { "speed": 1.15, "hp": 0.95 },
+          "intro": "風停在你面前，慢慢站成一個人的樣子。它沒有臉，只是伸出手，要把你推出去。",
+          "look": { "robe": "#5d6b62", "trim": "#a9b8a6", "skin": "#7d8a80", "feature": "masked", "scale": 1, "bulk": 0.85 }
+        }
+      }
+    },
+    {
+      "name": "拒藥封",
+      "burden": { "passive": { "pillPotency": -0.5 } },
+      "release": "破境丹藥的藥效恢復如常",
+      "powers": [
+        { "id": "temperedBone", "name": "劫骨", "description": "同一門技法第二次起打中你，傷害減半", "passive": { "temperedBone": 0.5 } },
+        {
+          "id": "swallowThunder",
+          "name": "吞雷",
+          "description": "把承受的傷害存起來，每存滿最大氣血的 30%，回合結束時把其中六成一次打回去",
+          "passive": { "swallow": { "full": 0.3, "share": 0.6 } }
+        }
+      ],
+      "trial": {
+        "strength": 0.74,
+        "text": "金丹成形的那一夜，方圓十里的火都滅了，只有天上還亮著。",
+        "won": "火落進土裡，再也燒不起來。你嘗到藥是苦的，從前吃下去，只像嚼沙。",
+        "enemy": {
+          "id": "scourgeFire",
+          "name": "天罰・焚身",
+          "kind": "human",
+          "element": "fire",
+          "weight": 0,
+          "minRealm": 2,
+          "attackName": "天火",
+          "skills": ["blazingBody", "fireball"],
+          "stats": { "attack": 1.08, "defense": 0.92 },
+          "intro": "火從雲裡落下來，沒有點著草木，只朝著你一個人走。",
+          "look": { "robe": "#6e4038", "trim": "#c98a55", "skin": "#8c5a4a", "feature": "masked", "scale": 1.06, "bulk": 1 }
+        }
+      }
+    },
+    {
+      "name": "折歲封",
+      "burden": { "lifespanFactor": 0.9 },
+      "release": "被折去的壽元還了回來",
+      "powers": [
+        { "id": "transmutePoison", "name": "化毒", "description": "丹毒不再有任何壞處；丹毒愈高攻擊愈強，滿 100 時攻擊 +40%", "attack": 0.4 },
+        { "id": "reapYears", "name": "奪歲", "description": "死鬥取勝時，奪走對手那個境界壽元的 3%，每個大境界最多五次", "years": 0.03, "times": 5 }
+      ],
+      "trial": {
+        "strength": 0.78,
+        "text": "結嬰之後下了一場霜。霜只落在你走過的地方。",
+        "won": "霜化成水，順著衣角滴下去。你低頭看手，掌紋比昨日長了一截。",
+        "enemy": {
+          "id": "scourgeFrost",
+          "name": "天罰・削歲",
+          "kind": "human",
+          "element": "ice",
+          "weight": 0,
+          "minRealm": 3,
+          "attackName": "霜指",
+          "skills": ["iceSeal", "iceSpike", "soulLock"],
+          "stats": { "defense": 1.08, "spirit": 1.08 },
+          "intro": "霜裡走出一個人，走得很慢。它每走一步，你便覺得自己老了一天。",
+          "look": { "robe": "#56687a", "trim": "#b9cad3", "skin": "#8597a5", "feature": "masked", "scale": 1.08, "bulk": 0.95 }
+        }
+      }
+    },
+    {
+      "name": "閉關封",
+      "burden": { "traits": { "majorBreakthroughBonus": -0.05 } },
+      "release": "大境界的關隘不再格外為難你",
+      "powers": [
+        { "id": "shedShell", "name": "蛻殼", "description": "每個大境界一次，死鬥落敗時留下軀殼脫身，只損失部分修為；天罰與渡劫除外" },
+        { "id": "avatar", "name": "分身", "description": "你閉關時，分身在外遊歷，帶回靈石，偶爾帶回功法技法，或引來一則奇遇", "loot": 0.15, "tale": 0.3, "trips": 3 }
+      ],
+      "trial": {
+        "strength": 0.82,
+        "text": "元神出竅的第一眼，你看見頭頂壓著一座山，倒懸著，山尖正對眉心。",
+        "won": "山裂成兩半，從你身旁落下去，沒有聲音。前面的路，忽然看得清楚了些。",
+        "enemy": {
+          "id": "scourgeMountain",
+          "name": "天罰・鎮魂",
+          "kind": "human",
+          "element": "earth",
+          "weight": 0,
+          "minRealm": 4,
+          "attackName": "山影",
+          "skills": ["mountainCrush", "petrify", "ironWall"],
+          "stats": { "hp": 1.12, "defense": 1.1, "speed": 0.88 },
+          "intro": "倒懸的山落了地，直起身來。它比你高出許多，卻低著頭，像在找一隻不該進屋的蟲。",
+          "look": { "robe": "#5f574a", "trim": "#a08f6c", "skin": "#7c7263", "feature": "masked", "scale": 1.24, "bulk": 1.35 }
+        }
+      }
+    },
+    {
+      "name": "天厭封",
+      "burden": { "traits": { "deadlyFactor": 2 } },
+      "release": "遊歷時不再處處遇上死鬥",
+      "powers": [
+        { "id": "fiat", "name": "言出法隨", "description": "每場開戰時，封住對手最強的技法三回合", "passive": { "hush": 3 } },
+        { "id": "counterflow", "name": "逆五行", "description": "剋制你本命靈根的屬性傷不了你，三成傷害反而化為氣血；靈根多種時只算第一種，特殊靈根則為同屬性", "passive": { "counterflow": 0.3 } }
+      ],
+      "trial": {
+        "strength": 0.86,
+        "text": "煉虛那日，你聽見有人在喊你的名字。四面八方都在喊，喊的卻是要旁人來殺你。",
+        "won": "喊聲停了。路過的樵夫看了你一眼，點點頭，走了過去。",
+        "enemy": {
+          "id": "scourgeVoice",
+          "name": "天罰・喚殺",
+          "kind": "human",
+          "element": "sword",
+          "weight": 0,
+          "minRealm": 5,
+          "attackName": "殺意",
+          "skills": ["myriadSwords", "thoughtStorm", "heavenBreaker"],
+          "stats": { "attack": 1.06, "speed": 1.06 },
+          "intro": "它有很多張嘴，喊著同一個名字。喊到第三遍，天上落滿了劍。",
+          "look": { "robe": "#4d4a55", "trim": "#a99ea8", "skin": "#77717c", "feature": "masked", "scale": 1.1, "bulk": 0.95, "weapon": "sword" }
+        }
+      }
+    },
+    {
+      "name": "緘脈封",
+      "burden": { "traits": { "talentsSealed": true } },
+      "release": "靈根天賦與出身的神通醒了過來",
+      "powers": [
+        { "id": "turnedGuest", "name": "反客為主", "description": "殘界法則只落在對手身上", "passive": { "lawless": true } },
+        { "id": "twinDomains", "name": "雙域", "description": "同時展開兩座領域，第二座在整備的功法頁自選，不受主修功法限制" }
+      ],
+      "trial": {
+        "strength": 0.88,
+        "laws": ["qiDrought"],
+        "text": "身與法合一的剎那，天地間的靈氣同時退後一步，把你獨自留在原處。",
+        "won": "退開的靈氣又湧了回來，這一次沒有繞過你。",
+        "enemy": {
+          "id": "scourgeTide",
+          "name": "天罰・絕流",
+          "kind": "human",
+          "element": "water",
+          "weight": 0,
+          "minRealm": 6,
+          "attackName": "退潮",
+          "skills": ["boundlessWaves", "tideSurge", "soulLock", "shatterWard"],
+          "stats": { "qi": 1.15, "hp": 1.06, "spirit": 1.05 },
+          "intro": "退下去的潮水在遠處立起來，成了一個人。它張開手，連你呼出的氣也要收走。",
+          "look": { "robe": "#3f5566", "trim": "#8fa9b3", "skin": "#627886", "feature": "masked", "scale": 1.14, "bulk": 1 }
+        }
+      }
+    },
+    {
+      "name": "逐仙封",
+      "burden": {},
+      "release": "再沒有東西壓在身上",
+      "powers": [
+        { "id": "returned", "name": "仙軀歸位", "description": "對手展不開領域；開戰前三回合不受任何負面狀態影響", "passive": { "returned": { "rounds": 3 } } },
+        { "id": "treadHeaven", "name": "踏天", "description": "渡劫時第一劫認不出你，直接從第二劫開始" }
+      ],
+      "trial": {
+        "strength": 0.9,
+        "laws": ["thunderCountdown"],
+        "text": "大乘已成。天上那片雲從你築基起就跟著你，如今它終於壓到了頭頂。",
+        "won": "雲開了一線，照下來的光落在你肩上，是暖的。它認得你了，只是仍不打算留你。",
+        "enemy": {
+          "id": "scourgeThunder",
+          "name": "天罰・逐仙",
+          "kind": "human",
+          "element": "thunder",
+          "weight": 0,
+          "minRealm": 7,
+          "attackName": "逐客令",
+          "skills": ["ninthThunder", "thunderStep", "myriadSwords", "shatterWard"],
+          "stats": { "attack": 1.05, "hp": 1.08, "speed": 1.05 },
+          "intro": "它落在你面前，與你一般高，連站著的樣子也與你相同。它說：此世沒有你的位子。",
+          "look": { "robe": "#454454", "trim": "#c0b48c", "skin": "#7a7785", "feature": "masked", "scale": 1.16, "bulk": 1.08 }
+        }
+      }
+    }
+  ],
+  "texts": {
+    "shed": "你倒下的地方只剩一副空殼。對方翻過來看了一眼，裡面什麼也沒有。",
+    "tread": "第一道雷落下來，在你頭頂停了一停，又轉開了。它掃的是借過靈氣的東西，認不出你是誰。",
+    "avatar": "出關時，分身正從山道上走回來，抖了抖袖口的塵土。",
+    "gather": "頭頂的雲沒有散，跟在你身後慢慢壓低。這是衝著你來的。",
+    "retreat": "你收回目光。雲仍在頭頂，不急著落下。",
+    "awaken": "靈氣從你身旁繞開，天生的靈根也沒了聲息。七道封印壓在身上，一道比一道深。",
+    "defeat": "雲落下來，把你站過的地方擦得乾乾淨淨。",
+    "defeatChronicle": "敗於{name}，天地不容。"
+  }
+}

@@ -98,7 +98,7 @@ export function secondFactor(life: Life, loadout: Loadout = life.loadout): numbe
 export const skillSlots = (life: Life): number => (boonSum(life, 'skillSlots') || realmOf(life.stage).skillSlots) + extraSkillSlots(life);
 
 /** 體質與異寶另外多出的技法欄位 */
-export const extraSkillSlots = (life: Pick<Life, 'physique' | 'treasures'>): number =>
+export const extraSkillSlots = (life: Pick<Life, 'physique' | 'bodyState' | 'treasures'>): number =>
   (traitsOf(life).extraSkillSlots ?? 0) + heldTreasures(life).reduce((sum, { skillSlots: more = 0 }) => sum + more, 0);
 
 /** 正在生效的主修與輔修功法 */

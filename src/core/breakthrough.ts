@@ -24,6 +24,7 @@ import { pillCount, pillsFor, superbCount, swallow } from './pills';
 import { fillNames, guardWords, isGuarded, spendGuard } from './circle';
 import { COMPANION, hasCompanion, spendCompanion } from './companion';
 import { boonFactor, boonSum, treeOnly } from './boons';
+import { dueSeal, gatherScourge } from './immortal';
 import { rhymeBonus } from './bosses';
 import { relicSum } from './relic-effects';
 import { physiqueLifespan } from './physique';
@@ -83,8 +84,11 @@ export interface CoreReport {
 const TIERS: Tier[] = ['severe', 'medium', 'light'];
 
 export function canBreakthrough(life: Life): boolean {
-  return life.stage < LAST_STAGE && isFull(life);
+  return readyToAdvance(life) && !(isMajorStage(life.stage + 1) && dueSeal(life));
 }
+
+/** 修為已滿，前面還有境界；仙體可能還差一場天罰 */
+const readyToAdvance = (life: Life): boolean => life.stage < LAST_STAGE && isFull(life);
 
 /** 沉澱累積的突破成功率 */
 export function settledBonus(life: Life): number {
@@ -100,7 +104,7 @@ const settlingLimit = (life: Life): number =>
 
 /** 還能再沉澱幾個月；累積到上限，或成功率已達上限時為 0 */
 export function settlingMonthsLeft(life: Life): number {
-  if (!canBreakthrough(life)) return 0;
+  if (!readyToAdvance(life)) return 0;
   const untilMaxRate = Math.ceil((maxRateFor(life.stage + 1) - rawRate(breakthroughFactors(life))) / settlingRate(life) - 1e-6);
   // 結丹前沉澱還關係到品級，成功率到頂了也值得繼續
   const worthwhile = life.stage + 1 === GOLDEN_STAGE ? Math.max(untilMaxRate, polishingLeft(life)) : untilMaxRate;
@@ -371,6 +375,7 @@ export function attemptBreakthrough(save: LivingSave, rng: Rng, pill?: string, b
     if (forming && !life.abode) addLog(life, `丹成之後，你想有個自己的地方。聽說${abodeSite().name}的地脈適合開闢洞府。`);
     const clue = clueFromBreakthrough(life, meta, rng);
     if (clue) addLog(life, `${gainClue(save, clue)}。`, 'good');
+    if (preview.major) gatherScourge(life);
     if (preview.major && majorBreakthroughNemesis) summonNemesis(life, rng);
     return { type: 'success', title: target, text: core ? `${text}丹田之中，一枚${core}緩緩成形。` : text, ...(clue && { clue }), ...(demon && { battle: demon.battle }), ...(report && { core: report }), ...(stolen && { stolen }) };
   }

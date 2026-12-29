@@ -2,11 +2,12 @@ import { activeArts, activeResonances, canUseSkill, describeArt, skillSlots } fr
 import type { BattleReport, Fighter } from './battle';
 import { boonFactor, boonPassives, boonSum } from './boons';
 import { crippledOf } from './crippled';
-import { domainOf } from './domains';
+import { domainOf, secondDomainOf } from './domains';
 import { byId, factionRules, innateSkills, origins, sects, skills, talents, type Innate, type Passive, type Talent } from './data';
 import { describePassive, wornGear, wornItem } from './gear';
 import { activeHeirlooms } from './heirloom';
-import { combatStats, gradeOf, naturalRoots, remainingMonths } from './life';
+import { powersOf } from './immortal';
+import { combatStats, gradeOf, naturalRoots, remainingMonths, traitsOf } from './life';
 import { activeBranch, masteryLevel, ownSkill } from './mastery';
 import { scalePassive } from './passive';
 import { battleRelics, relicPassives } from './relic-effects';
@@ -55,6 +56,7 @@ export interface BattleResult {
 }
 
 export function activeTalents(life: Life): Talent[] {
+  if (traitsOf(life).talentsSealed) return [];
   // 靈根愈駁雜，每一種天賦愈淡
   const { talentFactor } = gradeOf(life);
   return talents.filter(({ root }) => life.roots.includes(root) || life.stolenTalents.includes(root))
@@ -95,7 +97,7 @@ function situational(life: Life): Passive[] {
 
 export function playerFighter(life: Life): Fighter {
   const passives = activeTalents(life).map((talent) => talent.passive);
-  const innates = [physiqueOf(life)?.innate, byId(origins, life.originId).innate].filter((innate) => innate !== undefined);
+  const innates = [physiqueOf(life)?.innate, traitsOf(life).talentsSealed ? undefined : byId(origins, life.originId).innate].filter((innate) => innate !== undefined);
   const { ownDamage, purity } = gradeOf(life);
   const roots = naturalRoots(life);
   if (ownDamage) passives.push({ elementDamage: Object.fromEntries(roots.map((root) => [root, ownDamage])) });
@@ -126,6 +128,7 @@ export function playerFighter(life: Life): Fighter {
     attackName: crippled?.bodiless ? '神念' : wornItem(life, 'sword')?.name ?? '拳掌',
     innates: innates.map(readyInnate),
     domain: domainOf(life)?.id,
+    ...(secondDomainOf(life) && { secondDomain: secondDomainOf(life)!.id }),
     ...(life.imprint && { imprint: life.imprint }),
   };
 }
@@ -135,7 +138,8 @@ export const profileOf = (life: Life): Pick<BattleResult, 'arts' | 'talents' | '
   arts: activeArts(life).map(({ art, second }) => ({
     name: second ? `${art.name}（輔修）` : art.name, description: describeArt(life, art),
   })).concat(activeResonances(life).map(({ name, description }) => ({ name: `共鳴．${name}`, description }))),
-  talents: [...activeTalents(life), ...(crippledOf(life) ? [crippledOf(life)!.boon] : [])].map(({ name, passive }) => ({ name, description: describePassive(passive) })),
+  talents: [...activeTalents(life), ...(crippledOf(life) ? [crippledOf(life)!.boon] : [])].map(({ name, passive }) => ({ name, description: describePassive(passive) }))
+    .concat(powersOf(life).map(({ name, description }) => ({ name: `仙體．${name}`, description }))),
   skills: usableSkills(life).map((id) => ({ id, mastery: masteryLevel(life, id), branch: activeBranch(life, id)?.id })),
   gear: wornGear(life).map((item) => item.id),
   heirlooms: [...activeHeirlooms(life), ...heldTreasures(life).filter((item) => treasurePassive(life, item))].map(({ id }) => id),

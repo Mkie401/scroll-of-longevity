@@ -1,6 +1,6 @@
 import { facilityValue } from './abode';
 import { attunedRoot } from './arts';
-import { balance, byId, consequences, elements, heavenlyGrades, locations, origins, physiques, ranks, rootGrades, sects, type RootElement, type RootGrade } from './data';
+import { balance, byId, consequences, elements, heavenlyGrades, immortalForms, locations, origins, physiques, ranks, rootGrades, sects, type RootElement, type RootGrade } from './data';
 import { boonCombat, boonFactor, boonSum } from './boons';
 import { relicSum } from './relic-effects';
 import type { Physique, PhysiqueTraits } from './physique-rules';
@@ -37,13 +37,17 @@ export function gradeOf(life: Roots): RootGrade {
   return life.heavenly ? heavenlyGrades.find(({ special }) => special === grade.special)! : grade;
 }
 
-const bodyOf = (life: Pick<Life, 'physique'>): Physique | null => (life.physique ? byId(physiques, life.physique) : null);
+type Body = Pick<Life, 'physique' | 'bodyState'>;
+
+/** 這一世的體質；仙體看解開了幾道封印 */
+export const bodyOf = ({ physique, bodyState }: Body): Physique | null =>
+  (!physique ? null : physique === immortalForms[0]!.id ? immortalForms[bodyState.unsealed]! : byId(physiques, physique));
 
 /** 體質帶來的修行規則 */
-export const traitsOf = (life: Pick<Life, 'physique'>): PhysiqueTraits => bodyOf(life)?.traits ?? {};
+export const traitsOf = (life: Body): PhysiqueTraits => bodyOf(life)?.traits ?? {};
 
 /** 體質能駕馭任何靈根的技法 */
-export const embracesAll = (life: Pick<Life, 'physique'>): boolean => bodyOf(life)?.passive.anyElement ?? false;
+export const embracesAll = (life: Body): boolean => bodyOf(life)?.passive.anyElement ?? false;
 
 /** 生來沒有靈根，走淬體一途 */
 export const isRootless = ({ roots }: Pick<Life, 'roots'>): boolean => roots.length === 0;

@@ -1,6 +1,7 @@
 import { activeArts } from './arts';
 import { boonFactor, boonSum } from './boons';
 import { elixirRules, type Effect, type Passive } from './data';
+import { powerOf } from './immortal';
 import { addLog, traitsOf } from './life';
 import { physiquePassives } from './physique';
 import type { Life } from './types';
@@ -13,10 +14,14 @@ const isTolerant = (life: Life): boolean => tolerant.physiques.includes(life.phy
 /** 以藥煞之身承受丹毒：沒有任何懲罰，代價在戰鬥裡 */
 const bearsSha = (life: Life): boolean => boonSum(life, 'pillSha') > 0;
 
+/** 仙體的「化毒」：丹毒沒有壞處，反而化為攻擊 */
+const transmutes = (life: Life): boolean => powerOf(life, 'transmutePoison') !== undefined;
+const poisonAttack = (life: Life): number => (powerOf(life, 'transmutePoison')?.attack ?? 0) * life.toxicity / rules.max;
+
 /** 濁氣積鬱：藥效打折，也容易走火入魔 */
-export const isTurbid = (life: Life): boolean => life.toxicity >= rules.turbid.from && !bearsSha(life);
+export const isTurbid = (life: Life): boolean => life.toxicity >= rules.turbid.from && !bearsSha(life) && !transmutes(life);
 /** 丹毒攻心：不能再服修為丹藥，大境界突破也更難 */
-export const isPoisoned = (life: Life): boolean => life.toxicity >= rules.critical.from && !bearsSha(life);
+export const isPoisoned = (life: Life): boolean => life.toxicity >= rules.critical.from && !bearsSha(life) && !transmutes(life);
 
 /** 丹藥帶來的修為與破境加成剩下幾成 */
 export const efficacyOf = (life: Life): number => (isTurbid(life) ? rules.turbid.efficacy : 1);
@@ -79,6 +84,7 @@ export function toxicPassives(life: Life): Passive[] {
   return [
     ...(bearsSha(life) && share > 0 ? [{ damage: sha.damage * share, sha: sha.bleed * share }] : []),
     ...(stacks ? [{ openingPoison: stacks }] : []),
+    ...(poisonAttack(life) ? [{ stats: { attack: poisonAttack(life) } }] : []),
   ];
 }
 
@@ -89,6 +95,7 @@ export function describeToxicity(life: Life): string {
     const share = life.toxicity / rules.max;
     return share ? `${amount}，化為藥煞：傷害 +${percent(sha.damage * share)}，每回合流失 ${percent(sha.bleed * share)} 氣血` : '0';
   }
+  if (transmutes(life)) return `${amount}，化毒：攻擊 +${percent(poisonAttack(life))}`;
   if (isPoisoned(life)) return `${amount}，丹毒攻心：${isTolerant(life) ? '' : '不能再服修為丹藥，'}大境界突破 -${percent(rules.critical.majorPenalty)}`;
   return isTurbid(life) ? `${amount}，濁氣積鬱：修為與破境丹藥剩 ${percent(rules.turbid.efficacy)} 藥效，較易走火入魔` : `${amount}`;
 }
