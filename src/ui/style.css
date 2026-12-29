@@ -1496,6 +1496,16 @@ button:disabled { cursor: not-allowed; }
 .choosing > button:disabled { opacity: 0.55; }
 .choosing > button[aria-pressed='true'] { border-color: var(--malachite); outline: 2px solid var(--malachite); outline-offset: -2px; }
 .relics span { color: var(--ink-soft); font-size: 0.9rem; }
+.relic-fold > summary { display: grid; gap: 8px; cursor: pointer; list-style: none; }
+.relic-fold > summary::-webkit-details-marker { display: none; }
+.relic-fold h2 { display: flex; align-items: center; justify-content: space-between; }
+.relic-fold h2::after { content: '展開'; color: var(--ink-soft); font-size: 0.9rem; }
+.relic-fold[open] h2::after { content: '收起'; }
+.relic-fold > summary:hover h2::after { color: var(--ink); }
+.relic-fold .chosen { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.relic-fold .chosen span { display: flex; align-items: center; gap: 6px; }
+.relic-fold .chosen .icon { width: 26px; height: 26px; }
+.relic-fold > .relics { margin-top: 12px; }
 .relics span.pair { margin-top: 5px; padding-top: 5px; border-top: 1px dashed var(--line); font-size: 0.82rem; }
 .compass-ways { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .perk-summary .balance { font-size: 1.05rem; }
