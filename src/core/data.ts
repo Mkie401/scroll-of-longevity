@@ -202,7 +202,6 @@ export interface Achievement {
   group: string;
   name: string;
   description: string;
-  points: number;
   condition: AchievementCondition;
 }
 

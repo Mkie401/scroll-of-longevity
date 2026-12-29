@@ -74,7 +74,7 @@
 - 輪迴樹的「道途」頁（`perks.json` 的 `pages`、分支的 `page`）：十三個中後期節點，種類與效果由使用者寫定，價格是 Claude 先定。`minStageReached` 對 `meta.highestStageReached`、`requireTribulationSeen` 對 `meta.tribulationSeen`，未達成的由 `isRevealed` 判定，畫面只畫剪影，不能透露名稱與效果；`requireUnlocked` 是看得到但還不能買
 - 野外功法與技法（`wild.ts`）：不屬宗門、不是秘傳的功法與 `rank: "wander"` 的技法，結算時併入 `meta.unlockedWildArts`、`unlockedWildSkills`；偏門承緒選定的記在 `meta.heirArt`，投胎時由 `inheritWild` 帶上。「殘卷眼力」要加權的奇遇與戰利品由 `lore.ts` 的 `isLore` 判斷，秘境戰利品的權重經過 `haul.ts` 的 `lootFavor`。`lore.ts` 不能引用其他規則模組，否則會循環載入
 - 圖鑑（`collection.ts`、`ui/codex-view.ts`、`ui/collection-view.ts`）：歷世得到過的功法、技法、裝備、秘傳、陣盤與丹藥記在 `meta.collection`，由 `act` 在每次行動後比對這一世的持有物統一記錄，新增取得途徑不必另外寫；當場用掉、不進持有物的（`takeElixir`）才要自己呼叫 `addToCollection`。飾品直接讀 `meta.relics`。「收藏」分頁直接列出資料檔的全部內容，未取得只顯示問號、類型、品階與屬性，不透露名稱與效果；「見聞」分頁是線索、人物與奇遇。品階的算法在 `ui/item-grade.ts`，與整備畫面共用
-- 成就（`achievements.json`、`achievements.ts`、`ui/achievement-view.ts`）：圖鑑的「成就」分頁，未達成的也直接列出條件與進度。`condition` 由 `measure` 換算成進度與所需。`act` 每次行動後以 `noteAchievements` 比對，達成的在 `life.flags` 記 `feat:` 開頭的線頭並寫進日誌，之後失去條件也算數；點數在結算時由 `claimAchievements` 給，跨世只給一次。走完秘境記 `conqueredFlag`。新增成就只加資料，點數 5 到 30；除原有十二個以外，種類、名稱與點數是 Claude 先定
+- 成就（`achievements.json`、`achievements.ts`、`ui/achievement-view.ts`）：圖鑑的「成就」分頁，未達成的也直接列出條件與進度。`condition` 由 `measure` 換算成進度與所需。`act` 每次行動後以 `noteAchievements` 比對，達成當下就記進 `meta.achievements` 並寫進日誌，之後失去條件也算數；結算時才算得出的由 `settleAchievements` 寫進大事紀。走完秘境記 `conqueredFlag`。成就不給輪迴點（使用者決定），獎勵形式由使用者決定中，不要自行補。新增成就只加資料；除原有十二個以外，種類與名稱是 Claude 先定
 - 劫前餘裕：渡劫的劫後回復一律用 `tribulation.ts` 的 `recoveryAfter`，它在原有三成之外再加，只加在第一劫之後；引動天劫時由 `startTribulation` 記下 `meta.tribulationSeen`
 - 化境重參：`mastery.ts` 的 `recast` 是唯一能改掉已定化境或道統的地方，每世一次，記在 `life.recastUsed`
 - 改版前的輪迴樹（`perks-v13.json`）：只用來替舊存檔退還點數，以及讓當時進行中的一世保有加成（`life.carried`），不要刪

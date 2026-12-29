@@ -224,15 +224,15 @@ describe('突破', () => {
 });
 
 describe('輪迴結算', () => {
-  it('依境界、結局、靈根與成就給點，首次獎勵不重複', () => {
+  it('依境界、結局與靈根給點，首次獎勵不重複', () => {
     const change = { roots: ['fire', 'wood'], stage: 3, maxStage: 3, ageMonths: 2399, lifespanMonths: 2400 };
     const first = run(born(1, change), { type: 'sit', months: 1 });
-    expect(first.phase === 'settlement' && first.settlement.total).toBe(10 + 20 + 2 + 10);
+    expect(first.phase === 'settlement' && first.settlement.total).toBe(10 + 20 + 2);
     const again = living(run(first, { type: 'nextLife' }, { type: 'reincarnate' }));
     Object.assign(again.life, change);
     const second = run(again, { type: 'sit', months: 1 });
     expect(second.phase === 'settlement' && second.settlement.total).toBe(30);
-    expect(second.meta).toMatchObject({ lives: 2, points: 72 });
+    expect(second.meta).toMatchObject({ lives: 2, points: 62 });
   });
 
   it('早早歸隱是棄道從凡，晚年歸隱是隱居山林', () => {

@@ -3,13 +3,11 @@ import { collectionKinds } from './collection';
 import { isComplete } from './clues';
 import { abodeRules, achievements, byId, gearRules, mainClues, ranks, realms, type Achievement, type AchievementCondition } from './data';
 import { wornGear } from './gear';
-import { addLog, conqueredFlag, isRootless } from './life';
+import { addChronicle, addLog, conqueredFlag, isRootless } from './life';
 import { masteryLevel } from './mastery';
 import { realmIndex } from './stages';
 import type { Life, Meta } from './types';
 
-/** 這一世已達成、等著結算的成就 */
-const feat = (id: string): string => `feat:${id}`;
 
 const yes = (value: boolean): [number, number] => [Number(value), 1];
 const realmAt = (id: string): number => realms.findIndex((realm) => realm.id === id);
@@ -75,36 +73,41 @@ function measure(condition: AchievementCondition, meta: Meta, life: Life | null)
 }
 
 export interface Progress {
-  /** done 已領點數，ready 已達成、這一世結算時記下 */
-  state: 'done' | 'ready' | 'open';
+  done: boolean;
   now: number;
   need: number;
 }
 
 export function progressOf({ id, condition }: Achievement, meta: Meta, life: Life | null): Progress {
   const [now, need] = measure(condition, meta, life);
-  const state = meta.achievements.includes(id) ? 'done' : now >= need || life?.flags.includes(feat(id)) ? 'ready' : 'open';
-  return { state, now: state === 'open' ? now : need, need };
+  const done = meta.achievements.includes(id);
+  return { done, now: done ? need : now, need };
 }
 
-const ready = (meta: Meta, life: Life): Achievement[] =>
-  achievements.filter((achievement) => progressOf(achievement, meta, life).state === 'ready');
+/** 記下剛達成的成就，跨世只記一次，之後卸下裝備、離宗也不會失去。回傳要告訴玩家的一句話 */
+function record(meta: Meta, life: Life): string | undefined {
+  const fresh = achievements.filter(({ id, condition }) => {
+    if (meta.achievements.includes(id)) return false;
+    const [now, need] = measure(condition, meta, life);
+    return now >= need;
+  });
+  if (!fresh.length) return undefined;
+  meta.achievements.push(...fresh.map(({ id }) => id));
+  return `達成成就${fresh.map(({ name }) => `「${name}」`).join('')}。`;
+}
 
-/** 每次行動後記下剛達成的成就，之後卸下裝備、離宗也不會失去 */
+/** 每次行動後比對，寫進日誌 */
 export function noteAchievements(meta: Meta, life: Life): void {
-  const fresh = ready(meta, life).filter(({ id }) => !life.flags.includes(feat(id)));
-  if (!fresh.length) return;
-  life.flags.push(...fresh.map(({ id }) => feat(id)));
-  const points = fresh.reduce((sum, achievement) => sum + achievement.points, 0);
-  addLog(life, `達成成就${fresh.map(({ name }) => `「${name}」`).join('')}，此世結算 +${points} 點。`, 'good');
+  const text = record(meta, life);
+  if (!text) return;
+  addLog(life, text, 'good');
   // 大殿、秘境等畫面只顯示最後一則，留給這次行動本來的那一句
   const [before, own] = life.log.slice(-2);
   if (before && own && before.age === own.age) life.log.splice(-2, 2, own, before);
 }
 
-/** 結算時領取，每個成就跨世只給一次 */
-export function claimAchievements(meta: Meta, life: Life): Achievement[] {
-  const claimed = ready(meta, life);
-  meta.achievements.push(...claimed.map(({ id }) => id));
-  return claimed;
+/** 結算時才算得出的（世數、結局等）寫進大事紀，結算畫面看得到 */
+export function settleAchievements(meta: Meta, life: Life): void {
+  const text = record(meta, life);
+  if (text) addChronicle(life, text, 'milestone');
 }

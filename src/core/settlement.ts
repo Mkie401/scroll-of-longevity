@@ -1,4 +1,4 @@
-import { claimAchievements } from './achievements';
+import { settleAchievements } from './achievements';
 import {
   balance,
   byId,
@@ -81,7 +81,7 @@ export function settle(life: Life, meta: Meta, cause: DeathCause): Settlement {
   if (ending.points > 0) lines.push({ label: `結局：${ending.name}`, points: ending.points });
   lines.push(...life.clues.map((id) => ({ label: `線索：${byId(clueEntries, id).name}`, points: balance.points.clue })));
   lines.push(...rootRewards(life, meta));
-  lines.push(...claimAchievements(meta, life).map(({ name, points }) => ({ label: `成就：${name}`, points })));
+  settleAchievements(meta, life);
 
   const bonus = pointBonus(life.scenarios);
   const earned = lines.reduce((total, line) => total + line.points, 0);
