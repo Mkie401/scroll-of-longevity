@@ -30,6 +30,7 @@ import { applyFacility } from './facility';
 import { joinSect, promote } from './sect';
 import { collectDispatch, drawShare, judge, sendDisciples, takeHall } from './duty';
 import { contendQuota, doMission, donate, enterTournament, exchange, leaveSect, type LeavingWay } from './sect-hall';
+import { attendAssembly, heraldAssembly } from './assembly';
 import { enterTrial } from './sect-trial';
 import { challenge, dropWrit, pursueWrit, takeWrit } from './demonic';
 import { drawStipend, seekRefuge } from './discipline';
@@ -76,6 +77,8 @@ export type Action =
   | { type: 'delve'; oil?: number }
   /** 進入本宗的宗門秘境 */
   | { type: 'trial' }
+  /** 赴天衍論道會 */
+  | { type: 'assembly' }
   | { type: 'explore'; index: number }
   | { type: 'kindle' }
   | { type: 'leaveRealm' }
@@ -224,6 +227,7 @@ export function act(current: Save, action: Action): ActionResult {
   result.save.rng = rng.state;
   // 每次行動後都記一遍，之後用掉、賣掉或失去的也留在圖鑑裡
   if (result.save.phase === 'life') {
+    heraldAssembly(result.save);
     recordCollection(result.save.meta, result.save.life);
     noteAchievements(result.save.meta, result.save.life);
   }
@@ -264,7 +268,7 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
   if (inTribulation(life) && !['advanceTribulation', 'withdrawTribulation', 'chooseFinalEnding', ...ANYTIME].includes(action.type)) {
     throw new Error('天劫當前，沒有別的事可做');
   }
-  if (life.delve && !inTribulation(life) && !life.encounter && !['explore', 'kindle', 'leaveRealm', ...ANYTIME].includes(action.type)) {
+  if (life.delve && !inTribulation(life) && !life.encounter && !life.adventure && !['explore', 'kindle', 'leaveRealm', ...ANYTIME].includes(action.type)) {
     throw new Error('身在秘境，須先決定深入或離開');
   }
   switch (action.type) {
@@ -328,6 +332,13 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
       const wasFull = isFull(life);
       const { died, story } = explore(save, rng, action.index);
       if (died) return end(save, 'secretRealm');
+      if (!wasFull) announceFull(life);
+      return { save, story };
+    }
+    case 'assembly': {
+      const wasFull = isFull(life);
+      const { died, story } = attendAssembly(save, rng);
+      if (died) return end(save, 'lifespan');
       if (!wasFull) announceFull(life);
       return { save, story };
     }
@@ -596,6 +607,8 @@ function sit(save: LivingSave, rng: Rng, months: number): ActionResult {
     // 三人組的事都要抉擇，會打斷打坐
     stirCircle(save, rng, 1);
     if (life.adventure || life.encounter) break;
+    // 論道會六十年才一屆，聽見消息便停下來
+    if (heraldAssembly(save)) break;
     // 帳紙剛送到，繳還是不繳，交給玩家決定
     if (life.sect?.titheNoted !== noted) break;
     if (meetFate(save, rng, balance.fate.perMonth)) break;

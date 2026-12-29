@@ -3,7 +3,7 @@ import { freshStanding } from '../src/core/sect';
 import { describeAdventure, isEligible, readClue } from '../src/core/adventure';
 import { beatAt, isAwaited, nextBeat } from '../src/core/characters';
 import { isComplete } from '../src/core/clues';
-import { adventures, balance, byId, characters, clueEntries, clues, locations, mainClues, pages } from '../src/core/data';
+import { assembly, adventures, balance, byId, characters, clueEntries, clues, locations, mainClues, pages } from '../src/core/data';
 import { act } from '../src/core/game';
 import { inflict } from '../src/core/rewards';
 import { Rng } from '../src/core/rng';
@@ -40,10 +40,12 @@ describe('人物劇情的架構', () => {
       const flags = effects.flatMap((e) => (e.type === 'flag' ? [e.id] : []));
       for (const { id } of written) expect(effects, id).toContainEqual({ type: 'page', id });
       for (const id of echoes) expect(flags).toContain(id);
+      // 論道會上的來往也會留到人物的劇情裡
+      const assemblyFlags = ['asmVeil', ...assembly.scenes.flatMap(({ choices = [] }) => choices).flatMap(({ outcomes }) => outcomes).flatMap(({ effects: gained }) => gained).flatMap((e) => (e.type === 'flag' ? [e.id] : []))];
       for (const beat of beats) {
         beat.locations.forEach((id) => byId(locations, id));
         for (const aside of beat.asides ?? []) {
-          for (const id of [...(aside.flags ?? []), ...(aside.without ?? [])]) expect(flags).toContain(id);
+          for (const id of [...(aside.flags ?? []), ...(aside.without ?? [])]) expect([...flags, ...assemblyFlags]).toContain(id);
           for (const id of aside.echoes ?? []) expect(echoes).toContain(id);
         }
       }
@@ -131,10 +133,10 @@ describe('醫者一脈', () => {
 });
 
 describe('主線線索', () => {
-  it('八條主線與一條旁證，碎片湊齊才顯示全文', () => {
-    expect(clues.map(({ name }) => name)).toEqual(['斷代史籍', '殘缺碑文', '正派秘辛', '魔道殘卷', '問壽錄終頁', '凡軀之證', '高空餘響', '墜落者遺骨', '斷橋之證']);
+  it('八條主線與兩條旁證，碎片湊齊才顯示全文', () => {
+    expect(clues.map(({ name }) => name)).toEqual(['斷代史籍', '殘缺碑文', '正派秘辛', '魔道殘卷', '問壽錄終頁', '凡軀之證', '高空餘響', '墜落者遺骨', '斷橋之證', '魁首碑']);
     expect(mainClues).toHaveLength(8);
-    expect(clues.filter(({ side }) => side).map(({ id }) => id)).toEqual(['mortal']);
+    expect(clues.filter(({ side }) => side).map(({ id }) => id)).toEqual(['mortal', 'championStele']);
     const letter = byId(clues, 'righteous');
     expect(letter.text).toContain(letter.fragments!.map(({ text }) => text).join(''));
     const { meta } = at('village');

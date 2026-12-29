@@ -241,6 +241,11 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
         else cultivate(balance.adventure.fallbackMonths);
         break;
       }
+      case 'mend':
+        if (life.delve?.kind !== 'assembly') break;
+        life.delve.health = Math.min(1, life.delve.health + effect.value);
+        notes.push(`氣血回復至 ${percent(life.delve.health)}`);
+        break;
       case 'antidote':
         life.training.antidotes += 1;
         notes.push('得到清毒散一份');

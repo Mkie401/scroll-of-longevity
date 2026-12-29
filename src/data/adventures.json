@@ -9,6 +9,7 @@
     { "id": "peril", "name": "凶險" },
     { "id": "mainline", "name": "主線" },
     { "id": "sect", "name": "宗門" },
+    { "id": "assembly", "name": "論道會" },
     { "id": "sitting", "name": "打坐與閉關" },
     { "id": "abode", "name": "洞府" },
     { "id": "crisis", "name": "破局" }

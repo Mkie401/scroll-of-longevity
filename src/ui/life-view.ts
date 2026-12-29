@@ -60,6 +60,7 @@ import { rootSpeed, rootTraits } from './root-text';
 import type { Exploring } from './realm-parts';
 import { defeatNote, fleeNote, isFatal, openRealmEntry, realmButtons, realmDanger, realmScene } from './realm-view';
 import { describeEffects, skillLabel } from './skill-text';
+import { assemblyAction, assemblyButtons, boutTitle, isScouted } from './assembly-view';
 import { openTribulation, retreatName, tribulationButtons } from './tribulation-view';
 import { themeButton } from './theme';
 
@@ -271,7 +272,7 @@ export class LifeView {
     if (pause) return [...arenaButtons(pause, run), prepare];
     if (life.encounter) {
       const { deadly, kind } = life.encounter;
-      const bout = kind === 'tournament' || kind === 'quota';
+      const bout = kind === 'tournament' || kind === 'quota' || kind === 'assembly';
       const loss = escapeLoss(life);
       const flee = hearsBell(life) ? '鈴聲先響，不付代價' : [loss ? `損失修為 ${percent(loss)}` : '不損修為', escapeUnsettles(life) && '心神不寧'].filter(Boolean).join('，');
       const delve = expeditionOf(life);
@@ -290,11 +291,12 @@ export class LifeView {
         : kind === 'arena' ? { id: 'avoid', label: '棄戰', note: life.sect!.arena!.wins ? '彩頭歸對手，人無傷' : '這一屆不再登臺', onClick: run({ type: 'avoid' }) }
         : kind === 'boss' ? { id: 'avoid', label: '暫退', note: '尚未動手，沒有損失', onClick: run({ type: 'avoid' }) }
         : life.encounter.sequel && !deadly ? { id: 'avoid', label: '認輸', note: '過幾招便罷手，算是敗了', onClick: run({ type: 'avoid' }) }
-        : { id: 'avoid', label: kind === 'prison' ? '收手' : deadly ? '逃離' : bout ? '認輸' : '避開', note: delve ? fleeNote(life, delve) : kind === 'prison' ? '沒有損失' : deadly ? flee : bout ? '以目前名次結算' : '沒有損失', onClick: run({ type: 'avoid' }) },
+        : { id: 'avoid', label: kind === 'prison' ? '收手' : deadly ? '逃離' : bout ? '認輸' : '避開', note: delve ? fleeNote(life, delve) : kind === 'prison' ? '沒有損失' : deadly ? flee : kind === 'assembly' ? '就此止步' : bout ? '以目前名次結算' : '沒有損失', onClick: run({ type: 'avoid' }) },
       ];
     }
     const exploring = expeditionOf(life);
     if (exploring) return [...realmButtons(life, exploring, run), prepare];
+    if (life.delve?.kind === 'assembly') return [...assemblyButtons(save, life.delve, run), prepare];
     if (inTribulation(life)) return life.delve.deciding ? [] : [...tribulationButtons(life, run), prepare];
     if (life.delve?.kind === 'cave') {
       const next = map.secretRealm.floors[life.delve.floor + 1];
@@ -337,6 +339,7 @@ export class LifeView {
       ...(facility ? [{ id: 'facility', label: facility.name, note: life.sect!.rank < facility.minRank ? `${ranks[facility.minRank]!.name}可用` : '本宗獨有', onClick: () => openGround(this.context, 'facility') }] : []),
       ...(inAbode(life) ? [{ id: 'furnace', label: '丹房', note: life.abode!.furnace ? '煉丹' : '尚未修建', onClick: () => openFacility(this.context, 'furnace') }]
         : location.id === abodeRules.site && life.stage >= abodeRules.openStage ? [{ id: 'abode', label: '開闢洞府', note: whyCannotOpen(life) ?? '跨世保留', onClick: () => openAbodeGate(this.context) }] : []),
+      ...assemblyAction(save, this.context),
       ...(location.kind === 'market' ? [{ id: 'shop', label: '坊市', note: '買丹藥殘卷', onClick: () => openShop(this.context) }] : []),
       ...(offersGuard(life, 'array') ? [{ id: 'guard', label: '避雷陣盤', note: whyCannotGuard(life, 'array') ?? '籌備護道', onClick: () => openPlace(location, save, this.context) }] : []),
       prepare,
@@ -513,7 +516,7 @@ const offerCards = (life: Life, offer: Treasure[]): Node[] => [
 const roughly = (months: number): string => `約${duration(months >= 120 ? Math.round(months / 12) * 12 : months)}`;
 
 /** 有資源與行囊的秘境；雲夢古洞的行動與遇敵另外處理 */
-const expeditionOf = ({ delve }: Life): Exploring | null => (delve && delve.kind !== 'cave' && delve.kind !== 'tribulation' ? delve : null);
+const expeditionOf = ({ delve }: Life): Exploring | null => (delve && delve.kind !== 'cave' && delve.kind !== 'tribulation' && delve.kind !== 'assembly' ? delve : null);
 
 /** 散修，或宗門與階級 */
 function standing(life: Life): string {
@@ -521,7 +524,7 @@ function standing(life: Life): string {
   return life.pursuit ? '叛門之人' : '散修';
 }
 
-const ENCOUNTER_TITLES = { war: '宗門戰爭', tournament: '宗門大比', leaving: '離宗比試', pursuit: '宗門追兵', heirloom: '秘傳試煉', prison: '萬法牢獄', quota: '秘境名額', blood: '血鬥奪位', usurper: '有人奪位', writ: '魔令', writClaim: '同門搶功', feud: '仇家尋仇', boss: '道標強敵', tribulation: '天劫', arena: '血擂', tithe: '抓人抵稅', enforcer: '抗稅' } as const;
+const ENCOUNTER_TITLES = { war: '宗門戰爭', tournament: '宗門大比', leaving: '離宗比試', pursuit: '宗門追兵', heirloom: '秘傳試煉', prison: '萬法牢獄', quota: '秘境名額', blood: '血鬥奪位', usurper: '有人奪位', writ: '魔令', writClaim: '同門搶功', feud: '仇家尋仇', boss: '道標強敵', tribulation: '天劫', arena: '血擂', tithe: '抓人抵稅', enforcer: '抗稅', assembly: '天衍論道會' } as const;
 
 /** 血擂上勝了一場：碗裡有什麼，再打下去有幾分把握 */
 function arenaCard(life: Life, pause: ArenaRun): Node[] {
@@ -558,7 +561,7 @@ function encounterCard(life: Life, encounter: Encounter): Node[] {
   const delve = expeditionOf(life);
   return [
     ...(life.delve?.kind === 'cave' ? [h('p', { class: 'note' }, `秘境第${['一', '二', '三'][life.delve.floor]}層，${map.secretRealm.floors[life.delve.floor]?.name}`)] : []),
-    ...(encounter.kind ? [h('p', { class: 'note' }, `${ENCOUNTER_TITLES[encounter.kind]}${life.tournament === null ? '' : `，第${['一', '二', '三'][life.tournament]}場`}${encounter.kind === 'arena' ? `，第${chineseNumber(life.sect!.arena!.wins + 1)}場` : ''}`)] : []),
+    ...(encounter.kind ? [h('p', { class: 'note' }, `${ENCOUNTER_TITLES[encounter.kind]}${life.tournament === null ? '' : `，第${['一', '二', '三'][life.tournament]}場`}${encounter.kind === 'arena' ? `，第${chineseNumber(life.sect!.arena!.wins + 1)}場` : ''}${life.delve?.kind === 'assembly' ? `，${boutTitle(life.delve)}` : ''}`)] : []),
     h('h2', {}, foeName(life, encounter, enemy.name)),
     h('p', {}, `${stageName(encounter.stage)}，${byId(elements, enemy.element).name}屬性`),
     h('p', { class: 'odds' }, h('span', {}, '勝算'), h('b', {}, oddsWord(rate)), h('span', {}, `約 ${percent(rate)}`)),
@@ -567,10 +570,10 @@ function encounterCard(life: Life, encounter: Encounter): Node[] {
       : []),
     ...fieldNotice(life, encounter),
     ...(enemy.asking ? [askingNotice(enemy.asking)] : []),
-    ...(boonSum(life, 'foresight') ? [foresight(life, encounter)] : []),
+    ...(boonSum(life, 'foresight') ? [foresight(life, encounter)] : isScouted(life.delve) ? [foresight(life, encounter, '摸底')] : []),
     ...(realmIndex(life.stage) >= balance.divineSense.realm ? [divineSense(life, encounter)] : []),
     ...(delve && !encounter.deadly && isFatal(delve) ? [h('p', { class: 'warning' }, '燈火所剩無幾，戰敗會使燈火耗盡，這一世會直接結束。')] : []),
-    ...(encounter.foeHealth ? [h('p', { class: 'note' }, `偷襲得手，對手只剩 ${percent(encounter.foeHealth)} 氣血。`)] : []),
+    ...(encounter.foeHealth ? [h('p', { class: 'note' }, `${encounter.kind === 'assembly' ? '你摸清了他的路數，開場便佔先' : '偷襲得手'}，對手只剩 ${percent(encounter.foeHealth)} 氣血。`)] : []),
     ...(encounter.ownHealth ? [h('p', { class: 'warning' }, `${encounter.kind === 'arena' ? '帶著上一場的傷' : '行蹤被察覺'}，你以 ${percent(encounter.ownHealth)} 氣血應戰。`)] : []),
     ...(encounter.deadly && encounter.kind !== 'tribulation' && hasDoll(life) ? [h('p', { class: 'note' }, '懷中的替死木偶微微發燙。落敗時，它會替你死一次。')]
       : encounter.deadly && !life.delve && life.flags.includes(ALLY)
@@ -629,12 +632,12 @@ function divineSense(life: Life, encounter: Encounter): HTMLElement {
 }
 
 /** 天機之子看得見的底細：雙方屬性，與對手會使的技法 */
-function foresight(life: Life, encounter: Encounter): HTMLElement {
+function foresight(life: Life, encounter: Encounter, title = '天機'): HTMLElement {
   const foe = enemyFighter(encounter);
   const [own, other] = [boostedStats(playerFighter(life)), boostedStats(foe)];
   return h('div', { class: 'foresight' },
     h('table', {},
-      h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, '天機'), ...FORESEEN.map((id) => h('th', { scope: 'col' }, STAT_NAMES[id])))),
+      h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, title), ...FORESEEN.map((id) => h('th', { scope: 'col' }, STAT_NAMES[id])))),
       h('tbody', {}, ...([['你', own], ['對手', other]] as const).map(([name, stats]) =>
         h('tr', {}, h('th', { scope: 'row' }, name), ...FORESEEN.map((id) => h('td', {}, String(stats[id]))))))),
     h('ul', {}, ...foe.skills.map((skill) => h('li', {}, h('b', {}, skillLabel(skill)), describeEffects(skill)))));

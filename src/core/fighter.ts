@@ -9,6 +9,7 @@ import { activeHeirlooms } from './heirloom';
 import { combatStats, gradeOf, naturalRoots, remainingMonths } from './life';
 import { activeBranch, masteryLevel, ownSkill } from './mastery';
 import { scalePassive } from './passive';
+import { underRule } from './assembly-rules';
 import { battleRelics, relicPassives } from './relic-effects';
 import { physiqueOf, physiquePassive, physiquePassives } from './physique';
 import { realmIndex } from './stages';
@@ -104,10 +105,11 @@ export function playerFighter(life: Life): Fighter {
   const crippled = crippledOf(life);
   if (crippled) passives.push(crippled.boon.passive);
   passives.push(...activeArts(life).map(({ passive }) => passive), ...activeResonances(life).flatMap(({ passive }) => passive ?? []), ...possessions(life), ...trainingPassives(life), ...toxicPassives(life));
-  return {
+  return underRule({
     name: life.name,
     // 演武時帶著上一場的傷
     ...(life.delve?.kind === 'arena' && { health: life.delve.vigor }),
+    ...(life.delve?.kind === 'assembly' && { health: life.delve.health }),
     // 渡劫時帶著上一劫剩下的氣血與靈力
     ...(life.delve?.kind === 'tribulation' && { health: life.delve.health, energy: life.delve.qi }),
     stats: combatStats(life),
@@ -127,7 +129,7 @@ export function playerFighter(life: Life): Fighter {
     innates: innates.map(readyInnate),
     domain: domainOf(life)?.id,
     ...(life.imprint && { imprint: life.imprint }),
-  };
+  }, life.delve?.kind === 'assembly' ? life.delve.rule : undefined);
 }
 
 /** 戰鬥畫面上列出的功法、天賦、技法與隨身之物 */

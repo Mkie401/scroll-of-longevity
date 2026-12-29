@@ -2,9 +2,11 @@ import { simulateBattle, type Fighter } from './battle';
 import { begin, meetAdventure, meetFate, type Story } from './adventure';
 import { beatAt } from './characters';
 import { canStudy, canStudySecond, canUseSkill, skillSlots } from './arts';
-import { adventures, arts, balance, byId, domains, enemies, gearRules, goods, sects, skillConditions, skills, talents, texts, type Art, type Passive, type Skill } from './data';
+import { adventures, assembly, arts, balance, byId, domains, enemies, gearRules, goods, sects, skillConditions, skills, talents, texts, type Art, type Passive, type Skill } from './data';
 import { payFate, payStones, playerFighter, profileOf, readyInnate, spareFate, type BattleResult } from './fighter';
 import { addChronicle, addLog, remainingMonths, stageStats, traitsOf } from './life';
+import { carryBout } from './assembly';
+import { underRule } from './assembly-rules';
 import { carryWounds } from './sect-trial';
 import { canLay, passTrial } from './heirloom';
 import { retreatInRealm, winInRealm } from './expedition';
@@ -44,7 +46,7 @@ import { whole } from './numbers';
 /** 救下柳青禾後得到的信符 */
 export const ALLY = 'ally';
 
-export function enemyFighter({ enemyId, stage, strength, foeHealth, domain, laws, lawCycle, prologue }: Encounter): Fighter {
+export function enemyFighter({ enemyId, stage, strength, foeHealth, domain, laws, lawCycle, prologue, rule }: Encounter): Fighter {
   const enemy = byId(enemies, enemyId);
   const passives = talents.filter((t) => t.root === enemy.element).map((t) => t.passive);
   let known = enemy.skills;
@@ -56,7 +58,7 @@ export function enemyFighter({ enemyId, stage, strength, foeHealth, domain, laws
     const layer = byId(arts, sect.art).layers?.[Math.min(realm, 3) - 1];
     if (layer) passives.push(layer.passive);
   }
-  return {
+  return underRule({
     name: enemy.name,
     stats: stageStats(stage, enemy.stats, strength * balance.travel.strengthByRealm[realmIndex(stage)]!),
     elements: [enemy.element],
@@ -72,7 +74,7 @@ export function enemyFighter({ enemyId, stage, strength, foeHealth, domain, laws
     ...(lawCycle && { lawCycle }),
     ...(prologue && { prologue }),
     ...(enemy.asking && { asking: enemy.asking }),
-  };
+  }, rule);
 }
 
 /** 敵人就位；帶著《定界殘圖》時，他的領域或一條法則開場就被抹去，記在玩家的開場戰報。預估勝算也走這裡，所以不動存檔 */
@@ -257,7 +259,7 @@ function leaveMentor(life: Life, encounter: Encounter): string[] {
 }
 
 /** 收手或讓出就能了結的場合，不必真的跑得掉；道標強敵動手前也隨時能退；同門比試不算，不能逃的體質得打完 */
-const CONCEDABLE: Encounter['kind'][] = ['prison', 'usurper', 'writClaim', 'boss', 'enforcer'];
+const CONCEDABLE: Encounter['kind'][] = ['prison', 'usurper', 'writClaim', 'boss', 'enforcer', 'assembly'];
 
 /** 體質太重，眼前這個敵人避不開 */
 export const isCornered = (life: Life): boolean =>
@@ -291,7 +293,7 @@ function withdraw(save: LivingSave, rng: Rng): boolean {
   life.encounter = null;
   const cost = life.delve && retreatInRealm(save, rng, true);
   if (cost) {
-    addLog(life, `${texts.travelAvoid}${cost.notes.join('，')}。`);
+    addLog(life, `${kind === 'assembly' ? assembly.texts.yielded : texts.travelAvoid}${cost.notes.join('，')}。`);
     return cost.died;
   }
   if (kind === 'boss') {
@@ -433,6 +435,7 @@ function resolveFight(save: LivingSave, rng: Rng, burning: boolean, offering: bo
   life.encounter = null;
   const remaining = (report.rounds.at(-1)?.lines.at(-1)?.hp.player ?? report.maxHp.player) / report.maxHp.player;
   carryWounds(life.delve, remaining);
+  carryBout(life.delve, remaining);
   if (burning) notes.push('燃去兩成餘壽');
   if (offered) notes.push(`獻去壽元 ${Math.round(offered / 12)} 年`);
   notes.push(...practise(life, report));
@@ -519,7 +522,7 @@ function resolveFight(save: LivingSave, rng: Rng, burning: boolean, offering: bo
     const cost = retreatInRealm(save, rng, false);
     if (cost) {
       notes.push(...cost.notes);
-      addLog(life, `${rng.pick(texts.travelLose)}${notes.length ? `${notes.join('，')}。` : ''}`, 'bad');
+      addLog(life, `${encounter.kind === 'assembly' ? assembly.texts.beaten : rng.pick(texts.travelLose)}${notes.length ? `${notes.join('，')}。` : ''}`, 'bad');
       if (cost.died) result.slainBy = 'secretRealm';
       return result;
     }

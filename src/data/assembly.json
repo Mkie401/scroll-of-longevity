@@ -1,0 +1,213 @@
+{
+  "name": "天衍論道會",
+  "location": "city",
+  "schedule": { "periodMonths": 720, "openMonths": 24, "offsetMonths": 360 },
+  "months": 1,
+  "heraldUntil": 11,
+  "groups": [
+    { "id": "foundation", "name": "築基組", "stages": [3, 5], "day": 2, "clue": "steleFront", "prizes": ["askingSword", "twelveBanners", "platformDrum"] },
+    { "id": "golden", "name": "金丹組", "stages": [6, 8], "day": 3, "clue": "steleBack", "prizes": ["peerless", "farewellRobe", "partingCup"] }
+  ],
+  "days": ["開幕", "築基組", "金丹組", "頒獎", "閉幕"],
+  "rounds": ["首輪", "八強", "四強", "決賽"],
+  "seatPrice": 60,
+  "qualifier": { "sect": 0.9, "rogue": 0.85 },
+  "strengths": [0.95, 1.05, 1.18, 1.3],
+  "spread": 0.05,
+  "recover": 0.3,
+  "treat": 0.3,
+  "nightActs": 2,
+  "meditation": 3,
+  "opening": { "scouted": 0.95, "steps": 0.88 },
+  "heir": { "round": 2, "stranger": 0, "friend": -0.04, "foe": 0.08 },
+  "rogues": ["rogue", "swordsman", "iceCultivator", "poisonElder"],
+  "rules": [
+    { "id": "noFormation", "name": "不得佈陣", "text": "雙方的陣法都不生效。" },
+    { "id": "noMinions", "name": "不得役使", "text": "雙方都不能召喚丹靈、屍傀或怨魂。" },
+    { "id": "fewer", "name": "少帶一門", "text": "雙方排在最後的那門技法不得使用，只帶一門的人不受影響。" },
+    { "id": "lean", "name": "半袖靈氣", "text": "雙方開場都只有六成靈力。", "energy": 0.6 }
+  ],
+  "rewards": {
+    "merit": [15, 30, 60, 110, 180],
+    "stones": [0, 10, 30, 50, 80],
+    "renown": 10
+  },
+  "wagers": [
+    { "flag": "asmBetYears", "win": [{ "type": "lifespan", "years": 20 }], "text": "當主托人送來一只紅封，裡頭只有一張寫著二十年的紙。你捏著它，手背上的紋路淺了幾道。" },
+    { "flag": "asmBetLuck", "win": [{ "type": "attribute", "id": "luck", "value": 2 }], "text": "當主托人送來一只紅封，裡頭是兩枚銅錢，都是正面朝上。" }
+  ],
+  "wagerWins": 3,
+  "passing": ["asmChampion", "asmSteps", "asmBetYears", "asmBetLuck", "asmPromised"],
+  "texts": {
+    "herald": "天衍城放出消息：六十年一屆的論道會又要開了。十二宗的旗號要兩年才到得齊，這兩年裡到天衍城去，都還趕得上。",
+    "opening": "論道臺搭在天衍城的正中央，十二宗的旗號圍著它插了一圈，誰也不肯比誰矮上半寸。各宗的人依次入場，城裡的茶樓早把窗邊的座位賣完了。這一屆的獎品擺在臺前，蓋布一掀，臺下靜了一瞬，接著吵得更厲害。",
+    "drawer": "遠處有個青衫女子蹲在石階旁，不看人，也不看獎品，只低頭畫著臺子的地基。",
+    "ruleText": "執事宣讀本屆規矩：{rule}。",
+    "champion": "臺角的銅鑼響了三聲。執事高舉你的手，念出你的名字，滿城的人跟著念了一遍。",
+    "beaten": "你敗下陣來。對方收了勢，伸手拉了你一把。",
+    "yielded": "你向對手拱了拱手，自己走下了臺。",
+    "seatWon": "執事把刻著你名字的木牌掛上了籤表。",
+    "seatLost": "名額給了別人。執事替你在臺下留了一張凳子。",
+    "seatBought": "執事收下你的貢獻，把木牌掛上了籤表。",
+    "seatFree": "你是本宗大比的魁首，木牌早就掛好了，不必再爭。",
+    "watch": "你把木牌推了回去，在臺下找了個看得清楚的位置。",
+    "scout": "你混在人群裡看完了他的練招。哪一招在前、哪一招是虛晃，大致都記下了。",
+    "treat": "你在臺後解開衣襟上藥，隔著布幔聽外頭的鑼鼓。再站起來時，腳步穩了許多。",
+    "meditate": "你在客棧裡閉目靜坐，把白天看到的一招一式又走了一遍。",
+    "dawn": "天亮了。",
+    "leave": "你提前離了席。身後的鑼鼓聲隔著兩條街，還聽得見。",
+    "award": "頒獎這天沒有下雨。執事一個一個念名字，念到的人上前，念不到的人鼓掌。",
+    "awardSeat": "你坐在臺下，替上臺的人鼓了掌。",
+    "stele": "領完獎，執事領你一個人繞到臺後。那裡立著一面石碑，比這座城還老，歷屆魁首的名字都刻在上面，一人兩個日子：奪魁那日，與身故那日。他遞給你一把刻刀。碑上第一個名字不知被誰磨掉了，只剩幾道筆鋒。你刻完自己的名字，退後半步，覺得那幾道筆鋒有些眼熟。",
+    "steleAgain": "執事照舊把刻刀遞給你。碑還是那面碑，你的手卻先一步找到了位置。碑角有一行極淺的小字，不知是哪一屆的人留下的：{hint}",
+    "steleQuiet": "執事照舊把刻刀遞給你。碑上的字你都讀過了，風從碑後吹過來，像有人在另一頭等著聽你說話。",
+    "closing": "第五天一早敲鐘，九聲。每一聲的力道與間隔，分毫不差。鐘聲停了，各宗的旗號一面一面拔起來，留下滿地的旗洞。有人來填土，填得很熟練。",
+    "closingChampion": "出城時，路邊的孩子拿著木棍比劃，報的是你的名號。",
+    "closingRest": "出城時，路邊的孩子拿著木棍比劃，一個當魁首，一個當你。"
+  },
+  "pages": [
+    { "id": "asmRoster", "title": "魁首碑的正面", "preface": "隔著繩欄，只看得見上半截。", "text": "名字一行挨著一行，愈往上字愈古。每個名字底下有兩個日子，前一個大多挨在一處，後一個散得很開。最上頭那一行被磨平了，磨痕很舊，邊緣卻齊整，不像是風雨做的。" },
+    { "id": "asmDrawing", "title": "論道臺的地基", "preface": "素絹的一角，墨色有新有舊。", "text": "臺為圓形，徑十二丈，基深不可測。舊墨先有臺，後有城。另注一行小字，筆跡是新的：碑朝上，不朝人。刻字的人，原是要給誰看？" }
+  ],
+  "scenes": [
+    {
+      "id": "asmMarket", "name": "論道夜市", "when": ["night"], "repeat": true, "teaser": "兩條街的攤子，賣什麼的都有",
+      "text": "入夜之後，圍著論道臺的兩條街全擺滿了攤子。賣糖人的捏出了十二宗的宗主，每一個都捏得不太像。",
+      "choices": [
+        { "label": "買一爐新出的靈材", "hint": "得靈材兩份", "stones": 12, "outcomes": [{ "text": "藥販拍著胸口說是今早才採的。你聞了聞，至少是今年採的。", "effects": [{ "type": "ingredient", "value": 2 }] }] },
+        { "label": "翻一翻舊書攤", "hint": "悟性愈高，愈可能翻到東西", "stones": 6, "outcomes": [
+          { "weight": 2, "favors": "insight", "text": "一本缺了封皮的拳譜底下，壓著半頁功法。攤主按斤算錢，沒有多看一眼。", "effects": [{ "type": "fragment" }] },
+          { "weight": 2, "text": "你翻到收攤，只買下一本講怎麼養魚的書。寫得倒是不錯。", "effects": [{ "type": "mastery", "points": 6 }] }
+        ] },
+        { "label": "隨人潮走一圈", "hint": "看看熱鬧", "outcomes": [{ "text": "你吃了一串糖葫蘆，聽了半段說書。說書人正講到上一屆的決賽，講得比真的還好看。", "effects": [{ "type": "cultivation", "months": 1 }] }] }
+      ]
+    },
+    {
+      "id": "asmRival", "name": "同門的一壺酒", "when": ["night"], "minStage": 3, "maxStage": 8, "sect": "righteous", "minRank": 1, "bonds": [{ "who": "rival", "min": 0 }], "without": ["rival:gone"], "teaser": "{rival}提著酒來找你",
+      "text": "{rival}提著一壺酒，在你的門檻上坐了下來。他本來也想要這塊木牌。",
+      "choices": [
+        { "label": "分他一杯，問他怎麼看籤表", "hint": "情誼加深", "outcomes": [{ "text": "他把籤表上每個人都數落了一遍，數落到你時停了一下，說：也就這樣。酒喝完了，他把壺留給了你。", "effects": [{ "type": "bond", "who": "rival", "value": 6 }] }] },
+        { "label": "請他陪你過幾招", "hint": "技法熟練度增加", "outcomes": [{ "text": "你們在後院打到半夜，誰也沒有用全力，誰也沒有說破。", "effects": [{ "type": "mastery", "points": 12 }, { "type": "bond", "who": "rival", "value": 2 }] }] },
+        { "label": "說自己要歇了", "hint": "今晚就到這裡", "outcomes": [{ "text": "他拍拍衣襬站起來，走出幾步又回頭：別輸得太難看。", "effects": [{ "type": "bond", "who": "rival", "value": -1 }] }] }
+      ]
+    },
+    {
+      "id": "asmPawn", "name": "暗巷裡的盤口", "when": ["night"], "competing": true, "flags": ["pawnMet"], "without": ["pawnBroken"], "teaser": "巷底亮著一盞眼熟的燈",
+      "text": "夜市最暗的那條巷子裡，擺著一張你認得的櫃臺。掌櫃今晚不收當，只開盤，牌子上寫的全是你的名字：客人來得正好，沒有人比你更清楚該押哪一邊。",
+      "choices": [
+        { "label": "押十年壽元，賭自己走到決賽", "hint": "走到決賽得回二十年，否則輸掉", "price": { "years": 10 }, "outcomes": [{ "text": "他把票根撕給你，上頭的墨還沒有乾：小店也押你。小店押了很多回了。", "effects": [{ "type": "flag", "id": "asmBetYears" }] }] },
+        { "label": "押一點運氣，賭自己走到決賽", "hint": "走到決賽得回兩點，否則輸掉", "price": { "luck": 1 }, "outcomes": [{ "text": "他把那隻看不見的飛蟲收進匣裡，在匣蓋上寫了你的名字，擱在最上面一層。", "effects": [{ "type": "flag", "id": "asmBetLuck" }] }] },
+        { "label": "問他自己押了誰", "hint": "不下注", "outcomes": [{ "text": "他撥了撥燈芯，笑了：小店從來只押一個人。燈暗下去，你沒有看清他的指尖點在哪個名字上。", "effects": [] }] }
+      ]
+    },
+    {
+      "id": "asmChengyun", "name": "量一座舊臺", "when": ["night"], "competing": true, "flags": ["cyMet"], "teaser": "澄雲蹲在臺邊畫地基",
+      "text": "三更時分，論道臺上只剩一個人。澄雲提著燈，沿著臺基一步一步地量。她把素絹轉過來給你看：舊墨裡早就有這座臺了，四周卻沒有城。我以為是前人畫漏了，現在想想，或許是城來得比較晚。",
+      "choices": [
+        { "label": "替她提燈，陪她量完一圈", "hint": "她會把下一個對手慣走的步子畫給你", "outcomes": [{ "text": "量到最後，她把素絹翻到背面，畫了幾個腳印：你下一個對手白天在這裡練過，這裡、這裡，他每次都踩同一塊磚。他自己大概不知道。", "effects": [{ "type": "flag", "id": "asmSteps" }] }] },
+        { "label": "問她為什麼不報名", "hint": "閒談幾句", "outcomes": [{ "text": "她想了想：我量過這座臺。站在上面的人，看不見它有多大。你們就這樣坐了一會兒，燈油燒完了才散。", "effects": [{ "type": "cultivation", "months": 2 }] }] }
+      ]
+    },
+    {
+      "id": "asmPromise", "name": "帷帽底下的人", "when": ["night", "break"], "competing": true, "anyFlags": ["prSaved", "prAllied"], "without": ["prSeized", "prSlain"], "teaser": "一名帷帽散修在等你",
+      "text": "籤表上有個散修，用的是一個你沒聽過的名字。她在客棧後門等你，帷帽壓得很低，聲音你卻認得：臺後那面碑比皇室還老。我想知道，從前的人是不是有別的辦法。可是只有魁首能走到碑前。她停了一下：我未必打得到最後。你若走到了，替我把背面的字拓下來。",
+      "choices": [
+        { "label": "答應她", "hint": "奪魁後可替她拓碑", "outcomes": [{ "text": "她從袖中取出一疊拓紙，裁得整整齊齊，像是早就備好了兩份。給你，她說，別弄皺。", "effects": [{ "type": "flag", "id": "asmPromised" }] }] },
+        { "label": "提醒她，貴賓席上坐著皇室的人", "hint": "勸她小心", "outcomes": [{ "text": "我看見了，她說。他小時候教過我握劍。她把帷帽又往下壓了一寸，轉身時，步子和來時一樣穩。", "effects": [{ "type": "cultivation", "months": 2 }] }] },
+        { "label": "各憑本事，臺上再說", "hint": "不作承諾", "outcomes": [{ "text": "她點了點頭，好像這才是她預料中的回答：那我自己去拿。", "effects": [] }] }
+      ]
+    },
+    {
+      "id": "asmHealer", "name": "醫棚裡的脈枕", "when": ["break", "night"], "group": 1, "competing": true, "flags": ["healerMet"], "teaser": "臺邊醫棚有位熟人的徒弟",
+      "text": "臺邊搭了一座醫棚，坐堂的是當年那位醫者的徒弟。他看見你，先把脈枕推了過來，另一隻手已經翻開了冊子：先坐。手給我，傷也給我看。",
+      "choices": [
+        { "label": "讓他治傷，順便記下脈象", "hint": "回復五成氣血", "outcomes": [{ "text": "他上藥又快又準，寫字卻很慢。你問他記這些做什麼。他說：每一屆都有人從這裡走到很高的地方去。我想知道，他們後來為什麼都沒有再回來過。", "effects": [{ "type": "mend", "value": 0.5 }] }] },
+        { "label": "把位子讓給傷得更重的人", "hint": "心境可能提升", "outcomes": [
+          { "weight": 1, "favors": "mood", "text": "你扶進來一個斷了手的少年。徒弟頭也不抬地說：師父以前也這樣，總說自己不急。", "effects": [{ "type": "attribute", "id": "mood", "value": 1 }] },
+          { "weight": 1, "text": "你在棚外站了一會兒，聽裡頭的人喊疼。喊得很有力氣，大概不要緊。", "effects": [{ "type": "cultivation", "months": 1 }] }
+        ] }
+      ]
+    },
+    {
+      "id": "asmCoach", "name": "替人看招", "when": ["watch"], "group": 1, "repeat": true, "teaser": "",
+      "text": "今天是築基組的比試，你坐在臺下。一名同門後輩打完第一場，滿頭是汗地跑過來，問你他剛才那一招錯在哪裡。",
+      "retellings": [{ "maxRank": -1, "text": "今天是築基組的比試，你坐在臺下。隔壁的散修少年打完第一場，滿頭是汗地湊過來，問你他剛才那一招錯在哪裡。" }],
+      "choices": [
+        { "label": "拆開來一招一招教", "hint": "技法熟練度增加", "outcomes": [{ "text": "你教到一半，發現自己那一招也錯了很多年。少年後來贏了兩場，逢人就說是你教的。", "effects": [{ "type": "mastery", "points": 14 }, { "type": "renown", "value": 3 }] }] },
+        { "label": "告訴他別怕輸", "hint": "心境可能提升", "outcomes": [
+          { "weight": 1, "favors": "mood", "text": "他輸了下一場，下臺時卻在笑。你忽然記起自己第一次上臺時，也有人對你說過同樣的話。", "effects": [{ "type": "attribute", "id": "mood", "value": 1 }] },
+          { "weight": 1, "text": "他用力點頭，然後輸了下一場。他沒有哭，只是多吃了三碗飯。", "effects": [{ "type": "cultivation", "months": 2 }] }
+        ] },
+        { "label": "只管看比試", "hint": "修為增加", "outcomes": [{ "text": "你說自己也沒看清。少年走後，你把那一招在心裡走了一遍，確實錯在第三步。", "effects": [{ "type": "cultivation", "months": 3 }] }] }
+      ]
+    },
+    {
+      "id": "asmWatch", "name": "臺下的位置", "when": ["watch"], "group": 0, "repeat": true, "teaser": "",
+      "text": "今天是金丹組的比試。臺上的人每一次出手，臺下的茶水都跟著晃。旁邊有人端著一只大碗收注，碗裡的靈石已經堆得冒尖。",
+      "choices": [
+        { "label": "押一注，跟著人多的那邊", "hint": "運氣愈高，愈可能押中", "stones": 15, "outcomes": [
+          { "weight": 5, "favors": "luck", "text": "人多的那邊贏了，每個人分到的都不多。你數了數，還是多了一些。", "effects": [{ "type": "stones", "value": 26 }] },
+          { "weight": 4, "text": "人多的那邊輸了。端碗的人笑得很和氣，看得出每一屆都是這樣笑的。", "effects": [] }
+        ] },
+        { "label": "往前擠，看清每一招", "hint": "悟性愈高，體悟愈深", "outcomes": [
+          { "weight": 1, "favors": "insight", "text": "你看懂了其中一招。只有一招，夠你想上好幾年。", "effects": [{ "type": "mastery", "points": 20 }] },
+          { "weight": 1, "text": "你從頭看到尾，只記得袖子很大，風很大。", "effects": [{ "type": "mastery", "points": 8 }] }
+        ] },
+        { "label": "閉上眼，只聽聲音", "hint": "修為增加", "outcomes": [{ "text": "閉上眼之後，臺上只剩兩道氣機，一進一退。你跟著它們吐納，睜眼時天已經黑了。", "effects": [{ "type": "cultivation", "months": 4 }] }] }
+      ]
+    },
+    {
+      "id": "asmFaces", "name": "逐桌認臉", "when": ["banquet"], "without": ["prSeized", "prSlain", "prBetrayed"], "teaser": "",
+      "text": "慶功宴擺了六十桌。皇室供奉帶著兩個人，從第一桌開始，一張臉一張臉地看過去，說是替貴人找一位走失的親戚。那名帷帽散修坐在你斜對面，筷子停在半空。再過三桌，就輪到她了。",
+      "retellings": [{ "flags": ["prMet"], "text": "慶功宴擺了六十桌。皇室供奉帶著兩個人，從第一桌開始，一張臉一張臉地看過去，說是替貴人找一位走失的親戚。她坐在你斜對面，帷帽沒有摘，筷子停在半空。再過三桌，就輪到她了。" }],
+      "choices": [
+        { "label": "起身敬酒，把一壺全潑在供奉身上", "hint": "替她遮掩；供奉會記住你", "outcomes": [{ "text": "供奉低頭看著自己的袖子，看了很久，又抬頭看你：道友好手氣。等他換了衣服回來，那張椅子已經空了，碗底壓著一小枚暗青色的玉屑。", "effects": [{ "type": "flag", "id": "asmShielded" }, { "type": "settle", "months": 12 }, { "type": "cultivation", "months": 4 }] }] },
+        { "label": "低頭吃菜", "hint": "裝作不認識", "outcomes": [{ "text": "供奉走到她面前時，廚房忽然失了火。等煙散了，人也散了。你碗裡的菜已經涼了，不知道是誰替你添的飯。", "effects": [{ "type": "cultivation", "months": 2 }] }] },
+        { "label": "朝供奉使了個眼色", "hint": "得皇室重賞；她會脫身，並且記得", "outcomes": [{ "text": "她掀了桌子，從六十桌人的頭頂上踩過去，誰也沒有攔住。踩過你面前時，她低頭看了你一眼。重賞第二天照樣送到了，附著一張紙條：道友眼力甚好。", "effects": [{ "type": "flag", "id": "asmAccused" }, { "type": "stones", "value": 70 }, { "type": "pill", "major": true }] }] }
+      ]
+    },
+    {
+      "id": "asmRubbing", "name": "一份拓紙", "when": ["night"], "flags": ["asmChampion", "asmPromised"], "without": ["asmAccused"], "teaser": "她在城牆根下等那張拓紙",
+      "text": "她在城牆根下等你，手裡沒有燈。你把拓紙遞過去，她就著月光一個字一個字地讀，讀到最後，又從頭讀了一遍。",
+      "choices": [
+        { "label": "問她找到了沒有", "hint": "她會把看出來的事告訴你", "outcomes": [{ "text": "沒有古法，她說。這上面寫的是一群人給別人送行。可是你看，她指著拓紙的邊緣，送行的人每一回都站得很遠。他們知道不能靠近。所以從前的人，是見過那扇門怎麼關的。她把拓紙收進懷裡：這就夠了，我知道該往哪裡找了。", "effects": [{ "type": "flag", "id": "asmRubbing" }, { "type": "cultivation", "months": 6 }, { "type": "mastery", "points": 15 }] }] },
+        { "label": "什麼也不問，陪她站一會兒", "hint": "心境提升", "outcomes": [{ "text": "你們看著城裡的燈一盞一盞熄掉。她忽然說：小時候我也想過上臺。不是為了碑，就是想讓人喊一次我的名字。你想了想，才發現自己不知道該喊什麼。", "effects": [{ "type": "flag", "id": "asmRubbing" }, { "type": "attribute", "id": "mood", "value": 1 }, { "type": "cultivation", "months": 3 }] }] }
+      ]
+    },
+    {
+      "id": "asmDrawing", "name": "碑文與素絹", "when": ["night"], "flags": ["asmChampion", "cyMet"], "teaser": "澄雲想聽你說說那面碑",
+      "text": "澄雲沒有問你贏得如何，只問那面碑朝著哪一邊。你把碑文念給她聽。她聽完沒有說話，把素絹鋪在膝上，筆尖懸了很久。",
+      "choices": [
+        { "label": "告訴她，碑是斜的，字朝著天", "hint": "她會在圖上補一筆", "outcomes": [{ "text": "她落了筆，在論道臺旁邊添上小小的一豎，又在旁邊寫了一行字，寫完自己也看了半天。這一頁你留著吧，她說。我怕我下回忘了為什麼要這樣畫。", "effects": [{ "type": "page", "id": "asmDrawing" }, { "type": "cultivation", "months": 5 }] }] }
+      ]
+    },
+    {
+      "id": "asmFeast", "name": "慶功宴的末席", "when": ["night"], "nights": [4], "repeat": true, "teaser": "各宗的人都在，隨便坐哪一桌",
+      "text": "宴席散了一半，剩下的人反而喝得更認真。輸的人與贏的人坐在同一張長凳上，爭論第三招到底該不該那樣接。",
+      "choices": [
+        { "label": "坐下來，把那一招重新拆一遍", "hint": "技法熟練度增加", "outcomes": [{ "text": "爭到後來，桌上的碗筷全成了劍。你輸了嘴，手上卻多明白了一點。", "effects": [{ "type": "mastery", "points": 14 }] }] },
+        { "label": "替醉倒的人蓋上外袍", "hint": "門中聲望增加", "outcomes": [{ "text": "第二天你的袍子疊得整整齊齊，擺在門口，裡頭包著一塊謝禮。你想了半天，也不知道是哪一宗的。", "effects": [{ "type": "renown", "value": 4 }, { "type": "stones", "value": 10 }] }] }
+      ]
+    },
+    {
+      "id": "asmGuest", "name": "貴賓席", "when": ["guest"], "repeat": true, "teaser": "",
+      "text": "以你的修為，下場便是欺負人。執事恭恭敬敬地把你請上貴賓席，茶是好茶，座位高得看得見全城。五天的比試，你有的是時間挑一件事做。",
+      "choices": [
+        { "label": "下場指點幾名後輩", "hint": "技法熟練度與門中聲望增加", "outcomes": [{ "text": "後輩們排成一列，排到了城門口。你教到第三天，才發現有一個人排了三次。", "effects": [{ "type": "mastery", "points": 20 }, { "type": "renown", "value": 5 }] }] },
+        { "label": "替決賽當裁判", "hint": "得靈石謝禮", "outcomes": [{ "text": "兩邊都說你判得不公。執事偷偷告訴你，歷屆的裁判都是這樣，兩邊都不滿意，才算判得準。", "effects": [{ "type": "stones", "value": 40 }] }] },
+        { "label": "繞到臺後，看看那面碑", "hint": "只看得到正面", "outcomes": [{ "text": "碑前攔著繩欄，只有魁首能走近。你站在繩外看了一會兒，抬頭時脖子有些酸。", "effects": [{ "type": "page", "id": "asmRoster" }, { "type": "cultivation", "months": 2 }] }] }
+      ]
+    },
+    {
+      "id": "asmEscort", "name": "隨隊觀禮", "when": ["escort"], "repeat": true, "sect": "righteous", "teaser": "",
+      "text": "宗門的飛舟要去天衍城赴會，帶上了幾個還沒築基的弟子，負責搬行李與鼓掌。你分到一張站票，在論道臺的最外圈。",
+      "choices": [
+        { "label": "踮著腳看完每一場", "hint": "悟性愈高，看懂的愈多", "outcomes": [
+          { "weight": 1, "favors": "insight", "text": "你看不懂他們怎麼出手，卻看懂了他們怎麼站。回程的飛舟上，你站了一路。", "effects": [{ "type": "cultivation", "months": 8 }, { "type": "mastery", "points": 8 }] },
+          { "weight": 1, "text": "前面的人太高，你看了五天的後腦勺。回宗之後，你還是跟每個人說好看。", "effects": [{ "type": "cultivation", "months": 4 }] }
+        ] },
+        { "label": "替本宗的人端茶遞水", "hint": "得宗門貢獻", "outcomes": [{ "text": "上臺的師兄接過茶，手抖得比你還厲害。他喝完才想起來道謝，問了你的名字，還真的記住了。", "effects": [{ "type": "merit", "value": 20 }, { "type": "renown", "value": 3 }] }] }
+      ]
+    }
+  ]
+}

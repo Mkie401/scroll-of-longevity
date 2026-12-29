@@ -186,6 +186,8 @@ describe('奇遇', () => {
     given.add('elder:conservative').add('elder:radical');
     // 魔令中放過的人
     given.add('spared');
+    // 論道會奪魁，由比試結果給
+    given.add('asmChampion');
     for (const a of adventures) {
       for (const flag of [...(a.flags ?? []), ...(a.anyFlags ?? []), ...(a.without ?? [])]) expect(given).toContain(flag);
     }

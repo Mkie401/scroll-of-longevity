@@ -36,7 +36,7 @@ export interface Sequel {
 
 /** 遊歷遇上、尚未決定迎戰或避開的敵人 */
 /** 宗門帶來的戰鬥：戰爭、大比、離宗比試與追殺 */
-export type EncounterKind = 'war' | 'tournament' | 'leaving' | 'pursuit' | 'heirloom' | 'prison' | 'quota' | 'blood' | 'usurper' | 'writ' | 'writClaim' | 'feud' | 'boss' | 'tribulation' | 'arena' | 'tithe' | 'enforcer';
+export type EncounterKind = 'war' | 'tournament' | 'leaving' | 'pursuit' | 'heirloom' | 'prison' | 'quota' | 'blood' | 'usurper' | 'writ' | 'writClaim' | 'feud' | 'boss' | 'tribulation' | 'arena' | 'tithe' | 'enforcer' | 'assembly';
 
 /** 師門三人組：師父、同期的同門、掌權長老 */
 export type CircleRole = 'mentor' | 'rival' | 'elder';
@@ -71,6 +71,8 @@ export interface Encounter {
   laws?: LawId[];
   /** 法則不同時生效，每滿幾回合輪到下一條 */
   lawCycle?: number;
+  /** 論道會本屆的規矩，雙方都要守 */
+  rule?: string;
   /** 開場的第一條戰報 */
   prologue?: string;
 }
@@ -309,7 +311,49 @@ export interface TribulationDelve {
   deciding?: boolean;
 }
 
-export type Delve = CaveDelve | TowerDelve | MazeDelve | VoyageDelve | PalaceDelve | TrialDelve | TribulationDelve;
+/** 論道會籤表上的一席 */
+export interface Entrant {
+  /** 所屬宗門，散修為 null */
+  sect: string | null;
+  name: string;
+  enemyId: string;
+  stage: number;
+  /** 個人強弱的偏差，另加上輪次的強度 */
+  edge: number;
+  /** 喬裝成散修的皇族之女，與她對你的態度 */
+  heir?: 'stranger' | 'friend' | 'foe';
+}
+
+/** 天衍論道會：五天的賽程，白天上臺、夜裡見人 */
+export interface AssemblyDelve {
+  kind: 'assembly';
+  /** 0 為築基組，1 為金丹組 */
+  group: number;
+  /** 第幾天，1 起算 */
+  day: number;
+  night: boolean;
+  /** 今晚還能做幾件事 */
+  acts: number;
+  /** 還沒爭到名額、在籤表上、比完了，或名額給了別人 */
+  seat: 'open' | 'held' | 'done' | 'out';
+  entrants: Entrant[];
+  /** 自己在籤表上的位置 */
+  self: number;
+  /** 每一輪還在臺上的人，第一項是全部十六席 */
+  rounds: number[][];
+  /** 剩餘氣血的比例 */
+  health: number;
+  /** 兩場之間還能做一件事 */
+  breather: boolean;
+  /** 已經看過練招的人 */
+  scouted: number[];
+  /** 這一屆遇過的場外事 */
+  seen: string[];
+  rule: string;
+  prize: string;
+}
+
+export type Delve = CaveDelve | TowerDelve | MazeDelve | VoyageDelve | PalaceDelve | TrialDelve | TribulationDelve | AssemblyDelve;
 
 export interface Loadout {
   art: string | null;
@@ -440,6 +484,10 @@ export interface Life {
   /** 洞府跨世保留，內容與 meta.abode 相同；還沒開闢為 null */
   abode: Abode | null;
   delve: Delve | null;
+  /** 上次赴論道會是第幾屆；沒去過就沒有這一項 */
+  lastAssembly?: number;
+  /** 聽說過哪一屆論道會開鑼 */
+  assemblyNoted?: number;
   /** 這一世進去過的秘境（地點 id），每個只能去一次 */
   realmsVisited: string[];
   /** 這一世擊敗過的道標強敵 */

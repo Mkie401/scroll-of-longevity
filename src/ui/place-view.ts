@@ -1,4 +1,5 @@
-import { abodeRules, byId, enemies, goods, locations, map, tribulation, type Location } from '../core/data';
+import { assemblyNews } from './assembly-view';
+import { abodeRules, assembly, byId, enemies, goods, locations, map, tribulation, type Location } from '../core/data';
 import { arenaPause } from '../core/blood-arena';
 import { ferryHome, foesMet, isOpenTo, isTrespassing, journeyMonths, locationOf, threatOf } from '../core/map';
 import { bossAt, describeRhyme, whyCannotChallenge } from '../core/bosses';
@@ -52,6 +53,7 @@ export function openPlace(location: Location, save: LivingSave, { dispatch }: Ap
   if (sect) rows.push(['差事', '對手與你同階']);
   if (!sect) rows.push(['出沒', location.enemies.map((id) => byId(enemies, id).name).join('、')]);
   if (location.id === abodeRules.site) rows.push(['洞府', save.meta.abode ? abodeSummary(save.meta.abode) : `結成金丹後可在此開闢，需 ${abodeRules.openCost} 靈石`]);
+  if (location.id === assembly.location) rows.push([assembly.name, assemblyNews(save)]);
   const boss = bossAt(life, location.id);
   if (boss) rows.push(['強敵', `${boss.enemy.name}，${stageName(boss.stage)}`]);
   if (isAwaited(save, location.id)) rows.push(['故人', beatAt(save, location.id)!.name]);
