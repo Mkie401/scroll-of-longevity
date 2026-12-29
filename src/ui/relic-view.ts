@@ -15,14 +15,21 @@ export const pairHints = (id: string, { relics: owned }: Pick<Meta, 'relics'>): 
     return owned.includes(other) ? `與${byId(relics, other).name}同帶．${pair.name}：${pair.description}` : '似乎與某件飾品相應';
   });
 
-/** 投胎與結算畫面上，選擇下一世要帶的飾品 */
+/** 清單在第幾世展開過：選飾品會重繪畫面，展開的要留著；換了一世就收回去 */
+let openedIn: number | null = null;
+
+/** 投胎與結算畫面上，選擇下一世要帶的飾品。平常收起，只看得到選了哪幾件 */
 export function relicSummary(meta: Meta, { dispatch }: AppContext): HTMLElement | false {
   if (meta.relics.length === 0) return false;
   const slots = relicSlots(meta);
   const full = meta.equipped.length >= slots;
-  return h('section', { class: 'perk-summary' },
-    h('h2', {}, '隨身飾品'),
-    h('p', { class: 'summary' }, `下一世可帶 ${slots} 件，已選 ${meta.equipped.length} 件。收藏 ${meta.relics.length} / ${relics.length}`),
+  const fold: HTMLDetailsElement = h('details', { class: 'perk-summary relic-fold', open: openedIn === meta.lives, onToggle: () => { openedIn = fold.open ? meta.lives : null; } },
+    h('summary', { 'data-focus': 'relic-fold' },
+      h('h2', {}, '隨身飾品'),
+      h('span', { class: 'summary' }, `下一世可帶 ${slots} 件，已選 ${meta.equipped.length} 件。收藏 ${meta.relics.length} / ${relics.length}`),
+      h('span', { class: 'chosen' }, ...(meta.equipped.length
+        ? meta.equipped.map((id) => byId(relics, id)).map((relic) => h('span', {}, relicIcon(relic), relic.name))
+        : ['還沒有選，點開來挑']))),
     h('div', { class: 'relics choosing' }, ...meta.relics.map((id) => {
       const relic = byId(relics, id);
       const on = meta.equipped.includes(id);
@@ -30,6 +37,7 @@ export function relicSummary(meta: Meta, { dispatch }: AppContext): HTMLElement 
         type: 'button', title: relic.lore, 'data-focus': `relic-${id}`, 'aria-pressed': String(on), disabled: full && !on, onClick: () => dispatch({ type: 'toggleRelic', id }),
       }, relicIcon(relic), h('div', {}, h('b', {}, relic.name), h('span', {}, describeRelic(relic, pastCause(meta))), ...pairHints(id, meta).map((hint) => h('span', { class: 'pair' }, hint))));
     })));
+  return fold;
 }
 
 /** 前塵遺物：結算時挑一件刻上印記 */
