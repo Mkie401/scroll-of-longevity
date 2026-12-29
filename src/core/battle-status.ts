@@ -106,6 +106,13 @@ export function statusesOf(unit: Unit): BattleStatus[] {
   add(scale && unit.scales, () => ({ id: 'scale', good: true, name: `護心鱗 x${unit.scales}`, detail: `單次攻擊超過氣血上限 ${percent(scale!.above)} 的部分減去 ${percent(scale!.cut)}`, count: unit.scales }));
   add(passives.some(({ rebuke }) => rebuke) && !unit.rebuked, () => ({ id: 'rebuke', good: true, name: '鎮魂', detail: '免去第一次控制或封技，並封住對手一門技法' }));
   add(momentum, () => ({ id: 'momentum', good: true, name: '蓄勢', detail: `下一門造成傷害的技法威力 ${signed(momentum!.power)}、無視 ${percent(momentum!.ignoreDefense)} 防禦、不耗靈力${momentum!.critical ? '，必定暴擊' : ''}` }));
+  const [ledger, heads, crush, undo] = (['ledger', 'heads', 'crush', 'undo'] as const).map((key) => passives.find((passive) => passive[key])?.[key]) as [Unit['passives'][0]['ledger'], Unit['passives'][0]['heads'], Unit['passives'][0]['crush'], Unit['passives'][0]['undo']];
+  const now = history.length;
+  add(ledger && now <= ledger.rounds * 2, () => ({ id: 'ledger', good: true, name: now <= ledger!.rounds ? '記帳' : '還帳', detail: now <= ledger!.rounds ? `受的傷都記在帳上，第${ledger!.rounds + 1}回合起逐筆奉還 ${percent(ledger!.ratio)}` : `每回合奉還一筆，還剩 ${ledger!.rounds * 2 - now + 1} 筆` }));
+  add(heads?.lose || unit.severed, () => ({ id: 'heads', good: true, name: heads!.lose ? `九首 x${heads!.count - unit.severed}` : `九首 x${unit.severed}`, detail: `速度 ${signed(unit.severed * heads!.speed)}，技法冷卻少 ${Math.floor(unit.severed / heads!.every)} 回合`, count: heads!.lose ? heads!.count - unit.severed : unit.severed }));
+  add(crush && now <= crush.at, () => ({ id: 'crush', good: true, name: '負天', detail: crush!.ratio ? `第${crush!.at}回合結束時，奪去對手剩餘氣血的 ${percent(crush!.ratio)}` : '翻過身來，對手便當場落敗', rounds: crush!.at - Math.max(1, now) + 1 }));
+  add(undo && unit.undone < undo.times, () => ({ id: 'undo', good: true, name: `悔棋 x${undo!.times - unit.undone}`, detail: `回合結束時氣血低於 ${percent(undo!.under)}，雙方退回${undo!.rounds}回合前`, count: undo!.times - unit.undone }));
+  add(unit.standing === 'risen', () => ({ id: 'risen', good: true, name: '半步', detail: '只剩一口氣，出完最後一招才會倒下' }));
   add(asked, () => ({ id: 'asked', good: true, name: '問天未答', detail: `下一次出手是重擊「${asking!.answer.name}」，不耗靈力` }));
   const passiveOf = <K extends 'augury' | 'simplicity' | 'drought'>(key: K) => passives.find((passive) => passive[key])?.[key];
   add(mirrored, () => ({ id: 'mirror', good: true, name: '鑑心', detail: `照見對方的${STAT_NAMES[mirrored!]}補足自身，負面狀態有機率映回` }));

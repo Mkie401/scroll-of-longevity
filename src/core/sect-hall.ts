@@ -4,7 +4,8 @@ import { bodyAllowsSkill } from './crippled';
 import { meetAdventure, type Story } from './adventure';
 import { fillNames, isAround } from './circle';
 import { infamyReward, rollFeud } from './demonic';
-import { arts, balance, byId, enemies, factionRules, gearRules, goods, missions, pills as breakPills, ranks, sectRules, sectTrials, skills, texts, type Contest, type Mission } from './data';
+import { arts, balance, byId, enemies, factionRules, gearRules, goods, heaven, missions, pills as breakPills, ranks, sectRules, sectTrials, skills, texts, type Contest, type Mission } from './data';
+import { isNameless } from './heaven-rules';
 import { addChronicle, addLog } from './life';
 import { locationOf } from './map';
 import { applyEffects, gainCultivation, learnArt, learnSkill, scaleStones, whyUseless } from './rewards';
@@ -32,7 +33,7 @@ export interface MissionResult {
 
 /** 練氣弟子只分得到輕省的活，貢獻也少 */
 export const missionMerit = (life: Life, { merit }: Mission): number =>
-  Math.round(merit * (realmIndex(life.stage) === 0 ? sectRules.juniorMerit : 1) * infamyReward(life)
+  Math.round(merit * (isNameless(life) ? heaven.stranger.merit : 1) * (realmIndex(life.stage) === 0 ? sectRules.juniorMerit : 1) * infamyReward(life)
     * (life.sect && life.flags.includes(lineageFlag(life.sect.id)) ? 1 + boonSum(life, 'lineageMerit') : 1));
 
 export function doMission(save: LivingSave, rng: Rng, id: string): MissionResult {
@@ -271,7 +272,7 @@ export function leaveSect(life: Life, way: LeavingWay): void {
 /** 敵宗或追兵找上門時回傳對手，否則為 null */
 export function rollSectEnemy(life: Life, rng: Rng): Encounter | null {
   const { pursuit, enemyChance } = sectRules;
-  if (boonSum(life, 'noSectEnemies')) return null;
+  if (boonSum(life, 'noSectEnemies') || isNameless(life)) return null;
   if (life.pursuit && rng.chance(pursuit.chance)) {
     const hunters = sectRules.sects.find((s) => s.id === life.pursuit!.sect)!;
     return { enemyId: hunters.disciple, stage: life.stage, strength: pursuit.strength, deadly: true, kind: 'pursuit' };

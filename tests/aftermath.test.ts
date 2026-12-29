@@ -79,12 +79,19 @@ describe('收割與餘波', () => {
   it('存檔讀得回來，舊存檔補上空白的紀錄', () => {
     const save = choose(demon(), 'threeStones', 0);
     expect(living(parseSave(JSON.stringify(save)))).toEqual(save);
-    for (const version of [35, 36]) {
+    for (const version of [35, 36, 37]) {
       const old = JSON.parse(JSON.stringify(demon()));
       old.version = version;
       delete old.life.deeds;
-      expect(living(parseSave(JSON.stringify(old)))).toMatchObject({ version: 37, life: { deeds: {} } });
+      expect(living(parseSave(JSON.stringify(old)))).toMatchObject({ version: 38, life: { deeds: {} } });
     }
+    // 試玩檔的第 37 版只有餘波，還沒有後期強敵與天痕，做下的事要留著
+    const trial = JSON.parse(JSON.stringify(save));
+    trial.version = 37;
+    delete trial.life.legends;
+    delete trial.life.heaven;
+    delete trial.meta.past;
+    expect(living(parseSave(JSON.stringify(trial)))).toEqual(save);
     expect(() => parseSave(JSON.stringify({ ...save, life: { ...save.life, deeds: { tookThreeStones: '昨日' } } }))).toThrow();
   });
 });

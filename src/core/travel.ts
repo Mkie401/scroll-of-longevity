@@ -2,8 +2,11 @@ import { simulateBattle, type Fighter } from './battle';
 import { begin, meetAdventure, meetAftermath, meetFate, type Story } from './adventure';
 import { beatAt } from './characters';
 import { canStudy, canStudySecond, canUseSkill, skillSlots } from './arts';
-import { adventures, arts, assembly, balance, byId, domains, enemies, gearRules, goods, immortal, sects, skillConditions, skills, talents, texts, type Art, type Passive, type Skill } from './data';
+import { adventures, arts, assembly, balance, byId, domains, enemies, gearRules, goods, heaven, immortal, legendRules, sects, skillConditions, skills, talents, texts, type Art, type Passive, type Skill } from './data';
 import { payFate, payStones, playerFighter, profileOf, readyInnate, spareFate, type BattleResult } from './fighter';
+import { addTrace, meetThunder } from './heaven';
+import { hasForgotten } from './heaven-rules';
+import { armLegend, closeLegend, isParted, loseStake, partHunt, winLegend, winsHunt } from './legends';
 import { addChronicle, addLog, remainingMonths, stageStats, traitsOf } from './life';
 import { carryBout } from './assembly';
 import { underRule } from './assembly-rules';
@@ -46,6 +49,8 @@ import { whole } from './numbers';
 
 /** 救下柳青禾後得到的信符 */
 export const ALLY = 'ally';
+/** 信符還在，她也還記得你 */
+export const allied = (life: Life): boolean => life.flags.includes(ALLY) && !hasForgotten(life, 'ally');
 
 export function enemyFighter({ enemyId, stage, strength, foeHealth, domain, laws, lawCycle, prologue, rule }: Encounter): Fighter {
   const enemy = byId(enemies, enemyId);
@@ -80,10 +85,12 @@ export function enemyFighter({ enemyId, stage, strength, foeHealth, domain, laws
 
 /** 敵人就位；帶著《定界殘圖》時，他的領域或一條法則開場就被抹去，記在玩家的開場戰報。預估勝算也走這裡，所以不動存檔 */
 function faceEnemy(life: Life, encounter: Encounter, player: Fighter): { enemy: Fighter; unfolded: boolean } {
-  const enemy = enemyFighter(encounter);
+  const enemy = armLegend(life, encounter, enemyFighter(encounter));
+  // 交出去的那門技法，這一場不能用
+  if (encounter.lent) player.skills = player.skills.filter(({ id }) => id !== encounter.lent);
   if (powerOf(life, 'borrowedForm')) {
     // 借形：抄下最耗靈力的一門，已經會的就借下一門
-    const borrowed = enemy.skills.filter(({ id }) => !player.skills.some((own) => own.id === id)).sort((a, b) => b.qiCost - a.qiCost)[0];
+    const borrowed = enemy.skills.filter(({ id }) => id !== encounter.lent && !player.skills.some((own) => own.id === id)).sort((a, b) => b.qiCost - a.qiCost)[0];
     if (borrowed) {
       player.skills.push({ ...borrowed, condition: undefined });
       player.prologue = `${player.name}照著${enemy.name}的樣子，借來了${borrowed.name}。`;
@@ -95,6 +102,12 @@ function faceEnemy(life: Life, encounter: Encounter, player: Fighter): { enemy: 
   return { enemy: { ...enemy, domain: undefined, ...scroll.field }, unfolded: true };
 }
 
+/** 帶著先前的傷上場 */
+function carryOver(player: Fighter, { ownHealth, ownQi }: Encounter): void {
+  if (ownHealth) player.health = ownHealth;
+  if (ownQi !== undefined) player.energy = ownQi;
+}
+
 /** 以固定種子試打多場估算勝算，不動用存檔的亂數，因此不會洩漏這一戰的結果。 */
 export function estimateWinRate(life: Life, encounter: Encounter, trials = 200, offer = false): number {
   const rng = new Rng(20261222);
@@ -102,10 +115,12 @@ export function estimateWinRate(life: Life, encounter: Encounter, trials = 200, 
   const vow = physiqueOf(life)?.vow;
   if (offer && vow) player.innates!.push(readyInnate(vow.innate));
   const { enemy } = faceEnemy(life, encounter, player);
-  if (encounter.ownHealth) player.health = encounter.ownHealth;
+  carryOver(player, encounter);
   let wins = 0;
+  // 兇獸要連著打到分出勝負才算
+  const foeAt = (bout: number, foeHealth: number) => armLegend(life, { ...encounter, bout }, enemyFighter({ ...encounter, foeHealth }));
   for (let i = 0; i < trials; i++) {
-    if (simulateBattle(player, enemy, rng).winner === 'player') wins += 1;
+    if (encounter.kind === 'hunt' ? winsHunt(player, foeAt, encounter, rng) : simulateBattle(player, enemy, rng).winner === 'player') wins += 1;
   }
   return wins / trials;
 }
@@ -138,7 +153,7 @@ export function travel(save: LivingSave, rng: Rng): TravelResult {
   const beat = beatAt(save);
   if (beat) return { died: false, story: begin(save, rng, beat) };
   if (meta.marked && life.stage >= keepsakeStage(meta.marked)) return { died: false, story: begin(save, rng, byId(adventures, KEEPSAKE)) };
-  if (meetFate(save, rng, balance.fate.perTravel) || meetAftermath(save, rng)) return { died: false };
+  if (meetFate(save, rng, balance.fate.perTravel) || meetAftermath(save, rng) || meetThunder(save, rng, months)) return { died: false };
   expose(life, rng);
   const foe = rollSectEnemy(life, rng);
   if (foe) {
@@ -268,7 +283,10 @@ function leaveMentor(life: Life, encounter: Encounter): string[] {
 }
 
 /** 收手或讓出就能了結的場合，不必真的跑得掉；道標強敵動手前也隨時能退；同門比試不算，不能逃的體質得打完 */
-const CONCEDABLE: Encounter['kind'][] = ['prison', 'usurper', 'writClaim', 'boss', 'enforcer', 'scourge', 'assembly'];
+const CONCEDABLE: Encounter['kind'][] = ['prison', 'usurper', 'writClaim', 'boss', 'enforcer', 'scourge', 'assembly', 'elder', 'hunt', 'remnant'];
+/** 守在原處、動手前隨時能退的強敵 */
+const WAITING: Encounter['kind'][] = ['boss', 'elder', 'hunt', 'remnant'];
+export const isWaiting = ({ kind }: Encounter): boolean => WAITING.includes(kind);
 
 /** 體質太重，眼前這個敵人避不開 */
 export const isCornered = (life: Life): boolean =>
@@ -305,7 +323,7 @@ function withdraw(save: LivingSave, rng: Rng): boolean {
     addLog(life, `${kind === 'assembly' ? assembly.texts.yielded : texts.travelAvoid}${cost.notes.join('，')}。`);
     return cost.died;
   }
-  if (kind === 'boss') {
+  if (isWaiting(encounter)) {
     // 強敵守在原處，不追來人
     addLog(life, texts.bossRetreat);
     return false;
@@ -432,7 +450,7 @@ function resolveFight(save: LivingSave, rng: Rng, burning: boolean, offering: bo
   }
   const offered = offering ? offerCost(life) : null;
   if (offering) player.innates!.push(readyInnate(offerLifespan(life)));
-  if (encounter.ownHealth) player.health = encounter.ownHealth;
+  carryOver(player, encounter);
   const { enemy: foeUnit, unfolded } = faceEnemy(life, encounter, player);
   if (unfolded) spendScroll(life);
   const report = simulateBattle(player, foeUnit, rng);
@@ -459,6 +477,13 @@ function resolveFight(save: LivingSave, rng: Rng, burning: boolean, offering: bo
     return result;
   }
 
+  if (player.domain) addTrace(life, heaven.deepen.domain);
+  if (isParted(encounter, report)) {
+    result.parted = true;
+    notes.push(...partHunt(life, encounter, report));
+    addLog(life, `${legendRules.texts.part}${notes.join('，')}。`);
+    return result;
+  }
   if (report.winner === 'player') {
     const prison = encounter.kind === 'prison';
     // 牢裡的俘虜只給得出一門技法，其餘所得與尋常切磋相同
@@ -493,6 +518,7 @@ function resolveFight(save: LivingSave, rng: Rng, burning: boolean, offering: bo
     if (encounter.spoils) notes.push(...applyEffects(save, rng, spoilEffects(encounter.spoils)).notes);
     const earned = encounter.merit && addMerit(life, encounter.merit);
     if (earned) notes.push(earned);
+    if (encounter.kind === 'elder' || encounter.kind === 'hunt' || encounter.kind === 'remnant') notes.push(...winLegend(save, rng, encounter));
     if (encounter.kind === 'boss') notes.push(...defeatBoss(save, rng, encounter.enemyId));
     if (deadly) notes.push(...reapYears(life, encounter.stage));
     if (encounter.kind === 'scourge') notes.push(...unseal(save));
@@ -530,13 +556,20 @@ function resolveFight(save: LivingSave, rng: Rng, burning: boolean, offering: bo
   }
   const inRealm = life.delve !== null;
   const lifesaver = lifesaverOf(life);
-  const helped = lifesaver || hasDoll(life) || (!inRealm && (life.flags.includes(ALLY) || isGuarded(life) || hasCompanion(life)));
+  const helped = lifesaver || hasDoll(life) || (!inRealm && (allied(life) || isGuarded(life) || hasCompanion(life)));
   if (deadly && !helped && canRewind(life)) {
     notes.push(...rewindDeath(life));
     life.encounter = encounter;
     result.rewound = true;
     addLog(life, `${texts.fatalRewind}${notes.join('，')}。`, 'bad');
     addChronicle(life, `死鬥中敗於${foe}，因果倒懸，重回戰前。`, 'milestone');
+    return result;
+  }
+  closeLegend(life, encounter.enemyId);
+  if (encounter.kind === 'elder') {
+    // 點到為止，輸的只有押上的東西
+    notes.push(...loseStake(life, encounter));
+    addLog(life, `${legendRules.texts.lost}${notes.join('，')}。`, 'bad');
     return result;
   }
   if (inRealm && !deadly) {
@@ -571,7 +604,7 @@ function resolveFight(save: LivingSave, rng: Rng, burning: boolean, offering: bo
     notes.push(...leaveMentor(life, encounter));
     return result;
   }
-  if (deadly && !inRealm && life.flags.includes(ALLY)) {
+  if (deadly && !inRealm && allied(life)) {
     // 救過的道友趕來相助，人情只能用一次
     const { rescueCultivationLoss: ratio } = balance.adventure;
     notes.push(...applyEffects(save, rng, [

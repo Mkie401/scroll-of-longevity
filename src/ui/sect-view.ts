@@ -11,6 +11,7 @@ import { describeArt } from '../core/arts';
 import { facilityOf, insightChance, usesLeft, whyCannotUse } from '../core/facility';
 import { describePassive, wornItem } from '../core/gear';
 import { auraOf, isFull, isRootless, monthlyGain } from '../core/life';
+import { hasForgotten } from '../core/heaven-rules';
 import { conditionsOf, heirloomOf, trialEncounter, trialRate } from '../core/heirloom';
 import { describePill } from '../core/pills';
 import { scaleStones } from '../core/rewards';
@@ -286,6 +287,8 @@ export function openGround(context: AppContext, place: PlaceKind): void {
     const mentor = mentorOf(life);
     const isBook = (who: CircleRole) => who === 'mentor' && book !== undefined;
     const person = (who: CircleRole, title: string, about: string) => {
+      // 忘了你的人，名字那一欄是空的
+      if (hasForgotten(life, who)) return row(`${title}　`, '這一欄的名字空著。人還在門中，見了你卻不認得');
       const here = isAround(life, who);
       const wait = visitWait(life, who);
       const bond = circle.bond[who];

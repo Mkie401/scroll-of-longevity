@@ -1,4 +1,5 @@
 import { adventures, arts, balance, byId, consequences, elements, endings, map, origins, realms, rootGrades, sectRules, sects, skills, type Origin } from './data';
+import { freshHeaven, freshLegends } from './heaven-rules';
 import { IMMORTAL, rollImmortal } from './immortal';
 import { gainClue } from './clues';
 import { bareHands, gainGear, rollGear } from './gear';
@@ -57,9 +58,10 @@ export function startingKit(
 /** 地圖、奇遇與秘境的起始狀態 */
 export function wanderingStart(
   location: string,
-): Pick<Life, 'location' | 'stones' | 'adventure' | 'adventures' | 'flags' | 'pills' | 'medicines' | 'toxicity' | 'antidoteAge' | 'superb' | 'recipes' | 'ingredients' | 'abode' | 'delve' | 'realmsVisited' | 'defeatedBosses' | 'rhymes'> {
+): Pick<Life, 'location' | 'stones' | 'adventure' | 'adventures' | 'flags' | 'pills' | 'medicines' | 'toxicity' | 'antidoteAge' | 'superb' | 'recipes' | 'ingredients' | 'abode' | 'delve' | 'realmsVisited' | 'defeatedBosses' | 'rhymes' | 'legends' | 'heaven'> {
   return {
     location, stones: 0, adventure: null, adventures: [], flags: [], pills: [], medicines: [], toxicity: 0, antidoteAge: 0, superb: [], recipes: [], ingredients: 0, abode: null, delve: null, realmsVisited: [], defeatedBosses: [], rhymes: [],
+    legends: freshLegends(), heaven: freshHeaven(),
   };
 }
 

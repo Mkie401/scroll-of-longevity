@@ -35,7 +35,7 @@ import { realmIndex, stageName } from '../core/stages';
 import type { Affliction, ArenaRun, Encounter, Life, LivingSave } from '../core/types';
 import { activeTalents, playerFighter } from '../core/fighter';
 import { probe } from '../core/divine-sense';
-import { ALLY, enemyFighter, escapeLoss, escapeUnsettles, estimateWinRate, canIntimidate, hearsBell, isCornered } from '../core/travel';
+import { allied, enemyFighter, escapeLoss, escapeUnsettles, estimateWinRate, canIntimidate, hearsBell, isCornered, isWaiting } from '../core/travel';
 import { rankOf, sectAt, sectOf } from '../core/sect';
 import { guardsOf, inTribulation, offersGuard, whyCannotGuard } from '../core/tribulation';
 import { describeToxicity, efficacyOf, isTurbid, toxicityFrom } from '../core/toxicity';
@@ -49,6 +49,8 @@ import { h } from './dom';
 import { ageYears, chineseNumber, duration, percent, tally, whole, worldDate } from './format';
 import { relicIcon } from './item-icon';
 import { describeTreasure, treasureFact } from './treasure-text';
+import { traceSeal } from './heaven-view';
+import { legendFacts, legendName, legendNotice, legendsHere } from './legend-view';
 import { openLoadout } from './loadout-view';
 import { createGround } from './ground-view';
 import { createMap } from './map-view';
@@ -223,6 +225,7 @@ export class LifeView {
         themeButton('quick'),
       ),
       ...(life.physiqueDraw ? [h('button', { type: 'button', class: 'quick awaken', onClick: () => openPhysique(this.context) }, '體質待覺醒')] : []),
+      ...traceSeal(this.context, life),
       h('div', { class: 'afflictions' }, life.toxicity > 0 && h('span', { title: '服丹會累積丹毒，滿 40 藥效七折，滿 80 不能再服修為丹藥。打坐與靜養會慢慢化去' }, `丹毒 ${describeToxicity(life).split('：')[0]}`), ...life.afflictions.map((affliction) =>
         h('span', { title: byId(consequences, affliction.id).effect }, describeAffliction(affliction)))),
     );
@@ -283,7 +286,7 @@ export class LifeView {
       const cowed = canIntimidate(life, life.encounter);
       return [
         ...(cowed ? [{ id: 'intimidate', label: '釋放威壓', note: '不戰而退敵，不費時日', primary: true, onClick: run({ type: 'intimidate' }) }] : []),
-        { id: 'fight', label: '迎戰', note: deadly ? '敗則此世終結' : delve ? defeatNote(life, delve) : bout ? '點到為止，敗亦無傷' : kind === 'arena' ? '敗則失去彩頭，經脈受損' : kind === 'enforcer' ? '敗則受傷，血稅加倍' : '敗則受傷損修為', primary: !cowed, onClick: run({ type: 'fight' }) },
+        { id: 'fight', label: '迎戰', note: deadly ? '敗則此世終結' : delve ? defeatNote(life, delve) : bout ? '點到為止，敗亦無傷' : kind === 'arena' ? '敗則失去彩頭，經脈受損' : kind === 'enforcer' ? '敗則受傷，血稅加倍' : kind === 'elder' ? '點到為止，敗則失去押注' : '敗則受傷損修為', primary: !cowed, onClick: run({ type: 'fight' }) },
         ...(deadly && boonSum(life, 'burnLifespan') ? [{ id: 'burn', label: '燃壽迎戰', note: `耗壽元${duration(burnCost(life))}，全屬性 +${percent(balance.burnLifespan.stats)}`, onClick: run({ type: 'fight', burn: true }) }] : []),
         ...(offerCost(life) === null ? [] : [{ id: 'offer', label: '燃命決戰', note: `獻壽元${duration(offerCost(life)!)}，勝算約 ${percent(estimateWinRate(life, life.encounter, undefined, true))}`, onClick: run({ type: 'fight', offer: true }) }]),
         prepare,
@@ -293,7 +296,7 @@ export class LifeView {
         : kind === 'writClaim' ? { id: 'avoid', label: '讓給他', note: '魔令作廢，得少許貢獻', onClick: run({ type: 'avoid' }) }
         : kind === 'enforcer' ? { id: 'avoid', label: '低頭', note: '血稅加倍收走，不動手', onClick: run({ type: 'avoid' }) }
         : kind === 'arena' ? { id: 'avoid', label: '棄戰', note: life.sect!.arena!.wins ? '彩頭歸對手，人無傷' : '這一屆不再登臺', onClick: run({ type: 'avoid' }) }
-        : kind === 'boss' || kind === 'scourge' ? { id: 'avoid', label: '暫退', note: '尚未動手，沒有損失', onClick: run({ type: 'avoid' }) }
+        : isWaiting(life.encounter) || kind === 'scourge' ? { id: 'avoid', label: '暫退', note: '尚未動手，沒有損失', onClick: run({ type: 'avoid' }) }
         : life.encounter.sequel && !deadly ? { id: 'avoid', label: '認輸', note: '過幾招便罷手，算是敗了', onClick: run({ type: 'avoid' }) }
         : { id: 'avoid', label: kind === 'prison' ? '收手' : deadly ? '逃離' : bout ? '認輸' : '避開', note: delve ? fleeNote(life, delve) : kind === 'prison' ? '沒有損失' : deadly ? flee : kind === 'assembly' ? '就此止步' : bout ? '以目前名次結算' : '沒有損失', onClick: run({ type: 'avoid' }) },
       ];
@@ -301,7 +304,7 @@ export class LifeView {
     const exploring = expeditionOf(life);
     if (exploring) return [...realmButtons(life, exploring, run), prepare];
     if (life.delve?.kind === 'assembly') return [...assemblyButtons(save, life.delve, run), prepare];
-    if (inTribulation(life)) return life.delve.deciding ? [] : [...tribulationButtons(life, run), prepare];
+    if (inTribulation(life)) return life.delve.deciding ? [] : [...tribulationButtons(this.context, life, run), prepare];
     if (life.delve?.kind === 'cave') {
       const next = map.secretRealm.floors[life.delve.floor + 1];
       return [
@@ -347,6 +350,7 @@ export class LifeView {
       ...assemblyAction(save, this.context),
       ...(location.kind === 'market' ? [{ id: 'shop', label: '坊市', note: '買丹藥殘卷', onClick: () => openShop(this.context) }] : []),
       ...(offersGuard(life, 'array') ? [{ id: 'guard', label: '避雷陣盤', note: whyCannotGuard(life, 'array') ?? '籌備護道', onClick: () => openPlace(location, save, this.context) }] : []),
+      ...(legendsHere(life).length ? [{ id: 'legend', label: '強敵', note: legendsHere(life).map((legend) => legendName(legend, save.meta)).join('、'), onClick: () => openPlace(location, save, this.context) }] : []),
       ...(seal ? [{ id: 'scourge', label: '引下天罰', note: `勝則解開${seal.name}`, primary: isFull(life), onClick: run({ type: 'summonScourge' }) }] : []),
       prepare,
     ];
@@ -484,6 +488,7 @@ export class LifeView {
           ...life.relics.map((id) => byId(relics, id)).map((relic): [string, string] => ['飾品', `${relic.name}，${describeRelic(relic, life.relicState.past)}`]),
           ...activePairs(life).map((pair): [string, string] => ['成對', `${pair.name}，${pair.description}`]),
           ...treeFacts(life),
+          ...legendFacts(life),
           ...life.afflictions.map((a): [string, string] => {
             const data = byId(consequences, a.id);
             return [data.name, `${data.effect}${data.crippled ? `。${data.crippled.boon.name}：${describePassive(data.crippled.boon.passive)}` : ''}`];
@@ -536,7 +541,7 @@ function standing(life: Life): string {
   return life.pursuit ? '叛門之人' : '散修';
 }
 
-const ENCOUNTER_TITLES = { war: '宗門戰爭', tournament: '宗門大比', leaving: '離宗比試', pursuit: '宗門追兵', heirloom: '秘傳試煉', prison: '萬法牢獄', quota: '秘境名額', blood: '血鬥奪位', usurper: '有人奪位', writ: '魔令', writClaim: '同門搶功', feud: '仇家尋仇', boss: '道標強敵', tribulation: '天劫', arena: '血擂', tithe: '抓人抵稅', enforcer: '抗稅', scourge: '天罰', assembly: '天衍論道會' } as const;
+const ENCOUNTER_TITLES = { war: '宗門戰爭', tournament: '宗門大比', leaving: '離宗比試', pursuit: '宗門追兵', heirloom: '秘傳試煉', prison: '萬法牢獄', quota: '秘境名額', blood: '血鬥奪位', usurper: '有人奪位', writ: '魔令', writClaim: '同門搶功', feud: '仇家尋仇', boss: '道標強敵', tribulation: '天劫', arena: '血擂', tithe: '抓人抵稅', enforcer: '抗稅', scourge: '天罰', assembly: '天衍論道會', elder: '隱世老祖', hunt: '上古兇獸', remnant: '渡劫殘魂' } as const;
 
 /** 血擂上勝了一場：碗裡有什麼，再打下去有幾分把握 */
 function arenaCard(life: Life, pause: ArenaRun): Node[] {
@@ -580,17 +585,18 @@ function encounterCard(life: Life, encounter: Encounter): Node[] {
     ...(encounter.deadly
       ? [h('p', { class: 'warning' }, '這是一場死鬥，戰敗這一世會直接結束。')]
       : []),
+    ...legendNotice(life, encounter),
     ...fieldNotice(life, encounter),
     ...(enemy.asking ? [askingNotice(enemy.asking)] : []),
     ...(boonSum(life, 'foresight') ? [foresight(life, encounter)] : isScouted(life.delve) ? [foresight(life, encounter, '摸底')] : []),
     ...(realmIndex(life.stage) >= balance.divineSense.realm ? [divineSense(life, encounter)] : []),
     ...(delve && !encounter.deadly && isFatal(delve) ? [h('p', { class: 'warning' }, '燈火所剩無幾，戰敗會使燈火耗盡，這一世會直接結束。')] : []),
-    ...(encounter.foeHealth ? [h('p', { class: 'note' }, `${encounter.kind === 'assembly' ? '你摸清了他的路數，開場便佔先' : '偷襲得手'}，對手只剩 ${percent(encounter.foeHealth)} 氣血。`)] : []),
-    ...(encounter.ownHealth ? [h('p', { class: 'warning' }, `${encounter.kind === 'arena' ? '帶著上一場的傷' : '行蹤被察覺'}，你以 ${percent(encounter.ownHealth)} 氣血應戰。`)] : []),
+    ...(encounter.foeHealth && encounter.foeHealth < 1 ? [h('p', { class: 'note' }, `${encounter.kind === 'assembly' ? '你摸清了他的路數，開場便佔先' : encounter.kind === 'hunt' ? '上次的傷還在' : '偷襲得手'}，對手只剩 ${percent(encounter.foeHealth)} 氣血。`)] : []),
+    ...(encounter.ownHealth && encounter.ownHealth < 1 ? [h('p', { class: 'warning' }, `${encounter.kind === 'arena' || encounter.kind === 'hunt' ? '帶著上一場的傷' : '行蹤被察覺'}，你以 ${percent(encounter.ownHealth)} 氣血應戰。`)] : []),
     ...(encounter.kind === 'scourge' ? [h('p', { class: 'note' }, '它衝著這副身子而來。落敗時，誰也替不了你。')]
       : encounter.deadly && encounter.kind !== 'tribulation' && canShed(life) ? [h('p', { class: 'note' }, '落敗時，你會留下一副軀殼脫身，這個大境界只有一次。')]
       : encounter.deadly && encounter.kind !== 'tribulation' && hasDoll(life) ? [h('p', { class: 'note' }, '懷中的替死木偶微微發燙。落敗時，它會替你死一次。')]
-      : encounter.deadly && !life.delve && life.flags.includes(ALLY)
+      : encounter.deadly && !life.delve && allied(life)
       ? [h('p', { class: 'note' }, '柳青禾的信符還在懷中，落敗時可保住性命一次。')]
       : encounter.deadly && !life.delve && isGuarded(life) ? [h('p', { class: 'note' }, `落敗時，師父${nameOf(life, 'mentor')}會出手保住你的性命。`)]
       : encounter.deadly && !life.delve && hasCompanion(life) ? [h('p', { class: 'note' }, `落敗時，${COMPANION}會展開素絹保住你的性命一次。`)]

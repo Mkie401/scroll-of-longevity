@@ -138,7 +138,7 @@ describe('神識探查', () => {
 describe('天外古域', () => {
   it('與東海、朔北相通，化神前去不了', () => {
     const places = locations.filter(({ region }) => region === 'outerVoid');
-    expect(places).toHaveLength(6);
+    expect(places).toHaveLength(8);
     const roads = map.roads.filter(([a, b]) => (byId(locations, a).region === 'outerVoid') !== (byId(locations, b).region === 'outerVoid'));
     expect(new Set(roads.flatMap(([a, b]) => [a, b].map((id) => byId(locations, id).region)))).toEqual(new Set(['outerVoid', 'east', 'north']));
     for (const { id, minStage } of places) {
@@ -165,7 +165,7 @@ describe('第 22 版存檔', () => {
     expect(parseSave(JSON.stringify({ ...save, version: 21 }))).toEqual(save);
     const capped = at(11, { location: 'sea', cultivation: requiredCultivation(11) });
     const upgraded = living(parseSave(JSON.stringify({ ...capped, version: 21 })));
-    expect(upgraded.version).toBe(37);
+    expect(upgraded.version).toBe(38);
     expect(upgraded.life.log.at(-1)!.text).toContain('化神');
     expect(() => act(upgraded, { type: 'breakthrough' })).not.toThrow();
   });

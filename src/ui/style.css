@@ -1503,6 +1503,18 @@ button:disabled { cursor: not-allowed; }
 .awakening .slip-body > .row { justify-content: flex-end; }
 .quick.awaken { margin-top: 10px; border-color: var(--cinnabar); color: var(--cinnabar); }
 
+/* 天痕：四枚小籤，落下一道便上一枚墨 */
+.quick.trace { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; }
+.quick.trace > span { display: inline-flex; gap: 2px; }
+.quick.trace i { padding: 0 3px; border: 1px solid var(--line); font-style: normal; font-size: 0.78rem; line-height: 1.35; color: var(--ink-soft); opacity: 0.55; }
+.quick.trace i.marked { background: var(--block); border-color: var(--block); color: var(--on-block); opacity: 1; }
+.trace-gauge { position: relative; height: 10px; margin: 26px 8px 4px; border: 1px solid var(--line); }
+.trace-gauge i { display: block; height: 100%; background: var(--block); }
+.trace-gauge b { position: absolute; bottom: 100%; transform: translateX(-50%); margin-bottom: 4px; padding: 0 4px; border: 1px solid var(--line); font-weight: normal; font-size: 0.82rem; line-height: 1.35; color: var(--ink-soft); }
+.trace-gauge b.marked { background: var(--block); border-color: var(--block); color: var(--on-block); }
+.heaven li.ahead { opacity: 0.7; }
+.heaven .button[aria-pressed='true'] { background: var(--selected); border-color: var(--selected); color: var(--on-accent); }
+
 .destiny input { width: 9em; padding: 6px 10px; border: 0; border-bottom: 2px solid var(--ink); background: transparent; }
 
 .eyebrow, .summary { color: var(--ink-soft); }

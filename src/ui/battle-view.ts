@@ -291,12 +291,13 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
     skillChips.forEach((element) => element.classList.remove('casting'));
 
     const won = report.winner === 'player';
-    const reason = report.timeout ? '久戰未決，以剩餘氣血論勝負。' : '';
-    const ending = won ? '你勝了。' : result.slainBy ? '你倒在了這裡。' : result.rewound ? '你倒下了。因果倒懸，一切又回到開戰之前。' : result.rescued ? `你敗了，${result.rescue ?? `千鈞一髮之際，${result.rescuer ?? '柳青禾'}趕來救下了你。`}` : '你敗了。';
-    verdict.className = won ? 'verdict good' : 'verdict bad';
+    const reason = report.timeout && !result.parted ? '久戰未決，以剩餘氣血論勝負。' : '';
+    const ending = result.parted ? '誰也沒能放倒誰，雙方各自退開。' : won ? '你勝了。' : result.slainBy ? '你倒在了這裡。' : result.rewound ? '你倒下了。因果倒懸，一切又回到開戰之前。' : result.rescued ? `你敗了，${result.rescue ?? `千鈞一髮之際，${result.rescuer ?? '柳青禾'}趕來救下了你。`}` : '你敗了。';
+    verdict.className = won || result.parted ? 'verdict good' : 'verdict bad';
     verdict.textContent = `${reason}${ending}${notes.length ? `${notes.join('，')}。` : ''}`;
     main.textContent = result.slainBy ? '回首此生' : '繼續修行';
     main.onclick = () => dialog.close();
+    if (result.parted) return;
     stage.banner(won ? '勝' : '敗', won ? 'won' : 'lost', Infinity);
     await finale(stage, report.winner, !report.timeout);
   }

@@ -1,7 +1,8 @@
 import { pastCause, sectlessStart, startingKit, wanderingStart } from './birth';
 import {
-  abodeRules, adventures, arts, assembly, balance, bosses, byId, clueEntries, consequences, domains, elements, elixirs, endings, enemies, expeditions, factionRules, gearItems, gearRules, heirlooms, immortal, immortalForms, laws, legacyPerks, legacyPhysiques, locations, map, origins, pages, perks, physiques, pills, plates, ranks, realms, relicRules, relics, renamedPhysiques, routes, scenarios, sectRules, sects, sectTrials, skillConditions, skills, spoils, treasures, tribulation, type BoonEffects, type LegacyPerk,
+  abodeRules, adventures, arts, assembly, balance, bosses, byId, clueEntries, consequences, domains, elements, elixirs, endings, enemies, expeditions, factionRules, gearItems, gearRules, heaven, heirlooms, immortal, immortalForms, laws, legacyPerks, legacyPhysiques, legends, locations, map, origins, pages, perks, physiques, pills, plates, ranks, realms, relicRules, relics, renamedPhysiques, routes, scenarios, sectRules, sects, sectTrials, skillConditions, skills, spoils, treasures, tribulation, type BoonEffects, type LegacyPerk,
 } from './data';
+import { freshHeaven, freshLegends } from './heaven-rules';
 import { bareHands } from './gear';
 import { freshRelicState } from './relic-effects';
 import { COMPASS } from './relics';
@@ -636,12 +637,6 @@ function upgradeFromV35(save: Json): void {
   save.version = 36;
 }
 
-/** 第 37 版：記住做下日後會有餘波的事時的年紀 */
-function upgradeFromV36(save: Json): void {
-  if (save.phase === 'life') requireObject(save.life, 'life').deeds = {};
-  save.version = 37;
-}
-
 function checkNames(value: unknown): void {
   if (!Array.isArray(value) || !value.every((name) => typeof name === 'string')) throw new Error('存檔欄位有誤：names');
 }
@@ -824,6 +819,11 @@ function checkDelve(delve: Json, life: Json): void {
     requireNumbers(delve, ['step', 'health', 'qi']);
     const ratios = [delve.health, delve.qi] as number[];
     if (!tribulation.steps[(delve.step as number) - 1] || ratios.some((ratio) => ratio < 0 || ratio > 1) || life.stage !== LAST_STAGE) throw wrong();
+    if (delve.breach !== undefined) {
+      const { way, first } = requireObject(delve.breach, 'delve');
+      byId<{ id: string }>(heaven.ways, String(way));
+      if (first !== undefined) byId<{ id: string }>(laws, String(first));
+    }
     if (delve.deciding !== undefined && (typeof delve.deciding !== 'boolean' || delve.step !== tribulation.steps.length)) throw wrong();
     return;
   }
@@ -881,6 +881,61 @@ function checkTree(value: Json, keys: string[]): void {
 function checkKeepsake(value: unknown): void {
   const { kind, id } = requireObject(value, 'keepsake');
   byId<{ id: string }>(kind === 'gear' ? gearItems : skills, String(id));
+}
+
+/** 第 37 版：後期強敵與天痕。已在合體以上的人，照走過的階段補上天痕 */
+function upgradeFromV36(save: Json): void {
+  requireObject(save.meta, 'meta').past = null;
+  if (save.phase === 'life') {
+    const life = requireObject(save.life, 'life');
+    const passed = Math.max(0, Number(life.stage) - heaven.minStage + 1);
+    Object.assign(life, { legends: freshLegends(), heaven: { ...freshHeaven(), ...(passed && { trace: Math.min(heaven.max, passed * heaven.deepen.advance), lastForgot: Number(life.ageMonths) }) } });
+  }
+  save.version = 37;
+}
+
+/** 第 38 版：記住做下日後會有餘波的事時的年紀。試玩過只有餘波的第 37 版的人，另補後期強敵與天痕 */
+function upgradeFromV37(save: Json): void {
+  if (requireObject(save.meta, 'meta').past === undefined) upgradeFromV36(save);
+  if (save.phase === 'life') requireObject(save.life, 'life').deeds ??= {};
+  save.version = 38;
+}
+
+function checkFallen(value: unknown): void {
+  const past = requireObject(value, 'past');
+  requireArrays(past, ['roots', 'skills']);
+  if (typeof past.name !== 'string') throw new Error('存檔欄位有誤：past');
+  (past.roots as string[]).forEach((id) => byId(elements, id));
+  if (past.art !== null) byId(arts, String(past.art));
+  for (const entry of past.skills as unknown[]) {
+    const skill = requireObject(entry, 'past');
+    byId(skills, String(skill.id));
+    requireNumbers(skill, ['level']);
+  }
+}
+
+function checkLegends(life: Json): void {
+  const state = requireObject(life.legends, 'legends');
+  requireArrays(state, ['met', 'beaten', 'hunts', 'spare']);
+  for (const key of ['met', 'beaten', 'spare']) (state[key] as string[]).forEach((id) => byId(legends, id));
+  if (state.craft !== null && !byId(legends, String(state.craft)).craft) throw new Error('存檔欄位有誤：legends');
+  for (const [gear, core] of Object.entries(requireObject(state.cores, 'legends'))) {
+    byId(gearItems, gear);
+    if (!byId(legends, String(core)).core) throw new Error('存檔欄位有誤：legends');
+  }
+  for (const entry of state.hunts as unknown[]) {
+    const hunt = requireObject(entry, 'legends');
+    byId(legends, String(hunt.id));
+    requireNumbers(hunt, ['bout', 'foe', 'health', 'qi', 'since']);
+  }
+  const trace = requireObject(life.heaven, 'heaven');
+  requireNumbers(trace, ['trace', 'stanceAge', 'lastForgot', 'lastThunder', 'breaches']);
+  requireArrays(trace, ['forgotten', 'kept']);
+  const drained = requireObject(trace.drained, 'heaven');
+  Object.keys(drained).forEach((id) => byId(locations, id));
+  requireNumbers(drained, Object.keys(drained));
+  if (trace.stance !== null) byId<{ id: string }>(heaven.stances, String(trace.stance));
+  if ([...trace.forgotten as string[], ...trace.kept as string[]].some((who) => !(who in heaven.people))) throw new Error('存檔欄位有誤：heaven');
 }
 
 /** 驗證外來存檔的結構，並把舊版本轉換成目前版本。 */
@@ -941,7 +996,8 @@ export function parseSave(text: string): Save {
   if (save.version === 34) upgradeFromV34(save);
   if (save.version === 35) upgradeFromV35(save);
   if (save.version === 36) upgradeFromV36(save);
-  if (save.version !== 37) throw new Error('不支援這個存檔版本');
+  if (save.version === 37) upgradeFromV37(save);
+  if (save.version !== 38) throw new Error('不支援這個存檔版本');
   requireNumbers(save, ['rng', 'worldMonths']);
 
   const meta = requireObject(save.meta, 'meta');
@@ -961,6 +1017,7 @@ export function parseSave(text: string): Save {
   if (meta.slip !== null) byId(skills, String(meta.slip));
   checkPastLife(meta);
   checkLegacy(meta);
+  if (meta.past !== null) checkFallen(meta.past);
   checkCollection(requireObject(meta.collection, 'collection'));
   checkClues(meta);
   checkAbode(meta);
@@ -990,6 +1047,7 @@ export function parseSave(text: string): Save {
     checkRelicState(life);
     checkTreasures(life);
     checkClues(life);
+    checkLegends(life);
     checkHeirlooms(life);
     checkAbode(life);
     leavePaused(life);

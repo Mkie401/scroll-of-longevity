@@ -12,6 +12,7 @@ import type { AppContext } from './app';
 import { openDialog } from './dialog';
 import { h } from './dom';
 import { chineseNumber, duration, percent } from './format';
+import { breachUsed, openBreach } from './heaven-view';
 import { wayCard, type RealmButton, type Run } from './realm-parts';
 
 const { steps, texts, choices, guards } = tribulation;
@@ -89,6 +90,7 @@ export function tribulationSupply(life: Life, { step, health, qi }: TribulationD
     ...guardsOf(life).map(({ name }) => name),
     ...(life.flags.includes('cyFinalCompanion') ? ['澄雲同行'] : []),
     ...(hasScroll(life) ? ['定界殘圖'] : []),
+    ...(life.heaven.breaches ? [`破綻 ${life.heaven.breaches} 處`] : []),
   ];
   return [
     h('div', { class: health < 0.4 ? 'supply low' : 'supply' }, gauge('氣血', health, 'hp'), gauge('靈力', qi, 'qi'),
@@ -97,7 +99,7 @@ export function tribulationSupply(life: Life, { step, health, qi }: TribulationD
   ];
 }
 
-export function tribulationButtons(life: Life, run: Run): RealmButton[] {
+export function tribulationButtons(context: AppContext, life: Life, run: Run): RealmButton[] {
   if (!inTribulation(life) || life.delve.deciding) return [];
   const { delve } = life;
   const offered = offerCost(life);
@@ -105,6 +107,7 @@ export function tribulationButtons(life: Life, run: Run): RealmButton[] {
     { id: 'fight', label: `迎戰${ordinal(delve.step)}`, note: '敗則道消劫下', primary: true, onClick: run({ type: 'advanceTribulation' }) },
     ...(boonSum(life, 'burnLifespan') ? [{ id: 'burn', label: '燃壽迎戰', note: `耗壽元${duration(burnCost(life))}，全屬性 +${percent(balance.burnLifespan.stats)}`, onClick: run({ type: 'advanceTribulation', burn: true }) }] : []),
     ...(offered === null ? [] : [{ id: 'offer', label: '燃命決戰', note: `獻壽元${duration(offered)}，勝算約 ${percent(estimateWinRate(life, tribulationEncounter(life), undefined, true))}`, onClick: run({ type: 'advanceTribulation', offer: true }) }]),
+    ...(life.heaven.breaches || delve.breach ? [{ id: 'breach', label: '用破綻', note: breachUsed(life) ? `這一劫已用「${breachUsed(life)}」` : `看出 ${life.heaven.breaches} 處`, disabled: Boolean(delve.breach), onClick: () => openBreach(context) }] : []),
     ...(canWithdraw(delve) ? [{ id: 'withdraw', label: '收劍退回人間', note: `自斬修為，以《${retreatName(life)}》作結`, onClick: () => confirmWithdraw(life, run) }] : []),
   ];
 }

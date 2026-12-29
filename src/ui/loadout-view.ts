@@ -4,7 +4,7 @@ import { boonSum } from '../core/boons';
 import { homemade, superbNote, whyCannotTake } from '../core/alchemy';
 import { bodyAllowsSkill } from '../core/crippled';
 import {
-  arts, balance, byId, domains, elements, elixirRules, elixirs, gearItems, gearRules, heirlooms, pills, plates, realms, relics, skillConditions, skills, treasures, type Art, type Elixir, type GearItem, type Heirloom, type Pill, type Plate, type Relic, type Skill, type SkillConditionId, type Treasure,
+  arts, balance, byId, domains, elements, elixirRules, elixirs, gearItems, legends, gearRules, heirlooms, pills, plates, realms, relics, skillConditions, skills, treasures, type Art, type Elixir, type GearItem, type Heirloom, type Pill, type Plate, type Relic, type Skill, type SkillConditionId, type Treasure,
 } from '../core/data';
 import { STAT_NAMES, describePassive, slotName } from '../core/gear';
 import type { Action } from '../core/game';
@@ -375,13 +375,18 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
   function gearDetail(life: Life, item: GearItem): Detail {
     const slot: GearSlot = item.slot;
     const worn = life.gear.worn[slot] === item.id;
+    const set = life.legends.cores[item.id];
     return {
       title: `${item.name}（${slotName(slot)}）`,
-      lines: [describePassive(item.passive), item.lore],
+      lines: [describePassive(item.passive), ...(set ? [`已嵌${byId(legends, set).core!.name}：${byId(legends, set).core!.description}。`] : []), item.lore],
       controls: traitsOf(life).noGear ? [h('p', { class: 'note' }, '體質留不住外物，不能裝備')] : [button(worn ? '卸下' : '裝備', () => {
         dispatch({ type: 'wear', slot, id: worn ? null : item.id });
         refresh('.item-detail .button:not(:disabled)');
-      }, { primary: !worn })],
+      }, { primary: !worn }), ...(set ? [] : life.legends.spare.map((id) => button(`嵌入${byId(legends, id).core!.name}`, () => {
+        dispatch({ type: 'embedCore', core: id, gear: item.id });
+        refresh('.item-detail .button:not(:disabled)');
+      })))],
+      ...(!set && life.legends.spare.length && { extra: h('div', {}, ...life.legends.spare.map((id) => h('p', { class: 'note' }, `${byId(legends, id).core!.name}：${byId(legends, id).core!.description}。`)), h('p', { class: 'note' }, '獸核嵌下就取不出來，一件裝備只容得下一枚。')) }),
     };
   }
 
