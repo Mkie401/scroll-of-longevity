@@ -33,7 +33,7 @@
       "leave": "你在平臺上望了一眼來路，轉身下塔。",
       "leap": "半途無階可下，你只能縱身躍出塔外。",
       "fall": "你力竭鬆手，從塔上跌了下來。",
-      "triumph": "塔頂沒有門，只有一片很近的天。"
+      "triumph": "塔頂沒有門，只有一片很近的天。他看了你很久，說：「原來你也不是。」"
     },
     "floors": 9, "landing": 3, "vigor": 4,
     "fightCost": 2, "fleeCost": 1, "trialCost": 1, "attributePerPoint": 0.07, "trialHarder": 0.03,
@@ -52,12 +52,15 @@
       {"id": "bonsai", "name": "盆中桃", "text": "巴掌大的桃樹結著一顆果子，枝下盤著一條睡著的小蛇。", "floors": [4, 8], "weight": 6, "trial": {"attribute": "mood", "base": 0.5}, "loot": ["peach"]},
       {"id": "brokenStair", "name": "斷梯", "text": "樓梯斷了一截，躍過去便能省下一層。", "floors": [2, 7], "weight": 7, "trial": {"attribute": "luck", "base": 0.5}, "climb": 2, "loot": []},
       {"id": "spring", "name": "簷下清泉", "text": "簷角接著一碗水，不知滿了多少年。", "floors": [2, 8], "weight": 7, "vigor": 1, "loot": []},
-      {"id": "cabinet", "name": "塵封藥櫃", "text": "抽屜大多空了，只剩幾格還貼著封條。", "floors": [1, 8], "weight": 8, "loot": ["stones"]}
+      {"id": "cabinet", "name": "塵封藥櫃", "text": "抽屜大多空了，只剩幾格還貼著封條。", "floors": [1, 8], "weight": 8, "loot": ["stones"]},
+      {"id": "strongest", "name": "持岳者", "text": "它托著塔頂，站了不知多少年，只空出一隻手來對付你。", "floors": [8, 8], "weight": 20, "fight": {"enemyId": "peakBearer", "offset": 0, "strength": 1.1}, "loot": ["gear"]},
+      {"id": "eldest", "name": "守夜人", "text": "他提著燈問你：外面，天亮了沒有？", "floors": [8, 8], "weight": 20, "fight": {"enemyId": "nightWatcher", "offset": 0, "strength": 1}, "loot": ["greatPill"]},
+      {"id": "quietest", "name": "抄經人", "text": "他沒有抬頭，只把寫滿的那一頁翻了過去。", "floors": [8, 8], "weight": 20, "fight": {"enemyId": "sutraCopyist", "offset": 0, "strength": 1}, "loot": ["marrow"]}
     ],
-    "guardians": [
-      {"id": "strongest", "name": "持岳者", "text": "它托著塔頂，站了不知多少年，只空出一隻手來對付你。", "fight": {"offset": 0, "strength": 1.25}, "loot": ["gear"]},
-      {"id": "eldest", "name": "守夜人", "text": "他提著燈問你：外面，天亮了沒有？", "fight": {"offset": 1, "strength": 1.04}, "loot": ["greatPill"]},
-      {"id": "quietest", "name": "抄經人", "text": "他沒有抬頭，只把寫滿的那一頁翻了過去。", "fight": {"offset": 1, "strength": 1}, "loot": ["marrow"]}
+    "answers": [
+      {"id": "answerYes", "name": "答有", "text": "他渾身一震，再不肯低頭。", "fight": {"enemyId": "skyAskerHopeful", "offset": 0, "strength": 1.15}, "loot": ["gear"]},
+      {"id": "answerNo", "name": "答無", "text": "他點了點頭，像是早就知道了。", "fight": {"enemyId": "skyAskerResigned", "offset": 1, "strength": 0.9}, "loot": ["greatPill"]},
+      {"id": "answerNone", "name": "不答", "text": "他等了三息，又抬頭去看天。", "fight": {"enemyId": "skyAsker", "offset": 1, "strength": 0.88}, "loot": ["marrow"]}
     ]
   },
   "maze": {

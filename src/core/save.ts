@@ -687,7 +687,7 @@ function checkDelve(delve: Json, life: Json): void {
   } else if (delve.kind === 'tower') {
     requireNumbers(delve, ['floor', 'vigor']);
     requireArrays(delve, ['options']);
-    const rooms = [...tower.rooms, ...tower.guardians];
+    const rooms = [...tower.rooms, ...tower.answers];
     [...(delve.options as string[]), ...(delve.chosen ? [String(delve.chosen)] : [])].forEach((id) => byId(rooms, id));
   } else if (delve.kind === 'maze') {
     requireNumbers(delve, ['at', 'water']);

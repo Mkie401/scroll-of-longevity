@@ -77,7 +77,7 @@ export const ascendBonus = ({ ascension, passives }: Unit): number =>
 
 /** 此刻身上所有的增益與減益，增益在前 */
 export function statusesOf(unit: Unit): BattleStatus[] {
-  const { control, poison, confused, seals, wards, freeCasts, empowered, guarding, steady, goesFirst, formation, passives, rebirths, skills, shield, sanctity, nullify, ascension, thrifty, hasty, composed, uphill, thorns, exposed, renewing, momentum, forbidden, reprisal, history, mirrored, emptySlots, hexagram, foreseen, debts, qi, stats } = unit;
+  const { control, poison, confused, seals, wards, freeCasts, empowered, guarding, steady, goesFirst, formation, passives, rebirths, skills, shield, sanctity, nullify, ascension, thrifty, hasty, composed, uphill, thorns, exposed, renewing, momentum, forbidden, reprisal, history, mirrored, emptySlots, hexagram, foreseen, debts, qi, stats, asked, asking } = unit;
   const list: BattleStatus[] = [...modifierStatuses(unit), ...dotStatuses(unit)];
   // 每一行戰報都要拍一次快照，沒有的狀態不組字
   const add = (active: unknown, status: () => BattleStatus) => {
@@ -103,6 +103,7 @@ export function statusesOf(unit: Unit): BattleStatus[] {
   add(thorns.value, () => ({ id: 'thorns', good: true, name: '反震', detail: `受擊時反彈自身防禦 ${percent(thorns.value)} 的傷害`, rounds: thorns.roundsLeft }));
   add(renewing.value, () => ({ id: 'renew', good: true, name: '生機', detail: `每回合結束回復 ${percent(renewing.value)} 氣血`, rounds: renewing.roundsLeft }));
   add(momentum, () => ({ id: 'momentum', good: true, name: '蓄勢', detail: `下一門造成傷害的技法威力 ${signed(momentum!.power)}、無視 ${percent(momentum!.ignoreDefense)} 防禦、不耗靈力${momentum!.critical ? '，必定暴擊' : ''}` }));
+  add(asked, () => ({ id: 'asked', good: true, name: '問天未答', detail: `下一次出手是重擊「${asking!.answer.name}」，不耗靈力` }));
   const passiveOf = <K extends 'augury' | 'simplicity' | 'drought'>(key: K) => passives.find((passive) => passive[key])?.[key];
   add(mirrored, () => ({ id: 'mirror', good: true, name: '鑑心', detail: `照見對方的${STAT_NAMES[mirrored!]}補足自身，負面狀態有機率映回` }));
   const plain = passiveOf('simplicity');
