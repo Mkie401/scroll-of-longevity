@@ -265,7 +265,8 @@ describe('宗門奇遇', () => {
       isEligible(inSect({ stage: 9 }, 1, membership(id, { rank: 1 })), byId(adventures, story), { during: 'sit' }));
     expect(daily('gengjin')).toEqual([]);
     expect(daily('taibai')).toHaveLength(5);
-    expect(daily('xuesha')).toHaveLength(4);
+    // 魔道另外遇不到只給正派的失約的師弟與山下的求援
+    expect(daily('xuesha')).toEqual(['scripture', 'armoryFire', 'pillTrial']);
   });
 
   it('接受招收即入門', () => {
