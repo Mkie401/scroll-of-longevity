@@ -11,6 +11,7 @@ export function born(seed = 1, change: Partial<Life> = {}): LivingSave {
   if (bornInSect || startingArts || stones || flags || special || save.life.roots.length === 0) return born(seed + 100_003, change);
   // 體質的加成也會干擾，需要時由測試自己指定
   save.life.physiqueDraw = null;
+  save.meta.immortalMisses = 0;
   Object.assign(save.life, change);
   return save;
 }
@@ -48,7 +49,7 @@ export function sectTrialFile(save: LivingSave, lifeKeys: string[] = [], sectKey
 }
 
 /** 第 27 版以後才有的跨世欄位 */
-export const LEGACY_KEYS = ['highestStageReached', 'unlockedWildArts', 'unlockedWildSkills', 'tribulationSeen', 'heirArt', 'collection', 'treasureMisses', 'route', 'lineage', 'lastRecipes', 'purse', 'slip'];
+export const LEGACY_KEYS = ['highestStageReached', 'unlockedWildArts', 'unlockedWildSkills', 'tribulationSeen', 'heirArt', 'collection', 'treasureMisses', 'route', 'lineage', 'lastRecipes', 'purse', 'slip', 'immortalMisses'];
 
 /** 改寫成第 13 版以前的內容：沒有新輪迴樹、飾品選帶與功法熟練度 */
 export function outdated(save: Save, version: number): any {

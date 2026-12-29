@@ -4,7 +4,7 @@ import { boonSum } from '../core/boons';
 import { homemade, superbNote, whyCannotTake } from '../core/alchemy';
 import { bodyAllowsSkill } from '../core/crippled';
 import {
-  arts, balance, byId, elements, elixirRules, elixirs, gearItems, gearRules, heirlooms, pills, plates, realms, relics, skillConditions, skills, treasures, type Art, type Elixir, type GearItem, type Heirloom, type Pill, type Plate, type Relic, type Skill, type SkillConditionId, type Treasure,
+  arts, balance, byId, domains, elements, elixirRules, elixirs, gearItems, gearRules, heirlooms, pills, plates, realms, relics, skillConditions, skills, treasures, type Art, type Elixir, type GearItem, type Heirloom, type Pill, type Plate, type Relic, type Skill, type SkillConditionId, type Treasure,
 } from '../core/data';
 import { STAT_NAMES, describePassive, slotName } from '../core/gear';
 import type { Action } from '../core/game';
@@ -17,7 +17,7 @@ import type { CombatId, GearSlot, Life, Loadout } from '../core/types';
 import type { AppContext } from './app';
 import { playerLook } from './battle/look';
 import { POSES, drawFigure } from './battle/rig';
-import { canUnfold, defaultDomain, domainOf, openDomains } from '../core/domains';
+import { canUnfold, defaultDomain, domainOf, openDomains, secondDomainOf } from '../core/domains';
 import { formationOf } from '../core/heirloom';
 import { heldTreasures } from '../core/treasure';
 import { treasureFact } from './treasure-text';
@@ -295,6 +295,16 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
     return h('div', { class: 'domain-row' }, h('label', {}, h('b', {}, '領域'), picker), h('span', {}, `${current.description}。`));
   }
 
+  /** 仙體的雙域：第二座不受主修功法限制 */
+  function secondPicker(life: Life): HTMLElement {
+    const current = secondDomainOf(life)!;
+    const picker = h('select', { 'data-second-domain': '', 'aria-label': '同時展開的第二座領域', onChange: () => {
+      dispatch({ type: 'chooseSecondDomain', id: picker.value });
+      refresh('[data-second-domain]');
+    } }, ...domains.filter(({ id }) => id !== domainOf(life)!.id).map(({ id, name }) => h('option', { value: id, selected: id === current.id }, name)));
+    return h('div', { class: 'domain-row' }, h('label', {}, h('b', {}, '雙域'), picker), h('span', {}, `${current.description}。`));
+  }
+
   function wardrobe(life: Life): HTMLElement {
     const slots = slotsOf(life, tab);
     const column = (side: Slot['side']) => h('div', { class: 'slots' }, ...slots.filter((slot) => slot.side === side).map((slot) => slotView(life, slot)));
@@ -303,6 +313,7 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
     return h('section', { class: 'wardrobe', 'aria-label': '已裝備' },
       h('div', { class: slots.filter(({ side }) => side === 'right').length > 3 ? 'dressing wide' : 'dressing' }, column('left'), figure(life), column('right')),
       tab === 'arts' && canUnfold(life) && domainPicker(life),
+      tab === 'arts' && secondDomainOf(life) && secondPicker(life),
       resonances.length > 0 && h('ul', { class: 'resonances', 'aria-label': '主輔共鳴' }, ...resonances.map(({ name, description, whole }) => {
         const effect = (isWhole(life) && whole) || description;
         return h('li', { title: effect }, h('b', {}, name), effect);
