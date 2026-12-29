@@ -3,6 +3,8 @@ import { abodeRules, gearRules, realms, texts, type Art, type Elixir, type Pill,
 /** 裝備、丹藥與飾品的品階；飾品自成一階，排在最後 */
 export const GEAR_GRADES = [...gearRules.tiers, '輪迴'];
 export const RELIC_GRADE = gearRules.tiers.length;
+/** 異寶不跨世，歸在裝備最高的一階 */
+export const CURIO_GRADE = RELIC_GRADE - 1;
 /** 功法、技法、陣法與秘傳的品階 */
 export const ART_GRADES = texts.grades;
 

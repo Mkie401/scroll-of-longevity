@@ -1,14 +1,15 @@
 import { artElement } from '../core/arts';
 import { describeBoons } from '../core/boons';
 import { isCollected } from '../core/collection';
-import { arts, elementName, elements, elixirs, gearItems, gearRules, heirlooms, pills, plates, relics, schools, skills, type Art, type Skill } from '../core/data';
+import { arts, elementName, elements, elixirs, gearItems, gearRules, heirlooms, pills, plates, relics, schools, skills, treasures, type Art, type Skill } from '../core/data';
 import { describePassive } from '../core/gear';
 import { describePill } from '../core/pills';
 import type { Collection, Meta } from '../core/types';
 import { h } from './dom';
 import { chineseNumber } from './format';
 import { artIcon, gearIcon, pillIcon, relicIcon, skillIcon } from './item-icon';
-import { ART_GRADES, GEAR_GRADES, RANK_GRADES, RELIC_GRADE, gradeOfArt, gradeOfElixir, gradeOfPill } from './item-grade';
+import { ART_GRADES, CURIO_GRADE, GEAR_GRADES, RANK_GRADES, RELIC_GRADE, gradeOfArt, gradeOfElixir, gradeOfPill } from './item-grade';
+import { describeTreasure } from './treasure-text';
 import { describeSkill } from './skill-text';
 
 /** 圖鑑裡的一樣東西 */
@@ -32,7 +33,7 @@ const elementLabel = (id: string): string => (id === ANY ? '不拘' : elementNam
 
 const TYPES: { id: string; name: string }[] = [
   { id: 'art', name: '功法' }, { id: 'skill', name: '技法' }, ...gearRules.slots,
-  { id: 'formation', name: '陣法' }, { id: 'heirloom', name: '秘傳' }, { id: 'pill', name: '丹藥' }, { id: 'relic', name: '飾品' },
+  { id: 'formation', name: '陣法' }, { id: 'heirloom', name: '秘傳' }, { id: 'pill', name: '丹藥' }, { id: 'relic', name: '飾品' }, { id: 'curio', name: '異寶' },
 ];
 
 const artLines = ({ description, layers }: Art): string[] => layers
@@ -61,6 +62,7 @@ const PIECES: Piece[] = [
   ...pills.map((pill): Piece => ({ kind: 'pills', id: pill.id, name: pill.name, type: 'pill', ...inGear(gradeOfPill(pill)), icon: () => pillIcon(pill), lines: () => [`${describePill(pill)}，丹毒 +${pill.toxicity}`, pill.lore] })),
   ...elixirs.map((elixir): Piece => ({ kind: 'pills', id: elixir.id, name: elixir.name, type: 'pill', ...inGear(gradeOfElixir(elixir)), icon: () => pillIcon(elixir), lines: () => [`${elixir.description}，丹毒 +${elixir.toxicity}`, elixir.lore] })),
   ...relics.map((relic): Piece => ({ kind: 'relics', id: relic.id, name: relic.name, type: 'relic', ...inGear(RELIC_GRADE), icon: () => relicIcon(relic), lines: () => [describeBoons(relic.effects), relic.lore] })),
+  ...treasures.map((item): Piece => ({ kind: 'treasures', id: item.id, name: item.name, type: 'curio', ...inGear(CURIO_GRADE), icon: () => relicIcon(item), lines: () => [describeTreasure(item), item.lore] })),
 ].sort((a, b) => TYPES.findIndex(({ id }) => id === a.type) - TYPES.findIndex(({ id }) => id === b.type) || a.grade - b.grade);
 
 const keyOf = ({ kind, id }: Piece): string => `${kind}-${id}`;

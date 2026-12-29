@@ -1,6 +1,6 @@
 import { lawsAt, type BattleLine, type Side } from '../core/battle';
 import type { BattleStatus } from '../core/battle-status';
-import { byId, domains, elements, enemies, gearItems, heirlooms, laws, origins, physiques, plates, schools, tribulation } from '../core/data';
+import { byId, domains, elements, enemies, gearItems, heirlooms, laws, origins, physiques, plates, schools, treasureRules, treasures, tribulation, type Law } from '../core/data';
 import { describePassive, slotName } from '../core/gear';
 import { masteredSkill, masteryName } from '../core/mastery';
 import { stageName } from '../core/stages';
@@ -89,6 +89,9 @@ function chipGroup(label: string, chips: HTMLElement[]): HTMLElement {
   return h('div', { class: 'chip-group' }, h('b', {}, label), ...(chips.length ? chips : [h('span', { class: 'none' }, '無')]));
 }
 
+/** 我方法印刻著的法則，與場上的分開列 */
+const imprinted = ({ id, name }: Law) => ({ id: 'imprint', name: `法印．${name}`, kind: '我方', description: treasureRules.imprints[id] });
+
 /** 像格鬥遊戲般播放戰報。勝負在播放前已決定並存檔，跳過或關閉都不影響結果。 */
 export function showBattle(result: BattleResult, onClose: () => void): void {
   const { report, deadly, notes } = result;
@@ -108,6 +111,7 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
   const rules = [
     ...report.field.domains.map((id) => ({ ...byId(domains, id), kind: '領域' })),
     ...report.field.laws.map((id) => ({ ...byId(laws, id), kind: '法則' })),
+    ...(report.field.imprint ? [imprinted(byId(laws, report.field.imprint))] : []),
   ];
   const { lawCycle } = report.field;
   const ruleItems = new Map(rules.map(({ id, name, kind, description }) =>
@@ -152,7 +156,8 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
   }
   const gear = result.gear.map((id) => byId(gearItems, id))
     .map((item) => chip(item.name, `${slotName(item.slot)}，${describePassive(item.passive)}`));
-  const secrets = result.heirlooms.map((id) => byId([...heirlooms, ...plates], id)).map((item) => chip(item.name, describePassive(item.passive!)));
+  const secrets = result.heirlooms.map((id) => byId([...heirlooms, ...plates, ...treasures], id)).map((item) =>
+    'body' in item && item.body ? chip(item.body.name, item.body.description) : chip(item.name, describePassive(item.passive!)));
   const dialog = h(
     'dialog',
     { class: 'slip battle', 'aria-label': title },

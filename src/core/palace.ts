@@ -1,5 +1,6 @@
 import { boonBest } from './boons';
 import { byId, enemies, expeditions, type PalaceFloor } from './data';
+import { offerTreasure } from './treasure-offer';
 import { leaveWith, pack } from './haul';
 import { addLog, conqueredFlag, remainingMonths } from './life';
 import { unclaimed } from './relics';
@@ -47,6 +48,7 @@ export function winInPalace(save: LivingSave, rng: Rng, delve: PalaceDelve): str
   notes.push(...leaveWith(save, rng, { text: rules.texts.triumph, triumph: !spent, told: true, record: { text: '走到倒懸古宮的盡頭，全身而退。', kind: 'milestone' } }));
   if (spent) save.life.flags.push(conqueredFlag(save.life.location));
   if (spent) notes.push(...applyEffects(save, rng, rules.exhausted).notes);
+  notes.push(...offerTreasure(save, rng));
   return notes;
 }
 

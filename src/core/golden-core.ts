@@ -1,7 +1,7 @@
 import { facilityLevel, inAbode } from './abode';
 import { artLevel } from './mastery';
 import { abodeRules, arts, balance, byId } from './data';
-import { isRootless, rootGrade } from './life';
+import { gradeOf, isRootless } from './life';
 import type { Life } from './types';
 
 /** 衝擊這個階段時結丹 */
@@ -26,7 +26,7 @@ export const polishingLeft = ({ settledMonths }: Life): number => Math.max(0, ru
 function foundationPart(life: Life): CorePart {
   const { art, score } = rules.bodyArt;
   const max = balance.mastery.levels.length * score;
-  if (!isRootless(life)) return { label: '靈根底蘊', value: rootGrade(life.roots).coreScore, max };
+  if (!isRootless(life)) return { label: '靈根底蘊', value: gradeOf(life).coreScore, max };
   const level = life.knownArts.includes(art) ? artLevel(life, art) : 0;
   return { label: '淬體根基', value: level * score, max, detail: `${byId(arts, art).name} ${level} 重` };
 }

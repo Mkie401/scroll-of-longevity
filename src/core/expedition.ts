@@ -12,6 +12,7 @@ import type { Rng } from './rng';
 import { advanceMonth } from './time';
 import { climbTower, enterTower, isLanding, retreatInTower, winInTower } from './tower';
 import type { CaveDelve, Life, LivingSave } from './types';
+import { offerTreasure } from './treasure-offer';
 import { isTrial, leaveTrial, retreatInTrial, tryWay, winInTrial } from './sect-trial';
 import { embark, kindle, retreatAtSea, sail, sailHome, winAtSea } from './voyage';
 
@@ -146,6 +147,7 @@ export function winInRealm(save: LivingSave, rng: Rng): string[] {
         life.delve = null;
         life.flags.push(conqueredFlag(life.location));
         addChronicle(life, `走到${byId(map.locations, life.location).name}最深處，全身而退。`, 'milestone');
+        notes.push(...offerTreasure(save, rng));
       }
       return notes;
     }

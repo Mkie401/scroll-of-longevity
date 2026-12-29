@@ -35,6 +35,7 @@ import { settle } from './settlement';
 import { realmIndex, realmOf } from './stages';
 import type { BattleResult } from './fighter';
 import { avoidEncounter, buy, equip, fightEncounter, intimidateEncounter, luckFactor, moveTo, travel } from './travel';
+import { claimTreasure } from './treasure-offer';
 import { advanceMonth } from './time';
 import { chooseFinal, faceTribulation, inTribulation, prepareGuard, startTribulation, withdrawTribulation } from './tribulation';
 import type { AbodeFacilityId, CircleRole, DeathCause, FinalChoice, GearSlot, GuardWay, HallId, Keepsake, Life, LivingSave, Loadout, Save } from './types';
@@ -72,6 +73,8 @@ export type Action =
   | { type: 'explore'; index: number }
   | { type: 'kindle' }
   | { type: 'leaveRealm' }
+  /** 秘境最深處的異寶擇一收下；id 為 null 是都不取，option 是要洗去的靈根或刻入的法則 */
+  | { type: 'claimTreasure'; id: string | null; option?: string }
   | { type: 'buy'; id: string }
   | { type: 'joinSect'; id: string }
   | { type: 'mission'; id: string }
@@ -149,7 +152,7 @@ export const NAME_MAX = 8;
 
 export function newSave(seed: number): Save {
   return {
-    version: 28,
+    version: 30,
     rng: seed | 0,
     worldMonths: 0,
     phase: 'birth',
@@ -183,6 +186,7 @@ export function newSave(seed: number): Save {
       unlockedWildSkills: [],
       tribulationSeen: false,
       heirArt: null,
+      treasureMisses: 0,
       collection: emptyCollection(),
     },
   };
@@ -231,6 +235,7 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
     throw new Error('敵人當前，須先決定迎戰或避開');
   }
   if (life.adventure && !['choose', ...ANYTIME].includes(action.type)) throw new Error('奇遇當前，須先做出選擇');
+  if (life.treasureOffer && !['claimTreasure', ...ANYTIME].includes(action.type)) throw new Error('異寶當前，須先取捨');
   if (inTribulation(life) && !['advanceTribulation', 'withdrawTribulation', 'chooseFinalEnding', ...ANYTIME].includes(action.type)) {
     throw new Error('天劫當前，沒有別的事可做');
   }
@@ -306,6 +311,8 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
       if (!wasFull) announceFull(life);
       return { save };
     }
+    case 'claimTreasure':
+      return { save, story: claimTreasure(save, action.id, action.option) };
     case 'buy': {
       const wasFull = isFull(life);
       const story = buy(save, rng, action.id);

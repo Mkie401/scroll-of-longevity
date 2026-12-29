@@ -328,7 +328,12 @@ export interface BodyState {
 export interface Life {
   name: string;
   originId: string;
+  /** 身上全部的靈根，附生的也在內 */
   roots: string[];
+  /** 秘境異寶附生的特殊靈根 */
+  graft: string | null;
+  /** 唯一的本命靈根已淬成天靈根 */
+  heavenly: boolean;
   attributes: Record<AttributeId, number>;
   birthMood: number;
   ageMonths: number;
@@ -429,6 +434,14 @@ export interface Life {
   crossSkill: string | null;
   /** 帶在身上的飾品 */
   relics: string[];
+  /** 這一世得到的秘境異寶，用掉的不列 */
+  treasures: string[];
+  /** 異寶之中，已煉入肉身的靈根寶物 */
+  embodied: string[];
+  /** 擺在眼前、等著取捨的異寶 */
+  treasureOffer: string[] | null;
+  /** 殘界法印刻下的法則，只對敵人生效 */
+  imprint: LawId | null;
   chronicle: Entry[];
   log: Entry[];
 }
@@ -454,6 +467,8 @@ export interface Settlement {
   name: string;
   originId: string;
   roots: string[];
+  graft: string | null;
+  heavenly: boolean;
   ageMonths: number;
   maxStage: number;
   endingId: string;
@@ -475,6 +490,8 @@ export interface Collection {
   plates: string[];
   /** 破境丹藥與其他丹藥 */
   pills: string[];
+  /** 秘境異寶 */
+  treasures: string[];
 }
 
 export interface Meta {
@@ -526,11 +543,13 @@ export interface Meta {
   tribulationSeen?: boolean;
   /** 偏門承緒選定、投胎時帶上的野外功法 */
   heirArt: string | null;
+  /** 走到秘境最深處卻沒遇上異寶的次數，遇上後歸零 */
+  treasureMisses: number;
   collection: Collection;
 }
 
 interface SaveBase {
-  version: 28;
+  version: 30;
   /** 亂數狀態一併存檔，重新整理也無法改變結果 */
   rng: number;
   worldMonths: number;

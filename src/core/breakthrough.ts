@@ -11,7 +11,7 @@ import {
   remainingMonths,
   rootDrawback,
   traitsOf,
-  rootGrade,
+  gradeOf,
   rootName,
 } from './life';
 import type { BattleResult } from './fighter';
@@ -122,7 +122,7 @@ function breakthroughBonusOf(life: Life, major: boolean): number {
 function breakthroughFactors(life: Life, pill?: string, burning = false): RateFactor[] {
   const rules = balance.breakthrough;
   const major = isMajorStage(life.stage + 1);
-  const { breakthroughBonus, majorBonus = 0 } = rootGrade(life.roots);
+  const { breakthroughBonus, majorBonus = 0 } = gradeOf(life);
   return [
     { label: '基礎', value: baseBreakthroughRate(life.stage + 1) },
     { label: '根骨', value: breakthroughBonus },
@@ -193,7 +193,7 @@ function eligible(life: Life, tier: Tier): Consequence[] {
     if (life.afflictions.some((affliction) => affliction.id === consequence.id)) return false;
     if (consequence.crippled && crippledOf(life)) return false;
     if (consequence.id === 'rootDamage') {
-      const grade = rootGrade(life.roots);
+      const grade = gradeOf(life);
       return !grade.special && grade.count > 0 && rootGrades.some((g) => !g.special && g.count === grade.count + 1);
     }
     return true;
@@ -225,7 +225,8 @@ export function applyConsequence(life: Life, meta: Meta, rng: Rng, consequence: 
       life.roots = elements
         .filter((e) => e.id === added || life.roots.includes(e.id))
         .map((e) => e.id);
-      addChronicle(life, `靈根受損，淪為${rootName(life.roots)}。`, 'bad');
+      life.heavenly = false;
+      addChronicle(life, `靈根受損，淪為${rootName(life)}。`, 'bad');
       return;
     }
     case 'lostCultivation':

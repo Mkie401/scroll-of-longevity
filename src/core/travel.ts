@@ -26,6 +26,7 @@ import { KEEPSAKE, keepsakeStage } from './keepsake';
 import { addMerit, departSect, expose } from './sect';
 import { finishBout, finishQuota, rollSectEnemy } from './sect-hall';
 import { realmIndex, stageName } from './stages';
+import { lifesaverOf, spendTreasure } from './treasure';
 import { advanceMonth } from './time';
 import { customOf } from './training';
 import { defeatBoss } from './bosses';
@@ -452,7 +453,8 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false, offe
   }
 
   const inRealm = life.delve !== null;
-  const helped = !inRealm && (life.flags.includes(ALLY) || isGuarded(life) || hasCompanion(life));
+  const lifesaver = lifesaverOf(life);
+  const helped = lifesaver || (!inRealm && (life.flags.includes(ALLY) || isGuarded(life) || hasCompanion(life)));
   if (deadly && !helped && canRewind(life)) {
     notes.push(...rewindDeath(life));
     life.encounter = encounter;
@@ -501,6 +503,15 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false, offe
     Object.assign(result, { rescued: true, rescuer: COMPANION });
     addLog(life, `${texts.chengyun.guardDuel}${notes.length ? `${notes.join('，')}。` : ''}`, 'bad');
     addChronicle(life, `死鬥中敗於${foe}，為${COMPANION}所救。`, 'milestone');
+    notes.push(...leaveMentor(life, encounter));
+    return result;
+  }
+  if (deadly && lifesaver) {
+    // 沒有別人能救的時候，才輪到黃粱枕；在秘境裡也有用
+    spendTreasure(life, lifesaver);
+    Object.assign(result, { rescued: true, rescue: texts.milletWake });
+    addLog(life, `${texts.milletWake}${notes.length ? `${notes.join('，')}。` : ''}`, 'bad');
+    addChronicle(life, `${inRealm ? `在${locationOf(life).name}中` : '死鬥中'}敗於${foe}，醒來才知是黃粱一夢。`, 'milestone');
     notes.push(...leaveMentor(life, encounter));
     return result;
   }
