@@ -136,6 +136,7 @@ export function createLife(rng: Rng, meta: Meta): Life {
     graft: null,
     heavenly: false,
     treasures: [],
+    embodied: [],
     treasureOffer: null,
     imprint: null,
     attributes,

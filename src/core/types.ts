@@ -436,6 +436,8 @@ export interface Life {
   relics: string[];
   /** 這一世得到的秘境異寶，用掉的不列 */
   treasures: string[];
+  /** 異寶之中，已煉入肉身的靈根寶物 */
+  embodied: string[];
   /** 擺在眼前、等著取捨的異寶 */
   treasureOffer: string[] | null;
   /** 殘界法印刻下的法則，只對敵人生效 */
@@ -547,7 +549,7 @@ export interface Meta {
 }
 
 interface SaveBase {
-  version: 29;
+  version: 30;
   /** 亂數狀態一併存檔，重新整理也無法改變結果 */
   rng: number;
   worldMonths: number;

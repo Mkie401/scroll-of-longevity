@@ -3,17 +3,20 @@ import type { Story } from './adventure';
 import { byId, elements, laws, skills, treasureRules, treasures, type LawId, type Treasure } from './data';
 import { addChronicle, addLog, isRootless, naturalRoots, rootName } from './life';
 import { locationOf } from './map';
-import { percent } from './numbers';
-import { applyEffects, learnSkill } from './rewards';
+import { learnSkill } from './rewards';
 import type { Rng } from './rng';
 import type { Life, LivingSave, Meta } from './types';
 
-const { chance, temper } = treasureRules;
+const { chance } = treasureRules;
 
 /** 下一次走到秘境最深處，遇上異寶的機率 */
 export const treasureChance = ({ treasureMisses }: Pick<Meta, 'treasureMisses'>): number => Math.min(1, chance.base + chance.step * treasureMisses);
 
-/** 能不能附生；已經附生過、本來就有這種靈根或沒有靈根的人，只能煉入肉身 */
+/** 本命就是同一種靈根：兩相融合，淬成天靈根 */
+export const canRefine = (life: Life, { graft }: Treasure): boolean =>
+  graft !== undefined && !life.heavenly && naturalRoots(life).includes(graft);
+
+/** 能不能附生；已經附生過、沒有靈根或同種已是天靈根的人，煉入肉身 */
 export const canGraft = (life: Life, { graft }: Treasure): boolean =>
   graft !== undefined && !life.graft && !isRootless(life) && !life.roots.includes(graft);
 
@@ -28,8 +31,10 @@ export function treasureOptions(life: Life, treasure: Treasure): { id: string; n
 /** 現在收下它會怎樣；與寫在寶物上的說明不同時才有 */
 export function treasureNote(life: Life, treasure: Treasure): string | null {
   if (treasure.graft && !canGraft(life, treasure)) {
-    const reason = isRootless(life) ? '你沒有靈根可以依附' : life.graft ? '一副身子容不下第二種附生的靈根' : '你本來就有這種靈根';
-    return `${reason}，改為煉入肉身，氣血 +${percent(temper.hp)}`;
+    if (canRefine(life, treasure)) return '與你的本命靈根同源，兩相融合會淬成天靈根';
+    const reason = isRootless(life) ? '你沒有靈根可以依附' : life.roots.includes(treasure.graft) ? '你的靈根已無雜質' : '一副身子容不下第二種附生的靈根';
+    const { name, description } = treasure.body!;
+    return `${reason}，改為煉入肉身，化作「${name}」：${description}`;
   }
   if (!treasure.wash) return null;
   if (isRootless(life)) return '你沒有靈根可洗';
@@ -52,8 +57,7 @@ export function offerTreasure({ life, meta }: LivingSave, rng: Rng): string[] {
 }
 
 /** 收下其中一件；id 為 null 是都不取 */
-export function claimTreasure(save: LivingSave, rng: Rng, id: string | null, option?: string): Story | undefined {
-  const { life } = save;
+export function claimTreasure({ life }: LivingSave, id: string | null, option?: string): Story | undefined {
   if (!life.treasureOffer) throw new Error('眼前沒有異寶');
   if (id === null) {
     life.treasureOffer = null;
@@ -66,16 +70,22 @@ export function claimTreasure(save: LivingSave, rng: Rng, id: string | null, opt
   if (options && !options.some((entry) => entry.id === option)) throw new Error('這件異寶現在用不上');
   life.treasureOffer = null;
   life.treasures.push(id);
-  const notes = [`得到秘境異寶「${treasure.name}」`, ...apply(save, rng, treasure, option)];
+  const notes = [`得到秘境異寶「${treasure.name}」`, ...apply(life, treasure, option)];
   addLog(life, `${treasure.gainText}${notes.join('，')}。`, 'good');
   addChronicle(life, `在${locationOf(life).name}深處得到${treasure.name}。`, 'milestone');
   return { name: treasure.name, text: treasure.gainText, notes };
 }
 
-function apply(save: LivingSave, rng: Rng, treasure: Treasure, option?: string): string[] {
-  const { life } = save;
+function apply(life: Life, treasure: Treasure, option?: string): string[] {
   const { graft } = treasure;
-  if (graft && !canGraft(life, treasure)) return applyEffects(save, rng, [{ type: 'body', hp: temper.hp, defense: 0 }]).notes;
+  if (canRefine(life, treasure)) {
+    life.heavenly = true;
+    return [`同源相融，靈根成為${rootName(life)}`];
+  }
+  if (graft && !canGraft(life, treasure)) {
+    life.embodied.push(treasure.id);
+    return [`煉入肉身，化作「${treasure.body!.name}」`, treasure.body!.description];
+  }
   if (graft) {
     life.graft = graft;
     life.roots.push(graft);
