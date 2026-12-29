@@ -120,7 +120,8 @@
         { "type": "stealEnemyBuffAura", "chance": 0.5 }] } },
     { "id": "heavenScorned", "name": "天忌劫體", "grade": "chaos", "lore": "你還沒引氣入體，頭頂的雲就先記住了你的氣味。",
       "passive": {},
-      "traits": { "luckLock": 1, "ignoreAura": true, "deadlyFactor": 2.0, "majorBreakthroughBonus": -0.05, "overcomeRewardFactor": 2.0, "overcomeClearsBreakthroughPenalty": true, "clueBreakthroughFactor": 1.5,
+      "traits": { "luckLock": 1, "ignoreAura": true, "deadlyFactor": 2.0, "majorBreakthroughBonus": -0.05, "overcomeRewardFactor": 2.0,
+      "trespassStages": 3, "overcomeClearsBreakthroughPenalty": true, "clueBreakthroughFactor": 1.5,
         "reverseSuppression": { "damagePerStage": 0.15, "guardPerStage": 0.12, "maxStages": 4 },
         "breakthroughOmenText": "靈氣不曾聚攏，窗外倒無端壓下一層低雲，像是什麼東西順著氣機找來了，又在關隘落成前散去。" },
       "innate": { "id": "heavenScornedInnate", "name": "引劫落雷", "when": "everyNRounds", "interval": 4, "element": "thunder", "effects": [

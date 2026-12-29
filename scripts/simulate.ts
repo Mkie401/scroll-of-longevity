@@ -57,6 +57,13 @@ const ATTACKING = ['damage', 'summon', 'poison', 'detonate', 'burst'];
 
 /** 還合適就留在原地，否則挑走得到、敵人與自己相當的野外，路近的優先 */
 function hunt(life: Life): string {
+  // 能越境的體質，有把握就去找高一階的對手
+  if (traitsOf(life).trespassStages) {
+    const bold = (place: Location) => place.kind === 'wild' && threatOf(life, place) === 'hard' && travelMonths(life, place.id) !== null &&
+      estimateWinRate(life, { enemyId: place.enemies[0]!, stage: life.stage + 1, strength: 1, deadly: false }, 10) >= 0.6;
+    const prey = [locationOf(life), ...locations].find(bold);
+    if (prey) return prey.id;
+  }
   // 煉虛後期沒有同階的對手，退而求其次；合體以上只剩太弱的
   const matched = ['even', 'easy', 'trivial'].find((threat) => locations.some((place) => place.kind === 'wild' && threatOf(life, place) === threat && travelMonths(life, place.id) !== null));
   const suits = (place: Location) => place.kind === 'wild' && threatOf(life, place) === matched;
