@@ -29,6 +29,9 @@ export function chooseEnding(life: Life, cause: DeathCause): Ending {
   return best;
 }
 
+/** 真傳與長老，下一世的門中還記得 */
+const TRUE_DISCIPLE = 2;
+
 /** 無靈根自成一類 */
 const ROOTLESS = 'none';
 
@@ -67,6 +70,8 @@ export function settle(life: Life, meta: Meta, cause: DeathCause): Settlement {
   recordCollection(meta, life);
   meta.echoes = characters.flatMap(({ echoes }) => echoes).filter((id) => life.flags.includes(id));
   meta.lastCause = ending.flag ?? cause;
+  meta.lineage = life.sect && life.sect.rank >= TRUE_DISCIPLE ? life.sect.id : null;
+  meta.lastRecipes = [...life.recipes];
   if (cause === 'beast' || cause === 'human' || cause === 'secretRealm' || cause === 'sectWar' || cause === 'tribulation') meta.timesSlain += 1;
   const [skill] = Object.entries(life.mastery).sort(([, a], [, b]) => b - a);
   if (skill) [meta.lastSkill] = skill;

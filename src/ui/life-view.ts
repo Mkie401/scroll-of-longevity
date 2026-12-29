@@ -6,7 +6,7 @@ import { boonSum } from '../core/boons';
 import { infamyName } from '../core/demonic';
 import { canSeekRefuge, refugeCost } from '../core/discipline';
 import { fillNames, foeName, isGuarded, nameOf } from '../core/circle';
-import { choiceCost, describeAdventure, openChoices } from '../core/adventure';
+import { choiceCost, describeAdventure, openChoices, whyCannotAfford } from '../core/adventure';
 import { abodeRules, adventures, balance, byId, consequences, domains, elements, elixirs, endings, enemies, laws, map, pills, ranks, relics, sects, texts, treasureRules, treasures, type Asking, type Domain, type Treasure } from '../core/data';
 import { inAbode, whyCannotOpen } from '../core/abode';
 import { COMPANION, hasCompanion, isDaoMate, hasScroll, unfoldScroll } from '../core/companion';
@@ -25,6 +25,7 @@ import {
 import { offerCost } from '../core/physique';
 import { MEDICINE } from '../core/rewards';
 import { locationOf } from '../core/map';
+import { describePrice, hasDoll } from '../core/pawn';
 import { heldTreasures, lifesaverOf } from '../core/treasure';
 import { canGraft, canRefine, treasureNote, treasureOptions } from '../core/treasure-offer';
 import { paceOf, streakFactor } from '../core/pace';
@@ -256,9 +257,10 @@ export class LifeView {
     if (life.adventure) {
       return openChoices(save, byId(adventures, life.adventure)).map(({ choice, index }) => {
         const cost = choiceCost(save, choice);
-        const price = cost ? `${cost} 靈石${cost > life.stones ? '，不足' : ''}` : '';
+        const obstacle = whyCannotAfford(save, choice);
+        const price = [cost && `${cost} 靈石`, describePrice(choice.price ?? {}), obstacle === '靈石不足' ? '不足' : obstacle].filter(Boolean).join('，');
         return {
-          id: `choice${index}`, label: fillNames(life, choice.label), disabled: cost > life.stones,
+          id: `choice${index}`, label: fillNames(life, choice.label), disabled: obstacle !== null,
           note: [price, choice.hint].filter(Boolean).join('，'), onClick: run({ type: 'choose', index }),
         };
       });
@@ -272,7 +274,7 @@ export class LifeView {
       const cowed = canIntimidate(life, life.encounter);
       return [
         ...(cowed ? [{ id: 'intimidate', label: '釋放威壓', note: '不戰而退敵，不費時日', primary: true, onClick: run({ type: 'intimidate' }) }] : []),
-        { id: 'fight', label: '迎戰', note: deadly ? '敗則此世終結' : delve ? defeatNote(delve) : bout ? '點到為止，敗亦無傷' : '敗則受傷損修為', primary: !cowed, onClick: run({ type: 'fight' }) },
+        { id: 'fight', label: '迎戰', note: deadly ? '敗則此世終結' : delve ? defeatNote(life, delve) : bout ? '點到為止，敗亦無傷' : '敗則受傷損修為', primary: !cowed, onClick: run({ type: 'fight' }) },
         ...(deadly && boonSum(life, 'burnLifespan') ? [{ id: 'burn', label: '燃壽迎戰', note: `耗壽元${duration(burnCost(life))}，全屬性 +${percent(balance.burnLifespan.stats)}`, onClick: run({ type: 'fight', burn: true }) }] : []),
         ...(offerCost(life) === null ? [] : [{ id: 'offer', label: '燃命決戰', note: `獻壽元${duration(offerCost(life)!)}，勝算約 ${percent(estimateWinRate(life, life.encounter, undefined, true))}`, onClick: run({ type: 'fight', offer: true }) }]),
         prepare,
@@ -281,7 +283,7 @@ export class LifeView {
         : kind === 'usurper' ? { id: 'avoid', label: '讓位', note: '性命無虞，降一階', onClick: run({ type: 'avoid' }) }
         : kind === 'writClaim' ? { id: 'avoid', label: '讓給他', note: '魔令作廢，得少許貢獻', onClick: run({ type: 'avoid' }) }
         : kind === 'boss' ? { id: 'avoid', label: '暫退', note: '尚未動手，沒有損失', onClick: run({ type: 'avoid' }) }
-        : { id: 'avoid', label: kind === 'prison' ? '收手' : deadly ? '逃離' : bout ? '認輸' : '避開', note: delve ? fleeNote(delve) : kind === 'prison' ? '沒有損失' : deadly ? flee : bout ? '以目前名次結算' : '沒有損失', onClick: run({ type: 'avoid' }) },
+        : { id: 'avoid', label: kind === 'prison' ? '收手' : deadly ? '逃離' : bout ? '認輸' : '避開', note: delve ? fleeNote(life, delve) : kind === 'prison' ? '沒有損失' : deadly ? flee : bout ? '以目前名次結算' : '沒有損失', onClick: run({ type: 'avoid' }) },
       ];
     }
     const exploring = expeditionOf(life);
@@ -534,7 +536,8 @@ function encounterCard(life: Life, encounter: Encounter): Node[] {
     ...(delve && !encounter.deadly && isFatal(delve) ? [h('p', { class: 'warning' }, '燈火所剩無幾，戰敗會使燈火耗盡，這一世會直接結束。')] : []),
     ...(encounter.foeHealth ? [h('p', { class: 'note' }, `偷襲得手，對手只剩 ${percent(encounter.foeHealth)} 氣血。`)] : []),
     ...(encounter.ownHealth ? [h('p', { class: 'warning' }, `行蹤被察覺，你以 ${percent(encounter.ownHealth)} 氣血應戰。`)] : []),
-    ...(encounter.deadly && !life.delve && life.flags.includes(ALLY)
+    ...(encounter.deadly && encounter.kind !== 'tribulation' && hasDoll(life) ? [h('p', { class: 'note' }, '懷中的替死木偶微微發燙。落敗時，它會替你死一次。')]
+      : encounter.deadly && !life.delve && life.flags.includes(ALLY)
       ? [h('p', { class: 'note' }, '柳青禾的信符還在懷中，落敗時可保住性命一次。')]
       : encounter.deadly && !life.delve && isGuarded(life) ? [h('p', { class: 'note' }, `落敗時，師父${nameOf(life, 'mentor')}會出手保住你的性命。`)]
       : encounter.deadly && !life.delve && hasCompanion(life) ? [h('p', { class: 'note' }, `落敗時，${COMPANION}會展開素絹保住你的性命一次。`)]

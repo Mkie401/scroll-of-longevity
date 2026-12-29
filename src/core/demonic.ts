@@ -1,12 +1,13 @@
 import { begin } from './adventure';
 import { canUseSkill } from './arts';
+import { boonFactor, boonSum } from './boons';
 import { addRenown } from './circle';
 import { ELDER } from './duty';
-import { adventures, balance, byId, factionRules, names, ranks, sectRules, sects, skills, type Approach, type Effect, type Rank, type WritTask } from './data';
+import { adventures, balance, byId, factionRules, names, ranks, sects, skills, type Approach, type Effect, type Rank, type WritTask } from './data';
 import { addChronicle, addLog } from './life';
 import { applyEffects, learnSkill, scaleStones } from './rewards';
 import type { Rng } from './rng';
-import { addMerit, nextRank, raise, rivalsOf, sectOf } from './sect';
+import { addMerit, huntersFor, nextRank, raise, rivalsOf, sectOf } from './sect';
 import { requireHall } from './sect-hall';
 import { stageName } from './stages';
 import { advanceMonth } from './time';
@@ -16,6 +17,8 @@ import type { Encounter, Life, LivingSave, Writ } from './types';
 const { infamy: fame, feuds: grudges, bloodDuel, usurpers, writs } = factionRules;
 /** 放過的人還活著 */
 const SPARED = 'spared';
+/** 舊的魔令已經用掉 */
+const WAIVED = 'writ:waived';
 
 const isDemonic = (life: Life): boolean => sectOf(life)?.faction === 'demonic';
 const someone = (rng: Rng): string => rng.pick(names.surnames) + rng.pick(names.given);
@@ -30,7 +33,7 @@ export function addInfamy(life: Life, value: number): string | undefined {
 }
 
 /** 名號愈響，魔道差事的貢獻與靈石愈多 */
-export const infamyReward = (life: Life): number => (isDemonic(life) ? 1 + life.infamy * fame.rewardPerPoint : 1);
+export const infamyReward = (life: Life): number => (isDemonic(life) ? 1 + life.infamy * fame.rewardPerPoint * boonFactor(life, 'infamyFactor') : 1);
 
 export function addFeud(life: Life, rng: Rng, sect: string): string | undefined {
   if (life.feuds.length >= grudges.max) return undefined;
@@ -141,12 +144,15 @@ export function yieldSeat(life: Life): void {
 export const writTask = (id: string): WritTask => byId(writs.tasks, id);
 export const writTasks = (life: Life): WritTask[] => writs.tasks.filter(({ rank }) => rank === life.sect?.rank);
 
+/** 舊令未銷：每世有幾次不看累計貢獻 */
+export const canWaive = (life: Life): boolean => boonSum(life, 'writWaiver') > 0 && !life.flags.includes(WAIVED);
+
 /** 不能領魔令的原因 */
 export function whyNoWrit(life: Life): string | null {
   const next = nextRank(life);
   if (!isDemonic(life) || !next) return '沒有可爭的位子';
   if (life.stage < next.minStage) return `須達到${stageName(next.minStage)}`;
-  return life.sect!.totalMerit < next.merit ? `累計貢獻須達 ${next.merit}` : null;
+  return life.sect!.totalMerit < next.merit && !canWaive(life) ? `累計貢獻須達 ${next.merit}` : null;
 }
 
 /** 把目標的名字與宗門填進文案 */
@@ -159,6 +165,7 @@ export function takeWrit(life: Life, rng: Rng, id: string): void {
   if (life.sect!.writ) throw new Error('手上還有一道魔令');
   const task = writTask(id);
   if (task.rank !== life.sect!.rank) throw new Error('這道魔令不是給你的');
+  if (life.sect!.totalMerit < nextRank(life)!.merit) life.flags.push(WAIVED);
   life.sect!.writ = { task: id, sect: rng.pick(rivalsOf(sect)).id, name: someone(rng), approach: null };
   addLog(life, fillWrit(life.sect!.writ, writs.takeText));
 }
@@ -202,7 +209,7 @@ export function pursueWrit(save: LivingSave, rng: Rng, id: string): boolean {
     if (advanceMonth(save, rng, 'travel')) return true;
   }
   writ.approach = id;
-  const spotted = rng.chance(approach.spotted ?? 0);
+  const spotted = rng.chance((approach.spotted ?? 0) * boonFactor(life, 'mishapFactor'));
   life.encounter = preyOf(life, writ, approach, spotted);
   addLog(life, `${fillWrit(writ, writTask(writ.task).text)}${spotted ? approach.spottedText : approach.text}`, 'bad');
   return false;
@@ -213,8 +220,8 @@ export function winWrit(save: LivingSave, rng: Rng): string[] {
   const { life } = save;
   const writ = life.sect!.writ!;
   const approach = byId(writs.approaches, writ.approach!);
-  const stolen = writTask(writ.task).steals ? stealSkill(save, rng, writ.sect) : [];
-  if (rng.chance(approach.claimed ?? 0)) {
+  const stolen = writTask(writ.task).steals || rng.chance(boonSum(life, 'writSteal')) ? stealSkill(save, rng, writ.sect) : [];
+  if (rng.chance((approach.claimed ?? 0) * boonFactor(life, 'mishapFactor'))) {
     const name = someone(rng);
     life.encounter = { enemyId: sectOf(life)!.disciple, stage: life.stage, strength: writs.claim.strength, deadly: false, kind: 'writClaim', name };
     addLog(life, writs.claim.text.replace('{name}', name), 'bad');
@@ -265,7 +272,7 @@ export function failWrit(life: Life, rng: Rng, kind: Encounter['kind']): string[
   const notes: (string | undefined)[] = [writs.failText];
   if (onFail === 'feud') notes.push(addFeud(life, rng, writ.sect));
   if (onFail === 'pursuit' && !life.pursuit) {
-    life.pursuit = { sect: writ.sect, huntersLeft: sectRules.pursuit.hunters };
+    life.pursuit = { sect: writ.sect, huntersLeft: huntersFor(life) };
     notes.push(`${byId(sects, writ.sect).name}派出了追兵`);
   }
   return notes.filter((note): note is string => Boolean(note));

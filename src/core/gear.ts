@@ -1,5 +1,7 @@
 import { byId, elementName, gearItems, gearRules, minions, type GearItem, type Passive } from './data';
 import { scalePassive } from './passive';
+import { describeWay } from './way-rules';
+import { boonSum } from './boons';
 import { traitsOf } from './life';
 import { temperFactor } from './training';
 import type { Rng } from './rng';
@@ -81,7 +83,7 @@ export function describePassive(passive: Passive): string {
   if (passive.reversed) parts.push(`五行受制時不減傷；受剋制的技法所傷時，反彈 ${signed(passive.reversed.reflect).slice(1)} 傷害並回復 ${signed(passive.reversed.qi).slice(1)} 靈力`);
   if (passive.steadfast) parts.push(`${signed(passive.steadfast).slice(1)} 機率抵抗控制與迷亂`);
   if (passive.ward) parts.push('開戰時抵擋對方第一次攻擊');
-  parts.push(...describeBody(passive));
+  parts.push(...describeBody(passive), ...describeWay(passive));
   return parts.join('，');
 }
 
@@ -127,8 +129,9 @@ function suits(life: Life, { passive }: GearItem): boolean {
 
 /** 從還沒有的裝備中挑一件，不會超過目前境界太多；全都有了則回傳 null */
 export function rollGear(life: Life, rng: Rng, slot?: GearSlot, better = false, tier?: number): GearItem | null {
-  const { tierWeights, betterChance, mismatchFactor } = gearRules.rules;
-  const fresh = gearItems.filter((item) => !item.sect && !life.gear.owned.includes(item.id) && (!slot || item.slot === slot) && (tier === undefined || item.tier === tier));
+  const { tierWeights, betterChance } = gearRules.rules;
+  const mismatchFactor = boonSum(life, 'gearFit') ? gearRules.rules.fittedFactor : gearRules.rules.mismatchFactor;
+  const fresh = gearItems.filter((item) => !item.sect && !item.unique && !life.gear.owned.includes(item.id) && (!slot || item.slot === slot) && (tier === undefined || item.tier === tier));
   if (tier !== undefined) return fresh.length ? rng.weighted(fresh, (item) => (suits(life, item) ? 1 : mismatchFactor)) : null;
   // 品階到古寶為止，合體與大乘不再往上
   const realm = Math.min(realmIndex(life.stage), gearRules.tiers.length - 1);

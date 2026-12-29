@@ -41,6 +41,7 @@ import hearsayJson from '../data/hearsay.json';
 import tribulationJson from '../data/tribulation.json';
 import type { ArtPassive } from './art-rules';
 import type { RelicPassive, RelicRules } from './relic-rules';
+import type { WayPassive } from './way-rules';
 import { readPhysique, type InnateEffect, type Physique, type PhysiquePassive, type RawPhysique } from './physique-rules';
 import type { AbodeFacilityId, AttributeId, CircleRole, CombatId, DeathCause, EncounterKind, EnemyKind, FinalChoice, GearSlot, GuardWay, HallId, Mentor, Tier, TrialKind } from './types';
 
@@ -309,6 +310,45 @@ export interface BoonEffects {
   loreFactor?: number;
   /** 投胎時帶一門見過的野外功法、技法 */
   heirArt?: number;
+  /** 拜入宗門時自帶的貢獻，與升內門時三人組的情誼 */
+  joinMerit?: number;
+  circleBond?: number;
+  /** 進本宗秘境頭一次不花貢獻 */
+  freeTrial?: number;
+  /** 再入上一世終老的宗門時，差事貢獻的加成 */
+  lineageMerit?: number;
+  /** 洞府升級花費的倍率 */
+  abodeCostFactor?: number;
+  brewBonus?: number;
+  superbFactor?: number;
+  /** 帶一張上一世的丹方 */
+  heirRecipe?: number;
+  /** 遇到裝備的機率倍率；得到的裝備是否挑靈根；開局自帶幾階的裝備 */
+  gearFactor?: number;
+  gearFit?: number;
+  startingGearTier?: number;
+  /** 秘境裡多帶的氣力、水與燈火，失手時行囊多留下的比例，與交手時的傷害 */
+  realmSupply?: number;
+  haulKept?: number;
+  realmDamage?: number;
+  /** 佩劍時的暴擊機率 */
+  swordCritical?: number;
+  /** 血鬥、守位與魔令時的傷害，與在魔宗每一階的傷害 */
+  duelDamage?: number;
+  rankDamage?: number;
+  /** 魔令節外生枝、門規與雙修被識破的機率倍率 */
+  mishapFactor?: number;
+  exposureFactor?: number;
+  /** 每世能不看貢獻領幾次魔令 */
+  writWaiver?: number;
+  /** 惡名帶來的收穫加成提高的比例；惡名滿時的攻擊加成 */
+  infamyFactor?: number;
+  infamyAttack?: number;
+  feudFactor?: number;
+  /** 追殺時少幾批追兵 */
+  fewerHunters?: number;
+  /** 魔令得手時學會目標宗門技法的機率 */
+  writSteal?: number;
   heirSkill?: number;
   /** 神識探查的門檻降低的比例 */
   probeEase?: number;
@@ -324,6 +364,8 @@ export interface BoonEffects {
   relicSlots?: number;
   /** 每一世能再進幾座去過的秘境 */
   extraRealms?: number;
+  /** 無名當主的帳本記得上一世典當過什麼 */
+  pawnLedger?: number;
   /** 帶著殘軀投胎 */
   startCrippled?: number;
   /** 技法欄位鎖死在幾格 */
@@ -601,7 +643,7 @@ export interface Formation {
   power: number;
 }
 
-export interface Passive extends PhysiquePassive, ArtPassive, RelicPassive {
+export interface Passive extends PhysiquePassive, ArtPassive, RelicPassive, WayPassive {
   stats?: Partial<Record<CombatId, number>>;
   /** 每回合回復的最大氣血比例 */
   regen?: number;
@@ -712,6 +754,8 @@ export interface GearItem {
   tier: number;
   /** 宗門專屬，不會隨機得到 */
   sect?: string;
+  /** 另有來歷，不會隨機得到 */
+  unique?: boolean;
   passive: Passive;
   look: { color: string; shape?: TreasureShape };
   lore: string;
@@ -1009,7 +1053,7 @@ export type Effect =
   /** 祖師印記，求取秘傳時抵一項條件；用不上的宗門換成貢獻 */
   | { type: 'mark' }
   /** 一個還沒有的陣盤 */
-  | { type: 'plate' }
+  | { type: 'plate'; /** 指定某一件 */ id?: string }
   /** 功法殘頁，湊齊可拼成一部功法 */
   | { type: 'fragment' }
   /** 了結魔令並升階；infamy 是惡名的倍率，spared 為放過對方 */
@@ -1032,6 +1076,17 @@ export interface Condition {
   /** 在宗門裡的階級；無門無派的人不符合 minRank */
   minRank?: number;
   maxRank?: number;
+  /** 這一世須有的跨世加成 */
+  boon?: 'pawnLedger';
+  /** 這幾條主線線索都還沒得到過 */
+  withoutClues?: string[];
+}
+
+/** 當鋪收的東西：壽元、運氣，或聲望達到 renown 後連同貢獻與情誼一併交出 */
+export interface Price {
+  years?: number;
+  luck?: number;
+  renown?: number;
 }
 
 export interface Outcome extends Condition {
@@ -1047,6 +1102,10 @@ export interface Choice extends Condition {
   hint?: string;
   /** 選擇前須付的靈石，隨境界放大 */
   stones?: number;
+  /** 改付手上靈石的這個比例，stones 是最低價 */
+  stoneShare?: number;
+  /** 靈石以外的代價 */
+  price?: Price;
   outcomes: Outcome[];
 }
 
@@ -1433,6 +1492,8 @@ export interface SectTrial {
 export interface Plate {
   id: string;
   name: string;
+  /** 另有來歷，不會隨機得到 */
+  unique?: boolean;
   look: { color: string; shape: TreasureShape };
   lore: string;
   passive: Passive;
@@ -1868,6 +1929,8 @@ export const gearRules = gearJson as unknown as {
     betterChance: number;
     /** 只加成其他靈根的裝備，出現權重的倍率 */
     mismatchFactor: number;
+    /** 有「神兵擇主」時改用的權重 */
+    fittedFactor: number;
     /** 沒有新裝備可得時改給的靈石 */
     spareStones: number;
     find: { calm: number; win: { normal: number; deadly: number } };
@@ -2087,8 +2150,8 @@ export const goods: Good[] = (shopJson as unknown as (Omit<Good, 'elixir'> & { e
   return { ...good, name: pill.name, description: `${pill.description}，丹毒 +${pill.toxicity}`, effects: pill.effects, elixir: pill };
 });
 /** 輪迴樹分成兩頁，沒寫的分支在第一頁 */
-export const perkPages: { id: string; name: string }[] = perksJson.pages;
-export const perkBranches: { id: string; name: string; page?: string }[] = perksJson.branches;
+export const perkPages: { id: string; name: string; note?: string }[] = perksJson.pages;
+export const perkBranches: { id: string; name: string; page?: string; /** 本命道途的分支，只有投胎時選了這條路才有作用 */ route?: string }[] = perksJson.branches;
 
 export function byId<T extends { id: string }>(items: readonly T[], id: string): T {
   const item = items.find((candidate) => candidate.id === id);

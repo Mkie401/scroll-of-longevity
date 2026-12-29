@@ -17,6 +17,7 @@ import { escapeMentor, fillNames, foeName, guardWords, isGuarded, spendGuard } f
 import { COMPANION, hasCompanion, spendCompanion, spendScroll, unfoldScroll } from './companion';
 import { takeElixir } from './alchemy';
 import { boonFactor, boonSum } from './boons';
+import { hasDoll, pawnedFate, spendDoll } from './pawn';
 import { applyEffects, gainCultivation, inflict, learnArt, learnSkill, learnableArts, learnableSkills, priceOf, spoilEffects, whyUseless } from './rewards';
 import { Rng } from './rng';
 import { burnLifespan } from './breakthrough';
@@ -135,7 +136,7 @@ export function travel(save: LivingSave, rng: Rng): TravelResult {
   // 運氣越高，機緣越多，也越兇險
   const custom = customOf(life);
   const waters = custom?.waters?.includes(life.location) ? custom.waterFactor ?? 1 : 1;
-  if (rng.chance(rules.adventureChance * waters * luckFactor(life) * boonFactor(life, 'adventureFactor'))) {
+  if (rng.chance(rules.adventureChance * waters * luckFactor(life) * boonFactor(life, 'adventureFactor') * pawnedFate(life))) {
     return { died: false, story: meetAdventure(save, rng) };
   }
   if (location.kind !== 'village' && rng.chance(boonSum(life, 'robberChance'))) {
@@ -147,7 +148,7 @@ export function travel(save: LivingSave, rng: Rng): TravelResult {
   if (!rng.chance(location.enemyChance)) {
     const gained = gainCultivation(life, rules.calmGainMonths * (months / BASE_PACE.travel.months));
     addLog(life, rng.pick(texts.travelCalm) + (whole(gained) ? `修為增加 ${whole(gained)}。` : ''));
-    if (rng.chance(find.calm * luckFactor(life))) addLog(life, `${rng.pick(texts.gearFound)}${applyEffects(save, rng, [{ type: 'gear' }]).notes.join('，')}。`, 'good');
+    if (rng.chance(find.calm * luckFactor(life) * boonFactor(life, 'gearFactor'))) addLog(life, `${rng.pick(texts.gearFound)}${applyEffects(save, rng, [{ type: 'gear' }]).notes.join('，')}。`, 'good');
     return { died: false };
   }
   const deadly = rng.chance(
@@ -370,6 +371,9 @@ function rewindDeath(life: Life): string[] {
   return [`耗去壽元 ${Math.round(paid / 12)} 年`, '所有技法退了一重'];
 }
 
+/** 衝著你來的人 */
+const GRUDGES: Encounter['kind'][] = ['feud', 'pursuit', 'usurper'];
+
 export function fightEncounter(save: LivingSave, rng: Rng, burning = false, offering = false): BattleResult {
   const { life } = save;
   const encounter = requireEncounter(life);
@@ -416,7 +420,7 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false, offe
     const worth = gapReward(life, encounter.stage);
     const { overcomeRewardFactor = 1, winExtraCultivationFactor = 0 } = traitsOf(life);
     const daring = encounter.stage > life.stage ? overcomeRewardFactor : 1;
-    const gained = gainCultivation(life, reward.gainMonths * worth * boonFactor(life, 'winGainFactor') * daring * (1 + winExtraCultivationFactor));
+    const gained = gainCultivation(life, reward.gainMonths * worth * boonFactor(life, 'winGainFactor') * (GRUDGES.includes(encounter.kind) ? boonFactor(life, 'feudFactor') : 1) * daring * (1 + winExtraCultivationFactor));
     if (whole(gained)) notes.push(`修為增加 ${whole(gained)}`);
     const [fewest, most] = balance.stones.win[tier];
     notes.push(...applyEffects(save, rng, [{ type: 'stones', value: rng.int(fewest!, most!) * worth * infamyReward(life) * daring }]).notes);
@@ -436,7 +440,7 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false, offe
     } else if (deadly) {
       addChronicle(life, `死鬥中擊敗${foe}。`, 'milestone');
     }
-    if (encounter.gearChance && rng.chance(encounter.gearChance * worth * luckFactor(life))) notes.push(...applyEffects(save, rng, [{ type: 'gear' }]).notes);
+    if (encounter.gearChance && rng.chance(encounter.gearChance * worth * luckFactor(life) * boonFactor(life, 'gearFactor'))) notes.push(...applyEffects(save, rng, [{ type: 'gear' }]).notes);
     if (encounter.spoils) notes.push(...applyEffects(save, rng, spoilEffects(encounter.spoils)).notes);
     const earned = encounter.merit && addMerit(life, encounter.merit);
     if (earned) notes.push(earned);
@@ -467,7 +471,7 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false, offe
 
   const inRealm = life.delve !== null;
   const lifesaver = lifesaverOf(life);
-  const helped = lifesaver || (!inRealm && (life.flags.includes(ALLY) || isGuarded(life) || hasCompanion(life)));
+  const helped = lifesaver || hasDoll(life) || (!inRealm && (life.flags.includes(ALLY) || isGuarded(life) || hasCompanion(life)));
   if (deadly && !helped && canRewind(life)) {
     notes.push(...rewindDeath(life));
     life.encounter = encounter;
@@ -489,6 +493,15 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false, offe
   // 被人救下也好，僥倖走脫也好，位子與魔令都保不住
   if (encounter.kind === 'usurper') notes.push(loseSeat(life));
   if (encounter.kind === 'writ' || encounter.kind === 'writClaim') notes.push(...failWrit(life, rng, encounter.kind));
+  if (deadly && hasDoll(life)) {
+    // 買來的命先用，也不欠誰人情；在秘境裡也有用
+    spendDoll(life);
+    Object.assign(result, { rescued: true, rescue: texts.pawn.dollDies });
+    addLog(life, `${texts.pawn.dollDies}${notes.length ? `${notes.join('，')}。` : ''}`, 'bad');
+    addChronicle(life, `${inRealm ? `在${locationOf(life).name}中` : '死鬥中'}敗於${foe}，替死木偶代你死了一次。`, 'milestone');
+    notes.push(...leaveMentor(life, encounter));
+    return result;
+  }
   if (deadly && !inRealm && life.flags.includes(ALLY)) {
     // 救過的道友趕來相助，人情只能用一次
     const { rescueCultivationLoss: ratio } = balance.adventure;

@@ -1,6 +1,6 @@
-import { byId, perkBranches, perkPages, perks, scenarioCategories, scenarios, type Perk, type Scenario } from '../core/data';
+import { byId, perkBranches, perkPages, perks, routes, scenarioCategories, scenarios, type Perk, type Scenario } from '../core/data';
 import { describeBoons } from '../core/boons';
-import { HIDDEN, effectsAt, isRevealed, nextCost, perkLevel, whyLocked } from '../core/perks';
+import { HIDDEN, effectsAt, isRevealed, nextCost, openRoutes, perkLevel, routeOf, whyLocked } from '../core/perks';
 import type { Life, Meta } from '../core/types';
 import type { AppContext } from './app';
 import { h, svg } from './dom';
@@ -9,6 +9,7 @@ import { chineseNumber, percent } from './format';
 interface Page {
   id: string;
   name: string;
+  note?: string;
   perks: Perk[];
   /** 最低的一層與共有幾層 */
   floor: number;
@@ -19,7 +20,7 @@ interface Page {
 }
 
 const ROOT = perkBranches[0]!.id;
-const PAGES: Page[] = perkPages.map(({ id, name }) => {
+const PAGES: Page[] = perkPages.map(({ id, name, note }) => {
   const branches = perkBranches.filter(({ page = perkPages[0]!.id }) => page === id);
   const own = perks.filter((perk) => branches.some((branch) => branch.id === perk.branch));
   const widths = branches.filter((branch) => branch.id !== ROOT).map((branch) => {
@@ -28,7 +29,7 @@ const PAGES: Page[] = perkPages.map(({ id, name }) => {
   });
   const tiers = own.map(({ tier }) => tier);
   const floor = Math.min(...tiers);
-  return { id, name, perks: own, floor, rows: Math.max(...tiers) - floor + 1, widths, columns: widths.reduce((sum, { width }) => sum + width, 0) };
+  return { id, name, note, perks: own, floor, rows: Math.max(...tiers) - floor + 1, widths, columns: widths.reduce((sum, { width }) => sum + width, 0) };
 });
 const pageOf = (perk: Perk): Page => PAGES.find((page) => page.perks.includes(perk))!;
 
@@ -50,6 +51,14 @@ function stateOf(meta: Meta, perk: Perk): State {
   if (perkLevel(meta.upgrades, perk.id)) return 'on';
   if (!isRevealed(meta, perk)) return 'hidden';
   return whyLocked(meta, perk) ? 'locked' : 'open';
+}
+
+/** 點亮了，但下一世不走這條道途 */
+const isIdle = ({ route }: Meta, perk: Perk): boolean => ![undefined, route].includes(routeOf(perk));
+
+/** 下一世走哪一條本命道途；還沒點亮任何一條為 null */
+export function routeNote({ upgrades, route }: Meta): string | null {
+  return route && openRoutes({ upgrades }).length ? `下一世的本命道途：${byId(routes, route).name}` : null;
 }
 
 function stateLabel(meta: Meta, perk: Perk): string {
@@ -93,7 +102,7 @@ export function treeFacts({ upgrades, scenarios: active, carried }: Life): [stri
   ];
 }
 
-/** 輪迴樹的兩頁之外，還有情境 */
+/** 輪迴樹的各頁之外，還有情境 */
 type Tab = string;
 const SCENARIOS = 'scenarios';
 
@@ -133,9 +142,25 @@ export function openPerkTree({ currentSave, dispatch }: AppContext): void {
   const silhouette = (): HTMLElement => h('div', { class: 'perk-detail', 'aria-live': 'polite' },
     h('div', {}, h('b', {}, HIDDEN), h('p', { class: 'note' }, '枝上有一道暗影，還看不清是什麼。走得再遠一些，它自會顯現。')));
 
+  /** 分支的名稱；本命道途的還能點選，決定下一世走哪一條 */
+  function branchLabel(meta: Meta, id: string): HTMLElement {
+    const { name, route } = byId(perkBranches, id);
+    if (!route) return h('span', {}, name);
+    const chosen = meta.route === route;
+    const open = openRoutes(meta).some((way) => way.id === route);
+    return h('span', {}, h('button', {
+      type: 'button', class: 'button', 'data-route': route, 'aria-pressed': String(chosen), disabled: !open,
+      onClick: () => {
+        dispatch({ type: 'chooseRoute', id: route });
+        render();
+        content.querySelector<HTMLButtonElement>(`[data-route="${route}"]`)?.focus();
+      },
+    }, chosen ? `${name}，下一世走這條` : open ? `${name}，改走這條` : name));
+  }
+
   const treePage = (meta: Meta, { widths, perks: own }: Page): HTMLElement[] => [
-    h('div', { class: 'perk-branches', 'aria-hidden': 'true' }, ...widths.map(({ id, width }) => {
-      const label = h('span', {}, byId(perkBranches, id).name);
+    h('div', { class: 'perk-branches' }, ...widths.map(({ id, width }) => {
+      const label = branchLabel(meta, id);
       label.style.flexGrow = String(width);
       return label;
     })),
@@ -146,7 +171,7 @@ export function openPerkTree({ currentSave, dispatch }: AppContext): void {
         const { x, y } = position(perk);
         const state = stateOf(meta, perk);
         const node = h('button', {
-          type: 'button', class: `perk ${state}`, 'data-perk': perk.id,
+          type: 'button', class: `perk ${state}${state === 'on' && isIdle(meta, perk) ? ' idle' : ''}`, 'data-perk': perk.id,
           'aria-pressed': String(perk === selected), onClick: () => select(perk),
         }, ...(state === 'hidden' ? [h('span', {}, HIDDEN)] : [h('b', {}, perk.name), h('span', {}, stateLabel(meta, perk))]));
         node.style.left = `${x}%`;
@@ -159,6 +184,7 @@ export function openPerkTree({ currentSave, dispatch }: AppContext): void {
         h('p', {}, selected.description),
         progress(meta, selected) && h('p', { class: 'note' }, `${progress(meta, selected)}。`),
         selected.note && h('p', { class: 'note' }, selected.note),
+        perkLevel(meta.upgrades, selected.id) > 0 && isIdle(meta, selected) && h('p', { class: 'pending' }, '下一世不走這條道途，暫不生效。'),
         (selected.pending ?? selected.unavailable) && h('p', { class: 'pending' }, selected.pending ?? selected.unavailable)),
       command(meta, selected)),
   ];
@@ -208,9 +234,9 @@ export function openPerkTree({ currentSave, dispatch }: AppContext): void {
         render();
         tabs.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
       } }, label)));
-    note.textContent = phase === 'life'
+    note.textContent = `${page?.note ?? ''}${phase === 'life'
       ? '這一世的設定在投胎時已鎖定，現在的調整從下一世開始生效。'
-      : tab !== SCENARIOS ? '點亮的節點永久保留，投胎時鎖定並生效。' : '情境解鎖後，每一世投胎前可以選擇要不要開啟。';
+      : tab !== SCENARIOS ? '點亮的節點永久保留，投胎時鎖定並生效。' : '情境解鎖後，每一世投胎前可以選擇要不要開啟。'}`;
   }
 
   const tabs = h('div', { class: 'perk-tabs' });
@@ -235,6 +261,7 @@ export function perkSummary(meta: Meta, context: AppContext): HTMLElement {
     h('h2', {}, '輪迴樹'),
     h('p', { class: 'balance' }, '持有輪迴點數 ', h('strong', {}, String(meta.points)), ' 點'),
     h('p', { class: 'summary' }, names.length ? `已點亮：${names.join('、')}` : '點亮節點後，之後每一世都會生效。'),
+    routeNote(meta) && h('p', { class: 'summary' }, `${routeNote(meta)}。`),
     meta.scenariosOn.length > 0 && h('p', { class: 'summary' }, `下一世開啟的情境：${scenarioNames(meta.scenariosOn).join('、')}`),
     h('div', { class: 'row' }, h('button', { type: 'button', class: 'button', onClick: () => openPerkTree(context) }, '展開輪迴樹')));
 }

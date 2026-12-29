@@ -59,7 +59,11 @@
     { "id": "dragon", "effects": [{ "type": "skill", "rank": "inner" }, { "type": "cultivation", "months": 14 }] },
     { "id": "beastCore", "effects": [{ "type": "pill" }, { "type": "stones", "value": 25 }] },
     {"id": "molted", "effects": [{"type": "gear", "slot": "robe", "better": true}]},
-    {"id": "generalArmor", "effects": [{"type": "gear", "slot": "robe", "better": true}]}
+    {"id": "generalArmor", "effects": [{"type": "gear", "slot": "robe", "better": true}]},
+    {"id": "pawnYears", "effects": [{"type": "lifespan", "years": 10}, {"type": "clearFlag", "id": "pawnYears"}, {"type": "cultivation", "months": 6}]},
+    {"id": "pawnLuck", "effects": [{"type": "attribute", "id": "luck", "value": 1}, {"type": "clearFlag", "id": "pawnLuck"}, {"type": "clearFlag", "id": "pawnFaded"}, {"type": "cultivation", "months": 6}]},
+    {"id": "pawnGear", "effects": [{"type": "gear", "tier": 3}, {"type": "cultivation", "months": 6}]},
+    {"id": "pawnShop", "effects": [{"type": "gear", "id": "pawnSeal"}, {"type": "clue", "id": "demonic"}, {"type": "cultivation", "months": 12}]}
   ],
   "adventures": [
     { "id": "inspiration", "name": "靈光乍現", "category": "daily", "weight": 8, "repeat": true,

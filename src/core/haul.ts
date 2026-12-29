@@ -1,4 +1,4 @@
-import { boonFactor } from './boons';
+import { boonFactor, lossRate } from './boons';
 import { byId, expeditions } from './data';
 import { addChronicle, addLog, conqueredFlag } from './life';
 import { locationOf } from './map';
@@ -22,12 +22,12 @@ export function pack(haul: string[], loot: string[]): string[] {
   return loot.map((id) => `${lootName(id)}收入行囊`);
 }
 
-/** 離開秘境並清點行囊；half 時遺落一半，triumph 時另得一件飾品 */
+/** 離開秘境並清點行囊；half 時遺落一部分，原本是一半，triumph 時另得一件飾品 */
 export function leaveWith(save: LivingSave, rng: Rng, { text, half = false, triumph = false, told = false, record }: Exit): string[] {
   const { life } = save;
   const { delve } = life;
   if (!delve || delve.kind === 'cave' || delve.kind === 'tribulation') throw new Error('不在秘境之中');
-  const kept = half ? rng.sample(delve.haul, Math.ceil(delve.haul.length / 2)) : delve.haul;
+  const kept = half ? rng.sample(delve.haul, Math.ceil(delve.haul.length * (1 - lossRate(life)) - 1e-9)) : delve.haul;
   life.delve = null;
   const notes = kept.flatMap((id) => applyEffects(save, rng, enrich(life, byId(expeditions.loot, id).effects)).notes);
   if (triumph) life.flags.push(conqueredFlag(life.location));

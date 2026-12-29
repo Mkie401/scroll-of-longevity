@@ -97,6 +97,9 @@
   },
   "battle": {
     "pursuitPower": 0.5,
+    "lowQi": 0.2,
+    "wounded": 0.5,
+    "maxExploit": 0.16,
     "heavyCooldown": 5,
     "maxWards": 2,
     "minionCover": 0.5,
@@ -126,6 +129,7 @@
     "firstRealmByRoot": { "foundation": 1, "golden": 2, "nascent": 3, "soulFormation": 4, "voidRefining": 5, "bodyIntegration": 6, "mahayana": 7 },
     "specialRootMultiplier": 1.5
   },
+  "pawn": { "adventureFactor": 0.85 },
   "chengyun": {
     "noteChance": 0.4
   }

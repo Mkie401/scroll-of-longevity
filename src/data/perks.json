@@ -9,11 +9,25 @@
     { "id": "craft", "name": "道法", "page": "ascent" },
     { "id": "lore", "name": "秘聞", "page": "ascent" },
     { "id": "sense", "name": "神識", "page": "ascent" },
-    { "id": "finale", "name": "歲月", "page": "ascent" }
+    { "id": "finale", "name": "歲月", "page": "ascent" },
+    { "id": "hall", "name": "宗門", "page": "trades" },
+    { "id": "furnace", "name": "丹洞", "page": "trades" },
+    { "id": "forge", "name": "器陣", "page": "trades" },
+    { "id": "delving", "name": "秘境", "page": "trades" },
+    { "id": "way_sword", "name": "劍修", "page": "ways", "route": "sword" },
+    { "id": "way_body", "name": "體修", "page": "ways", "route": "body" },
+    { "id": "way_spell", "name": "法修", "page": "ways", "route": "spell" },
+    { "id": "way_dark", "name": "詭道", "page": "ways", "route": "dark" },
+    { "id": "seat", "name": "奪位", "page": "demonic" },
+    { "id": "dread", "name": "惡名", "page": "demonic" },
+    { "id": "shade", "name": "暗行", "page": "demonic" }
   ],
   "pages": [
     { "id": "foundation", "name": "強化" },
-    { "id": "ascent", "name": "道途" }
+    { "id": "ascent", "name": "道途" },
+    { "id": "trades", "name": "百業", "note": "各行各業的本事，從第一世起就能點。" },
+    { "id": "ways", "name": "本命", "note": "四條道途每世只走一條，沒選的那幾條不生效。投胎前隨時可以改。" },
+    { "id": "demonic", "name": "魔途", "note": "為走魔道的一世準備，多半要拜入魔宗才用得上。" }
   ],
   "scenarioCategories": [
     { "id": "origin_build", "name": "開局流派" },
@@ -157,7 +171,7 @@
     {
       "id": "upg_unfinished_karma", "name": "塵緣未盡", "branch": "destiny", "tier": 4, "prerequisites": ["upg_broad_destiny"], "prereqMode": "all", "maxLevel": 2, "costs": [40, 60],
       "description": "1 級：解鎖無名當主跨世帳本；2 級：每世可挑一座秘境二次進入。",
-      "pending": "無名當主尚未登場，1 級目前沒有作用，點到 2 級才有效果。",
+      "note": "上一世在無名當主那裡典當過的東西，這一世練氣時可以贖回一樣；上一世與他翻臉則無帳可查。",
       "effects": [
         { "type": "unlock_feature", "feature": "pawnbroker_cross_life_ledger", "minLevel": 1 },
         { "type": "secret_realm_extra_entries_per_life", "valuesByLevel": [0, 1] }
@@ -238,6 +252,202 @@
       "id": "tribulationBuffer", "name": "劫前餘裕", "branch": "finale", "tier": 2, "prerequisites": ["burnLifespanGrace", "daoEchoKeep"], "prereqMode": "any", "maxLevel": 1, "costs": [80], "requireTribulationSeen": true,
       "description": "引動天劫時，第一劫與第二劫之間另外回復四成氣血與靈力。",
       "effects": [{ "type": "tribulation_respite", "valuesByLevel": [0.4] }]
+    },
+    {
+      "id": "oldTies", "name": "師門舊緣", "branch": "hall", "tier": 1, "prerequisites": [], "prereqMode": "all", "maxLevel": 2, "costs": [15, 25],
+      "description": "拜入宗門時，每級自帶 60 貢獻。",
+      "note": "算進累計貢獻，晉升時也看得到。",
+      "effects": [{ "type": "sect_join_merit", "valuesByLevel": [60, 120] }]
+    },
+    {
+      "id": "worldlyWise", "name": "人情練達", "branch": "hall", "tier": 2, "prerequisites": ["oldTies"], "prereqMode": "all", "maxLevel": 2, "costs": [20, 35],
+      "description": "升為內門時，師父、同門與長老對你的情誼每級 +10。",
+      "effects": [{ "type": "circle_bond_flat", "valuesByLevel": [10, 20] }]
+    },
+    {
+      "id": "trialAcquaintance", "name": "試煉舊識", "branch": "hall", "tier": 2, "prerequisites": ["oldTies"], "prereqMode": "all", "maxLevel": 1, "costs": [30],
+      "description": "拜入宗門後，頭一次進本宗的秘境不必花貢獻。",
+      "note": "階級仍須符合。",
+      "effects": [{ "type": "first_trial_free", "valuesByLevel": [1] }]
+    },
+    {
+      "id": "mantleHeir", "name": "衣缽相傳", "branch": "hall", "tier": 3, "prerequisites": ["worldlyWise", "trialAcquaintance"], "prereqMode": "any", "maxLevel": 1, "costs": [45],
+      "description": "再次拜入上一世做到真傳或長老的宗門時，差事所得貢獻 +30%。",
+      "note": "上一世須以真傳或長老之身終老，中途離開的不算。",
+      "effects": [{ "type": "lineage_merit_pct", "valuesByLevel": [0.3] }]
+    },
+    {
+      "id": "emberWarmth", "name": "地火餘溫", "branch": "furnace", "tier": 1, "prerequisites": [], "prereqMode": "all", "maxLevel": 2, "costs": [25, 40],
+      "description": "洞府設施的升級花費每級 -15%。",
+      "effects": [{ "type": "abode_discount_pct", "valuesByLevel": [0.15, 0.3] }]
+    },
+    {
+      "id": "pureFlame", "name": "爐火純青", "branch": "furnace", "tier": 2, "prerequisites": ["emberWarmth"], "prereqMode": "all", "maxLevel": 3, "costs": [20, 30, 45],
+      "description": "煉丹成功率每級 +4%。",
+      "effects": [{ "type": "brew_rate_flat", "valuesByLevel": [0.04, 0.08, 0.12] }]
+    },
+    {
+      "id": "oldRecipe", "name": "舊方在手", "branch": "furnace", "tier": 2, "prerequisites": ["emberWarmth"], "prereqMode": "all", "maxLevel": 1, "costs": [30],
+      "description": "投胎時記得一張上一世學過的丹方。",
+      "note": "上一世沒有得過丹方時不生效。",
+      "effects": [{ "type": "inherit_recipe", "valuesByLevel": [1] }]
+    },
+    {
+      "id": "finestTouch", "name": "極品手感", "branch": "furnace", "tier": 3, "prerequisites": ["pureFlame"], "prereqMode": "all", "maxLevel": 2, "costs": [35, 55],
+      "description": "煉出極品的機率每級提高三成。",
+      "effects": [{ "type": "superb_rate_pct", "valuesByLevel": [0.3, 0.6] }]
+    },
+    {
+      "id": "bladeAffinity", "name": "兵胎識主", "branch": "forge", "tier": 1, "prerequisites": [], "prereqMode": "all", "maxLevel": 2, "costs": [25, 40],
+      "description": "遊歷、交手與差事得到裝備的機率每級提高三成。",
+      "effects": [{ "type": "gear_chance_pct", "valuesByLevel": [0.3, 0.6] }]
+    },
+    {
+      "id": "chosenBlade", "name": "神兵擇主", "branch": "forge", "tier": 2, "prerequisites": ["bladeAffinity"], "prereqMode": "all", "maxLevel": 1, "costs": [35],
+      "description": "隨機得到的裝備，多半與自己的靈根相合。",
+      "note": "沒有屬性的裝備照常出現。",
+      "effects": [{ "type": "gear_fit", "valuesByLevel": [1] }]
+    },
+    {
+      "id": "arrayHeart", "name": "陣心通明", "branch": "forge", "tier": 2, "prerequisites": ["bladeAffinity"], "prereqMode": "all", "maxLevel": 2, "costs": [30, 45],
+      "description": "佈下的陣盤與陣法，效果每級 +20%。",
+      "effects": [{ "type": "formation_power_pct", "valuesByLevel": [0.2, 0.4] }]
+    },
+    {
+      "id": "oldCompanion", "name": "隨身舊物", "branch": "forge", "tier": 3, "prerequisites": ["chosenBlade", "arrayHeart"], "prereqMode": "any", "maxLevel": 1, "costs": [40],
+      "description": "開局自帶一件黃階裝備。",
+      "effects": [{ "type": "starting_gear_tier", "valuesByLevel": [1] }]
+    },
+    {
+      "id": "oldPath", "name": "識途老馬", "branch": "delving", "tier": 1, "prerequisites": [], "prereqMode": "all", "maxLevel": 2, "costs": [30, 50],
+      "description": "問天塔的氣力、幻沙迷城的水與無燈海的燈火，每級各多 1 點。",
+      "effects": [{ "type": "realm_supply_flat", "valuesByLevel": [1, 2] }]
+    },
+    {
+      "id": "tightPack", "name": "行囊紮緊", "branch": "delving", "tier": 2, "prerequisites": ["oldPath"], "prereqMode": "all", "maxLevel": 2, "costs": [25, 45],
+      "description": "在秘境失手時，遺落的行囊由一半減為三成五；2 級減為兩成。",
+      "note": "宗門秘境也算在內。",
+      "effects": [{ "type": "haul_kept_flat", "valuesByLevel": [0.15, 0.3] }]
+    },
+    {
+      "id": "wardenBane", "name": "守關有術", "branch": "delving", "tier": 3, "prerequisites": ["tightPack"], "prereqMode": "all", "maxLevel": 2, "costs": [35, 55],
+      "description": "在五座秘境裡交手時，傷害每級 +8%。",
+      "effects": [{ "type": "realm_damage_pct", "valuesByLevel": [0.08, 0.16] }]
+    },
+    {
+      "id": "bladeBond", "name": "人劍相知", "branch": "way_sword", "tier": 1, "prerequisites": [], "prereqMode": "all", "maxLevel": 3, "costs": [20, 30, 40],
+      "description": "佩著劍時，暴擊機率 +3%、+5%、+8%。",
+      "effects": [{ "type": "sword_critical_flat", "valuesByLevel": [0.03, 0.05, 0.08] }]
+    },
+    {
+      "id": "endlessIntent", "name": "劍意不絕", "branch": "way_sword", "tier": 2, "prerequisites": ["bladeBond"], "prereqMode": "all", "maxLevel": 2, "costs": [30, 45],
+      "description": "每場戰鬥，頭一次劍屬性技法不耗靈力；2 級為前兩次。",
+      "effects": [{ "type": "free_sword_casts", "valuesByLevel": [1, 2] }]
+    },
+    {
+      "id": "firstStroke", "name": "一劍既出", "branch": "way_sword", "tier": 3, "prerequisites": ["endlessIntent"], "prereqMode": "all", "maxLevel": 1, "costs": [60],
+      "description": "每場戰鬥的第一回合，所有攻擊無視三成防禦。",
+      "effects": [{ "type": "opening_pierce", "valuesByLevel": [0.3] }]
+    },
+    {
+      "id": "temperedBody", "name": "千錘百鍊", "branch": "way_body", "tier": 1, "prerequisites": [], "prereqMode": "all", "maxLevel": 3, "costs": [20, 30, 40],
+      "description": "防禦的 4%、7%、10% 化為攻擊。",
+      "effects": [{ "type": "defense_to_attack", "valuesByLevel": [0.04, 0.07, 0.1] }]
+    },
+    {
+      "id": "braveWounds", "name": "愈傷愈勇", "branch": "way_body", "tier": 2, "prerequisites": ["temperedBody"], "prereqMode": "all", "maxLevel": 2, "costs": [30, 45],
+      "description": "氣血低於一半時，受到的攻擊傷害 -8%、-15%。",
+      "effects": [{ "type": "wounded_guard", "valuesByLevel": [0.08, 0.15] }]
+    },
+    {
+      "id": "unmoved", "name": "不動如山", "branch": "way_body", "tier": 3, "prerequisites": ["braveWounds"], "prereqMode": "all", "maxLevel": 1, "costs": [60],
+      "description": "開戰時得到相當於最大氣血 15% 的護盾。",
+      "effects": [{ "type": "opening_shield", "valuesByLevel": [0.15] }]
+    },
+    {
+      "id": "deepSea", "name": "靈海深廣", "branch": "way_spell", "tier": 1, "prerequisites": [], "prereqMode": "all", "maxLevel": 3, "costs": [20, 30, 40],
+      "description": "靈力上限 +6%、+10%、+15%。",
+      "effects": [{ "type": "base_qi_pct", "valuesByLevel": [0.06, 0.1, 0.15] }]
+    },
+    {
+      "id": "fiveFlow", "name": "五行流轉", "branch": "way_spell", "tier": 2, "prerequisites": ["deepSea"], "prereqMode": "all", "maxLevel": 2, "costs": [30, 45],
+      "description": "連續施放不同屬性的技法時，傷害 +6%、+12%。",
+      "effects": [{ "type": "alternate_damage_pct", "valuesByLevel": [0.06, 0.12] }]
+    },
+    {
+      "id": "dryWell", "name": "枯泉逢春", "branch": "way_spell", "tier": 3, "prerequisites": ["fiveFlow"], "prereqMode": "all", "maxLevel": 1, "costs": [60],
+      "description": "每場戰鬥，頭一次靈力低於兩成時，立即回復三成靈力。",
+      "effects": [{ "type": "qi_wellspring", "valuesByLevel": [0.3] }]
+    },
+    {
+      "id": "clingingShade", "name": "陰祟纏身", "branch": "way_dark", "tier": 1, "prerequisites": [], "prereqMode": "all", "maxLevel": 3, "costs": [20, 30, 40],
+      "description": "灼燒、寒氣與中毒每回合的傷害 +6%、+10%、+15%。",
+      "effects": [{ "type": "ailment_damage_pct", "valuesByLevel": [0.06, 0.1, 0.15] }]
+    },
+    {
+      "id": "corpseDriver", "name": "役鬼驅屍", "branch": "way_dark", "tier": 2, "prerequisites": ["clingingShade"], "prereqMode": "all", "maxLevel": 2, "costs": [30, 45],
+      "description": "召喚物的傷害每級 +10%。",
+      "effects": [{ "type": "minion_damage_pct", "valuesByLevel": [0.1, 0.2] }]
+    },
+    {
+      "id": "strikeWeak", "name": "趁虛而入", "branch": "way_dark", "tier": 3, "prerequisites": ["corpseDriver"], "prereqMode": "all", "maxLevel": 1, "costs": [60],
+      "description": "對手身上每有一種負面狀態，傷害 +4%，最多 +16%。",
+      "effects": [{ "type": "exploit_ailments", "valuesByLevel": [0.04] }]
+    },
+    {
+      "id": "bloodStage", "name": "血臺餘威", "branch": "seat", "tier": 1, "prerequisites": [], "prereqMode": "all", "maxLevel": 2, "costs": [20, 35],
+      "description": "血鬥、守位與執行魔令時，傷害每級 +6%。",
+      "effects": [{ "type": "demonic_duel_damage_pct", "valuesByLevel": [0.06, 0.12] }]
+    },
+    {
+      "id": "seasonedWrit", "name": "魔令熟手", "branch": "seat", "tier": 2, "prerequisites": ["bloodStage"], "prereqMode": "all", "maxLevel": 2, "costs": [20, 35],
+      "description": "執行魔令時，偷襲被察覺與同門搶功的機率每級 -30%。",
+      "effects": [{ "type": "writ_mishap_pct", "valuesByLevel": [0.3, 0.6] }]
+    },
+    {
+      "id": "oldWrit", "name": "舊令未銷", "branch": "seat", "tier": 2, "prerequisites": ["bloodStage"], "prereqMode": "all", "maxLevel": 1, "costs": [30],
+      "description": "每世一次，累計貢獻不足也能領取魔令。",
+      "note": "境界仍須達到。",
+      "effects": [{ "type": "writ_waiver", "valuesByLevel": [1] }]
+    },
+    {
+      "id": "demonLord", "name": "魔尊之姿", "branch": "seat", "tier": 3, "prerequisites": ["seasonedWrit", "oldWrit"], "prereqMode": "any", "maxLevel": 1, "costs": [60],
+      "description": "身在魔宗時，每升一階傷害 +3%，長老為 +9%。",
+      "effects": [{ "type": "demonic_rank_damage_pct", "valuesByLevel": [0.03] }]
+    },
+    {
+      "id": "illFame", "name": "聲名狼藉", "branch": "dread", "tier": 1, "prerequisites": [], "prereqMode": "all", "maxLevel": 2, "costs": [20, 30],
+      "description": "惡名帶來的貢獻與靈石加成，每級提高五成。",
+      "note": "只在魔宗門下有用。",
+      "effects": [{ "type": "infamy_reward_pct", "valuesByLevel": [0.5, 1] }]
+    },
+    {
+      "id": "killingAura", "name": "煞氣成形", "branch": "dread", "tier": 2, "prerequisites": ["illFame"], "prereqMode": "all", "maxLevel": 2, "costs": [30, 50],
+      "description": "惡名化為煞氣：惡名滿 100 時攻擊每級 +5%，未滿則依比例計算。",
+      "note": "離開魔宗之後，惡名仍在，煞氣也在。",
+      "effects": [{ "type": "infamy_attack_pct", "valuesByLevel": [0.05, 0.1] }]
+    },
+    {
+      "id": "feudFeast", "name": "以仇養道", "branch": "dread", "tier": 3, "prerequisites": ["killingAura"], "prereqMode": "all", "maxLevel": 2, "costs": [25, 40],
+      "description": "勝過仇家、追兵與奪位的挑戰者時，所得修為每級 +50%。",
+      "effects": [{ "type": "feud_gain_pct", "valuesByLevel": [0.5, 1] }]
+    },
+    {
+      "id": "hiddenEdge", "name": "斂息藏鋒", "branch": "shade", "tier": 1, "prerequisites": [], "prereqMode": "all", "maxLevel": 1, "costs": [25],
+      "description": "私修魔功被執法長老查出、正魔雙修遭人識破的機率減少六成。",
+      "effects": [{ "type": "exposure_reduction_pct", "valuesByLevel": [0.6] }]
+    },
+    {
+      "id": "shedShell", "name": "金蟬脫殼", "branch": "shade", "tier": 2, "prerequisites": ["hiddenEdge"], "prereqMode": "all", "maxLevel": 1, "costs": [30],
+      "description": "遭宗門追殺時，追兵少一批。",
+      "note": "叛門、盜功失手與雙修遭識破都算。",
+      "effects": [{ "type": "fewer_hunters", "valuesByLevel": [1] }]
+    },
+    {
+      "id": "stolenArts", "name": "竊道於人", "branch": "shade", "tier": 3, "prerequisites": ["shedShell"], "prereqMode": "all", "maxLevel": 2, "costs": [35, 55],
+      "description": "魔令得手時，每級另有 25% 機率學會目標宗門的一門技法。",
+      "note": "潛入山門盜功本來就能學到，不重複計算。",
+      "effects": [{ "type": "writ_steal_chance", "valuesByLevel": [0.25, 0.5] }]
     }
   ],
   "scenarios": [

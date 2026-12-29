@@ -43,6 +43,7 @@ import { chooseFinal, faceTribulation, inTribulation, prepareGuard, startTribula
 import type { AbodeFacilityId, CircleRole, DeathCause, FinalChoice, GearSlot, GuardWay, HallId, Keepsake, Life, LivingSave, Loadout, Save } from './types';
 import { takeAntidote } from './toxicity';
 import { chooseHeirArt } from './wild';
+import { chooseRoute } from './perks';
 
 export type Action =
   | { type: 'reincarnate' }
@@ -58,6 +59,7 @@ export type Action =
   | { type: 'destineOrigin'; id: string }
   /** 下一世要帶上的野外功法；空字串為不帶 */
   | { type: 'chooseHeirArt'; id: string }
+  | { type: 'chooseRoute'; id: string }
   /** 結算時在一件東西上刻印記 */
   | { type: 'mark'; keepsake: Keepsake }
   | { type: 'rename'; name: string }
@@ -158,7 +160,7 @@ export const NAME_MAX = 8;
 
 export function newSave(seed: number): Save {
   return {
-    version: 31,
+    version: 33,
     rng: seed | 0,
     worldMonths: 0,
     phase: 'birth',
@@ -194,6 +196,9 @@ export function newSave(seed: number): Save {
       unlockedWildSkills: [],
       tribulationSeen: false,
       heirArt: null,
+      route: null,
+      lineage: null,
+      lastRecipes: [],
       treasureMisses: 0,
       collection: emptyCollection(),
     },
@@ -219,8 +224,8 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
   const base = { version, rng: save.rng, worldMonths, meta };
 
   // 輪迴樹跨世保留，任何階段都能調整，下次投胎時生效
-  if (action.type === 'unlockPerk' || action.type === 'unlockScenario' || action.type === 'toggleScenario' || action.type === 'toggleRelic' || action.type === 'destineOrigin' || action.type === 'chooseHeirArt') {
-    ({ unlockPerk, unlockScenario, toggleScenario, toggleRelic, destineOrigin, chooseHeirArt })[action.type](meta, action.id);
+  if (action.type === 'unlockPerk' || action.type === 'unlockScenario' || action.type === 'toggleScenario' || action.type === 'toggleRelic' || action.type === 'destineOrigin' || action.type === 'chooseHeirArt' || action.type === 'chooseRoute') {
+    ({ unlockPerk, unlockScenario, toggleScenario, toggleRelic, destineOrigin, chooseHeirArt, chooseRoute })[action.type](meta, action.id);
     return { save };
   }
   if (action.type === 'mark') {

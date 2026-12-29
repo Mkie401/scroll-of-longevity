@@ -1,9 +1,12 @@
-import { byId, pillRules, pills, realms, type Pill } from './data';
+import { byId, elixirs, pillRules, pills, realms, type Pill } from './data';
 import { PILL, remainingMonths, traitsOf } from './life';
 import type { Rng } from './rng';
 import { LAST_STAGE, isMajorStage, realmIndex } from './stages';
 import { addToxicity } from './toxicity';
 import type { Life } from './types';
+
+/** 丹方以煉成的丹藥為名 */
+export const recipeName = (id: string): string => byId<{ id: string; name: string }>([...pills, ...elixirs], id).name;
 
 /** 進入某個小階段時用得上的丹藥 */
 export function pillFor(targetStage: number): Pill {

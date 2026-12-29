@@ -121,5 +121,102 @@
         ]}
       ]}
     ]
+  },
+  {
+    "id": "pawnbroker", "name": "無名當主", "hint": "落霞坊市的暗巷裡，有一盞燈照著一間沒有招牌的當鋪。他不收靈石。", "work": "當票", "echoes": ["pawnYears", "pawnLuck", "pawnFame", "pawnAsked", "pawnBroken", "pawnWar"],
+    "pages": [
+      {"id": "pawnTicketYears", "title": "當票．十年", "preface": "一張巴掌大的黃紙，墨是乾的，摸上去卻有一點溫。", "text": "「當：壽元十年。得：《借光經》一部。\n光陰既借，不記利息，不問用途。\n立票人姓名：」後面是你的名字。墨色比前頭的字舊得多，不像剛剛寫上去的。"},
+      {"id": "pawnTicketDoll", "title": "當票．替死木偶", "preface": "紙邊用紅線縫過一道，線頭纏著一小截木屑。", "text": "「當：緣法若干。得：替死木偶一具，限死一次。\n木偶無名，亦無生辰。替誰死了，便算作誰。\n用後不必歸還。」"},
+      {"id": "pawnAskNote", "title": "帳本一角", "preface": "他翻帳本時，你看見了一頁。只有一眼。", "text": "「某日，客問來歷。答：開當鋪的。\n某日，客問來歷。答：開當鋪的。\n某日，客問來歷。答：開當鋪的。」\n同一句話寫滿了整頁，每一行的墨色都不同，愈往上愈淡。最上面幾行，已經淡得看不見了。"},
+      {"id": "pawnLedger", "title": "跨世帳本", "preface": "厚得合不攏的一本舊帳，書脊補過許多次。你的那一頁夾著一根頭髮。", "text": "「上一世所當，本利兩清，准贖一樣。\n旁人死了，帳便銷了。只有這位客人的帳，銷了又自己長回來。\n換過三種墨，試過火燒，無用。留著罷。」"},
+      {"id": "pawnTicketLast", "title": "最後一張當票", "preface": "紙是空白的，要對著鬼市的燈才看得見字。", "text": "「當：客人自己知道。得：客人自己選的。\n此票之後，小店與客人兩不相欠。\n若有人問起客人是誰，小店只答：老主顧。」"}
+    ],
+    "beats": [
+      {"id": "pawnMeet", "name": "沒有招牌的當鋪", "locations": ["market"], "maxStage": 2, "speaker": "無名當主", "reminder": "練氣時到落霞坊市的暗巷走走，有一間沒有招牌的當鋪。", "text": "坊市的暗巷走到底，有一間沒有招牌的當鋪，櫃上只點一盞燈。掌櫃不看你的錢袋，只湊近了些，像在聞一壺舊酒：怪了，客人身上有股重複的味道。小店不收靈石。十年壽元，換你一部高階功法，當不當？", "asides": [
+        {"echoes": ["pawnWar"], "text": "櫃角缺了一塊，斷口很新。他順著你的目光看過去，把燈挪開了些：上回有位客人掀了桌子。不妨事，桌子還是那張桌子，客人也還是那位客人。"},
+        {"echoes": ["pawnBroken"], "text": "他說話時，手一直按在帳本上，沒有鬆開過：小店記性好，客人的脾氣，小店也記得。"},
+        {"echoes": ["pawnYears"], "withoutEchoes": ["pawnWar", "pawnBroken"], "text": "他在算盤上撥了十顆珠子，又一顆一顆撥回去：這個數，客人從前是答應過的。"},
+        {"echoes": ["pawnLuck"], "withoutEchoes": ["pawnWar", "pawnBroken", "pawnYears"], "text": "他從抽屜裡摸出一枚銅錢，拋了一下，沒有接：這是一位客人的運氣，小店替他收了很久。落下來總是反面。"},
+        {"echoes": ["pawnFame"], "withoutEchoes": ["pawnWar", "pawnBroken", "pawnYears", "pawnLuck"], "text": "他忽然報出一個你沒聽過的道號，看你沒有反應，便點點頭：是了，賣掉的東西，自然不記得。"}
+      ], "choices": [
+        {"label": "翻前世的帳，贖回十年", "hint": "跨世帳本，只能贖一樣", "boon": "pawnLedger", "echoes": ["pawnYears"], "withoutEchoes": ["pawnWar", "pawnBroken"], "outcomes": [
+          {"text": "他翻了很久，翻到書脊快要散開的地方才停下。十年，他說，當時還熱著。他把那一頁撕下來，在燈上點了，火光映在你臉上，暖得像一整個夏天。", "effects": [{"type": "page", "id": "pawnLedger"}, {"type": "flag", "id": "pawnMet"}, {"type": "lifespan", "years": 10}]}
+        ]},
+        {"label": "翻前世的帳，贖回運氣", "hint": "跨世帳本，只能贖一樣", "boon": "pawnLedger", "echoes": ["pawnLuck"], "withoutEchoes": ["pawnWar", "pawnBroken"], "outcomes": [
+          {"text": "他把那枚銅錢推過來，讓你自己拋。銅錢在櫃上轉了很久，倒下時是正面。他看了一眼，在帳上劃去一行：物歸原主。", "effects": [{"type": "page", "id": "pawnLedger"}, {"type": "flag", "id": "pawnMet"}, {"type": "attribute", "id": "luck", "value": 1}]}
+        ]},
+        {"label": "翻前世的帳，贖回名聲", "hint": "跨世帳本，折成靈石", "boon": "pawnLedger", "echoes": ["pawnFame"], "withoutEchoes": ["pawnWar", "pawnBroken"], "outcomes": [
+          {"text": "名聲隔了一世就不值錢了，他說得很實在，認得你的人都死光了。他從櫃底拖出一袋靈石：小店做生意講規矩，折價給你。", "effects": [{"type": "page", "id": "pawnLedger"}, {"type": "flag", "id": "pawnMet"}, {"type": "stones", "value": 60}]}
+        ]},
+        {"label": "典當十年壽元", "hint": "換一部失傳功法", "price": {"years": 10}, "outcomes": [
+          {"text": "他遞來一張當票，你按下指印，鬢角忽然涼了一下，像被人剪去一縷頭髮。櫃上多了一部薄薄的舊書。他把燈往你這邊推了推：慢走。小店開在各處，客人總會再來的。", "effects": [{"type": "art", "id": "borrowLight"}, {"type": "page", "id": "pawnTicketYears"}, {"type": "flag", "id": "pawnMet"}, {"type": "flag", "id": "pawnYears"}]}
+        ]},
+        {"label": "拒絕離開", "hint": "什麼也不當", "outcomes": [
+          {"text": "他也不留你，只笑了笑，低頭撥亮燈芯：不急，我們還會再見。你走出暗巷，回頭看時，巷底只有一面牆。", "effects": [{"type": "flag", "id": "pawnMet"}, {"type": "attribute", "id": "mood", "value": 1}]}
+        ]}
+      ]},
+      {"id": "pawnDollDeal", "name": "替死木偶", "locations": ["miasma"], "minStage": 3, "maxStage": 5, "flags": ["pawnMet"], "speaker": "無名當主", "reminder": "築基期間到南荒的瘴市，黑市盡頭或許又亮著那盞燈。", "text": "瘴市的黑市開在霧裡，買賣都不出聲。最盡頭亮著一盞眼熟的燈，掌櫃正拿小刀刻一具木偶，刻的是你的眉眼。他吹去木屑：客人往後會有一場死鬥，會輸。這東西能替你死一次。一點運氣，或你身上一半的靈石。", "asides": [
+        {"flags": ["pawnYears"], "text": "他抬眼看了看你的鬢角，語氣像在問候老友：那十年，小店收得很好。"},
+        {"echoes": ["pawnAsked"], "text": "他刻完最後一刀，忽然先開了口：客人這回，還是要問小店的來歷嗎？"}
+      ], "choices": [
+        {"label": "當掉一點運氣", "hint": "死鬥落敗時保命一次，此後奇遇變少", "price": {"luck": 1}, "outcomes": [
+          {"text": "他在你掌心虛虛一抓，像捏走一隻看不見的飛蟲，收進匣裡。木偶落進你手中，比看上去重得多。他好心提醒了一句：往後路上會清靜些，客人別怪路。", "effects": [{"type": "page", "id": "pawnTicketDoll"}, {"type": "flag", "id": "pawnDoll"}, {"type": "flag", "id": "pawnFaded"}, {"type": "flag", "id": "pawnLuck"}]}
+        ]},
+        {"label": "付出一半靈石", "hint": "死鬥落敗時保命一次，此後奇遇變少", "stones": 40, "stoneShare": 0.5, "outcomes": [
+          {"text": "他把靈石掃進櫃底，連數都沒有數：小店不收靈石，這是木料錢。木偶遞過來時，他用小刀在它背後多劃了一道，你走在路上，覺得四周忽然安靜了許多。", "effects": [{"type": "page", "id": "pawnTicketDoll"}, {"type": "flag", "id": "pawnDoll"}, {"type": "flag", "id": "pawnFaded"}]}
+        ]},
+        {"label": "試探他的來歷", "hint": "先不談買賣", "outcomes": [
+          {"echoes": ["pawnAsked"], "text": "你還沒有說完，他已經替你說完了下半句，一字不差。燈火晃了一下。他合上帳本，聲音放得很輕：你上一世也是這麼問的。上上一世也是。客人，你就從來沒想過，為什麼小店總比你先到？", "effects": [{"type": "page", "id": "pawnAskNote"}, {"type": "flag", "id": "pawnAsked"}, {"type": "attribute", "id": "insight", "value": 1}]},
+          {"withoutEchoes": ["pawnAsked"], "text": "他沒有答，停下小刀看了你很久，久到霧都漫進了門檻。然後他反問：你上一世也是這麼問的嗎？你背上一涼，再回神時，燈滅了，櫃上只剩一攤木屑。", "effects": [{"type": "page", "id": "pawnAskNote"}, {"type": "flag", "id": "pawnAsked"}, {"type": "attribute", "id": "insight", "value": 1}]}
+        ]},
+        {"label": "拒絕", "hint": "自己的命自己扛", "outcomes": [
+          {"text": "他點點頭，把那具木偶翻過來，幾刀削去了眉眼：那便賣給下一位。你走出霧裡，總覺得臉上有些疼。", "effects": [{"type": "cultivation", "months": 4}]}
+        ]}
+      ]},
+      {"id": "pawnTrouble", "name": "來贖心境的人", "locations": ["sandCity"], "minStage": 6, "maxStage": 8, "flags": ["pawnMet"], "speaker": "無名當主", "reminder": "金丹期間到西漠的沙驛城，沙市裡有人在找那間當鋪。", "text": "沙市的當鋪裡一片狼藉。一名修士紅著眼睛，把當票一張張撕碎又拼起來：我當年當掉的是心境，不是命。你看看我，你看看我現在還剩什麼。他周身靈氣亂竄，已經半隻腳踏進了走火入魔。當主坐在櫃後，沒有起身，只朝你看了一眼：客人來得巧。", "asides": [
+        {"flags": ["pawnDoll"], "text": "懷裡的木偶動了動，把臉轉向了那名修士。"},
+        {"flags": ["pawnAsked"], "text": "當主的帳本攤在櫃上，正停在你見過的那一頁。最底下，又多了一行新墨。"}
+      ], "choices": [
+        {"label": "替當主解圍，要回典當的十年", "hint": "與失心修士一戰，勝則贖回壽元", "flags": ["pawnYears"], "outcomes": [
+          {"text": "你擋在櫃前。當主在你身後慢悠悠翻起了帳：十年，記得。打完了自己來拿。那名修士已經聽不見人話，舉掌便朝你拍來。", "effects": [{"type": "flag", "id": "pawnHelped"}, {"type": "fight", "enemyId": "pawnedMind", "offset": 0, "strength": 1.05, "deadly": false, "spoils": "pawnYears"}]}
+        ]},
+        {"label": "替當主解圍，要回典當的運氣", "hint": "與失心修士一戰，勝則贖回運氣與緣法", "flags": ["pawnLuck"], "outcomes": [
+          {"text": "你擋在櫃前。當主拉開抽屜，那隻看不見的飛蟲在匣裡撞了兩下：還活著，新鮮得很。打完了自己來拿。那名修士已經聽不見人話，舉掌便朝你拍來。", "effects": [{"type": "flag", "id": "pawnHelped"}, {"type": "fight", "enemyId": "pawnedMind", "offset": 0, "strength": 1.05, "deadly": false, "spoils": "pawnLuck"}]}
+        ]},
+        {"label": "替當主解圍，換一件極品裝備", "hint": "與失心修士一戰，勝則得地階裝備", "outcomes": [
+          {"text": "你擋在櫃前。當主朝身後的架子抬了抬下巴：死當的東西，主人都不會回來了，客人挑一件。那名修士已經聽不見人話，舉掌便朝你拍來。", "effects": [{"type": "flag", "id": "pawnHelped"}, {"type": "fight", "enemyId": "pawnedMind", "offset": 0, "strength": 1.05, "deadly": false, "spoils": "pawnGear"}]}
+        ]},
+        {"label": "替那名修士討個公道", "hint": "與當鋪決裂，此生不再往來", "outcomes": [
+          {"text": "你要當主把心境還他。當主看了你半晌，從櫃底取出一只空匣，推到那人面前：用掉了，哪裡還有得還。燈一滅，整間鋪子連同帳本都不見了，只剩你們站在沙地上。那名修士撐了三日，臨終前把一張秘境地圖塞進你手裡：這個沒有當。幸好，這個沒有當。", "effects": [{"type": "flag", "id": "pawnBroken"}, {"type": "flag", "id": "pawnMap"}, {"type": "attribute", "id": "mood", "value": 1}]}
+        ]},
+        {"label": "坐觀成敗", "hint": "不插手", "outcomes": [
+          {"text": "你退到門邊。那名修士撲過櫃臺，手剛碰到帳本，整個人便靜了下來，像一盞被吹熄的燈。當主替他把當票疊好，放回他懷裡，才抬頭對你說：客人看得很仔細。看仔細了好，往後簽字時，手才穩。", "effects": [{"type": "cultivation", "months": 8}]}
+        ]}
+      ]},
+      {"id": "pawnFinal", "name": "鬼市最後一筆", "locations": ["harbor"], "minStage": 9, "maxStage": 11, "flags": ["pawnMet"], "without": ["pawnBroken"], "speaker": "無名當主", "reminder": "元嬰期到東海的望潮港，鬼市只在退潮的夜裡開。", "text": "退潮的夜裡，望潮港的灘上擺開了鬼市。最後一攤是那張你認得的櫃臺，這回連燈都沒有點。當主把兩樣東西推到月光底下，一張獸皮殘卷，一方沒有主人的大陣：小店要收了，這是最後一筆。三十年壽元，或你這一世在宗門裡的名聲與人脈。客人自己選。", "asides": [
+        {"flags": ["pawnHelped"], "text": "他替你倒了一杯茶，茶是熱的。這是你頭一回見他待客。沙市那次，多謝，他說，小店不欠人情，只是這一句不收錢。"},
+        {"flags": ["pawnAsked"], "text": "他沒有翻帳本。這一回客人若還要問，他說，小店答得出來。只是客人聽完，怕是不肯再走了。你張了張口，終究沒有問。"},
+        {"without": ["pawnYears", "pawnLuck", "pawnDoll", "pawnHelped"], "text": "他打量著你，難得露出一點佩服：幾百年了，客人一樣都沒有當過。這種人，小店見得不多。"}
+      ], "choices": [
+        {"label": "以三十年壽元，換獸皮殘卷", "hint": "得主線線索", "withoutClues": ["demonic"], "price": {"years": 30}, "outcomes": [
+          {"text": "指印按下去，海潮聲忽然遠了三十年。獸皮攤在你膝上，字跡歪斜，像是寫的人已經看不見自己的手。當主收起櫃臺，背著它往海裡走，走得很慢，水漫過他的腳踝，卻沒有留下痕跡。", "effects": [{"type": "clue", "id": "demonic"}, {"type": "page", "id": "pawnTicketLast"}, {"type": "flag", "id": "pawnYears"}]}
+        ]},
+        {"label": "以宗門名聲與人脈，換獸皮殘卷", "hint": "得主線線索，階級仍在", "minRank": 0, "withoutClues": ["demonic"], "price": {"renown": 30}, "outcomes": [
+          {"text": "他提筆把你的名字從一張長長的單子上劃去。你忽然想不起師門裡有誰曾對你笑過，想必他們也一樣。獸皮攤在你膝上，字跡歪斜，像是寫的人已經看不見自己的手。", "effects": [{"type": "clue", "id": "demonic"}, {"type": "page", "id": "pawnTicketLast"}, {"type": "flag", "id": "pawnFame"}]}
+        ]},
+        {"label": "以三十年壽元，換無主大陣", "hint": "得極品陣盤", "price": {"years": 30}, "outcomes": [
+          {"text": "指印按下去，海潮聲忽然遠了三十年。那方大陣縮成巴掌大小，落進你袖中，沉甸甸的，像還記得上一個主人的體溫。當主背起櫃臺往海裡走，沒有回頭。", "effects": [{"type": "plate", "id": "pawnPlate"}, {"type": "page", "id": "pawnTicketLast"}, {"type": "flag", "id": "pawnYears"}]}
+        ]},
+        {"label": "以宗門名聲與人脈，換無主大陣", "hint": "得極品陣盤，階級仍在", "minRank": 0, "price": {"renown": 30}, "outcomes": [
+          {"text": "他提筆把你的名字從一張長長的單子上劃去。你忽然想不起師門裡有誰曾對你笑過，想必他們也一樣。那方大陣落進你袖中。都是沒有主人的東西，他說，正好作伴。", "effects": [{"type": "plate", "id": "pawnPlate"}, {"type": "page", "id": "pawnTicketLast"}, {"type": "flag", "id": "pawnFame"}]}
+        ]},
+        {"label": "掀桌開戰", "hint": "極難的死鬥，勝則奪走當鋪秘寶與殘卷", "outcomes": [
+          {"text": "櫃臺翻倒，當票像雪一樣飛了滿灘，每一張上都有一個名字。當主站在紙雪裡，頭一回沒有笑：小店開了這麼久，掀桌的客人不少。能走出去的，一個也沒有。", "effects": [{"type": "flag", "id": "pawnWar"}, {"type": "fight", "enemyId": "pawnbroker", "offset": 0, "strength": 1.4, "deadly": true, "spoils": "pawnShop"}]}
+        ]},
+        {"label": "轉身離開", "hint": "不做這筆買賣", "outcomes": [
+          {"text": "你轉身走上沙灘。身後傳來算盤聲，不疾不徐，撥了一下，又歸了零。也好，他說，下回再來。你回頭時，潮水已經漫了上來，灘上什麼也沒有。", "effects": [{"type": "cultivation", "months": 10}, {"type": "attribute", "id": "mood", "value": 1}]}
+        ]}
+      ]}
+    ]
   }
 ]
