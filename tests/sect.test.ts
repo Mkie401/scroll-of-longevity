@@ -238,8 +238,8 @@ describe('宗門奇遇', () => {
     const demon = inSect({ stage: 9, flags: ['elder:radical'] }, 1, membership('wuxiang', { rank: 1 }));
     const inner = inSect({ stage: 9, flags: ['elder:conservative'] }, 1, membership('lieyang', { rank: 1 }));
     const home: [LivingSave, string][] = [
-      ...['lostJunior', 'sectWar', 'villageAid', 'armoryFire', 'pillTrial'].map((id): [LivingSave, string] => [inSect(), id]),
-      [inner, 'scripture'], [inner, 'warTruce'], [demon, 'warMarch'], [demon, 'clueDemonic'],
+      ...['lostJunior', 'sectWar', 'villageAid', 'armoryFire', 'pillTrial'].map((id): [LivingSave, string] => [inSect({}, 1, membership('canglan')), id]),
+      [inSect({ stage: 9 }, 1, membership('canglan', { rank: 1 })), 'scripture'], [inner, 'warTruce'], [demon, 'warMarch'], [demon, 'clueDemonic'],
     ];
     for (const [save, id] of home) {
       expect([can(save, id, 'sit'), can(save, id, 'travel')], id).toEqual([true, false]);
@@ -249,6 +249,23 @@ describe('宗門奇遇', () => {
       const { life } = id === 'villageHerb' ? inner : demon;
       expect(can({ ...inner, life: { ...life, location: 'city' } }, id, 'travel'), id).toBe(true);
     }
+  });
+
+  it('已有自己內容的宗門，不再遇到對應的共用劇情，其餘照舊', () => {
+    const shared = (kind: string) => byId(sectRules.sharedStories, kind);
+    for (const { stories, retiredBy } of sectRules.sharedStories) {
+      for (const id of stories) expect(byId(adventures, id).only, id).toBeUndefined();
+      for (const id of retiredBy) expect(byId(sects, id).id).toBe(id);
+    }
+    // 有專屬拜師的宗門，師父劇情都已停用；有可重複的專屬日常的，山門日常都已停用
+    const ids = (own: (id: string) => boolean) => sects.map(({ id }) => id).filter(own).sort();
+    expect([...shared('mentor').retiredBy].sort()).toEqual(ids((id) => byId(sects, id).mentorStory !== undefined));
+    expect([...shared('daily').retiredBy].sort()).toEqual(ids((id) => adventures.some(({ during, only, repeat }) => during === 'sit' && repeat && only?.includes(id))));
+    const daily = (id: string) => shared('daily').stories.filter((story) =>
+      isEligible(inSect({ stage: 9 }, 1, membership(id, { rank: 1 })), byId(adventures, story), { during: 'sit' }));
+    expect(daily('gengjin')).toEqual([]);
+    expect(daily('taibai')).toHaveLength(5);
+    expect(daily('xuesha')).toHaveLength(4);
   });
 
   it('接受招收即入門', () => {

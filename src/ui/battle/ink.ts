@@ -91,6 +91,17 @@ export class Ink {
     ctx.globalAlpha = base;
   }
 
+  /** 沿著現成的路徑描一道等寬細線 */
+  trace(path: Path2D, width: number, opacity: number, color = this.line): void {
+    const { ctx } = this;
+    const base = ctx.globalAlpha;
+    ctx.globalAlpha = base * opacity;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width / this.scale;
+    ctx.stroke(path);
+    ctx.globalAlpha = base;
+  }
+
   /** 墨暈：只染在 path 之內，由 from 的濃到 to 的淡 */
   wash(path: Path2D, from: Point, to: Point, strength: number, color = this.wet): void {
     const { ctx } = this;

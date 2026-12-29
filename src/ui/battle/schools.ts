@@ -5,7 +5,7 @@ import { STAGE } from './scene';
 import { FLAT, easeOut, type Layer, type ParticleKind, type Vfx } from './vfx';
 
 type Context = CanvasRenderingContext2D;
-type Facing = 1 | -1;
+export type Facing = 1 | -1;
 /** 人物的腳下與身體中心 */
 export interface Body { x: number; chest: Point; facing: Facing }
 
@@ -26,7 +26,7 @@ function every(interval: number): (age: number) => boolean {
 
 type Path = (t: number) => Point;
 /** 在飛行物自身的座標裡繪製，x 為前進方向 */
-type Head = (ctx: Context, tone: Tone, age: number) => void;
+export type Head = (ctx: Context, tone: Tone, age: number) => void;
 
 /** 各屬性飛行時偏離直線的方式 */
 function route(style: EffectStyle, from: Point, to: Point, turn: number): Path {
@@ -84,6 +84,43 @@ export const flyingSword: Head = (ctx, { deep, main, light, core }, age) => {
   solid(ctx, new Path2D('M-45 -3L-41 -3L-41 3L-45 3Z'), core, deep, 0.7);
 };
 
+/** 殘劍：劍身自中段斷去，斷口參差 */
+export const brokenSword: Head = (ctx, { deep, main, light, core }) => {
+  solid(ctx, new Path2D('M18 -3.8L10 -1.6L16 0.4L7 4.2L-22 4.2L-22 -4.2Z'), main, deep, 1.2);
+  ctx.fillStyle = light;
+  ctx.fill(new Path2D('M13 -2.6L-20 -1.6L-20 0L11 -0.8Z'));
+  solid(ctx, new Path2D('M-41 -2L-25 -2L-25 2L-41 2Z'), main, deep, 0.9);
+  solid(ctx, new Path2D('M-26 -8.5L-22 -8.5L-22 8.5L-26 8.5Z'), core, deep, 0.7);
+  // 斷口前方散著兩片碎鐵
+  solid(ctx, new Path2D('M26 -3L34 -1L27 2Z'), main, deep, 0.8);
+  solid(ctx, new Path2D('M38 1L43 2.4L39 4Z'), main, deep, 0.8);
+};
+
+/** 一彎劍氣，弧背朝前，後緣拖著乾筆 */
+export const swordArc: Head = (ctx, { deep, main, light }) => {
+  const bow = (radius: number, reach: number, shift: number) => [-1, -0.5, 0, 0.5, 1].map((s) => pt(Math.cos(s * reach) * radius - radius + shift, Math.sin(s * reach) * radius));
+  solid(ctx, tube(bow(52, 1.12, 14), [0.2, 4.6, 7, 4.6, 0.2]), light, deep, 1.4);
+  ctx.fillStyle = main;
+  ctx.fill(tube(bow(52, 0.9, 9), [0.1, 1.5, 2.4, 1.5, 0.1]));
+  ctx.globalAlpha *= 0.6;
+  ctx.fillStyle = deep;
+  for (const [reach, shift, width] of [[0.92, 2, 1.3], [0.7, -6, 1], [0.46, -14, 0.8]] as const) ctx.fill(tube(bow(50, reach, shift), [0.1, width, width, width, 0.1]));
+};
+
+/** 怨魂之首：額圓、頦尖，張口而來，身後拖著長煙 */
+export const wraithHead: Head = (ctx, { deep, main, light }, age) => {
+  const drift = Math.sin(age / 70) * 6;
+  ctx.globalAlpha *= 0.9;
+  solid(ctx, tube([pt(-62, drift), pt(-38, -drift), pt(-14, 0), pt(4, 0), pt(15, 1)], [0.2, 4, 10, 12, 7]), light, deep, 1.3);
+  ctx.fillStyle = main;
+  ctx.fill(tube([pt(-46, -drift * 0.6), pt(-24, 3), pt(-8, 6)], [0.2, 2.6, 0.6]));
+  ctx.fillStyle = deep;
+  for (const y of [-5, 4]) ctx.fill(tube([pt(1, y), pt(6, y * 0.86)], [2.2, 1.5]));
+  ctx.beginPath();
+  ctx.ellipse(14, 0, 3.4, 2.6 + Math.sin(age / 50) * 0.8, 0, 0, TAU);
+  ctx.fill();
+};
+
 const HEADS: Partial<Record<EffectStyle, Head>> = {
   slash: flyingSword,
   // 凝練丹火
@@ -101,10 +138,11 @@ const HEADS: Partial<Record<EffectStyle, Head>> = {
     ctx.fill(new Path2D('M30 0L-24 0L-18 2L6 4.4Z'));
   },
   water: (ctx, { deep, main, light }, age) => {
-    const curl = Math.sin(age / 60) * 3;
-    solid(ctx, tube([pt(-44, -curl), pt(-22, curl), pt(0, -curl * 0.5), pt(16, 0)], [0.3, 4.5, 6, 2]), main, deep, 1);
+    // 一支水箭：箭首銳利，箭尾如水流般輕擺
+    const curl = Math.sin(age / 60) * 2;
+    solid(ctx, tube([pt(-46, -curl), pt(-24, curl), pt(0, 0), pt(12, 0), pt(28, 0)], [0.3, 2.4, 3.4, 4, 0.2]), main, deep, 1);
     ctx.fillStyle = light;
-    ctx.fill(tube([pt(-30, -curl * 0.4), pt(-10, curl * 0.4), pt(12, -1.5)], [0.2, 1.4, 0.8]));
+    ctx.fill(tube([pt(-30, curl * 0.3), pt(-8, -0.6), pt(20, -0.6)], [0.2, 1.1, 0.5]));
   },
   // 三枚毒針
   poison: (ctx, { deep, main }) => {
@@ -137,7 +175,7 @@ const HEADS: Partial<Record<EffectStyle, Head>> = {
 };
 
 /** 水墨氣勁：一道凝實的筆鋒 */
-const qi: Head = (ctx, { deep, main, light }, age) => {
+export const qi: Head = (ctx, { deep, main, light }, age) => {
   const sway = Math.sin(age / 60) * 2;
   solid(ctx, tube([pt(-34, sway), pt(-12, -sway), pt(6, 0), pt(18, 0)], [0.2, 4, 4.6, 0.6]), main, deep, 1);
   ctx.fillStyle = light;
@@ -148,11 +186,27 @@ const TRAIL: Partial<Record<EffectStyle, ParticleKind>> = {
   fire: 'dot', ice: 'flake', water: 'drop', poison: 'smoke', soul: 'dot', blood: 'blot', charm: 'petal', corpse: 'smoke',
 };
 
+/** 飛行物的樣子：size 是大小的倍率，head 省略時用該屬性自己的造型 */
+export interface Shape { size?: number; head?: Head }
+export interface Flight extends Shape {
+  layer?: Layer;
+  /** 已在原處成形，出手時不再淡入 */
+  formed?: boolean;
+  /** 偏離直線的弧度，正值往上拱；省略時依屬性而定 */
+  arch?: number;
+}
+
+const missile = (fx: Vfx, style: EffectStyle, head: Head | undefined): { tone: Tone; head: Head } => ({
+  tone: style === 'slash' && head !== swordArc && head !== qi ? fx.swordTone : fx.tone(style), head: head ?? HEADS[style] ?? qi,
+});
+
 /** 放出一枚飛行物；抵達時間由呼叫者掌握 */
-export function launch(fx: Vfx, from: Point, to: Point, style: EffectStyle, duration: number, layer: Layer = 'front'): void {
-  const path = route(style, from, to, fx.rng.range(-1, 1));
-  const tone = style === 'slash' ? fx.swordTone : fx.tone(style);
-  const head = HEADS[style] ?? qi;
+export function launch(fx: Vfx, from: Point, to: Point, style: EffectStyle, duration: number, { layer = 'front', formed = false, size = 1, head: custom, arch }: Flight = {}): void {
+  const path: Path = arch === undefined ? route(style, from, to, fx.rng.range(-1, 1)) : (t) => {
+    const at = between(from, to, t);
+    return { x: at.x, y: at.y - Math.sin(t * Math.PI) * arch };
+  };
+  const { tone, head } = missile(fx, style, custom);
   const [kind, ready] = [TRAIL[style], every(46)];
   fx.add(duration, (ctx, t) => {
     // 一筆淡墨拖尾，由遠而近漸濃
@@ -162,53 +216,135 @@ export function launch(fx: Vfx, from: Point, to: Point, style: EffectStyle, dura
     ctx.fill(tube(tail, [0.2, 1.6, 3, 3.4]));
     const [at, before] = [path(t), path(Math.max(0, t - 0.03))];
     if (kind && ready(t * duration)) fx.emit(kind, style, at, { vx: fx.rng.range(-0.02, 0.02), vy: fx.rng.range(-0.04, 0.03), life: 300, size: kind === 'smoke' ? 6 : fx.rng.range(1.5, 3) });
-    ctx.globalAlpha = Math.min(1, t * 8);
+    ctx.globalAlpha = formed ? 1 : Math.min(1, t * 8);
     ctx.translate(at.x, at.y);
     ctx.rotate(t < 0.03 ? Math.atan2(to.y - from.y, to.x - from.x) : Math.atan2(at.y - before.y, at.x - before.x));
+    ctx.scale(size, size);
     head(ctx, tone, t * duration);
   }, layer);
 }
 
+/** 法術在半空凝聚成形：兩三縷墨氣繞著收攏，再顯出形體，對準目標懸著，直到 life 結束 */
+export function conjure(fx: Vfx, at: Point, aim: Point, style: EffectStyle, forming: number, life: number, { size = 1, head: custom }: Shape = {}, wisps = 3): void {
+  const { tone, head } = missile(fx, style, custom);
+  gather(fx, () => at, style, forming, wisps, 0.62);
+  const angle = Math.atan2(aim.y - at.y, aim.x - at.x);
+  fx.add(life, (ctx, _, age) => {
+    const shown = easeOut(Math.max(0, Math.min(1, (age / forming - 0.35) / 0.65)));
+    if (shown <= 0) return;
+    ctx.globalAlpha = shown;
+    ctx.translate(at.x, at.y);
+    ctx.rotate(angle);
+    ctx.scale(size * (0.35 + shown * 0.65), size * shown);
+    head(ctx, tone, age);
+  });
+}
+
 // ---- 斬擊 ----
 
-/** 一筆弧形刀光：外側墨色飛白，內藏一線月白鋒芒 */
+/** 一筆弧形刀光：濃墨為骨，外緣乾筆飛白，內藏一線月白鋒芒 */
 export function slash(fx: Vfx, at: Point, facing: Facing, index: number): void {
+  const { rng } = fx;
   const { deep, light, core } = fx.tone('slash');
   const tilt = [-0.35, 0.5, 0.05, -0.75, 0.8][index % 5]!;
   const flip = index % 2 ? -1 : 1;
-  // 飛白：外緣幾道斷續的渴筆
-  const bristles = Array.from({ length: 5 }, (_, i) => {
-    const start = fx.rng.range(0.05, 0.4);
-    return { offset: 5 + i * 2.6, start, end: start + fx.rng.range(0.25, 0.5), width: fx.rng.range(0.6, 1.3) };
+  const RADIUS = 98;
+  const angleAt = (s: number) => -1.25 + s * 2.4;
+  // 筆毛：愈靠外緣起筆愈晚、收筆愈早，墨也愈乾
+  const bristles = Array.from({ length: 13 }, (_, i) => {
+    const dry = i / 12;
+    return {
+      radius: RADIUS + 2 + dry * 15 + rng.range(-0.8, 0.8), width: rng.range(0.6, 2) * (1.15 - dry * 0.5),
+      start: dry * 0.34 + rng.range(0, 0.12), end: 1 - dry * 0.24 - rng.range(0, 0.14), opacity: rng.range(0.4, 0.8) * (1 - dry * 0.45),
+    };
   });
-  const arc = (radius: number, from: number, to: number): Point[] =>
+  const spine = (radius: number, from: number, to: number): Point[] =>
     [0, 0.25, 0.5, 0.75, 1].map((s) => {
-      const angle = -1.25 + (from + (to - from) * s) * 2.4;
+      const angle = angleAt(from + (to - from) * s);
       return pt(Math.cos(angle) * radius - 58, Math.sin(angle) * radius);
     });
-  fx.add(230, (ctx, t) => {
-    const head = easeOut(Math.min(1, t * 3.2));
-    // 筆尾快速跟上筆頭，不留殘影
-    const tail = Math.max(0, t - 0.32) ** 1.3 * 1.5;
+  // 起筆即見大半，頓幀時停在完整的一筆上
+  fx.add(290, (ctx, t) => {
+    const head = easeOut(Math.min(1, t * 3.4));
+    const tail = Math.max(0, t - 0.36) ** 1.3 * 1.7;
     if (tail >= head - 0.04) return;
+    const fade = Math.min(1, (1 - t) * 2.2);
     ctx.translate(at.x, at.y);
     ctx.scale(facing, flip);
     ctx.rotate(tilt);
-    ctx.globalAlpha = Math.min(1, (1 - t) * 2.4);
+    ctx.globalAlpha = fade;
     ctx.fillStyle = deep;
-    ctx.fill(tube(arc(98, tail, head), [0.2, 3.4, 5.6, 4.2, 0.3]));
-    for (const { offset, start, end, width } of bristles) {
-      const [a, b] = [Math.max(tail, start), Math.min(head, end)];
-      if (b - a < 0.05) continue;
-      ctx.globalAlpha = Math.min(1, (1 - t) * 2) * 0.55;
-      ctx.fill(tube(arc(98 + offset, a, b), [0.1, width, width, width, 0.1]));
+    ctx.fill(tube(spine(RADIUS, tail, head), [0.2, 3.6, 6.4, 4.4, 0.3]));
+    ctx.strokeStyle = deep;
+    ctx.lineCap = 'round';
+    for (const { radius, width, start, end, opacity } of bristles) {
+      const [a, b] = [Math.max(tail * 1.15, start), Math.min(head, end)];
+      if (b - a < 0.04) continue;
+      ctx.globalAlpha = fade * opacity;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.arc(-58, 0, radius + t * 5, angleAt(a), angleAt(b));
+      ctx.stroke();
     }
-    ctx.globalAlpha = Math.min(1, (1 - t) * 2.4);
+    ctx.globalAlpha = fade;
     ctx.fillStyle = light;
-    ctx.fill(tube(arc(95, tail, head), [0.1, 1.4, 2.2, 1.6, 0.1]));
+    ctx.fill(tube(spine(95, tail, head), [0.1, 1.4, 2.2, 1.6, 0.1]));
     ctx.fillStyle = core;
-    ctx.fill(tube(arc(94.4, tail, head), [0.1, 0.5, 0.9, 0.7, 0.1]));
-  });
+    ctx.fill(tube(spine(94.4, tail, head), [0.1, 0.5, 0.9, 0.7, 0.1]));
+  }, 'front', -60);
+}
+
+/** 爪痕：三道略彎的枯筆，由上而下掠過 */
+export function rake(fx: Vfx, at: Point, facing: Facing): void {
+  const { deep, main } = fx.tone('spark');
+  fx.add(270, (ctx, t) => {
+    ctx.translate(at.x, at.y);
+    ctx.scale(facing, 1);
+    ctx.rotate(0.42);
+    ctx.globalAlpha = Math.min(1, (1 - t) * 2);
+    [-1, 0, 1].forEach((i) => {
+      const go = easeOut(Math.max(0, Math.min(1, t * 4.5 - (i + 1) * 0.12)));
+      const reach = 70 - Math.abs(i) * 14;
+      const points = [-1, -0.4, 0.2, 1].map((s) => pt(i * 14 + 7 * (1 - s * s), -reach / 2 + (reach * (Math.min(s, go * 2 - 1) + 1)) / 2));
+      fx.brush(ctx, points, 5.4 * (1 - t * 0.5), i ? deep : main);
+    });
+  }, 'front', -50);
+}
+
+/** 蓄力：幾縷墨氣由四周旋繞著收向掌中，愈近愈細；focus 隨人物移動 */
+export function gather(fx: Vfx, focus: () => Point, style: EffectStyle, duration: number, count: number, spread = 1): void {
+  const { rng } = fx;
+  const { deep, main } = fx.tone(style);
+  const turn = rng.range(0, TAU);
+  for (let i = 0; i < count; i++) {
+    const [angle, reach] = [turn + (i / count) * TAU + rng.range(-0.3, 0.3), rng.range(50, 78) * spread];
+    const life = duration * 0.62;
+    fx.add(life, (ctx, t) => {
+      const { x, y } = focus();
+      const points = [0, 0.33, 0.66, 1].map((back) => {
+        const s = Math.min(1, t * 1.25 - back * 0.25);
+        const radius = reach * (1 - Math.max(0, s) ** 1.6);
+        const around = angle + s * 1.5;
+        return pt(x + Math.cos(around) * radius, y + Math.sin(around) * radius * 0.8);
+      });
+      ctx.globalAlpha = Math.min(1, t * 4, (1 - t) * 5) * 0.62;
+      fx.brush(ctx, points, 3, i % 2 ? deep : main);
+    }, i % 2 ? 'back' : 'front', (i / count) * duration * 0.38);
+  }
+}
+
+/** 蹬地而出：腳後掃起兩筆塵痕 */
+export function kickOff(fx: Vfx, x: number, facing: Facing): void {
+  const { deep } = fx.tone('spark');
+  const y = STAGE.ground + 4;
+  fx.add(300, (ctx, t) => {
+    ctx.globalAlpha = (1 - t) * 0.4;
+    for (const i of [0, 1]) {
+      const near = 10 + i * 12 + easeOut(t) * 22;
+      const far = near + (34 - i * 8) * easeOut(Math.min(1, t * 2.4)) + 1;
+      fx.brush(ctx, [pt(x - facing * near, y - i * 3), pt(x - facing * (near + far) * 0.5, y - 4 - i * 4), pt(x - facing * far, y - 9 - i * 6)], 3.4, deep);
+    }
+  }, 'ground');
 }
 
 /** 收招後留在身上的一道細痕 */
@@ -228,58 +364,119 @@ export function scar(fx: Vfx, at: Point, style: EffectStyle, reach: number, tilt
 // ---- 天雷、地突、靈藤 ----
 
 /** 鋸齒般的電光，取中點反覆偏移 */
-function jagged(fx: Vfx, from: Point, to: Point, rough: number, depth: number): Point[] {
+function jagged(fx: Vfx, from: Point, to: Point, rough: number, depth: number, steep = 0.4): Point[] {
   let points = [from, to];
   for (let level = 0, sway = rough; level < depth; level++, sway *= 0.52) {
     points = points.flatMap((p, i) => {
       const next = points[i + 1];
-      return next ? [p, { x: (p.x + next.x) / 2 + fx.rng.range(-sway, sway), y: (p.y + next.y) / 2 + fx.rng.range(-sway, sway) * 0.4 }] : [p];
+      return next ? [p, { x: (p.x + next.x) / 2 + fx.rng.range(-sway, sway), y: (p.y + next.y) / 2 + fx.rng.range(-sway, sway) * steep }] : [p];
     });
   }
   return points;
 }
 
-function electric(fx: Vfx, ctx: Context, path: Path2D, width: number): void {
-  const { deep, core } = fx.tone('bolt');
-  ctx.lineJoin = 'miter';
-  ctx.lineCap = 'round';
-  for (const [scale, color] of [[2.6, deep], [1, core]] as const) {
-    ctx.lineWidth = width * scale;
-    ctx.strokeStyle = color;
-    ctx.stroke(path);
+/** 電光的一段主幹或分岔：由粗到細的折角長條，width 是起點的寬度 */
+interface Bolt { points: Point[]; width: number }
+
+/** 折角銳利的長條；圓滑的 tube 會讓電光看起來像樹枝 */
+function shaft({ points, width }: Bolt, grow: number): Path2D {
+  const last = points.length - 1;
+  const [near, far]: [Point[], Point[]] = [[], []];
+  points.forEach((p, i) => {
+    const [a, b] = [points[Math.max(0, i - 1)]!, points[Math.min(last, i + 1)]!];
+    const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    // 粗細忽寬忽窄，末端收成一點
+    const half = (width / 2) * (1 - (i / last) ** 1.6 * 0.72) * (i % 2 ? 1.18 : 0.8) + grow;
+    const reach = i === last ? grow * 0.5 : half;
+    near.push(pt(p.x - ((b.y - a.y) / length) * reach, p.y + ((b.x - a.x) / length) * reach));
+    far.push(pt(p.x + ((b.y - a.y) / length) * reach, p.y - ((b.x - a.x) / length) * reach));
+  });
+  const path = new Path2D();
+  polyline(path, [...near, ...far.reverse()]);
+  path.closePath();
+  return path;
+}
+
+/** 濃墨為鞘、淡紫為身、月白為芯；靠墨色襯出亮，不用發光 */
+function electric(fx: Vfx, ctx: Context, bolts: Bolt[]): void {
+  const { deep, main, core } = TONES.bolt;
+  // 夜裡墨鞘會沒入天色，改用沉一階的紫
+  const sheath = fx.palette.night ? deep : '#25222f';
+  for (const [grow, color] of [[2.6, sheath], [0, main]] as const) {
+    ctx.fillStyle = color;
+    for (const bolt of bolts) ctx.fill(shaft(bolt, grow));
   }
+  ctx.fillStyle = core;
+  for (const { points, width } of bolts) ctx.fill(shaft({ points, width: width * 0.62 }, 0));
 }
 
 function polyline(path: Path2D, points: Point[]): void {
   points.forEach((p, i) => (i ? path.lineTo(p.x, p.y) : path.moveTo(p.x, p.y)));
 }
 
-function arc(fx: Vfx, from: Point, to: Point, life: number, delay = 0): void {
-  const path = new Path2D();
-  polyline(path, jagged(fx, from, to, 9, 3));
+export function arc(fx: Vfx, from: Point, to: Point, life: number, delay = 0, width = 3): void {
+  const bolt = { points: jagged(fx, from, to, 12, 3), width };
   fx.add(life, (ctx, t) => {
-    ctx.globalAlpha = 1 - t;
-    electric(fx, ctx, path, 0.9);
+    ctx.globalAlpha = Math.min(1, (1 - t) * 1.8);
+    electric(fx, ctx, [bolt]);
   }, 'front', delay);
 }
 
-/** 天雷：細銳的一道折線，劈落即散 */
-export function lightning(fx: Vfx, { x }: Body, heavy: boolean): void {
-  const trunk = jagged(fx, { x: x + fx.rng.range(-70, 70), y: -20 }, { x, y: STAGE.ground }, 46, 5);
-  const [main, forks] = [new Path2D(), new Path2D()];
-  polyline(main, trunk);
-  for (let i = 0; i < (heavy ? 4 : 2); i++) {
-    const root = trunk[fx.rng.int(5, trunk.length - 10)]!;
-    const side = i % 2 ? 1 : -1;
-    polyline(forks, jagged(fx, root, { x: root.x + side * fx.rng.range(34, 90), y: root.y + fx.rng.range(40, 100) }, 14, 3));
-  }
-  fx.add(230, (ctx, t) => {
-    ctx.globalAlpha = (1 - t) ** 0.8;
-    electric(fx, ctx, forks, 0.9);
-    electric(fx, ctx, main, heavy ? 2.4 : 1.8);
+/** 由主幹兩側岔出幾枝，愈靠末端愈短 */
+function forked(fx: Vfx, points: Point[], width: number, count: number, reach: number): Bolt[] {
+  const last = points.length - 1;
+  const heading = Math.atan2(points[last]!.y - points[0]!.y, points[last]!.x - points[0]!.x);
+  const branches = Array.from({ length: count }, (_, i): Bolt => {
+    const at = Math.min(last - 1, Math.max(1, Math.round(((i + 0.6) / count) * last * 0.82)));
+    const angle = heading + (i % 2 ? 1 : -1) * fx.rng.range(0.45, 0.95);
+    const length = reach * fx.rng.range(0.6, 1.1) * (1 - (at / last) * 0.4);
+    const root = points[at]!;
+    return { points: jagged(fx, root, pt(root.x + Math.cos(angle) * length, root.y + Math.sin(angle) * length), 20, 3, 1), width: width * 0.42 };
   });
-  fx.spray('streak', 'bolt', { x, y: STAGE.ground }, 6, { direction: -Math.PI / 2, spread: 2.4, speed: [0.1, 0.35], size: [1.5, 2.6] });
-  fx.decal('scorch', { x, y: 0 }, 'bolt', heavy ? 58 : 44);
+  return [...branches, { points, width }];
+}
+
+/** 粗細不同的兩道電光先後閃現：先是引路的細線，再是劈實的主雷，熄滅前又跳一下 */
+function discharge(fx: Vfx, make: () => Bolt[], life: number, delay = 0): void {
+  const [strike, echo] = [make(), make()];
+  const LEAD = 40;
+  fx.add(life, (ctx, t, age) => {
+    if (age < LEAD) {
+      electric(fx, ctx, strike.map(({ points, width }) => ({ points, width: width * 0.22 })));
+      return;
+    }
+    // 中途換一次形，斷續才像電光
+    const second = t > 0.42 && t < 0.62;
+    ctx.globalAlpha = t > 0.36 && t < 0.42 ? 0.25 : Math.min(1, (1 - t) * 2.2);
+    electric(fx, ctx, (second ? echo : strike).map(({ points, width }) => ({ points, width: width * (second ? 0.6 : 1 - t * 0.45) })));
+  }, 'front', delay);
+}
+
+/** 一道電光由半空躍向目標 */
+export function spark(fx: Vfx, from: Point, to: Point, life = 260, delay = 0, width = 9): void {
+  discharge(fx, () => forked(fx, jagged(fx, from, to, 40, 4, 1.3), width, width > 6 ? 4 : 2, 90), life, delay);
+}
+
+/** 落雷處：電蛇貼地竄開，碎石與焦煙騰起 */
+function grounding(fx: Vfx, x: number, heavy: boolean): void {
+  const y = STAGE.ground + 6;
+  for (let i = 0; i < (heavy ? 6 : 4); i++) {
+    const side = i % 2 ? 1 : -1;
+    const reach = fx.rng.range(50, 90) * (heavy ? 1.5 : 1);
+    arc(fx, { x, y }, { x: x + side * reach, y: y + fx.rng.range(-12, 16) }, 190, 45 + i * 28, heavy ? 6 : 4);
+  }
+  const floor = { x, y };
+  fx.spray('rock', 'spike', floor, heavy ? 9 : 4, { direction: -Math.PI / 2, spread: 2, speed: [0.14, heavy ? 0.46 : 0.3], gravity: 0.0013, size: [2, heavy ? 5.5 : 3.5], life: [380, 680] });
+  fx.lift('smoke', 'bolt', floor, heavy ? 5 : 2, heavy ? 66 : 34, 14);
+  fx.decal('scorch', { x, y: 0 }, 'bolt', heavy ? 104 : 62);
+  if (heavy) fx.decal('crack', { x, y: 0 }, 'bolt', 92);
+}
+
+/** 天雷：自天頂直劈到地 */
+export function lightning(fx: Vfx, { x }: Body, heavy: boolean): void {
+  const top = { x: x + fx.rng.range(-60, 60), y: -24 };
+  discharge(fx, () => forked(fx, jagged(fx, top, { x, y: STAGE.ground + 6 }, heavy ? 70 : 54, 4), heavy ? 40 : 24, heavy ? 6 : 3, heavy ? 150 : 100), heavy ? 380 : 280);
+  grounding(fx, x, heavy);
 }
 
 /** 皴法岩峰破土而出：一側留白、一側皴擦 */
@@ -466,6 +663,7 @@ const IMPACTS: Partial<Record<EffectStyle, (fx: Vfx, hit: Hit) => void>> = {
 export function impact(fx: Vfx, at: Point, style: EffectStyle, facing: Facing, heavy: boolean): void {
   fx.splash(at, style, heavy ? 62 : 42, heavy ? 9 : 6);
   fx.spray('streak', style, at, heavy ? 7 : 4, { direction: facing > 0 ? 0 : Math.PI, spread: 2, speed: [0.12, 0.42], size: [1.5, 3] });
+  if (heavy) fx.bleed(at, style, 118);
   IMPACTS[style]?.(fx, { at, heavy, facing });
 }
 

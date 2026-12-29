@@ -1782,6 +1782,8 @@ export const sectRules = sectsJson as unknown as {
   pursuit: { chance: number; hunters: number; strength: number };
   enemyChance: Record<Faction, number>;
   noticedMerit: number;
+  /** 原本各宗共用的劇情；retiredBy 的宗門已有自己的內容，不再遇到 */
+  sharedStories: { id: string; stories: string[]; retiredBy: string[] }[];
   /** 宗門少主所屬宗門的權重 */
   heirWeights: { matched: number; other: number };
   sects: Sect[];

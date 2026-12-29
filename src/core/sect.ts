@@ -49,10 +49,14 @@ export function whyCannotJoin(life: Life, sect: Sect): string | null {
 export const matchingSects = (life: Life): Sect[] =>
   sects.filter((sect) => sect.element && sect.faction === 'righteous' && whyCannotJoin(life, sect) === null);
 
+/** 這一宗已有自己的內容，不再遇到這則各宗共用的劇情 */
+const isRetired = (sectId: string, storyId: string): boolean =>
+  sectRules.sharedStories.some(({ stories, retiredBy }) => retiredBy.includes(sectId) && stories.includes(storyId));
+
 /** 奇遇對宗門身份的要求 */
-export function fitsSect(life: Life, { sect: need, minRank = 0, maxRank = Infinity, bonds, only, except }: Adventure): boolean {
+export function fitsSect(life: Life, { id, sect: need, minRank = 0, maxRank = Infinity, bonds, only, except }: Adventure): boolean {
   if (only && !only.includes(life.sect?.id ?? '')) return false;
-  if (life.sect && except?.includes(life.sect.id)) return false;
+  if (life.sect && (except?.includes(life.sect.id) || isRetired(life.sect.id, id))) return false;
   if (!need) return true;
   if (need === 'none') return !life.sect;
   // 練氣時就能被看中，因此只看靈根，不看境界
