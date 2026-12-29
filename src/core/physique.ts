@@ -4,6 +4,7 @@ import { arts, balance, byId, physiqueGrades, physiqueRules, physiques, routes, 
 import { bareHands } from './gear';
 import { addChronicle, addLog, clampAttribute, remainingMonths } from './life';
 import { scalePassive } from './passive';
+import { masterCopied } from './relic-effects';
 import type { Rng } from './rng';
 import type { AttributeId, BodyState, Life, Meta } from './types';
 
@@ -113,6 +114,7 @@ export function choosePhysique(life: Life, id: string, meta: Pick<Meta, 'lastSki
 /** 上一世最熟練的技法還留在掌心：不拘靈根都能施展，也不從一重練起 */
 function inherit(life: Life, id: string): void {
   const { name } = byId(skills, id);
+  masterCopied(life, id);
   life.bodyState.inherited = id;
   if (!life.knownSkills.includes(id)) life.knownSkills.push(id);
   life.mastery[id] = Math.max(life.mastery[id] ?? 0, balance.mastery.levels[1]!.need);

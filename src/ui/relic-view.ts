@@ -1,11 +1,19 @@
-import { describeBoons } from '../core/boons';
-import { byId, gearItems, relics, skills } from '../core/data';
+import { byId, gearItems, relicPairs, relics, skills } from '../core/data';
 import { keepsakeName } from '../core/keepsake';
+import { pastCause } from '../core/birth';
+import { describeRelic } from '../core/relic-effects';
 import { relicSlots } from '../core/relics';
 import type { Meta, Settlement } from '../core/types';
 import type { AppContext } from './app';
 import { h } from './dom';
 import { relicIcon } from './item-icon';
+
+/** 這件飾品的成對效果；另一件還沒得到時只留一句暗示 */
+export const pairHints = (id: string, { relics: owned }: Pick<Meta, 'relics'>): string[] =>
+  relicPairs.filter((pair) => pair.relics.includes(id)).map((pair) => {
+    const other = pair.relics.find((relic) => relic !== id)!;
+    return owned.includes(other) ? `與${byId(relics, other).name}同帶．${pair.name}：${pair.description}` : '似乎與某件飾品相應';
+  });
 
 /** 投胎與結算畫面上，選擇下一世要帶的飾品 */
 export function relicSummary(meta: Meta, { dispatch }: AppContext): HTMLElement | false {
@@ -20,7 +28,7 @@ export function relicSummary(meta: Meta, { dispatch }: AppContext): HTMLElement 
       const on = meta.equipped.includes(id);
       return h('button', {
         type: 'button', title: relic.lore, 'data-focus': `relic-${id}`, 'aria-pressed': String(on), disabled: full && !on, onClick: () => dispatch({ type: 'toggleRelic', id }),
-      }, relicIcon(relic), h('div', {}, h('b', {}, relic.name), h('span', {}, describeBoons(relic.effects))));
+      }, relicIcon(relic), h('div', {}, h('b', {}, relic.name), h('span', {}, describeRelic(relic, pastCause(meta))), ...pairHints(id, meta).map((hint) => h('span', { class: 'pair' }, hint))));
     })));
 }
 

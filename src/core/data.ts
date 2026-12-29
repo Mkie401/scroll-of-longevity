@@ -40,6 +40,7 @@ import texts from '../data/texts.json';
 import hearsayJson from '../data/hearsay.json';
 import tribulationJson from '../data/tribulation.json';
 import type { ArtPassive } from './art-rules';
+import type { RelicPassive, RelicRules } from './relic-rules';
 import { readPhysique, type InnateEffect, type Physique, type PhysiquePassive, type RawPhysique } from './physique-rules';
 import type { AbodeFacilityId, AttributeId, CircleRole, CombatId, DeathCause, EncounterKind, EnemyKind, FinalChoice, GearSlot, GuardWay, HallId, Mentor, Tier, TrialKind } from './types';
 
@@ -602,7 +603,7 @@ export interface Formation {
   power: number;
 }
 
-export interface Passive extends PhysiquePassive, ArtPassive {
+export interface Passive extends PhysiquePassive, ArtPassive, RelicPassive {
   stats?: Partial<Record<CombatId, number>>;
   /** 每回合回復的最大氣血比例 */
   regen?: number;
@@ -724,9 +725,24 @@ export interface GearItem {
 export interface Relic {
   id: string;
   name: string;
-  effects: BoonEffects;
+  description: string;
+  /** 戰鬥中與戰鬥外的機制 */
+  passive?: Passive;
+  rules?: RelicRules;
+  /** 依上一世的死因給出的能力，沒寫死因的一項為其餘情形 */
+  past?: { causes?: string[]; when: string; description: string; passive?: Passive; rules?: RelicRules }[];
   look: { color: string; shape: TreasureShape };
   lore: string;
+}
+
+/** 兩件一起帶才有的效果 */
+export interface RelicPair {
+  id: string;
+  name: string;
+  relics: [string, string];
+  description: string;
+  passive?: Passive;
+  rules?: RelicRules;
 }
 
 /** 秘境最深處的異寶，只留這一世 */
@@ -1885,11 +1901,14 @@ export const expeditions = expeditionsJson as unknown as Expeditions;
 export const relicRules = relicsJson as unknown as {
   /** 預設每一世能帶幾件 */
   slots: number;
+  /** 引路羅盤指得出的奇遇類別 */
+  compass: string[];
   /** 每一件都得到過之後改給的獎勵 */
   exhausted: Effect[];
   relics: Relic[];
+  pairs: RelicPair[];
 };
-export const { relics } = relicRules;
+export const { relics, pairs: relicPairs } = relicRules;
 export const clues = cluesJson as Clue[];
 /** 能分別取得的線索，拆開的以碎片計 */
 export const clueEntries: ClueEntry[] = clues.flatMap((clue) => clue.fragments ?? [clue]);

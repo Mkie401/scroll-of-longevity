@@ -11,7 +11,7 @@ import { retreatInRealm, winInRealm } from './expedition';
 import { meetEnemy } from './foes';
 import { offerCost, offerLifespan, physiqueOf } from './physique';
 import { whyRefusesElixir } from './toxicity';
-import { locationOf, travelMonths } from './map';
+import { journeyMonths, locationOf } from './map';
 import { enemyMastery, masteryLevel, practise, refineSkill } from './mastery';
 import { escapeMentor, fillNames, foeName, guardWords, isGuarded, spendGuard } from './circle';
 import { COMPANION, hasCompanion, spendCompanion, spendScroll, unfoldScroll } from './companion';
@@ -23,6 +23,8 @@ import { Rng } from './rng';
 import { burnLifespan } from './breakthrough';
 import { addFeud, addInfamy, failWrit, feudText, holdSeat, infamyReward, decideFate, loseSeat, settleFeud, winDuel, winWrit, yieldSeat } from './demonic';
 import { BASE_PACE, paceOf } from './pace';
+import { chargesLeft, spendCharge } from './relic-effects';
+import { studyFoe } from './relics';
 import { KEEPSAKE, keepsakeStage } from './keepsake';
 import { addMerit, departSect, expose } from './sect';
 import { finishBout, finishQuota, rollSectEnemy } from './sect-hall';
@@ -170,12 +172,13 @@ export function travel(save: LivingSave, rng: Rng): TravelResult {
 /** 沿路前往另一個地點，每段路一個月，回傳壽元是否在途中耗盡 */
 export function moveTo(save: LivingSave, rng: Rng, to: string): boolean {
   const { life } = save;
-  const months = travelMonths(life, to);
-  if (!months) throw new Error('無法前往這個地點');
+  const months = to === life.location ? null : journeyMonths(life, to);
+  if (months === null) throw new Error('無法前往這個地點');
   for (let i = 0; i < months; i++) {
     if (advanceMonth(save, rng, 'travel')) return true;
   }
   life.location = to;
+  life.relicState.satMonths = 0;
   addLog(life, `你來到${locationOf(life).name}。${locationOf(life).description}`);
   return false;
 }
@@ -258,6 +261,10 @@ const CONCEDABLE: Encounter['kind'][] = ['prison', 'usurper', 'writClaim', 'boss
 export const isCornered = (life: Life): boolean =>
   Boolean(traitsOf(life).cannotFlee && life.encounter && !CONCEDABLE.includes(life.encounter.kind));
 
+/** 逐風鈴先響，這一場死鬥能不付代價離開 */
+export const hearsBell = (life: Life): boolean =>
+  Boolean(life.encounter?.deadly && !life.delve && !isCornered(life) && ![...CONCEDABLE, 'tribulation'].includes(life.encounter.kind) && chargesLeft(life, 'bells'));
+
 /** 避開眼前的敵人；回傳是否因此喪命（海上燈火耗盡） */
 export function avoidEncounter(save: LivingSave, rng: Rng): boolean {
   const { life } = save;
@@ -265,6 +272,7 @@ export function avoidEncounter(save: LivingSave, rng: Rng): boolean {
   const { deadly, kind } = encounter;
   if (kind === 'tribulation') throw new Error('天劫當前，退無可退');
   if (isCornered(life)) throw new Error('躲不開眼前的敵人');
+  const chimed = hearsBell(life);
   life.encounter = null;
   const cost = life.delve && retreatInRealm(save, rng, true);
   if (cost) {
@@ -298,6 +306,11 @@ export function avoidEncounter(save: LivingSave, rng: Rng): boolean {
   }
   if (!deadly) {
     addLog(life, texts.travelAvoid);
+    return false;
+  }
+  if (chimed) {
+    spendCharge(life, 'bells');
+    addLog(life, `${texts.bellEscape}${leaveMentor(life, encounter).map((note) => `${note}。`).join('')}`);
     return false;
   }
   life.cultivation *= 1 - escapeLoss(life);
@@ -416,7 +429,7 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false, offe
         addChronicle(life, `擊敗${enemyName}，有所領悟。`, 'good');
       }
     }
-    notes.push(...feed(life, rng, encounter));
+    notes.push(...feed(life, rng, encounter), ...studyFoe(life, foeUnit.skills.map(({ id }) => id)));
     if (realmIndex(encounter.stage) > realmIndex(life.stage)) {
       life.overcameRealm = true;
       notes.push('越一個大境界取勝');

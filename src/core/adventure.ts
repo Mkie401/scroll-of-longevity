@@ -9,6 +9,7 @@ import { fillNames } from './circle';
 import { applyEffects, enrich, scaleStones } from './rewards';
 import { isLore } from './lore';
 import { payPrice, whyCannotPay } from './pawn';
+import { chargesLeft, relicSum, spendCharge } from './relic-effects';
 import type { Rng } from './rng';
 import type { LivingSave, Meta } from './types';
 
@@ -83,6 +84,7 @@ const LORE = new Set(adventures.filter(({ sect, choices = [], outcomes = [] }) =
 export function meetAdventure(save: LivingSave, rng: Rng, category?: string, setting?: Setting): Story | undefined {
   const { life } = save;
   const favor = (a: Adventure) => (a.demonic ? boonFactor(life, 'demonicFactor') : 1) *
+    (a.category === life.relicState.compass ? 1 + relicSum(life, 'compassWeight') : 1) *
     (LORE.has(a) ? boonFactor(life, 'loreFactor') : 1) *
     (ROGUE.includes(a.category) ? boonFactor(life, 'rogueFactor') : 1) * (a.category === 'peril' ? boonFactor(life, 'dangerFactor') : 1);
   const pool = adventures.filter((a) => (!category || a.category === category) && isEligible(save, a, setting) && isWelcome(life, a));
@@ -179,8 +181,15 @@ function resolve(
   const open = fitting(save, outcomes);
   const known = [...save.meta.clues];
   const omen = boonFactor(life, 'fortuneFactor') * (locationOf(life).ruin ? boonFactor(life, 'ruinFactor') : 1);
-  const outcome = rng.weighted(open, ({ weight = 1, favors }) =>
+  const draw = () => rng.weighted(open, ({ weight = 1, favors }) =>
     weight * (favors ? omen * Math.max(0.1, 1 + (life.attributes[favors] - 5) * balance.adventure.favorPerPoint) : 1));
+  let outcome = draw();
+  // 有好結果卻沒落在上頭，才算失手；銅錢只替這種時候擲
+  if (!outcome.favors && open.some(({ favors }) => favors) && chargesLeft(life, 'coins')) {
+    spendCharge(life, 'coins');
+    outcome = draw();
+    paid = [...paid, '前塵銅錢翻了一面，重來一次'];
+  }
   // 效果可能使人離開宗門，名字要先填好
   const text = fillNames(life, outcome.text);
   const { notes, died } = applyEffects(save, rng, enrich(life, outcome.effects));

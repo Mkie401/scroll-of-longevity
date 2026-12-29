@@ -1,5 +1,6 @@
 import { artElement } from '../core/arts';
-import { describeBoons } from '../core/boons';
+import { describeRelic } from '../core/relic-effects';
+import { pairHints } from './relic-view';
 import { isCollected } from '../core/collection';
 import { arts, elementName, elements, elixirs, gearItems, gearRules, heirlooms, pills, plates, relics, schools, skills, treasures, type Art, type Skill } from '../core/data';
 import { describePassive } from '../core/gear';
@@ -24,7 +25,7 @@ interface Piece {
   /** 功法與技法才有屬性 */
   element?: string;
   icon: () => Element;
-  lines: () => string[];
+  lines: (meta: Meta) => string[];
 }
 
 /** 不屬任何靈根或流派 */
@@ -61,7 +62,7 @@ const PIECES: Piece[] = [
   }] : []),
   ...pills.map((pill): Piece => ({ kind: 'pills', id: pill.id, name: pill.name, type: 'pill', ...inGear(gradeOfPill(pill)), icon: () => pillIcon(pill), lines: () => [`${describePill(pill)}，丹毒 +${pill.toxicity}`, pill.lore] })),
   ...elixirs.map((elixir): Piece => ({ kind: 'pills', id: elixir.id, name: elixir.name, type: 'pill', ...inGear(gradeOfElixir(elixir)), icon: () => pillIcon(elixir), lines: () => [`${elixir.description}，丹毒 +${elixir.toxicity}`, elixir.lore] })),
-  ...relics.map((relic): Piece => ({ kind: 'relics', id: relic.id, name: relic.name, type: 'relic', ...inGear(RELIC_GRADE), icon: () => relicIcon(relic), lines: () => [describeBoons(relic.effects), relic.lore] })),
+  ...relics.map((relic): Piece => ({ kind: 'relics', id: relic.id, name: relic.name, type: 'relic', ...inGear(RELIC_GRADE), icon: () => relicIcon(relic), lines: (meta) => [describeRelic(relic), ...pairHints(relic.id, meta), relic.lore] })),
   ...treasures.map((item): Piece => ({ kind: 'treasures', id: item.id, name: item.name, type: 'curio', ...inGear(CURIO_GRADE), icon: () => relicIcon(item), lines: () => [describeTreasure(item), item.lore] })),
 ].sort((a, b) => TYPES.findIndex(({ id }) => id === a.type) - TYPES.findIndex(({ id }) => id === b.type) || a.grade - b.grade);
 
@@ -138,7 +139,7 @@ export function collectionView(meta: Meta): HTMLElement {
     const facts = [typeName(piece), piece.gradeName, piece.element && (piece.element === ANY ? '不拘靈根' : `${elementName(piece.element)}屬性`)].filter(Boolean).join('，');
     return h('div', { class: 'item-detail' }, h('div', { 'aria-live': 'polite' },
       h('b', { 'data-grade': known && piece.grade }, known ? piece.name : '？？？'), h('span', { class: 'note' }, facts),
-      ...(known ? piece.lines() : ['歷世都還沒有得到過。']).map((line, i) => h('p', { class: i || !known ? 'note' : undefined }, line))));
+      ...(known ? piece.lines(meta) : ['歷世都還沒有得到過。']).map((line, i) => h('p', { class: i || !known ? 'note' : undefined }, line))));
   }
 
   function render(): void {

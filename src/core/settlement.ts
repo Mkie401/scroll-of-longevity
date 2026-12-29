@@ -10,6 +10,7 @@ import {
   type Ending,
 } from './data';
 import { recordCollection } from './collection';
+import { relicSum } from './relic-effects';
 import { keepsakesOf } from './keepsake';
 import { addChronicle, naturalRoots } from './life';
 import { pointBonus } from './perks';
@@ -61,6 +62,8 @@ export function settle(life: Life, meta: Meta, cause: DeathCause): Settlement {
   meta.lives += 1;
   meta.highestStageReached = Math.max(meta.highestStageReached ?? 0, life.maxStage);
   recordWild(meta, life);
+  meta.purse = Math.max(0, life.stones);
+  meta.slip = relicSum(life, 'slipKept') ? life.relicState.copied : null;
   recordCollection(meta, life);
   meta.echoes = characters.flatMap(({ echoes }) => echoes).filter((id) => life.flags.includes(id));
   meta.lastCause = ending.flag ?? cause;

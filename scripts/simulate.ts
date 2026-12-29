@@ -46,7 +46,8 @@ import { furnaceLevel, whyCannotBrew, whyCannotTake } from '../src/core/alchemy'
 
 /** 固定這一種體質；空字串為沒有體質，沒寫則照常抽 */
 const forced = process.argv.find((arg) => arg.startsWith('--physique='))?.slice(11);
-
+/** 每一世都帶著這幾件飾品 */
+const wearing = process.argv.find((arg) => arg.startsWith('--wear='))?.slice(7).split(',').filter(Boolean);
 
 interface Row {
   lives: number; foundation: number; golden: number; nascent: number; soulFormation: number; voidRefining: number; bodyIntegration: number; mahayana: number; intimidated: number; cap: number; actions: number; rank: number; daoDeath: number; slain: number;
@@ -409,6 +410,7 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
     if (origin) start.meta.destined = { id: origin, paid: 0 };
     start.meta.scenarios = active;
     start.meta.abode = abode && { ...abode };
+    if (wearing) Object.assign(start.meta, { relics: wearing, equipped: wearing });
     let save: Save = act(start, { type: 'reincarnate' }).save;
     if (save.phase !== 'life') throw new Error('投胎失敗');
     if (forced) save.life.physiqueDraw!.options = [forced];
@@ -528,10 +530,10 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
     if (save.settlement.endingId.endsWith('Slain')) row.slain += 1;
   }
 
-  if (forced !== undefined) {
+  if (forced !== undefined || wearing) {
     const all = [...rows.values()];
     const sum = (key: keyof Row) => all.reduce((acc, row) => acc + row[key], 0);
-    console.log(JSON.stringify({ id: forced, lives: total, golden: sum('golden'), nascent: sum('nascent'), cap: sum('cap'), slain: sum('slain'), fights: sum('fights'), wins: sum('wins'), points: Math.round(sum('points') / total), demon: demons, cores: Object.fromEntries(cores) }));
+    console.log(JSON.stringify({ id: forced ?? wearing, lives: total, golden: sum('golden'), nascent: sum('nascent'), cap: sum('cap'), slain: sum('slain'), fights: sum('fights'), wins: sum('wins'), points: Math.round(sum('points') / total), demon: demons, cores: Object.fromEntries(cores) }));
     return;
   }
   const percent = (n: number, d: number) => (d ? `${((n / d) * 100).toFixed(0)}%` : '-');
@@ -667,6 +669,70 @@ function duelPhysiques(ids: string[]): void {
   console.table(table.flat());
 }
 
+/** 只有飾品不同的兩個人對打：各階的勝率、相當於全屬性多少，與每場發動幾次 */
+function duelRelics(): void {
+  const { meta } = newSave(1);
+  const sets: [string, string[], string | null, string][] = [
+    ['沒有飾品', [], null, '\\0'], ['斷鋒墜', ['brokenTassel'], null, '斷鋒墜'], ['星砂漏', ['starSand'], null, '星砂漏'], ['護心鱗', ['heartScale'], null, '護心鱗'], ['鎮魂小印', ['stillSeal'], null, '鎮魂小印'], ['定海砂', ['seaSand'], null, '定海砂'],
+    ['玉蟬（戰死）', ['cicada'], 'beast', '\\0'], ['玉蟬（第一世）', ['cicada'], null, '\\0'], ['劍歸', ['brokenTassel', 'starSand'], null, '劍意存滿'], ['風平浪靜', ['heartScale', 'seaSand'], null, '風平浪靜'],
+  ];
+  const table = sets.map(([label, relics, past, mark]) => {
+    let procs = 0;
+    let fought = 0;
+    const rate = (stage: number, strength = 1, each = 12) => {
+      let wins = 0;
+      for (const sect of sects) {
+        const life = createLife(new Rng(stage * 31 + 7), meta);
+        const realm = Math.floor(stage / 3);
+        const known = sect.skills.slice(0, 1 + realm);
+        Object.assign(life, {
+          originId: 'orphan', roots: sect.element ? [sect.element] : ['fire'], stage, maxStage: stage, physiqueDraw: null, attributes: { insight: 5, mood: 5, luck: 5 },
+          knownArts: [sect.art], knownSkills: known, mastery: Object.fromEntries(known.map((skill) => [skill, 200])), lifespanMonths: 6000,
+          loadout: { ...life.loadout, art: sect.art, second: null, formation: null, skills: known },
+        });
+        const rival = structuredClone(life);
+        Object.assign(life, { relics });
+        life.relicState.past = past;
+        const own = playerFighter(life);
+        // 對手輪流來自各宗，才碰得到各種控制與負面狀態
+        const other = sects[(sects.indexOf(sect) + 7) % sects.length]!;
+        Object.assign(rival, { roots: other.element ? [other.element] : ['fire'], knownArts: [other.art], knownSkills: other.skills.slice(0, 1 + realm), mastery: Object.fromEntries(other.skills.map((skill) => [skill, 200])) });
+        Object.assign(rival.loadout, { art: other.art, skills: rival.knownSkills });
+        const foe = playerFighter(rival);
+        for (const key of Object.keys(foe.stats) as (keyof typeof foe.stats)[]) foe.stats[key] *= strength;
+        const rng = new Rng(77);
+        for (let i = 0; i < each; i++) {
+          const report = simulateBattle(own, foe, rng);
+          if (report.winner === 'player') wins += 1;
+          fought += 1;
+          procs += report.rounds.flatMap(({ lines }) => lines).filter(({ text }) => text.includes(mark)).length;
+        }
+      }
+      return wins / sects.length / each;
+    };
+    const worth = (stage: number) => {
+      let [low, high] = [0.7, 1.5];
+      for (let i = 0; i < 6; i++) {
+        const middle = (low + high) / 2;
+        if (rate(stage, middle, 24) > 0.5) low = middle;
+        else high = middle;
+      }
+      return ((low + high) / 2).toFixed(2);
+    };
+    const share = (value: number) => `${Math.round(value * 100)}%`;
+    const shares = [4, 7, 10, 16].map((stage) => share(rate(stage, 1, 24)));
+    const each = (procs / fought).toFixed(2);
+    return { 飾品: label, 築基: shares[0], 金丹: shares[1], 元嬰: shares[2], 煉虛: shares[3], 金丹相當: worth(7), 煉虛相當: worth(16), 每場發動: each };
+  });
+  console.table(table);
+}
+
+// 飾品：--relics 看對戰，--wear=auraRing,rivulet 固定帶著過完整世（留空為不帶），可加 --lives=
+if (process.argv.includes('--relics')) {
+  duelRelics();
+  process.exit();
+}
+
 const quick = process.argv.includes('--quick');
 // 只看特殊出身與無靈根：npm run simulate -- --origins
 if (process.argv.includes('--origins')) {
@@ -680,7 +746,7 @@ if (compared) {
   duelPhysiques(compared.split('=')[1]?.split(',') ?? []);
   process.exit();
 }
-if (forced !== undefined) {
+if (forced !== undefined || wearing) {
   const total = Number(process.argv.find((arg) => arg.startsWith('--lives='))?.slice(8) ?? 80);
   simulate(true, total);
   process.exit();

@@ -137,7 +137,7 @@ export const needsRoot = ({ element, anyRoot }: Skill): boolean => !anyRoot && e
 /** 靈根相合、不拘靈根、出自體修或神識等流派，或以無相心法駕馭 */
 export function canUseSkill(life: Life, skill: Skill, loadout: Loadout = life.loadout): boolean {
   if (!bodyAllowsSkill(life, skill)) return false;
-  if (embracesAll(life) || life.bodyState.inherited === skill.id) return true;
+  if (embracesAll(life) || life.bodyState.inherited === skill.id || life.relicState.copied === skill.id) return true;
   if (isRootless(life) && needsRoot(skill)) return false;
   return skill.element === 'none' || skill.anyRoot || (skill.element !== 'formless' && schools.some(({ id }) => id === skill.element)) || life.roots.includes(skill.element) ||
     activeArts(life, loadout).some(({ passive }) => passive.anyElement);

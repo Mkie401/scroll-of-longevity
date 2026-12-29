@@ -1,6 +1,6 @@
 import { activeResonances, artBranch, artLayer, canSettleArt, canStudy, canStudySecond, canUseSkill, describeArt, extraSkillSlots, isWhole, resonancesOf, secondFactor, skillSlots } from '../core/arts';
 import { boostedStats } from '../core/battle';
-import { boonSum, describeBoons } from '../core/boons';
+import { boonSum } from '../core/boons';
 import { homemade, superbNote, whyCannotTake } from '../core/alchemy';
 import { bodyAllowsSkill } from '../core/crippled';
 import {
@@ -22,6 +22,9 @@ import { formationOf } from '../core/heirloom';
 import { heldTreasures } from '../core/treasure';
 import { treasureFact } from './treasure-text';
 import { traitsOf } from '../core/life';
+import { activePairs, describeRelic } from '../core/relic-effects';
+import { COMPASS } from '../core/relics';
+import { relicProgress } from './relic-text';
 import { h } from './dom';
 import { chineseNumber, percent, tally } from './format';
 import { artIcon, gearIcon, pillIcon, relicIcon, skillIcon } from './item-icon';
@@ -346,7 +349,7 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
             : item.type === 'formation' ? formationDetail(life, formationOf(item.id))
               : item.type === 'heirloom' ? heirloomDetail(byId(heirlooms, item.id))
           : item.type === 'curio' ? curioDetail(life, byId(treasures, item.id))
-          : item.type === 'relic' ? relicDetail(byId(relics, item.id))
+          : item.type === 'relic' ? relicDetail(life, byId(relics, item.id))
             : gearDetail(life, byId(gearItems, item.id));
     return h('div', { class: 'item-detail' },
       h('div', { 'aria-live': 'polite' },
@@ -402,7 +405,28 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
 
   const curioDetail = (life: Life, item: Treasure): Detail => ({ title: `${item.name}（秘境異寶）`, lines: [treasureFact(life, item), item.lore], controls: [] });
 
-  const relicDetail = (relic: Relic): Detail => ({ title: relic.name, lines: [describeBoons(relic.effects), relic.lore], controls: [] });
+  const relicDetail = (life: Life, relic: Relic): Detail => ({
+    title: relic.name,
+    lines: [
+      describeRelic(relic, life.relicState.past), ...relicProgress(life, relic),
+      ...(relic.rules?.slip ? copyable(life).map((id) => `可抄${byId(skills, id).name}：${describeSkill(byId(skills, id))}`) : []),
+      ...activePairs(life).filter((pair) => pair.relics.includes(relic.id)).map((pair) => `成對．${pair.name}：${pair.description}`), relic.lore,
+    ],
+    controls: relic.rules?.slip ? copyable(life).map((id) => button(`抄下${byId(skills, id).name}`, () => {
+      dispatch({ type: 'copySkill', id });
+      refresh(`.bag [data-item="${relic.id}"]`);
+    })) : [],
+    extra: relic.rules?.compassWeight ? h('div', { class: 'compass-ways', role: 'group', 'aria-label': '羅盤所指' }, ...COMPASS.map(({ id, name }, i) => {
+      const on = life.relicState.compass === id;
+      return toggle(name, on, () => {
+        dispatch({ type: 'setCompass', category: on ? null : id });
+        refresh(`.compass-ways :nth-child(${i + 1})`);
+      });
+    })) : undefined,
+  });
+
+  /** 玉簡此刻抄得下的技法 */
+  const copyable = ({ relicState, knownSkills }: Life): string[] => relicState.seen.filter((id) => !knownSkills.includes(id));
 
   const heirloomDetail = (item: Heirloom): Detail => ({ title: `${item.name}（一直生效）`, lines: [describePassive(item.passive!), item.lore], controls: [] });
 
