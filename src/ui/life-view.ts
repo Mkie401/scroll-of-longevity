@@ -6,7 +6,7 @@ import { infamyName } from '../core/demonic';
 import { canSeekRefuge, refugeCost } from '../core/discipline';
 import { fillNames, foeName, isGuarded, nameOf } from '../core/circle';
 import { choiceCost, describeAdventure, openChoices } from '../core/adventure';
-import { abodeRules, adventures, balance, byId, consequences, domains, elements, elixirs, endings, enemies, laws, map, pills, ranks, relics, sects, texts, type Domain } from '../core/data';
+import { abodeRules, adventures, balance, byId, consequences, domains, elements, elixirs, endings, enemies, laws, map, pills, ranks, relics, sects, texts, type Asking, type Domain } from '../core/data';
 import { inAbode, whyCannotOpen } from '../core/abode';
 import { COMPANION, hasCompanion, isDaoMate, hasScroll, unfoldScroll } from '../core/companion';
 import { describePassive, slotName, STAT_NAMES, wornGear } from '../core/gear';
@@ -40,7 +40,7 @@ import { describeTraining, isHome, swordInsights } from '../core/training';
 import type { AppContext } from './app';
 import { openDialog } from './dialog';
 import { h } from './dom';
-import { bigNumber, ageYears, chineseNumber, duration, finePercent, percent, worldDate } from './format';
+import { ageYears, chineseNumber, duration, percent, tally, whole, worldDate } from './format';
 import { openLoadout } from './loadout-view';
 import { createGround } from './ground-view';
 import { createMap } from './map-view';
@@ -119,8 +119,8 @@ export class LifeView {
 
     this.colophon.replaceChildren(
       h('h1', {}, stageName(life.stage)),
-      h('p', {}, isAtCap(life) ? '大乘圓滿，劫雲已聚' : isFull(life) ? `修為已滿，沉澱 +${finePercent(settledBonus(life))}` : `每月約得 ${sittingGain(life).toFixed(2)}`),
-      h('div', { class: 'cultivation' }, h('b', {}, bigNumber(life.cultivation)), h('span', {}, `/ ${bigNumber(required)}`)),
+      h('p', {}, isAtCap(life) ? '大乘圓滿，劫雲已聚' : isFull(life) ? `修為已滿，沉澱 +${percent(settledBonus(life))}` : `每月約得 ${whole(sittingGain(life))}`),
+      h('div', { class: 'cultivation' }, h('b', {}, String(tally(life.cultivation))), h('span', {}, `/ ${tally(required)}`)),
     );
 
     const adventure = life.adventure ? byId(adventures, life.adventure) : null;
@@ -291,11 +291,11 @@ export class LifeView {
     const full = isFull(life);
     const settling = settlingMonthsLeft(life);
     const settleNote = (months: number) =>
-      `成功率 +${finePercent(Math.min(months, settling) * settlingRate(life))}`;
+      `成功率 +${percent(Math.min(months, settling) * settlingRate(life))}`;
     const sitting: ActionButton[] = full && settling > 0
       ? [
         ...pace.settle.map((months, i) => ({ id: SITTING[i]!, label: `沉澱${months === 1 ? '一月' : months < 12 ? `${chineseNumber(months)}月` : duration(months)}`, note: settleNote(months), onClick: run({ type: 'sit', months }) })),
-        { id: 'sitFull', label: '沉澱至極', note: `${duration(settling)}，+${finePercent(settling * settlingRate(life))}`, onClick: run({ type: 'sitUntilFull' }) },
+        { id: 'sitFull', label: '沉澱至極', note: `${duration(settling)}，+${percent(settling * settlingRate(life))}`, onClick: run({ type: 'sitUntilFull' }) },
       ]
       : [
         ...pace.sit.map(({ months, label }, i) => ({ id: SITTING[i]!, label, note: pace.realm ? `${months} 個月` : duration(months), disabled: full, onClick: run({ type: 'sit', months }) })),
@@ -347,7 +347,7 @@ export class LifeView {
             taking = taking === pill.id ? undefined : pill.id;
             again(`[data-pill="${pill.id}"]`);
           } }, taking === pill.id ? `已備妥${pill.name}` : `服用${pill.name}`),
-          h('span', { class: 'note' }, `成功率 +${finePercent(pillBonus(life, pill))}，${superbCount(life, pill.id) ? '極品，不留丹毒' : `丹毒 +${toxicityFrom(life, pill.toxicity)}`}${pill.lifespanCost ? `，折去剩餘壽元的 ${percent(pill.lifespanCost)}` : ''}，現有 ${pillCount(life, pill.id)} 枚，不論成敗都會用掉`)))), ...(boonSum(life, 'burnLifespan') ? [h('div', { class: 'dose burn' },
+          h('span', { class: 'note' }, `成功率 +${percent(pillBonus(life, pill))}，${superbCount(life, pill.id) ? '極品，不留丹毒' : `丹毒 +${Math.ceil(toxicityFrom(life, pill.toxicity))}`}${pill.lifespanCost ? `，折去剩餘壽元的 ${percent(pill.lifespanCost)}` : ''}，現有 ${pillCount(life, pill.id)} 枚，不論成敗都會用掉`)))), ...(boonSum(life, 'burnLifespan') ? [h('div', { class: 'dose burn' },
       h('button', { type: 'button', class: 'button', 'aria-pressed': String(burning), onClick: () => {
         burning = !burning;
         again('.burn button');
@@ -383,7 +383,7 @@ export class LifeView {
     return [
       h('p', { class: 'rate' }, h('span', {}, '成功率'), h('b', {}, percent(preview.rate))),
       facts([
-        ['構成', preview.factors.map((f, i) => `${f.label} ${i && f.value >= 0 ? '+' : ''}${finePercent(f.value)}`).join('，')],
+        ['構成', preview.factors.map((f, i) => `${f.label} ${i && f.value >= 0 ? '+' : ''}${percent(f.value)}`).join('，')],
         ...(preview.major ? [['心魔戰', `勝算約 ${percent(demonWinRate(life))}，心境愈高愈有把握，落敗即突破失敗`] as [string, string]] : []),
         ['閉關', `${duration(minMonths)}至${duration(maxMonths)}`],
         ['失敗', `損失修為 ${percent(preview.loss[0])} 至 ${percent(preview.loss[1])}，心境減一`],
@@ -428,7 +428,7 @@ export class LifeView {
           ...(hasScroll(life) ? [['定界殘圖', texts.chengyun.scrollHeld] as [string, string]] : []),
           ...(life.infamy ? [['惡名', `${life.infamy}，${infamyName(life)}`] as [string, string]] : []),
           ...(life.feuds.length ? [['仇家', life.feuds.map(({ sect, name }) => `${byId(sects, sect).name}${name}`).join('、')] as [string, string]] : []),
-          ...(goldenCoreOf(life) ? [['金丹', `${goldenCoreOf(life)!.name}，元嬰後修為 ${goldenCoreOf(life)!.cultivation} 倍，全屬性 ${goldenCoreOf(life)!.combat} 倍`] as [string, string]] : []),
+          ...(goldenCoreOf(life) ? [['金丹', `${goldenCoreOf(life)!.name}，元嬰後修為為 ${percent(goldenCoreOf(life)!.cultivation)}，全屬性為 ${percent(goldenCoreOf(life)!.combat)}`] as [string, string]] : []),
           ...activeTalents(life).map((t): [string, string] => ['天賦', `${t.name}，${describePassive(t.passive)}`]),
           ...wornGear(life).map((item): [string, string] => {
             const edge = life.training.tempered.find(({ id }) => id === item.id);
@@ -496,6 +496,7 @@ function encounterCard(life: Life, encounter: Encounter): Node[] {
       ? [h('p', { class: 'warning' }, '這是一場死鬥，戰敗這一世會直接結束。')]
       : []),
     ...fieldNotice(life, encounter),
+    ...(enemy.asking ? [askingNotice(enemy.asking)] : []),
     ...(boonSum(life, 'foresight') ? [foresight(life, encounter)] : []),
     ...(realmIndex(life.stage) >= balance.divineSense.realm ? [divineSense(life, encounter)] : []),
     ...(delve && !encounter.deadly && isFatal(delve) ? [h('p', { class: 'warning' }, '燈火所剩無幾，戰敗會使燈火耗盡，這一世會直接結束。')] : []),
@@ -520,6 +521,14 @@ function fieldNotice(life: Life, encounter: Encounter): Node[] {
     ...(scroll ? [h('p', { class: 'note' }, texts.chengyun.scrollReady.replace('{}', `「${scroll.erased}」`))] : []),
     ...(own ? [h('p', { class: 'note' }, clashNote(life, scroll ? { ...encounter, domain: scroll.field.domain } : encounter, own))] : []))];
 }
+
+/** 問天人的打法同樣擺在明處，才來得及整備 */
+const askingNotice = ({ every, below, haste, answer }: Asking): HTMLElement => h('div', { class: 'foresight field-notice' },
+  h('b', {}, '他的路數'),
+  h('ul', {},
+    h('li', {}, h('b', {}, '問天'), `每${chineseNumber(every)}回合停手一次，下一次出手便是「${answer.name}」：${describeEffects(answer)}`),
+    h('li', {}, h('b', {}, '死心'), `氣血低於 ${percent(below)} 後不再問天，技法冷卻與速度一回合快過一回合，至多${chineseNumber(haste.max)}層`)),
+  h('p', { class: 'note' }, '施放條件「敵方起勢」會把問天那一刻算在內。'));
 
 /** 自己的領域開場時會怎樣 */
 function clashNote(life: Life, encounter: Encounter, own: Domain): string {

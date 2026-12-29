@@ -5,6 +5,7 @@ import { temperFactor } from './training';
 import type { Rng } from './rng';
 import { realmIndex } from './stages';
 import type { CombatId, Gear, GearSlot, Life } from './types';
+import { percent, signedPercent as signed } from './numbers';
 
 export const STAT_NAMES: Record<CombatId, string> = {
   hp: '氣血', qi: '靈力', attack: '攻擊', defense: '防禦', speed: '速度', spirit: '神識',
@@ -31,7 +32,6 @@ export const tierName = (item: GearItem): string => gearRules.tiers[item.tier]!;
 export const slotName = (slot: GearSlot): string => byId(gearRules.slots, slot).name;
 
 export function describePassive(passive: Passive): string {
-  const signed = (value: number) => `${value > 0 ? '+' : '-'}${+(Math.abs(value) * 100).toFixed(1)}%`;
   const parts = Object.entries(passive.stats ?? {}).map(([id, value]) => `${STAT_NAMES[id as CombatId]} ${signed(value)}`);
   const boosted = Object.entries(passive.elementDamage ?? {});
   if (boosted.length) parts.push(`${boosted.map(([id]) => elementName(id)).join('、')}屬性傷害 ${signed(boosted[0]![1])}`);
@@ -87,7 +87,6 @@ export function describePassive(passive: Passive): string {
 
 /** 體質才有的效果與代價 */
 function describeBody(passive: Passive): string[] {
-  const percent = (value: number) => `${+(Math.abs(value) * 100).toFixed(1)}%`;
   const { retaliateSlow: slow, minionStats: minion, reverseSuppression: reverse, elementVulnerability, rage, rageCap, qiCostFactor = 1, healingReceivedFactor = 1, leechFactor = 1 } = passive;
   const weak = Object.entries(elementVulnerability ?? {});
   const immune = [passive.freezeImmune && '凍結與寒氣', passive.slowImmune && '減速', passive.burnImmune && '灼燒'].filter(Boolean);

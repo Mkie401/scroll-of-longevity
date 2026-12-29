@@ -4,7 +4,7 @@ import type { Life, Meta } from '../core/types';
 import type { AppContext } from './app';
 import { openDialog } from './dialog';
 import { h } from './dom';
-import { finePercent, percent } from './format';
+import { percent } from './format';
 import { describeEffects } from './skill-text';
 
 /** 自動發動的神通：時機與效果 */
@@ -71,6 +71,6 @@ export function originSummary(meta: Meta, context: AppContext): HTMLElement {
     h('h2', {}, '出身'),
     h('p', { class: 'summary' }, destined
       ? `已指定下一世生為${byId(origins, destined.id).name}，投胎之後才算用掉。`
-      : `有 ${finePercent(specialChance({ upgrades: meta.upgrades }))} 機率生為特殊出身，也可以用輪迴點數指定。`),
+      : `有 ${percent(specialChance({ upgrades: meta.upgrades }))} 機率生為特殊出身，也可以用輪迴點數指定。`),
     h('div', { class: 'row' }, h('button', { type: 'button', class: 'button', onClick: () => openOrigins(context) }, '指定出身')));
 }

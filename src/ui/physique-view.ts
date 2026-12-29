@@ -37,6 +37,7 @@ function traitTexts({ traits: t, fixed }: Physique): { gains: string; costs: str
   factor('走火入魔的機率', t.deviationFactor, false);
   factor('遊歷遇上死鬥的機率', t.deadlyFactor, false);
   gains.push(
+    !!t.trespassStages && `可提早 ${t.trespassStages} 個小階段前往高境界的地點，秘境除外`,
     !!t.breakthroughBonus && `突破成功率 ${change(t.breakthroughBonus)}`,
     !!t.immuneInnerDemon && '突破大境界不必打心魔戰，也不會走火入魔',
     !!t.immuneBreakthroughBodyConsequence && `突破失敗不會${bodyConsequences.map((id) => byId(consequences, id).name).join('、')}`,
@@ -50,7 +51,7 @@ function traitTexts({ traits: t, fixed }: Physique): { gains: string; costs: str
   );
   costs.push(
     !!t.luckLock && `運氣鎖定為 ${t.luckLock}`,
-    !!t.lockRootMultiplier && `靈根的修練倍率固定為 ${t.lockRootMultiplier}`,
+    !!t.lockRootMultiplier && `靈根的修練倍率固定為 ${percent(t.lockRootMultiplier!)}`,
     !!t.ignoreAura && '聚不住靈氣，到哪裡打坐都一樣',
     !!t.majorBreakthroughBonus && `突破大境界成功率 ${change(t.majorBreakthroughBonus)}${t.overcomeClearsBreakthroughPenalty ? '，越階取勝後的下一次不受此限' : ''}`,
     !!t.majorBreakthroughNemesis && '每次突破大境界，前世仇家都會找上門',
@@ -131,7 +132,7 @@ export function physiquePicker(context: AppContext, onSelect: (id: string | null
           render();
           document.querySelector<HTMLButtonElement>('[data-action="redraw"]')?.focus({ preventScroll: true });
         } }, label)),
-      h('p', { class: 'note' }, `${physiqueOdds(life).map(({ name, chance }) => `${name} ${percent(chance)}`).join('，')}。路線由主修功法決定，沒有時看最前面的屬性技法；相合時加成變為 ${physiqueRules.matchFactor} 倍，壽元、修行、代價與神通不變；不拘路線的體質沒有這項放大。`),
+      h('p', { class: 'note' }, `${physiqueOdds(life).map(({ name, chance }) => `${name} ${percent(chance)}`).join('，')}。路線由主修功法決定，沒有時看最前面的屬性技法；相合時加成變為 ${percent(physiqueRules.matchFactor)}，壽元、修行、代價與神通不變；不拘路線的體質沒有這項放大。`),
       h('div', { class: 'physique-cards' }, ...life.physiqueDraw!.options.map((id) =>
         card(life, byId(physiques, id), id === selected, () => {
           selected = id;

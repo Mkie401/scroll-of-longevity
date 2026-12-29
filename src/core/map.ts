@@ -1,4 +1,5 @@
 import { balance, byId, expeditions, locations, map, sects, type Location, type RealmKind } from './data';
+import { traitsOf } from './life';
 import { LAST_STAGE } from './stages';
 import type { Life } from './types';
 
@@ -11,8 +12,12 @@ export function ferryHome(life: Life): Location | null {
   return life.stage < home.minStage ? home : null;
 }
 
+/** 修為未到，憑體質闖得進去的地點。秘境的對手跟著來者走，放寬只會變成提早拿寶物，所以仍照門檻 */
+export const isTrespassing = (life: Life, location: Location): boolean =>
+  life.stage < location.minStage && location.kind !== 'secretRealm' && life.stage + (traitsOf(life).trespassStages ?? 0) >= location.minStage;
+
 export const isOpenTo = (life: Life, location: Location): boolean =>
-  life.stage >= location.minStage || ferryHome(life)?.id === location.id;
+  life.stage >= location.minStage || isTrespassing(life, location) || ferryHome(life)?.id === location.id;
 
 /** 只走境界允許的地點；身在修為不足之處（例如地圖改版前就在那裡）時可以一路退出來。回傳到達目的地最少要花的月數；走不到則為 null。 */
 export function travelMonths(life: Life, to: string): number | null {
@@ -45,7 +50,7 @@ const { tower, maze, voyage, palace } = expeditions;
 /** 各秘境的對手比玩家高或低幾階 */
 const REALM_OFFSETS: Record<RealmKind, number[]> = {
   cave: map.secretRealm.floors.map(({ offset }) => offset),
-  tower: [...tower.rooms, ...tower.guardians].flatMap(({ fight }) => fight?.offset ?? []),
+  tower: [...tower.rooms, ...tower.answers].flatMap(({ fight }) => fight?.offset ?? []),
   maze: [maze.camp, maze.ambush, maze.boss].map(({ offset }) => offset),
   palace: palace.floors.map(({ offset }) => offset),
   voyage: [...voyage.headings.flatMap(({ events }) => events.flatMap(({ fight }) => fight?.offset ?? [])), voyage.boss.offset],

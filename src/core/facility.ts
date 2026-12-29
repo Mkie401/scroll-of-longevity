@@ -13,6 +13,7 @@ import { realmIndex } from './stages';
 import { advanceMonth } from './time';
 import { customOf, growBody, isHome, swordInsights } from './training';
 import type { Encounter, Life, LivingSave } from './types';
+import { percent, whole } from './numbers';
 
 /** 自家宗門的專屬設施；還沒定下來的宗門為 null */
 export const facilityOf = (life: Life): Facility | null => facilities.find(({ sect }) => sect === life.sect?.id) ?? null;
@@ -99,7 +100,7 @@ export function applyFacility(save: LivingSave, rng: Rng, id: string): boolean {
     case 'temper': {
       const item = wornItem(life, effect.slot)!;
       training.tempered = [...training.tempered.filter((t) => t.id !== item.id), { id: item.id, monthsLeft: effect.months }];
-      notes.push(`${item.name}在${effect.months}個月內效果為 ${effect.factor} 倍`);
+      notes.push(`${item.name}在${effect.months}個月內效果為 ${percent(effect.factor)}`);
       break;
     }
     case 'herb': {
@@ -117,7 +118,7 @@ export function applyFacility(save: LivingSave, rng: Rng, id: string): boolean {
       break;
     case 'fire': {
       const gained = gainCultivation(life, effect.gainMonths);
-      notes.push(`修為增加 ${gained.toFixed(1)}`);
+      notes.push(`修為增加 ${whole(gained)}`);
       failed = rng.chance(effect.burnChance);
       if (failed) notes.push(inflict(save, rng, 'meridian'));
       break;
@@ -126,12 +127,12 @@ export function applyFacility(save: LivingSave, rng: Rng, id: string): boolean {
       notes.push(...growBody(life, key, { ...effect, max: option.limit!.count }));
       break;
     case 'vein':
-      notes.push(`修為增加 ${(life.cultivation - before).toFixed(1)}`, `貢獻 -${option.merit}`);
+      notes.push(`修為增加 ${whole(life.cultivation - before)}`, `貢獻 -${option.merit}`);
       break;
     case 'lecture':
       // 講的是基礎，不像遊歷所得那樣隨大境界放大
       life.cultivation = Math.min(requirementOf(life), life.cultivation + monthlyGain(life) * effect.gainMonths);
-      notes.push(`修為增加 ${(life.cultivation - before).toFixed(1)}`);
+      notes.push(`修為增加 ${whole(life.cultivation - before)}`);
       break;
     case 'comprehend':
       failed = !rng.chance(effect.chance);

@@ -8,8 +8,8 @@
   {"id": "returnToSimplicity", "name": "歸樸真解", "description": "每空著一個可用的技法欄位，普通攻擊威力 +45%、無視 15% 防禦；一門主動技法都不裝時，普通攻擊連擊兩次（第二擊威力減半），並免疫封印與靈力流失", "secret": true, "lost": true, "tags": ["wild", "body"], "passive": {"simplicity": {"power": 0.45, "ignoreDefense": 0.15, "again": 0.5}}},
   {"id": "borrowLight", "name": "借光經", "description": "受到的直接傷害有 40% 先不扣，記為光陰債，兩回合後才結算；若在那之前擊敗對手，便一筆勾銷", "secret": true, "lost": true, "tags": ["wild", "formless"], "passive": {"debt": {"ratio": 0.4, "rounds": 2}}},
   {"id": "listenToWind", "name": "聽風錄", "description": "每回合必定後手；受擊之後緊接的出手，附帶這回合所受傷害 35% 的反擊，並回復 8% 靈力", "secret": true, "lost": true, "tags": ["wild", "thunder"], "passive": {"yielding": {"echo": 0.35, "qi": 0.08}}},
-  {"id": "drainThePond", "name": "竭澤心法", "description": "靈力低於 30% 時，傷害與減傷 +30%；靈力不足以施放技法、但還有一半時，可以傾盡餘力施放；靈力歸零後，普通攻擊化為乾涸氣勁，威力 1.6 倍、無視 30% 防禦", "secret": true, "lost": true, "tags": ["wild", "water"], "passive": {"drought": {"under": 0.3, "damage": 0.3, "guard": 0.3, "power": 0.6, "ignoreDefense": 0.3}}},
-  {"id": "divinationScroll", "name": "問卦殘卷", "description": "運氣每 1 點，暴擊與閃避各 +0.6%。每回合開場擲一卦：大吉時，這回合技法不耗靈力且威力 +30%；大凶時，這回合承受的傷害 +15%，但下回合出手必定暴擊；平卦無事", "secret": true, "lost": true, "tags": ["wild", "mind"], "passive": {"augury": {"perLuck": 0.006, "lucky": 0.25, "ill": 0.2, "power": 0.3, "harm": 0.15}}},
+  {"id": "drainThePond", "name": "竭澤心法", "description": "靈力低於 30% 時，傷害與減傷 +30%；靈力不足以施放技法、但還有一半時，可以傾盡餘力施放；靈力歸零後，普通攻擊化為乾涸氣勁，威力為 160%、無視 30% 防禦", "secret": true, "lost": true, "tags": ["wild", "water"], "passive": {"drought": {"under": 0.3, "damage": 0.3, "guard": 0.3, "power": 0.6, "ignoreDefense": 0.3}}},
+  {"id": "divinationScroll", "name": "問卦殘卷", "description": "運氣每 5 點，暴擊與閃避各 +3%。每回合開場擲一卦：大吉時，這回合技法不耗靈力且威力 +30%；大凶時，這回合承受的傷害 +15%，但下回合出手必定暴擊；平卦無事", "secret": true, "lost": true, "tags": ["wild", "mind"], "passive": {"augury": {"perLuck": 0.006, "lucky": 0.25, "ill": 0.2, "power": 0.3, "harm": 0.15}}},
   {"id": "mirrorHeart", "name": "鑑心鏡法", "description": "開戰時照見對方攻擊、防禦、速度、神識中勝過你最多的一項，取其 20% 補足自身；對方施加負面狀態或持續傷害時，50% 機率原樣映回", "secret": true, "lost": true, "tags": ["wild", "metal"], "passive": {"mirror": {"ratio": 0.2, "chance": 0.5}}},
   {"id": "gengjinArt", "name": "庚金訣", "sect": "gengjin", "tags": ["metal", "righteous"], "layers": [
     {"description": "防禦 +15%", "passive": {"stats": {"defense": 0.15}}},
@@ -95,7 +95,7 @@
     {"description": "氣血 +20%，防禦 +10%", "passive": {"stats": {"hp": 0.2, "defense": 0.1}}},
     {"description": "受到的攻擊傷害 -10%", "passive": {"stats": {"hp": 0.2, "defense": 0.1}, "guard": 0.1}},
     {"description": "攻擊加上最大氣血的 5%", "passive": {"stats": {"hp": 0.2, "defense": 0.1}, "guard": 0.1, "bodyAttack": 0.05}, "branches": [
-      {"id": "wrathfulGaze", "name": "怒目", "description": "氣血 +20%，防禦 +10%，受到的攻擊傷害 -5%，攻擊加上最大氣血的 7.5%", "passive": {"stats": {"hp": 0.2, "defense": 0.1}, "guard": 0.05, "bodyAttack": 0.075}},
+      {"id": "wrathfulGaze", "name": "怒目", "description": "氣血 +20%，防禦 +10%，受到的攻擊傷害 -5%，攻擊加上最大氣血的約 8%", "passive": {"stats": {"hp": 0.2, "defense": 0.1}, "guard": 0.05, "bodyAttack": 0.075}},
       {"id": "indestructible", "name": "不壞", "description": "氣血 +20%，防禦 +10%，受到的攻擊傷害 -10%，攻擊加上最大氣血的 3%；氣血低於一半時再減 25% 傷害，並有 30% 機率抵抗控制", "passive": {"stats": {"hp": 0.2, "defense": 0.1}, "guard": 0.1, "bodyAttack": 0.03, "lastGuard": {"under": 0.5, "guard": 0.25}, "steadfast": 0.3}}
     ]}
   ]},

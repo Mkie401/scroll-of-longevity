@@ -8,7 +8,7 @@ import type { Life, LivingSave, TowerDelve } from './types';
 
 const rules = expeditions.tower;
 
-export const towerRoom = (id: string): TowerRoom => byId([...rules.rooms, ...rules.guardians], id);
+export const towerRoom = (id: string): TowerRoom => byId([...rules.rooms, ...rules.answers], id);
 
 /** 正要登上的樓層，1 起算 */
 const nextFloor = (delve: TowerDelve): number => delve.floor + 1;
@@ -25,7 +25,7 @@ export function trialChance(life: Life, delve: TowerDelve, { trial }: TowerRoom)
 }
 
 function rollOptions(life: Life, floor: number, rng: Rng): string[] {
-  if (floor === rules.floors) return rules.guardians.map(({ id }) => id);
+  if (floor === rules.floors) return rules.answers.map(({ id }) => id);
   const pool = rules.rooms.filter(({ floors: [low, high] = [1, rules.floors] }) => floor >= low && floor <= high);
   return Array.from({ length: 3 }, () => {
     const room = rng.weighted(pool, (r) => (r.weight ?? 1) * lootFavor(life, r.loot));
@@ -57,8 +57,9 @@ export function climbTower(save: LivingSave, rng: Rng, delve: TowerDelve, index:
   const room = towerRoom(id);
   if (room.fight) {
     delve.chosen = id;
-    const { name } = meetEnemy(life, rng, room.fight.offset, room.fight.strength, false);
-    addLog(life, `第${nextFloor(delve)}層，${room.name}。${room.text}化作${name}模樣，攔住去路。`);
+    const { offset, strength, enemyId } = room.fight;
+    const { name, intro } = meetEnemy(life, rng, offset, strength, false, enemyId);
+    addLog(life, `第${nextFloor(delve)}層，${room.name}。${room.text}${enemyId ? intro : `化作${name}模樣，攔住去路。`}`);
     return;
   }
   const passed = !room.trial || rng.chance(trialChance(life, delve, room));

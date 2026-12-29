@@ -16,6 +16,7 @@ import { realmIndex } from './stages';
 import { advanceMonth } from './time';
 import { customOf, growBody } from './training';
 import type { Encounter, Life, LivingSave } from './types';
+import { whole } from './numbers';
 
 /** 宗門裡的事都要親自回山門辦理 */
 export function requireHall(life: Life) {
@@ -65,7 +66,7 @@ export function doMission(save: LivingSave, rng: Rng, id: string): MissionResult
   const gained = gainCultivation(life, mission.cultivation ?? 0);
   const found = rng.chance(gearChance) ? applyEffects(save, rng, [{ type: 'gear' }]).notes : [];
   const paid = mission.stones ? applyEffects(save, rng, [{ type: 'stones', value: mission.stones }]).notes : [];
-  const notes = [addMerit(life, missionMerit(life, mission)), ...paid, gained >= 0.05 && `修為增加 ${gained.toFixed(1)}`, ...found].filter(Boolean);
+  const notes = [addMerit(life, missionMerit(life, mission)), ...paid, whole(gained) > 0 && `修為增加 ${whole(gained)}`, ...found].filter(Boolean);
   addLog(life, `${mission.text}${texts.sectCalm}${notes.join('，')}。`);
   // 平靜的差事裡，才有餘裕遇上宗門裡的人與事
   if (!rng.chance(sectRules.adventureChance)) return { died: false };

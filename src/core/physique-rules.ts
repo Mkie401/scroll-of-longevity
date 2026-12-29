@@ -47,6 +47,8 @@ export interface PhysiqueTraits {
   deadlyFactor?: number;
   /** 越階取勝時，修為與靈石的倍率 */
   overcomeRewardFactor?: number;
+  /** 地點的境界門檻放寬幾階；秘境不在此列 */
+  trespassStages?: number;
   /** 越階取勝後，下一次大境界突破不受體質拖累 */
   overcomeClearsBreakthroughPenalty?: boolean;
   /** 魔道的功法與技法不犯正派門規，正魔雙修也不會被識破 */

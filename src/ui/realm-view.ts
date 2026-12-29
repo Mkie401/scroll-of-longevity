@@ -81,7 +81,7 @@ const floorTrack = (delve: TowerDelve): HTMLElement =>
 
 function towerScene(life: Life, delve: TowerDelve, run: Run): Node[] {
   const { landing } = expeditions.tower;
-  const place = isSummit(delve) ? '最後一層。選一位守塔人，擊敗它就能得到飾品。'
+  const place = isSummit(delve) ? '最後一層。問天人問你：「天可曾回過我？」想好怎麼答，再擊敗他，就能得到飾品。'
     : isLanding(delve) && delve.floor ? `第${chineseNumber(delve.floor)}層平臺。現在離開，行囊全數保留。`
       : `${delve.floor ? `已登上第${chineseNumber(delve.floor)}層` : '你站在塔前'}。每${chineseNumber(landing)}層有一處平臺，只有在平臺上才能帶著整個行囊離開。`;
   return [

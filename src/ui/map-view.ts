@@ -2,7 +2,7 @@ import { canEnterRealm } from '../core/expedition';
 import { isAwaited } from '../core/characters';
 import { byId, locations, map, realms, type Location } from '../core/data';
 import { sectOf } from '../core/sect';
-import { foesMet, isOpenTo, threatOf, travelMonths } from '../core/map';
+import { foesMet, isOpenTo, isTrespassing, threatOf, travelMonths } from '../core/map';
 import { stageName, stageRange } from '../core/stages';
 import type { Life, LivingSave } from '../core/types';
 import { h, svg } from './dom';
@@ -143,9 +143,10 @@ export function createMap(onSelect: (location: Location) => void): MapView {
       const awake = isUnexplored(life, location);
       const mine = location.id === home;
       const awaited = open && isAwaited(save, location.id);
-      const status = here ? '所在地' : open ? '' : `${stageName(location.minStage)}可往`;
+      const trespassing = isTrespassing(life, location);
+      const status = here ? '所在地' : trespassing ? '越境可往' : open ? '' : `${stageName(location.minStage)}可往`;
       // 標了敵人境界的地點，前往的門檻留給點開後的說明
-      const tag = !open ? (location.foes ? '' : status) : awake ? '秘境可探' : location.kind === 'secretRealm' ? '已去過' : mine ? '師門' : '';
+      const tag = !open ? (location.foes ? '' : status) : awake ? '秘境可探' : location.kind === 'secretRealm' ? '已去過' : mine ? '師門' : trespassing ? '越境' : '';
       // 有固定範圍的標當地的境界，秘境隨來者而變，標現在會遇到的
       const range = location.foes ?? foesMet(life, location);
       const threat = threatOf(life, location);

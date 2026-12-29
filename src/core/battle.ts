@@ -1,5 +1,5 @@
 import { STATUS_NAMES, ascendBonus, defianceOf, statusesOf, type BattleStatus } from './battle-status';
-import { balance, byId, domainRules, domains, elementName, elements, laws as allLaws, minions, skillConditions, type ControlStatus, type Domain, type DomainId, type DomainRules, type Formation, type Innate, type LawId, type LawRules, type Minion, type Passive, type Plight, type RootGrade, type Skill, type SkillConditionId, type SkillEffect, type WanderEffect } from './data';
+import { asInnate, balance, byId, domainRules, domains, elementName, elements, laws as allLaws, minions, skillConditions, type Asking, type ControlStatus, type Domain, type DomainId, type DomainRules, type Formation, type Innate, type LawId, type LawRules, type Minion, type Passive, type Plight, type RootGrade, type Skill, type SkillConditionId, type SkillEffect, type WanderEffect } from './data';
 import { STAT_NAMES } from './gear';
 import type { Rng } from './rng';
 import type { CombatId } from './types';
@@ -40,6 +40,8 @@ export interface Fighter {
   lawCycle?: number;
   /** 開場的第一條戰報 */
   prologue?: string;
+  /** 問天人的打法 */
+  asking?: Asking;
 }
 
 /** 這一行發生的事，供畫面決定動作與特效 */
@@ -51,6 +53,8 @@ export type BattleAction =
   /** 劍陣出手 */
   | { type: 'formation'; blades: number }
   | { type: 'disabled' }
+  /** 停手仰頭問天 */
+  | { type: 'ask' }
   | { type: 'ailment'; status: 'burn' | 'chill' | 'poison' | 'sha' | 'tribulation' | 'drought' | 'decay' }
   /** 開場展開領域；兩座並立時是兩座，神識壓碎對方時只剩一座 */
   | { type: 'domain'; ids: DomainId[]; crushed: boolean }
@@ -205,6 +209,10 @@ export interface Unit extends Fighter {
   foreseen: boolean;
   /** 從對方身上照見的屬性 */
   mirrored: CombatId | null;
+  /** 問過天、還沒等到回答：下一次出手是重擊 */
+  asked: boolean;
+  /** 不再問天之後疊了幾層急促 */
+  haste: number;
   /** 戰場規則此刻落在身上的樣子，只供顯示：還有幾回合輪到自己挨劫雷、靈氣已斷、五行正反轉 */
   field: { thunderIn: number | null; parched: boolean; inverted: boolean };
 }
@@ -293,7 +301,7 @@ function createUnit(side: Side, fighter: Fighter, foe: Fighter, rng: Rng): Unit 
     form: rng.vary(balance.battle.formVariance, luckBias(fighter)),
     thorns: { value: 0, roundsLeft: 0 }, exposed: { value: 0, roundsLeft: 0 }, renewing: { value: 0, roundsLeft: 0 }, reprisal: 0,
     momentum: null, forbidden: null, lastCast: null, dazedAt: -Infinity, scattered: { spent: 0, refund: 0 },
-    debts: [], deferred: 0, hexagram: null, foreseen: false, mirrored: null, field: { thunderIn: null, parched: false, inverted: false },
+    debts: [], deferred: 0, hexagram: null, foreseen: false, mirrored: null, asked: false, haste: 0, field: { thunderIn: null, parched: false, inverted: false },
   };
 }
 
@@ -401,7 +409,7 @@ function meetsCondition(actor: Unit, target: Unit, skill: Skill, id: SkillCondit
     case 'selfHpLow': return actor.hp < actor.stats.hp * below;
     case 'enemyHpLow': return target.hp < target.stats.hp * below;
     case 'selfDebuffed': return actor.dots.length > 0 || actor.poison.stacks > 0 || actor.modifiers.some(({ value }) => value < 0);
-    case 'enemyBuffed': return isBuffed(target);
+    case 'enemyBuffed': return isBuffed(target) || target.asked || target.momentum !== null;
     case 'otherOnCd': return actor.skills.some((other) => other.id !== skill.id && actor.cooldowns.has(other.id));
   }
 }
@@ -1545,6 +1553,16 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
       return;
     }
     const target = opponent(actor);
+    if (actor.asked && !isForbidden(actor)) {
+      actor.asked = false;
+      useSkill(actor, target, asInnate(actor.asking!.answer), true);
+      return;
+    }
+    if (actor.asking && !actor.asked && !actor.haste && rounds.length % actor.asking.every === 0) {
+      actor.asked = true;
+      say(actor.side, { type: 'ask' }, actor.asking.question);
+      return;
+    }
     // 後發者先聽清這回合受了多少力，再一併還回去
     const heard = actor.taken - actor.history.at(-1)!.taken;
     const skill = isForbidden(actor) ? undefined : actor.skills.find(
@@ -1575,6 +1593,16 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     unit.debts = unit.debts.filter((debt) => !due.includes(debt));
     const amount = hurt(unit, due.reduce((sum, debt) => sum + debt.amount, 0));
     say(null, { type: 'ailment', status: 'sha' }, `${unit.name}借來的光陰到期，${amount}點傷害一併落下。`, { target: unit.side, amount });
+  }
+
+  /** 問天的人死了心，從此一回合比一回合急 */
+  function resign(unit: Unit): void {
+    const { asking } = unit;
+    if (!asking || (!unit.haste && unit.hp >= unit.stats.hp * asking.below)) return;
+    if (!unit.haste) say(null, { type: 'shift' }, asking.resign);
+    unit.haste = Math.min(asking.haste.max, unit.haste + 1);
+    unit.hasty = { value: unit.haste, roundsLeft: 1 };
+    setModifier(unit, { source: 'resign', stat: 'speed', value: asking.haste.speed * unit.haste, roundsLeft: 1 }, true);
   }
 
   /** 每回合開場擲一卦；平卦什麼也不說 */
@@ -1762,6 +1790,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
         }
       }
       divine(unit);
+      resign(unit);
       if (rounds.length === 1) awaken(unit, 'opening');
       awaken(unit, 'cycle');
     }
