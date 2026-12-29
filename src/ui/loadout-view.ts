@@ -409,18 +409,24 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
     title: relic.name,
     lines: [
       describeRelic(relic, life.relicState.past), ...relicProgress(life, relic),
+      ...(relic.rules?.slip ? copyable(life).map((id) => `可抄${byId(skills, id).name}：${describeSkill(byId(skills, id))}`) : []),
       ...activePairs(life).filter((pair) => pair.relics.includes(relic.id)).map((pair) => `成對．${pair.name}：${pair.description}`), relic.lore,
     ],
-    controls: relicControls(life, relic),
+    controls: relic.rules?.slip ? copyable(life).map((id) => button(`抄下${byId(skills, id).name}`, () => {
+      dispatch({ type: 'copySkill', id });
+      refresh(`.bag [data-item="${relic.id}"]`);
+    })) : [],
+    extra: relic.rules?.compassWeight ? h('div', { class: 'compass-ways', role: 'group', 'aria-label': '羅盤所指' }, ...COMPASS.map(({ id, name }, i) => {
+      const on = life.relicState.compass === id;
+      return toggle(name, on, () => {
+        dispatch({ type: 'setCompass', category: on ? null : id });
+        refresh(`.compass-ways :nth-child(${i + 1})`);
+      });
+    })) : undefined,
   });
 
-  /** 引路羅盤選奇遇、無字玉簡抄技法；其餘飾品不必操作 */
-  function relicControls(life: Life, { rules }: Relic): Node[] {
-    const { compass, seen } = life.relicState;
-    if (rules?.compassWeight) return COMPASS.map(({ id, name }) => button(name, () => dispatch({ type: 'setCompass', category: compass === id ? null : id }), { primary: compass === id }));
-    if (rules?.slip) return seen.filter((id) => !life.knownSkills.includes(id)).map((id) => button(`抄下${byId(skills, id).name}`, () => dispatch({ type: 'copySkill', id })));
-    return [];
-  }
+  /** 玉簡此刻抄得下的技法 */
+  const copyable = ({ relicState, knownSkills }: Life): string[] => relicState.seen.filter((id) => !knownSkills.includes(id));
 
   const heirloomDetail = (item: Heirloom): Detail => ({ title: `${item.name}（一直生效）`, lines: [describePassive(item.passive!), item.lore], controls: [] });
 

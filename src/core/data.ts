@@ -187,20 +187,24 @@ export interface Ending {
 }
 
 export type AchievementCondition =
-  | { type: 'realm'; realm: string }
-  | { type: 'lives'; count: number }
-  | { type: 'sameOrigin'; count: number }
-  | { type: 'overcomeRealm' }
+  /** 到過某個大境界；rootless 限無靈根的一世 */
+  | { type: 'realm' | 'rootless'; realm: string }
   | { type: 'flag'; flag: string }
-  | { type: 'slain'; count: number }
-  /** 三個欄位都有裝備 */
-  | { type: 'geared' };
+  /** 走完某座秘境（地點 id） */
+  | { type: 'conquered'; place: string }
+  | { type: 'ending'; ending: string }
+  | { type: 'rank'; rank: string }
+  | { type: 'mastery'; level: number }
+  /** geared 為三個欄位都有裝備，superb 為手上有極品丹藥 */
+  | { type: 'tribulation' | 'overcomeRealm' | 'geared' | 'abode' | 'abodeFull' | 'superb' }
+  /** bosses 與 infamy 只看這一世，其餘跨世累計 */
+  | { type: 'lives' | 'sameOrigin' | 'origins' | 'slain' | 'severe' | 'bosses' | 'sects' | 'heirlooms' | 'infamy' | 'relics' | 'clues' | 'adventures' | 'collection' | 'endings'; count: number };
 
 export interface Achievement {
   id: string;
+  group: string;
   name: string;
   description: string;
-  points: number;
   condition: AchievementCondition;
 }
 
@@ -1941,7 +1945,8 @@ export const treasureRules = treasuresJson as unknown as {
 export const { treasures } = treasureRules;
 export const consequences = consequencesJson as Consequence[];
 export const endings = endingsJson as Ending[];
-export const achievements = achievementsJson as Achievement[];
+export const achievementGroups: { id: string; name: string }[] = achievementsJson.groups;
+export const achievements = achievementsJson.achievements as Achievement[];
 export const skills = skillsJson as unknown as Skill[];
 export const skillConditions = conditionsJson.conditions as SkillCondition[];
 export const arts = artsJson as Art[];

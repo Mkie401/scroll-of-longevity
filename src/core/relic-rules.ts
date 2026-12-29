@@ -6,7 +6,7 @@ export interface RelicPassive {
   hourglass?: { round: number };
   /** 護心鱗：單次攻擊超過氣血上限 above 的部分減去 cut，每場 times 次 */
   scale?: { above: number; cut: number; times: number };
-  /** 鎮魂小印：第一次將要受控時免去，並封住對手一門技法幾回合 */
+  /** 鎮魂小印：第一次將要受控或被封技時免去，並封住對手一門技法幾回合 */
   rebuke?: { rounds: number };
   /** 定海砂：每幾回合開始時洗去一種負面狀態 */
   calm?: { every: number };

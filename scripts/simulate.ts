@@ -533,7 +533,7 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
   if (forced !== undefined || wearing) {
     const all = [...rows.values()];
     const sum = (key: keyof Row) => all.reduce((acc, row) => acc + row[key], 0);
-    console.log(JSON.stringify({ id: forced, lives: total, golden: sum('golden'), nascent: sum('nascent'), cap: sum('cap'), slain: sum('slain'), fights: sum('fights'), wins: sum('wins'), points: Math.round(sum('points') / total), demon: demons, cores: Object.fromEntries(cores) }));
+    console.log(JSON.stringify({ id: forced ?? wearing, lives: total, golden: sum('golden'), nascent: sum('nascent'), cap: sum('cap'), slain: sum('slain'), fights: sum('fights'), wins: sum('wins'), points: Math.round(sum('points') / total), demon: demons, cores: Object.fromEntries(cores) }));
     return;
   }
   const percent = (n: number, d: number) => (d ? `${((n / d) * 100).toFixed(0)}%` : '-');
@@ -746,7 +746,7 @@ if (compared) {
   duelPhysiques(compared.split('=')[1]?.split(',') ?? []);
   process.exit();
 }
-if (forced !== undefined) {
+if (forced !== undefined || wearing) {
   const total = Number(process.argv.find((arg) => arg.startsWith('--lives='))?.slice(8) ?? 80);
   simulate(true, total);
   process.exit();

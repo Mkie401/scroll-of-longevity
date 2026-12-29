@@ -12,7 +12,7 @@
 - `npm test`：測試；單檔用 `npx vitest run tests/game.test.ts`
 - `npm run typecheck`：型別檢查
 - `npm run build`：產生單一檔案 `dist/index.html`，雙擊即可玩
-- `npm run simulate`：自動玩數千世，改數值後用它檢查平衡；加 `-- --origins` 只跑無靈根與六個特殊出身，加 `-- --physiques` 比較各體質的戰力
+- `npm run simulate`：自動玩數千世，改數值後用它檢查平衡；加 `-- --origins` 只跑無靈根與六個特殊出身，加 `-- --physiques` 比較各體質的戰力，加 `-- --relics` 比較飾品
 
 ## 結構
 
@@ -71,12 +71,13 @@
 - 秘境異寶（`treasures.json`、`treasure.ts`、`treasure-offer.ts`、`ui/treasure-text.ts`）：九件，種類與效果由使用者寫定，不要自行增減；機率、天靈根與燈靈的數值是 Claude 先定。附生不了的人煉入肉身，得到該寶物 `body` 寫的專屬能力（記在 `life.embodied`，用 `treasurePassive` 讀；使用者要有大獎的份量，不要只加數值），本命同種靈根則淬成天靈根（`canRefine`）。`body` 的說明寫在 JSON，改數值要一起改。走完秘境時由 `offerTreasure` 判定，落空記在 `meta.treasureMisses`，下次機率更高；遇上後擺在 `life.treasureOffer`，取捨之前只能送 `claimTreasure`。只留這一世（`life.treasures`），圖鑑記在 `meta.collection.treasures`。新增秘境的收尾要記得呼叫 `offerTreasure`，宗門秘境不給。物品類型的 id 用 `curio`，因為 `treasure` 是靈寶
 - 附生靈根與天靈根：附生的特殊靈根在 `life.roots` 裡，另記在 `life.graft`，所以會用技法、能入宗門；品級、純度、相剋與結算只看 `naturalRoots`。讀靈根等級一律用 `gradeOf(life)`，不要直接用 `rootGrade(life.roots)`。單靈根以海市靈泉淬成天靈根時 `life.heavenly` 為真，等級在 `roots.json` 的 `heavenly`，投胎抽不到；靈根受損就失去
 - 殘界法印（`life.imprint`、`Fighter.imprint`）：法則只落在對手身上，`battle.ts` 一律用 `lawOn(unit, id)` 判斷某人是否受某條法則影響，場上的 `lawOf` 只管輪替與雷罰認定。心魔不帶法印
-- 飾品（`relics.json`、`relics.ts`）：秘境最深處的獎勵，每件只會得到一次，收藏在 `meta.relics`；每世選帶幾件（`meta.equipped`，格數 `relicSlots`），投胎時鎖定到 `life.relics`
-- 跨世加成（`boons.ts`）：輪迴樹的節點與情境、飾品共用 `BoonEffects`，規則一律用 `boonSum`、`boonFactor` 讀取，不要分開算；開關或擇優而不該相加的（提早輔修、輔修係數）用 `boonBest`
+- 飾品（`relics.json`、`relics.ts`）：秘境最深處的獎勵，每件只會得到一次，收藏在 `meta.relics`；每世選帶幾件（`meta.equipped`，格數 `relicSlots`），投胎時鎖定到 `life.relics`。使用者決定一件一個特殊機制，不要做成純數值，另有八組成對效果（`pairs`，兩件都帶著才生效），跨世養成不做；數值與成對的內容是 Claude 先定。戰鬥機制寫在 `passive`（型別在 `relic-rules.ts` 的 `RelicPassive`，由 `battle.ts` 判讀），戰鬥外的寫在 `rules`，一律用 `relic-effects.ts` 的 `relicSum` 讀，飾品與成對效果相加；`past` 是含靈玉蟬依上一世死因給的能力。這一世的進展（連坐月數、納元珠、燈芯、鈴與銅錢的次數、羅盤、玉簡）在 `life.relicState`，跨世的是 `meta.purse` 與 `meta.slip`。說明寫在 JSON 的 `description`，改數值要連說明一起改，畫面用 `describeRelic`。抄進玉簡的技法只算借來的，不能刻成前塵遺物；從正途學會同一門時要呼叫 `masterCopied`。修為增加與封頂一律走 `life.ts` 的 `addCultivation`，納元珠才存得到溢出的部分；打坐加成用 `pace.ts` 的 `streakFactor`；前往一地的月數用 `map.ts` 的 `journeyMonths`（歸舟燈為 0，相鄰與否仍看 `travelMonths`）。改數值後跑 `npm run simulate -- --relics`（對打）與 `--wear=auraRing,rivulet --lives=40`（帶著過完整世，留空為不帶）
+- 跨世加成（`boons.ts`）：輪迴樹的節點與情境、特殊出身共用 `BoonEffects`，飾品不在內，規則一律用 `boonSum`、`boonFactor` 讀取，不要分開算；開關或擇優而不該相加的（提早輔修、輔修係數）用 `boonBest`
 - 輪迴樹（`perks.json`、`perks.ts`）：內容是使用者寫定的，不要自行增減或改價格。`upgrades` 是強化節點，`valuesByLevel` 每一項是該級的總值，不逐級相加；`scenarios` 是情境，解鎖後每世選擇開關，結算點數加成在 `pointBonusPct`。資料的效果 `type` 由 `perks.ts` 翻譯成 `BoonEffects`。`note` 是補充說明，`pending` 是部分效果未開放，`unavailable` 是整個不能買、也不擋後面的節點；系統做好後拿掉並補上翻譯。投胎時鎖定到 `life.upgrades`、`life.scenarios`，之後的調整只影響下一世。介面上「天賦」專指戰鬥中的靈根天賦，不要用來稱呼輪迴樹節點
 - 輪迴樹的「道途」頁（`perks.json` 的 `pages`、分支的 `page`）：十三個中後期節點，種類與效果由使用者寫定，價格是 Claude 先定。`minStageReached` 對 `meta.highestStageReached`、`requireTribulationSeen` 對 `meta.tribulationSeen`，未達成的由 `isRevealed` 判定，畫面只畫剪影，不能透露名稱與效果；`requireUnlocked` 是看得到但還不能買
 - 野外功法與技法（`wild.ts`）：不屬宗門、不是秘傳的功法與 `rank: "wander"` 的技法，結算時併入 `meta.unlockedWildArts`、`unlockedWildSkills`；偏門承緒選定的記在 `meta.heirArt`，投胎時由 `inheritWild` 帶上。「殘卷眼力」要加權的奇遇與戰利品由 `lore.ts` 的 `isLore` 判斷，秘境戰利品的權重經過 `haul.ts` 的 `lootFavor`。`lore.ts` 不能引用其他規則模組，否則會循環載入
 - 圖鑑（`collection.ts`、`ui/codex-view.ts`、`ui/collection-view.ts`）：歷世得到過的功法、技法、裝備、秘傳、陣盤與丹藥記在 `meta.collection`，由 `act` 在每次行動後比對這一世的持有物統一記錄，新增取得途徑不必另外寫；當場用掉、不進持有物的（`takeElixir`）才要自己呼叫 `addToCollection`。飾品直接讀 `meta.relics`。「收藏」分頁直接列出資料檔的全部內容，未取得只顯示問號、類型、品階與屬性，不透露名稱與效果；「見聞」分頁是書架（`ui/bookshelf-view.ts`，使用者要求一個項目一本書）：線索、人物、祖師遺刻與每一類奇遇各一冊，新增奇遇類別會自動多一冊，翻開後以 CSS 分欄排成一頁頁。見聞跨世保留，查不到當時的人名，奇遇文字一律經過 `core/hearsay.ts` 的 `recall` 把 `{elder}` 等換成通用稱呼；讀起來不通順的在 `hearsay.json` 的 `fits` 另外指定，新增代名字的奇遇要讀過一遍。品階的算法在 `ui/item-grade.ts`，與整備畫面共用
+- 成就（`achievements.json`、`achievements.ts`、`ui/achievement-view.ts`）：圖鑑的「成就」分頁，未達成的也直接列出條件與進度。`condition` 由 `measure` 換算成進度與所需。`act` 每次行動後以 `noteAchievements` 比對，達成當下就記進 `meta.achievements` 並寫進日誌，之後失去條件也算數；結算時才算得出的由 `settleAchievements` 寫進大事紀。走完秘境記 `conqueredFlag`。成就不給輪迴點（使用者決定），獎勵形式由使用者決定中，不要自行補。新增成就只加資料；除原有十二個以外，種類與名稱是 Claude 先定
 - 劫前餘裕：渡劫的劫後回復一律用 `tribulation.ts` 的 `recoveryAfter`，它在原有三成之外再加，只加在第一劫之後；引動天劫時由 `startTribulation` 記下 `meta.tribulationSeen`
 - 化境重參：`mastery.ts` 的 `recast` 是唯一能改掉已定化境或道統的地方，每世一次，記在 `life.recastUsed`
 - 改版前的輪迴樹（`perks-v13.json`）：只用來替舊存檔退還點數，以及讓當時進行中的一世保有加成（`life.carried`），不要刪

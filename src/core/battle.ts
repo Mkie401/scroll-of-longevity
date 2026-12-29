@@ -744,19 +744,24 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     return composed;
   }
 
+  /** 鎮魂小印：第一次將要受控或被封技時免去，反過來封住對手一門技法 */
+  function rebuke(unit: Unit, plight: string): string {
+    const rule = ruleOf(unit, 'rebuke');
+    if (!rule || unit.rebuked) return '';
+    unit.rebuked = true;
+    const foe = opponent(unit);
+    const sealed = foe.sanctity > 0 ? undefined : sealOne(foe, rule.rounds);
+    if (sealed) {
+      foe.afflictions += 1;
+      reflect(foe, (other) => { if (other.sanctity === 0) sealOne(other, rule.rounds); });
+    }
+    return `鎮魂小印一沉，${unit.name}不${plight}${sealed ? `，反將${foe.name}的${sealed.name}封住` : ''}。`;
+  }
+
   function subdue(target: Unit, status: ControlStatus, rounds: number): string {
     if ((status === 'freeze' && has(target, 'freezeImmune')) || resists(target)) return `${target.name}不為所動。`;
-    const rebuke = ruleOf(target, 'rebuke');
-    if (rebuke && !target.rebuked) {
-      target.rebuked = true;
-      const foe = opponent(target);
-      const sealed = foe.sanctity > 0 ? undefined : sealOne(foe, rebuke.rounds);
-      if (sealed) {
-        foe.afflictions += 1;
-        reflect(foe, (other) => { if (other.sanctity === 0) sealOne(other, rebuke.rounds); });
-      }
-      return `鎮魂小印一沉，${target.name}不受${STATUS_NAMES[status]}所制${sealed ? `，反將${foe.name}的${sealed.name}封住` : ''}。`;
-    }
+    const rebuked = rebuke(target, `受${STATUS_NAMES[status]}所制`);
+    if (rebuked) return rebuked;
     target.afflictions += 1;
     target.control = { name: STATUS_NAMES[status], turns: rounds };
     reflect(target, (foe) => subdue(foe, status, rounds));
@@ -938,6 +943,8 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
         return subdue(target, effect.status, effect.rounds + lingering);
       }
       case 'seal': {
+        const rebuked = target.skills.length ? rebuke(target, '被封技') : '';
+        if (rebuked) return rebuked;
         const sealed = sealOne(target, effect.rounds);
         if (!sealed) return '';
         target.afflictions += 1;
