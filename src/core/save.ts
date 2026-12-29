@@ -338,7 +338,13 @@ function checkWrit(value: unknown): void {
 }
 
 function checkCircle(sect: Json): void {
-  requireNumbers(sect, ['renown', 'lastQuota', 'lastTrial', 'marks', 'lastDuel', 'lastUsurped', 'lastStipend']);
+  requireNumbers(sect, ['renown', 'lastQuota', 'lastTrial', 'marks', 'lastDuel', 'lastUsurped', 'lastStipend', 'lastTithe', 'titheNoted']);
+  if (sect.arena !== null) {
+    const run = requireObject(sect.arena, 'arena');
+    requireNumbers(run, ['wins', 'merit', 'stones', 'months', 'health']);
+    if (!factionRules.arena.strengths[run.wins as number] && run.fallen === null) throw new Error('存檔欄位有誤：arena');
+    if (run.fallen !== null && typeof run.fallen !== 'string') throw new Error('存檔欄位有誤：arena');
+  }
   checkWrit(sect.writ);
   if (typeof sect.pass !== 'boolean') throw new Error('存檔欄位有誤：sect');
   if (sect.quota !== null && sectRules.quota.strengths[sect.quota as number] === undefined) throw new Error('存檔欄位有誤：quota');
@@ -598,6 +604,20 @@ function upgradeFromV33(save: Json): void {
     life.metNames = rememberNames([], ...people.filter((name) => typeof name === 'string'));
   }
   save.version = 34;
+}
+
+/** 第 35 版：魔道的血擂與血稅。舊存檔的稅從現在起算，還沒比完的大比照舊比完 */
+function upgradeFromV34(save: Json): void {
+  // 血擂的試玩檔也標成第 34 版，還沒有記人名
+  if (requireObject(save.meta, 'meta').pastNames === undefined) upgradeFromV33(save);
+  if (save.phase === 'life') {
+    const { sect, ageMonths } = requireObject(save.life, 'life');
+    if (sect && (sect as Json).arena === undefined) {
+      const own = requireObject(sect, 'sect');
+      Object.assign(own, { arena: null, lastTithe: byId(sects, String(own.id)).faction === 'demonic' ? ageMonths : -1, titheNoted: -1 });
+    }
+  }
+  save.version = 35;
 }
 
 function checkNames(value: unknown): void {
@@ -876,7 +896,8 @@ export function parseSave(text: string): Save {
   if (save.version === 31) upgradeFromV31(save);
   if (save.version === 32) upgradeFromV32(save);
   if (save.version === 33) upgradeFromV33(save);
-  if (save.version !== 34) throw new Error('不支援這個存檔版本');
+  if (save.version === 34) upgradeFromV34(save);
+  if (save.version !== 35) throw new Error('不支援這個存檔版本');
   requireNumbers(save, ['rng', 'worldMonths']);
 
   const meta = requireObject(save.meta, 'meta');

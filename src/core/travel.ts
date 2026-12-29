@@ -28,6 +28,8 @@ import { studyFoe } from './relics';
 import { KEEPSAKE, keepsakeStage } from './keepsake';
 import { addMerit, departSect, expose } from './sect';
 import { finishBout, finishQuota, rollSectEnemy } from './sect-hall';
+import { arenaLoss, loseArena, winArena } from './blood-arena';
+import { seizeTithe, settleTithe } from './tithe';
 import { realmIndex, stageName } from './stages';
 import { lifesaverOf, spendTreasure } from './treasure';
 import { advanceMonth } from './time';
@@ -255,7 +257,7 @@ function leaveMentor(life: Life, encounter: Encounter): string[] {
 }
 
 /** 收手或讓出就能了結的場合，不必真的跑得掉；道標強敵動手前也隨時能退；同門比試不算，不能逃的體質得打完 */
-const CONCEDABLE: Encounter['kind'][] = ['prison', 'usurper', 'writClaim', 'boss'];
+const CONCEDABLE: Encounter['kind'][] = ['prison', 'usurper', 'writClaim', 'boss', 'enforcer'];
 
 /** 體質太重，眼前這個敵人避不開 */
 export const isCornered = (life: Life): boolean =>
@@ -286,6 +288,14 @@ export function avoidEncounter(save: LivingSave, rng: Rng): boolean {
   }
   if (kind === 'tournament') {
     addLog(life, `你向對手抱拳認輸。${finishBout(save, rng, false).join('，')}。`);
+    return false;
+  }
+  if (kind === 'arena') {
+    addLog(life, `你走下血臺，沒有回頭。${loseArena(save, rng, false).join('，')}。`, 'bad');
+    return false;
+  }
+  if (kind === 'enforcer') {
+    addLog(life, `你認了這筆帳。${seizeTithe(life).join('，')}。`, 'bad');
     return false;
   }
   if (kind === 'quota') {
@@ -401,7 +411,8 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false, offe
   if (encounter.who || encounter.name) result.enemyName = enemyName;
   const foe = `${stageName(encounter.stage)}的${enemyName}`;
   life.encounter = null;
-  carryWounds(life.delve, (report.rounds.at(-1)?.lines.at(-1)?.hp.player ?? report.maxHp.player) / report.maxHp.player);
+  const remaining = (report.rounds.at(-1)?.lines.at(-1)?.hp.player ?? report.maxHp.player) / report.maxHp.player;
+  carryWounds(life.delve, remaining);
   if (burning) notes.push('燃去兩成餘壽');
   if (offered) notes.push(`獻去壽元 ${Math.round(offered / 12)} 年`);
   notes.push(...practise(life, report));
@@ -417,7 +428,9 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false, offe
     // 牢裡的俘虜只給得出一門技法，其餘所得與尋常切磋相同
     const tier = deadly && !prison ? 'deadly' : 'normal';
     const reward = balance.travel.win[tier];
-    const worth = gapReward(life, encounter.stage);
+    const arena = encounter.kind === 'arena';
+    // 血擂的所得都在碗裡，收手時才到手
+    const worth = arena ? 0 : gapReward(life, encounter.stage);
     const { overcomeRewardFactor = 1, winExtraCultivationFactor = 0 } = traitsOf(life);
     const daring = encounter.stage > life.stage ? overcomeRewardFactor : 1;
     const gained = gainCultivation(life, reward.gainMonths * worth * boonFactor(life, 'winGainFactor') * (GRUDGES.includes(encounter.kind) ? boonFactor(life, 'feudFactor') : 1) * daring * (1 + winExtraCultivationFactor));
@@ -464,8 +477,10 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false, offe
     if (encounter.kind === 'heirloom') notes.push(...passTrial(save));
     if (encounter.kind === 'tournament') notes.push(...finishBout(save, rng, true));
     if (encounter.kind === 'quota') notes.push(...finishQuota(save, rng, true));
+    if (arena) notes.push(...winArena(life, encounter.name!, remaining));
+    if (encounter.kind === 'tithe' || encounter.kind === 'enforcer') notes.push(settleTithe(life));
     notes.push(...winInRealm(save, rng));
-    addLog(life, `${rng.pick(texts.travelWin)}${notes.length ? `${notes.join('，')}。` : ''}`, 'good');
+    addLog(life, `${arena ? '你贏下了這一場。' : rng.pick(texts.travelWin)}${notes.length ? `${notes.join('，')}。` : ''}`, 'good');
     return result;
   }
 
@@ -559,6 +574,13 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false, offe
     addLog(life, `你抱拳認輸，走下石臺。${notes.join('，')}。`);
     return result;
   }
+
+  if (encounter.kind === 'arena') {
+    notes.push(...loseArena(save, rng, true));
+    addLog(life, `${arenaLoss}${notes.join('，')}。`, 'bad');
+    return result;
+  }
+  if (encounter.kind === 'enforcer') notes.push(...seizeTithe(life));
 
   const { cultivationLoss, injuryChance } = balance.travel.defeat;
   const lost = life.cultivation * cultivationLoss;

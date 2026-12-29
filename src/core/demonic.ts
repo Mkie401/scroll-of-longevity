@@ -12,6 +12,7 @@ import { addMerit, huntersFor, nextRank, raise, rivalsOf, sectOf } from './sect'
 import { requireHall } from './sect-hall';
 import { stageName } from './stages';
 import { advanceMonth } from './time';
+import { clearTithe, openLedger } from './tithe';
 import { isHome } from './training';
 import type { Encounter, Life, LivingSave, Writ } from './types';
 
@@ -21,7 +22,7 @@ const SPARED = 'spared';
 /** 舊的魔令已經用掉 */
 const WAIVED = 'writ:waived';
 
-const isDemonic = (life: Life): boolean => sectOf(life)?.faction === 'demonic';
+export const isDemonic = (life: Life): boolean => sectOf(life)?.faction === 'demonic';
 
 export const infamyName = ({ infamy }: Life): string => fame.tiers.filter(({ at }) => infamy >= at).at(-1)!.name;
 
@@ -35,9 +36,9 @@ export function addInfamy(life: Life, value: number): string | undefined {
 /** 名號愈響，魔道差事的貢獻與靈石愈多 */
 export const infamyReward = (life: Life): number => (isDemonic(life) ? 1 + life.infamy * fame.rewardPerPoint * boonFactor(life, 'infamyFactor') : 1);
 
-export function addFeud(life: Life, rng: Rng, sect: string): string | undefined {
+export function addFeud(life: Life, rng: Rng, sect: string, known?: string): string | undefined {
   if (life.feuds.length >= grudges.max) return undefined;
-  const name = newcomer(life, rng);
+  const name = known ?? newcomer(life, rng);
   life.feuds.push({ sect, name });
   return `${byId(sects, sect).name}的${name}記住了你`;
 }
@@ -98,6 +99,7 @@ function seize(life: Life, rng: Rng): void {
   life.sect!.writ = null;
   life.sect!.lastUsurped = life.ageMonths;
   raise(life, rng);
+  if (life.sect!.rank === ELDER) openLedger(life);
 }
 
 export function winDuel(life: Life, rng: Rng): string[] {
@@ -133,6 +135,8 @@ export function loseSeat(life: Life): string {
   sect!.quota = null;
   sect!.writ = null;
   if (sect!.rank < ELDER) sect!.duty = null;
+  // 讓出長老之位，從此又輪到自己繳
+  if (sect!.rank === ELDER - 1) clearTithe(life);
   addChronicle(life, `被人奪位，降為${sectOf(life)!.name}${ranks[sect!.rank]!.name}。`, 'bad');
   return `${usurpers.lostText}，降為${ranks[sect!.rank]!.name}`;
 }

@@ -1,4 +1,5 @@
 import { abodeSite, describeFacility, improveCost, inAbode, whyCannotOpen } from '../core/abode';
+import { arenaPause } from '../core/blood-arena';
 import { abodeRules, byId } from '../core/data';
 import type { Action } from '../core/game';
 import { auraOf, isRootless } from '../core/life';
@@ -80,7 +81,7 @@ export function openAbodeGate({ currentSave, dispatch }: AppContext): void {
 export function openFacility({ currentSave, dispatch }: AppContext, id: AbodeFacilityId): void {
   const start = currentSave();
   if (start.phase !== 'life' || !inAbode(start.life)) return;
-  if (start.life.encounter || start.life.adventure) {
+  if (start.life.encounter || start.life.adventure || arenaPause(start.life)) {
     openDialog({ title: '眼前的事還沒了結', body: [h('p', {}, '先處理完眼前的事，再到別處走動。')], choices: [{ label: '關閉', primary: true }] });
     return;
   }

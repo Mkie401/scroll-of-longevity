@@ -4,6 +4,8 @@ import type { Action } from '../core/game';
 import { TRUSTED, USURPED, circleOf, hallOf, isAround, isGuarded, mentorBookOf, mentorOf, nameOf, stanceOf, visitWait } from '../core/circle';
 import { ELDER, dispatchLeft, dispatchOf, stockOf, termLeft, whyCannotDraw, influence } from '../core/duty';
 import { approachCost, canAscend, duelWait, holderOf, infamyName, preyOf, whyNoWrit, writTask, writTasks } from '../core/demonic';
+import { arenaPause, whyNoArena } from '../core/blood-arena';
+import { billOf, captiveOf, collects, cutOf, enforcerOf, owesTithe, titheWait, whyCannotPay, type TitheWay } from '../core/tithe';
 import { offenseOf, refugeCost, stipendOf } from '../core/discipline';
 import { describeArt } from '../core/arts';
 import { facilityOf, insightChance, usesLeft, whyCannotUse } from '../core/facility';
@@ -24,7 +26,7 @@ import { alchemyPanel } from './alchemy-view';
 import type { AppContext } from './app';
 import { openDialog } from './dialog';
 import { h } from './dom';
-import { duration, percent, tally, whole } from './format';
+import { chineseNumber, duration, percent, tally, whole } from './format';
 import { relicIcon } from './item-icon';
 import { trialSection } from './trial-view';
 import { describeSkill } from './skill-text';
@@ -56,14 +58,14 @@ export function sectNote(save: LivingSave, sect: Sect): string {
 export function placeNote(save: LivingSave, place: PlaceKind): { text: string; urgent?: boolean } {
   const { life } = save;
   switch (place) {
-    case 'hall': return canPromote(life) ? { text: '可以晉升', urgent: true } : canAscend(life) && (!duelWait(life) || whyNoWrit(life) === null) ? { text: '可以奪位', urgent: true } : dutyNote(life) ?? { text: rankOf(life)!.name };
+    case 'hall': return canPromote(life) ? { text: '可以晉升', urgent: true } : canAscend(life) && (!duelWait(life) || whyNoWrit(life) === null) ? { text: '可以奪位', urgent: true } : owesTithe(life) ? { text: '血稅未繳', urgent: true } : dutyNote(life) ?? { text: rankOf(life)!.name };
     case 'mentor':
       if (!circleOf(life)) return { text: `須為${ranks[1]!.name}` };
       return mentorOf(life) ? { text: '' } : { text: mentorBookOf(life) ? '尚未接手舊稿' : '尚未拜師', urgent: true };
     case 'vein': return { text: life.sect!.rank < 2 ? `須為${ranks[2]!.name}` : '' };
     case 'arena': {
       const { open, edition } = tournamentSchedule(save.worldMonths);
-      if (open && life.lastTournament !== edition) return { text: '大比舉行中', urgent: true };
+      if (open && life.lastTournament !== edition) return { text: sectOf(life)!.faction === 'demonic' ? '血擂已開' : '大比舉行中', urgent: true };
       if (whyCannotTry(save) === null) return { text: '秘境開啟', urgent: true };
       return whyCannotContend(save) ? { text: '' } : { text: '爭奪秘境名額', urgent: true };
     }
@@ -109,7 +111,7 @@ export function openGround(context: AppContext, place: PlaceKind): void {
   const start = currentSave();
   if (start.phase !== 'life' || !isHome(start.life)) return;
   // 遇敵或奇遇還沒了結時，地圖上的建築先不能進
-  if (start.life.encounter || start.life.adventure || start.life.delve) {
+  if (start.life.encounter || start.life.adventure || start.life.delve || arenaPause(start.life)) {
     openDialog({ title: '眼前的事還沒了結', body: [h('p', {}, '先處理完眼前的事，再到別處走動。')], choices: [{ label: '關閉', primary: true }] });
     return;
   }
@@ -194,7 +196,7 @@ export function openGround(context: AppContext, place: PlaceKind): void {
           ...(offersGuard(life, 'sect') ? [guardRow(life)] : []),
           row('上繳靈石', `繳 ${cost} 靈石，貢獻 +${sectRules.donation.merit}。現有 ${life.stones}`, button('上繳', stayWith({ type: 'donate' }), life.stones < cost)),
           ...(custom?.sacrifices ?? []).map((option) => optionRow(life, option))),
-        ...(sect.faction === 'demonic' ? ascentSection(life) : ruleSection(life)),
+        ...(sect.faction === 'demonic' ? [...titheSection(life), ...ascentSection(life)] : ruleSection(life)),
         ...(life.sect!.rank >= ELDER ? dutySection(life) : []),
       ];
     },
@@ -221,7 +223,11 @@ export function openGround(context: AppContext, place: PlaceKind): void {
       const compete = open && life.lastTournament !== edition;
       const { merit } = sectRules.tournament;
       const factor = customOf(life)?.boutMerit ?? 1;
-      return [h('ul', {}, row('宗門大比',
+      const { arena: blood } = factionRules;
+      const barredArena = whyNoArena(save);
+      return [h('ul', {}, sect.faction === 'demonic' ? row('血擂',
+        `${open ? (barredArena ?? `${duration(months)}後收擂`) : `每十年一次，${duration(months)}後開擂`}。每勝一場，彩頭往碗裡添一份，下一個對手更強，最多${chineseNumber(blood.strengths.length)}場。隨時可以收手帶走全部；落敗則彩頭歸對手，經脈受損。勝兩場即保送宗門秘境，全勝另有大境界的破境丹藥。單屆最多曾勝 ${boutsWon(life)} 場`,
+        button('登臺', leaveWith({ type: 'arena' }), barredArena !== null)) : row('宗門大比',
         `${compete ? `三場同門較技，${duration(months)}後結束` : open ? '這一屆已經比過' : `每十年一次，${duration(months)}後舉行`}。勝零至三場，貢獻依序為 ${merit.map((m) => Math.round(m * factor)).join('、')}，奪魁另有大境界的破境丹藥與靈石，勝兩場即保送宗門秘境。單屆最多曾勝 ${boutsWon(life)} 場`,
         button('登臺', leaveWith({ type: 'tournament' }), !compete)),
       row('爭奪秘境名額',
@@ -321,6 +327,34 @@ export function openGround(context: AppContext, place: PlaceKind): void {
         ? `你${offense}，犯了門規。留在山門的日子裡，執法長老遲早會來，罰你上思過崖面壁。`
         : '不得無故傷害凡人，不得私修魔道功法。違者上思過崖面壁半年到三年。'),
       h('p', { class: 'note' }, `在外遭仇家、追兵或魔修死鬥相逼時，可付 ${refugeCost(life)} 貢獻退回山門，追殺就此中斷。`),
+    ];
+  }
+
+  /** 血稅：魔道的門規；當上長老則改為抽成 */
+  function titheSection(life: Life): Node[] {
+    const { periodMonths, captive, enforcer } = factionRules.tithe;
+    if (collects(life)) {
+      const { months, stones } = cutOf(life);
+      return [h('h3', {}, '血稅'), h('ul', {}, row('收帳', `帳紙由你來寫。底下的人繳上來的，你留下一份，最多積${duration(periodMonths)}。已積${months ? duration(months) : '不到一個月'}，約 ${stones} 靈石`,
+        button('收帳', stayWith({ type: 'collectTithe' }), !stones)))];
+    }
+    const due = owesTithe(life);
+    const { stones, hp, bloodMerit, years, lifeMerit } = billOf(life);
+    const pay = (way: TitheWay, title: string, note: string, label: string, fights = false) => {
+      const barred = whyCannotPay(life, way);
+      return row(title, note, button(barred ?? label, (fights ? leaveWith : stayWith)({ type: 'tithe', way }), barred !== null));
+    };
+    return [
+      h('h3', {}, '血稅'),
+      h('p', { class: due ? 'warning' : 'note' }, due
+        ? '這一次的血稅還沒有繳。拖得太久，執法弟子會自己找上門來。'
+        : `魔宗沒有月俸，每十年反要向宗門上繳一次，階級愈高繳得愈多。${duration(titheWait(life))}後到期。當上長老之後，改由你向底下的人抽成。`),
+      ...(due ? [h('ul', {},
+        pay('stones', '繳靈石', `${stones} 靈石，平安無事。現有 ${life.stones}`, '繳納'),
+        pay('blood', '繳氣血', `氣血上限永久 -${percent(hp)}，貢獻 +${bloodMerit}`, '放血'),
+        pay('lifespan', '繳壽元', `壽元永久 -${years} 年，貢獻 +${lifeMerit}`, '折壽'),
+        pay('captive', '抓一名正派弟子抵數', `費時${duration(captive.months)}，要打一場，勝算約 ${percent(estimateWinRate(life, captiveOf(life)))}。勝則免繳，惡名 +${captive.infamy}，可能結仇；敗則受傷，稅仍未繳`, '動身', true),
+        pay('refuse', '抗稅', `一文不付，與上門的執法弟子打一場，勝算約 ${percent(estimateWinRate(life, enforcerOf(life)))}。勝則免繳；敗則受傷，並${enforcer.penalty === 2 ? '加倍' : `加為${chineseNumber(enforcer.penalty)}倍`}收走 ${billOf(life, enforcer.penalty).stones} 靈石，不足的用血來抵`, '抗稅', true))] : []),
     ];
   }
 
@@ -490,7 +524,7 @@ function openGate(sect: Sect, life: Life, dispatch: AppContext['dispatch']): voi
       h('dl', { class: 'facts' }, ...sectFacts(sect).map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))),
       h('p', { class: 'note' }, sect.faction === 'righteous'
         ? '入門後可領差事、學鎮派功法、參加大比。日後想離開，須通過比試或繳納靈石。'
-        : '入門後可領差事、學鎮派功法、參加大比。魔宗只進不出，日後想離開只能叛門，並會遭到追殺。'),
+        : '入門後可領差事、學鎮派功法、登血擂。魔宗每十年要收一次血稅，而且只進不出，日後想離開只能叛門，並會遭到追殺。'),
       ...(reason ? [h('p', { class: 'warning' }, `${reason}。`)] : []),
     ],
     choices: reason

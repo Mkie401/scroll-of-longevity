@@ -7,12 +7,13 @@ import { infamyName } from '../core/demonic';
 import { canSeekRefuge, refugeCost } from '../core/discipline';
 import { fillNames, foeName, isGuarded, nameOf } from '../core/circle';
 import { choiceCost, describeAdventure, openChoices, whyCannotAfford } from '../core/adventure';
-import { abodeRules, adventures, balance, byId, consequences, domains, elements, elixirs, endings, enemies, laws, map, pills, ranks, relics, sects, texts, treasureRules, treasures, type Asking, type Domain, type Treasure } from '../core/data';
+import { abodeRules, adventures, balance, byId, consequences, domains, elements, elixirs, endings, enemies, factionRules, laws, map, pills, ranks, relics, sects, texts, treasureRules, treasures, type Asking, type Domain, type Treasure } from '../core/data';
 import { inAbode, whyCannotOpen } from '../core/abode';
 import { COMPANION, hasCompanion, isDaoMate, hasScroll, unfoldScroll } from '../core/companion';
 import { describePassive, slotName, STAT_NAMES, wornGear } from '../core/gear';
 import { superbNote } from '../core/alchemy';
 import { describePill, pillCount, pillFor, pillsFor, superbCount } from '../core/pills';
+import { arenaFoe, arenaPause } from '../core/blood-arena';
 import { canSitThrough, type Action } from '../core/game';
 import { GOLDEN_STAGE, coreGradeFor, coreParts, sumOf } from '../core/golden-core';
 import { demonWinRate } from '../core/inner-demon';
@@ -23,14 +24,14 @@ import {
   traitsOf,
 } from '../core/life';
 import { offerCost } from '../core/physique';
-import { MEDICINE } from '../core/rewards';
+import { MEDICINE, scaleStones } from '../core/rewards';
 import { locationOf } from '../core/map';
 import { describePrice, hasDoll } from '../core/pawn';
 import { heldTreasures, lifesaverOf } from '../core/treasure';
 import { canGraft, canRefine, treasureNote, treasureOptions } from '../core/treasure-offer';
 import { paceOf, streakFactor } from '../core/pace';
 import { realmIndex, stageName } from '../core/stages';
-import type { Affliction, Encounter, Life, LivingSave } from '../core/types';
+import type { Affliction, ArenaRun, Encounter, Life, LivingSave } from '../core/types';
 import { activeTalents, playerFighter } from '../core/fighter';
 import { probe } from '../core/divine-sense';
 import { ALLY, enemyFighter, escapeLoss, escapeUnsettles, estimateWinRate, canIntimidate, hearsBell, isCornered } from '../core/travel';
@@ -141,10 +142,11 @@ export class LifeView {
     );
     this.log.scrollTop = this.log.scrollHeight;
 
-    this.encounter.hidden = !life.encounter;
-    this.encounter.replaceChildren(...(life.encounter ? encounterCard(life, life.encounter) : []));
+    const pause = arenaPause(life);
+    this.encounter.hidden = !life.encounter && !pause;
+    this.encounter.replaceChildren(...(life.encounter ? encounterCard(life, life.encounter) : pause ? arenaCard(life, pause) : []));
 
-    this.actions.classList.toggle('facing', Boolean(life.encounter || life.adventure || life.delve || life.treasureOffer));
+    this.actions.classList.toggle('facing', Boolean(life.encounter || life.adventure || life.delve || life.treasureOffer || arenaPause(life)));
     const buttons = this.actionButtons(save);
     this.actions.classList.toggle('crowded', buttons.length > 8);
     this.actions.replaceChildren(...buttons.map((button) =>
@@ -265,6 +267,8 @@ export class LifeView {
         };
       });
     }
+    const pause = arenaPause(life);
+    if (pause) return [...arenaButtons(pause, run), prepare];
     if (life.encounter) {
       const { deadly, kind } = life.encounter;
       const bout = kind === 'tournament' || kind === 'quota';
@@ -274,7 +278,7 @@ export class LifeView {
       const cowed = canIntimidate(life, life.encounter);
       return [
         ...(cowed ? [{ id: 'intimidate', label: '釋放威壓', note: '不戰而退敵，不費時日', primary: true, onClick: run({ type: 'intimidate' }) }] : []),
-        { id: 'fight', label: '迎戰', note: deadly ? '敗則此世終結' : delve ? defeatNote(life, delve) : bout ? '點到為止，敗亦無傷' : '敗則受傷損修為', primary: !cowed, onClick: run({ type: 'fight' }) },
+        { id: 'fight', label: '迎戰', note: deadly ? '敗則此世終結' : delve ? defeatNote(life, delve) : bout ? '點到為止，敗亦無傷' : kind === 'arena' ? '敗則失去彩頭，經脈受損' : kind === 'enforcer' ? '敗則受傷，血稅加倍' : '敗則受傷損修為', primary: !cowed, onClick: run({ type: 'fight' }) },
         ...(deadly && boonSum(life, 'burnLifespan') ? [{ id: 'burn', label: '燃壽迎戰', note: `耗壽元${duration(burnCost(life))}，全屬性 +${percent(balance.burnLifespan.stats)}`, onClick: run({ type: 'fight', burn: true }) }] : []),
         ...(offerCost(life) === null ? [] : [{ id: 'offer', label: '燃命決戰', note: `獻壽元${duration(offerCost(life)!)}，勝算約 ${percent(estimateWinRate(life, life.encounter, undefined, true))}`, onClick: run({ type: 'fight', offer: true }) }]),
         prepare,
@@ -282,6 +286,8 @@ export class LifeView {
         isCornered(life) ? { id: 'avoid', label: bout ? '認輸' : '逃離', note: bout ? '身子太重，退不下臺' : '身子太重，躲不開', disabled: true, onClick: () => undefined }
         : kind === 'usurper' ? { id: 'avoid', label: '讓位', note: '性命無虞，降一階', onClick: run({ type: 'avoid' }) }
         : kind === 'writClaim' ? { id: 'avoid', label: '讓給他', note: '魔令作廢，得少許貢獻', onClick: run({ type: 'avoid' }) }
+        : kind === 'enforcer' ? { id: 'avoid', label: '低頭', note: '血稅加倍收走，不動手', onClick: run({ type: 'avoid' }) }
+        : kind === 'arena' ? { id: 'avoid', label: '棄戰', note: life.sect!.arena!.wins ? '彩頭歸對手，人無傷' : '這一屆不再登臺', onClick: run({ type: 'avoid' }) }
         : kind === 'boss' ? { id: 'avoid', label: '暫退', note: '尚未動手，沒有損失', onClick: run({ type: 'avoid' }) }
         : { id: 'avoid', label: kind === 'prison' ? '收手' : deadly ? '逃離' : bout ? '認輸' : '避開', note: delve ? fleeNote(life, delve) : kind === 'prison' ? '沒有損失' : deadly ? flee : bout ? '以目前名次結算' : '沒有損失', onClick: run({ type: 'avoid' }) },
       ];
@@ -514,7 +520,36 @@ function standing(life: Life): string {
   return life.pursuit ? '叛門之人' : '散修';
 }
 
-const ENCOUNTER_TITLES = { war: '宗門戰爭', tournament: '宗門大比', leaving: '離宗比試', pursuit: '宗門追兵', heirloom: '秘傳試煉', prison: '萬法牢獄', quota: '秘境名額', blood: '血鬥奪位', usurper: '有人奪位', writ: '魔令', writClaim: '同門搶功', feud: '仇家尋仇', boss: '道標強敵', tribulation: '天劫' } as const;
+const ENCOUNTER_TITLES = { war: '宗門戰爭', tournament: '宗門大比', leaving: '離宗比試', pursuit: '宗門追兵', heirloom: '秘傳試煉', prison: '萬法牢獄', quota: '秘境名額', blood: '血鬥奪位', usurper: '有人奪位', writ: '魔令', writClaim: '同門搶功', feud: '仇家尋仇', boss: '道標強敵', tribulation: '天劫', arena: '血擂', tithe: '抓人抵稅', enforcer: '抗稅' } as const;
+
+/** 血擂上勝了一場：碗裡有什麼，再打下去有幾分把握 */
+function arenaCard(life: Life, pause: ArenaRun): Node[] {
+  const rate = estimateWinRate(life, arenaFoe(life, pause));
+  const { wins, fallen, merit, months } = pause;
+  return [
+    h('p', { class: 'note' }, `血擂，已勝${chineseNumber(wins)}場`),
+    h('h2', {}, fallen ? `${fallen}倒在臺上` : '臺角的碗'),
+    h('p', {}, `碗裡的彩頭：貢獻 ${merit}，靈石 ${scaleStones(life, pause.stones)}，抵${chineseNumber(Math.round(months))}個月打坐的修為。`),
+    h('p', { class: 'note' }, `你還剩 ${percent(pause.health)} 氣血。`),
+    ...(wins < factionRules.arena.strengths.length
+      ? [h('p', { class: 'odds' }, h('span', {}, '下一場'), h('b', {}, oddsWord(rate)), h('span', {}, `約 ${percent(rate)}`))] : []),
+  ];
+}
+
+function arenaButtons({ wins, fallen }: ArenaRun, run: (action: Action) => () => void): ActionButton[] {
+  const { spare, cripple, strengths } = factionRules.arena;
+  const last = wins === strengths.length;
+  if (fallen) {
+    return [
+      { id: 'spare', label: '饒他', note: last ? '不添惡名，端碗下臺' : `下一場前多回復 ${percent(spare.recover)} 氣血`, primary: true, onClick: run({ type: 'arenaFate', way: 'spare' }) },
+      { id: 'cripple', label: '廢他', note: `奪他的彩頭，惡名 +${cripple.infamy}，可能結仇`, onClick: run({ type: 'arenaFate', way: 'cripple' }) },
+    ];
+  }
+  return [
+    { id: 'arenaLeave', label: '收手', note: '帶走碗裡的全部彩頭', primary: true, onClick: run({ type: 'arenaLeave' }) },
+    { id: 'arenaNext', label: '再戰', note: '下一個對手更強，敗則全失', onClick: run({ type: 'arenaNext' }) },
+  ];
+}
 
 function encounterCard(life: Life, encounter: Encounter): Node[] {
   const enemy = byId(enemies, encounter.enemyId);
@@ -522,7 +557,7 @@ function encounterCard(life: Life, encounter: Encounter): Node[] {
   const delve = expeditionOf(life);
   return [
     ...(life.delve?.kind === 'cave' ? [h('p', { class: 'note' }, `秘境第${['一', '二', '三'][life.delve.floor]}層，${map.secretRealm.floors[life.delve.floor]?.name}`)] : []),
-    ...(encounter.kind ? [h('p', { class: 'note' }, `${ENCOUNTER_TITLES[encounter.kind]}${life.tournament === null ? '' : `，第${['一', '二', '三'][life.tournament]}場`}`)] : []),
+    ...(encounter.kind ? [h('p', { class: 'note' }, `${ENCOUNTER_TITLES[encounter.kind]}${life.tournament === null ? '' : `，第${['一', '二', '三'][life.tournament]}場`}${encounter.kind === 'arena' ? `，第${chineseNumber(life.sect!.arena!.wins + 1)}場` : ''}`)] : []),
     h('h2', {}, foeName(life, encounter, enemy.name)),
     h('p', {}, `${stageName(encounter.stage)}，${byId(elements, enemy.element).name}屬性`),
     h('p', { class: 'odds' }, h('span', {}, '勝算'), h('b', {}, oddsWord(rate)), h('span', {}, `約 ${percent(rate)}`)),
@@ -535,7 +570,7 @@ function encounterCard(life: Life, encounter: Encounter): Node[] {
     ...(realmIndex(life.stage) >= balance.divineSense.realm ? [divineSense(life, encounter)] : []),
     ...(delve && !encounter.deadly && isFatal(delve) ? [h('p', { class: 'warning' }, '燈火所剩無幾，戰敗會使燈火耗盡，這一世會直接結束。')] : []),
     ...(encounter.foeHealth ? [h('p', { class: 'note' }, `偷襲得手，對手只剩 ${percent(encounter.foeHealth)} 氣血。`)] : []),
-    ...(encounter.ownHealth ? [h('p', { class: 'warning' }, `行蹤被察覺，你以 ${percent(encounter.ownHealth)} 氣血應戰。`)] : []),
+    ...(encounter.ownHealth ? [h('p', { class: 'warning' }, `${encounter.kind === 'arena' ? '帶著上一場的傷' : '行蹤被察覺'}，你以 ${percent(encounter.ownHealth)} 氣血應戰。`)] : []),
     ...(encounter.deadly && encounter.kind !== 'tribulation' && hasDoll(life) ? [h('p', { class: 'note' }, '懷中的替死木偶微微發燙。落敗時，它會替你死一次。')]
       : encounter.deadly && !life.delve && life.flags.includes(ALLY)
       ? [h('p', { class: 'note' }, '柳青禾的信符還在懷中，落敗時可保住性命一次。')]

@@ -72,8 +72,8 @@ export function fitsSect(life: Life, { id, sect: need, minRank = 0, maxRank = In
 }
 
 /** 剛入門的弟子還沒有的東西 */
-export const freshStanding = (): Pick<Membership, 'circle' | 'renown' | 'duty' | 'quota' | 'lastQuota' | 'pass' | 'lastTrial' | 'marks' | 'writ' | 'lastDuel' | 'lastUsurped' | 'lastStipend'> =>
-  ({ circle: null, renown: 0, duty: null, quota: null, lastQuota: -1, pass: false, lastTrial: -1, marks: 0, writ: null, lastDuel: -1, lastUsurped: -1, lastStipend: -1 });
+export const freshStanding = (): Pick<Membership, 'circle' | 'renown' | 'duty' | 'quota' | 'lastQuota' | 'pass' | 'lastTrial' | 'marks' | 'writ' | 'lastDuel' | 'lastUsurped' | 'lastStipend' | 'arena' | 'lastTithe' | 'titheNoted'> =>
+  ({ circle: null, renown: 0, duty: null, quota: null, lastQuota: -1, pass: false, lastTrial: -1, marks: 0, writ: null, lastDuel: -1, lastUsurped: -1, lastStipend: -1, arena: null, lastTithe: -1, titheNoted: -1 });
 
 /** 入門：傳授鎮派功法之外的外門技法，功法須以貢獻兌換 */
 export function enterSect(life: Life, meta: Meta, sect: Sect, rng: Rng): string[] {

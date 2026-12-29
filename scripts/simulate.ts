@@ -36,6 +36,8 @@ import { offersFor, tournamentSchedule, whyCannotContend } from '../src/core/sec
 import { canIntimidate, estimateWinRate, isCornered, whyCannotBuy } from '../src/core/travel';
 import { approachCost, canAscend, duelWait, holderOf, preyOf, whyNoWrit, writTask, writTasks } from '../src/core/demonic';
 import { canSeekRefuge, refugeCost, stipendOf } from '../src/core/discipline';
+import { arenaFoe, arenaPause, whyNoArena } from '../src/core/blood-arena';
+import { captiveOf, collects, cutOf, owesTithe, whyCannotPay, type TitheWay } from '../src/core/tithe';
 import { checkChance, disputeWays, isTrial, trialOf, wayOf, whyCannotTry } from '../src/core/sect-trial';
 import type { Abode, CircleRole, Delve, Life, LivingSave, Save, TrialDelve } from '../src/core/types';
 import { heirArts } from '../src/core/wild';
@@ -141,7 +143,13 @@ function roaming(save: LivingSave): Action | undefined {
       const offer = offersFor(life).find((o) => !o.blocked && (o.kind === 'art' || o.kind === 'skill' || (life.stage < LAST_STAGE && o.id === pillFor(life.stage + 1).id && !life.pills.includes(o.id))));
       if (offer) return { type: 'exchange', id: offer.id };
       const { open, edition } = tournamentSchedule(save.worldMonths);
-      if (open && life.lastTournament !== edition) return { type: 'tournament' };
+      if (own.faction === 'demonic' && !life.afflictions.some((a) => a.id === 'meridian')) {
+        if (whyNoArena(save) === null) return { type: 'arena' };
+        if (collects(life) && cutOf(life).months >= 60) return { type: 'collectTithe' };
+        const way = owesTithe(life) && titheWay(life, save.worldMonths);
+        if (way) return { type: 'tithe', way };
+      }
+      if (own.faction === 'righteous' && open && life.lastTournament !== edition) return { type: 'tournament' };
       if (whyCannotContend(save) === null) return { type: 'quota' };
       if (whyCannotTry(save) === null && !life.afflictions.some((a) => a.id === 'meridian')) return { type: 'trial' };
       const heirloom = heirloomOf(life);
@@ -176,6 +184,12 @@ function roaming(save: LivingSave): Action | undefined {
   }
   if (life.stage >= 3 && life.stones >= 300) return go('city');
   return go(hunt(life));
+}
+
+/** 靈石夠就繳，不夠時有把握就抓人，否則放血 */
+function titheWay(life: Life, month: number): TitheWay | undefined {
+  if (month % 4 === 0 && estimateWinRate(life, captiveOf(life), 20) >= 0.75) return 'captive';
+  return (['stones', 'blood', 'lifespan', 'refuse'] as const).find((way) => whyCannotPay(life, way) === null);
 }
 
 /** 魔道奪位：血鬥有把握就打，否則領魔令，挑勝算最高的手法 */
@@ -304,6 +318,9 @@ function choose(save: LivingSave, wander: boolean): Action {
     const options = openChoices(save, byId(adventures, life.adventure)).flatMap(({ choice, index }) => (whyCannotAfford(save, choice) === null ? [index] : []));
     return { type: 'choose', index: options[save.worldMonths % options.length]! };
   }
+  const pause = arenaPause(life);
+  if (pause?.fallen) return { type: 'arenaFate', way: pause.health < 0.8 || save.worldMonths % 2 ? 'spare' : 'cripple' };
+  if (pause) return { type: estimateWinRate(life, arenaFoe(life, pause), 20) >= 0.7 ? 'arenaNext' : 'arenaLeave' };
   if (life.encounter) {
     // 看過神識情報，換上勝算最高的領域再打
     const better = tuneDomain(life);
@@ -407,6 +424,7 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
   const palace = { 進入: 0, 走完: 0, 敗退: 0, 自行離開: 0 };
   const chosen = new Map<string, number>();
   const paths = Object.fromEntries((['righteous', 'demonic'] as const).map((id) => [id, { 世數: 0, 圓滿: 0, 死鬥身亡: 0, 內門: 0, 真傳: 0, 長老: 0, 惡名: 0, 血鬥勝: 0, 血鬥敗: 0, 魔令勝: 0, 魔令敗: 0, 尋仇: 0, 奪位: 0, 避禍: 0 }]));
+  const blood = { 登臺: 0, 勝場: 0, 收手: 0, 落敗: 0, 棄戰: 0, 全勝: 0, 繳靈石: 0, 繳氣血: 0, 繳壽元: 0, 抓人勝: 0, 抓人敗: 0, 抗稅勝: 0, 抗稅敗: 0, 收帳: 0 };
   const bySect = new Map<string, { lives: number; cap: number; slain: number; heirloom: number }>();
   for (let seed = 0; seed < total; seed++) {
     const start = newSave(seed * 7919);
@@ -472,6 +490,16 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
         if (met === 'feud') paths[faction]!.尋仇 += 1;
       }
       if (met === 'usurper') paths[faction]!.奪位 += 1;
+      if (action.type === 'arena') blood.登臺 += 1;
+      if (action.type === 'arenaLeave') blood.收手 += 1;
+      if (action.type === 'arenaFate' && life.sect!.arena!.wins === factionRules.arena.strengths.length) blood.全勝 += 1;
+      if (met === 'arena' && action.type === 'avoid') blood.棄戰 += 1;
+      if (action.type === 'collectTithe') blood.收帳 += 1;
+      if (action.type === 'tithe' && action.way !== 'captive' && action.way !== 'refuse') blood[({ stones: '繳靈石', blood: '繳氣血', lifespan: '繳壽元' } as const)[action.way]] += 1;
+      if (result.battle && (met === 'arena' || met === 'tithe' || met === 'enforcer')) {
+        const won = result.battle.report.winner === 'player';
+        blood[met === 'arena' ? (won ? '勝場' : '落敗') : met === 'tithe' ? (won ? '抓人勝' : '抓人敗') : won ? '抗稅勝' : '抗稅敗'] += 1;
+      }
       if (isTrial(life.delve) && result.save.phase === 'life' && !result.save.life.delve) {
         const record = trials[life.delve.kind]!;
         const { text } = result.save.life.chronicle.filter((entry) => entry.text.includes(trialOf(life)!.name)).at(-1)!;
@@ -569,6 +597,8 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
     console.table(trials);
     console.log('正派與魔道');
     console.table(Object.fromEntries(Object.entries(paths).map(([id, path]) => [id === 'righteous' ? '正派' : '魔道', { ...path, 惡名: path.世數 ? Math.round(path.惡名 / path.世數) : 0 }])));
+    console.log('血擂與血稅');
+    console.table([blood]);
     console.log('各宗門');
     console.table(sects.flatMap(({ name }) => {
       const entry = bySect.get(name);

@@ -231,6 +231,18 @@ describe('惡名與仇家', () => {
     expect(save.life.feuds).toHaveLength(factionRules.feuds.max);
   });
 
+  it('正派與魔道的差事完全分開，各階都有事可做，報酬相當', () => {
+    const jobs = (side: string, rank: number) => missions.filter(({ faction, minRank, maxRank }) => faction === side && minRank <= rank && rank <= maxRank);
+    expect(missions.every(({ faction }) => faction)).toBe(true);
+    for (const rank of [0, 1, 2]) {
+      const best = (side: string) => Math.max(...jobs(side, rank).map(({ merit }) => merit));
+      expect(jobs('demonic', rank).length, `${rank}`).toBeGreaterThanOrEqual(3);
+      expect(best('demonic')).toBeGreaterThanOrEqual(best('righteous'));
+    }
+    for (const id of ['archive', 'patrol']) expect(() => act(member('xuesha', 0), { type: 'mission', id })).toThrow('沒有這件差事');
+    expect(fight(after(member('xuesha', 0), { type: 'mission', id: 'tribute' }), true).life).toMatchObject({ infamy: 1, sect: { merit: 518 } });
+  });
+
   it('劫掠只有魔道有，除患只有正派有', () => {
     expect(() => act(member('lieyang', 1), { type: 'mission', id: 'raid' })).toThrow('沒有這件差事');
     expect(() => act(member('wanhun', 1), { type: 'mission', id: 'hunt' })).toThrow('沒有這件差事');
@@ -309,6 +321,8 @@ describe('正派的門規與庇護', () => {
 
   it('前兩份試玩檔的存檔補上缺的欄位', () => {
     const save = member('wanhun', 1);
+    // 血稅從讀檔的這一刻起算
+    save.life.sect!.lastTithe = save.life.ageMonths;
     expect(living(parseSave(sectTrialFile(save, ['infamy', 'feuds'], ['writ', 'lastDuel', 'lastUsurped', 'lastStipend'])))).toEqual({ ...save, meta: { ...save.meta, collection: collectionOf(save.life) } });
     save.life.sect!.writ = { task: 'nothing', sect: 'taibai', name: '甲', approach: null };
     expect(() => parseSave(JSON.stringify(save))).toThrow('nothing');
