@@ -11,6 +11,9 @@ const LOG_LIMIT = 60;
 /** 這一世服過丹藥 */
 export const PILL = 'pill';
 
+/** 走完一座秘境時留下的線頭，成就以此判定 */
+export const conqueredFlag = (place: string): string => `conquered:${place}`;
+
 export function clampAttribute(value: number): number {
   return Math.min(balance.attributeMax, Math.max(balance.attributeMin, value));
 }

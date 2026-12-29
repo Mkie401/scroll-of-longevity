@@ -4,6 +4,7 @@ import { createLife } from './birth';
 import { begin, chooseOption, meetAdventure, meetFate, type Story } from './adventure';
 import { beatAt } from './characters';
 import { seclusionNote } from './companion';
+import { noteAchievements } from './achievements';
 import { emptyCollection, recordCollection } from './collection';
 import { circleOf, mentorOf } from './circle';
 import { stirCircle, visit } from './circle-story';
@@ -198,7 +199,10 @@ export function act(current: Save, action: Action): ActionResult {
   const result = apply(save, rng, action);
   result.save.rng = rng.state;
   // 每次行動後都記一遍，之後用掉、賣掉或失去的也留在圖鑑裡
-  if (result.save.phase === 'life') recordCollection(result.save.meta, result.save.life);
+  if (result.save.phase === 'life') {
+    recordCollection(result.save.meta, result.save.life);
+    noteAchievements(result.save.meta, result.save.life);
+  }
   return result;
 }
 
