@@ -205,7 +205,8 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
         // 指定的等級都學會時，退而求其次；全部學會則化為修為
         const ranked = effect.rank === 'inner' ? rareSkills(life) : [];
         const named = ranked.filter(({ id }) => id === effect.id);
-        const pool = named.length ? named : ranked.length ? ranked : learnableSkills(life);
+        const common = ranked.filter(({ unique }) => !unique);
+        const pool = named.length ? named : common.length ? common : learnableSkills(life);
         if (pool.length) notes.push(learnSkill(life, rng.pick(pool)));
         else cultivate(balance.adventure.fallbackMonths);
         break;
@@ -415,6 +416,7 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
           ...(effect.spoils && { spoils: effect.spoils }),
           ...(effect.kind && { kind: effect.kind }),
           ...(effect.who && { who: effect.who }),
+          ...(effect.sequel && { sequel: effect.sequel }),
           ...(effect.laws && { laws: effect.laws }),
         };
         break;

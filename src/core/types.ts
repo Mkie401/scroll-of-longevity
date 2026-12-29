@@ -28,6 +28,12 @@ export interface Affliction {
   untilStage?: number;
 }
 
+/** 劇情戰鬥勝敗各接哪一段奇遇；避而不戰算敗 */
+export interface Sequel {
+  won?: string;
+  lost?: string;
+}
+
 /** 遊歷遇上、尚未決定迎戰或避開的敵人 */
 /** 宗門帶來的戰鬥：戰爭、大比、離宗比試與追殺 */
 export type EncounterKind = 'war' | 'tournament' | 'leaving' | 'pursuit' | 'heirloom' | 'prison' | 'quota' | 'blood' | 'usurper' | 'writ' | 'writClaim' | 'feud' | 'boss' | 'tribulation' | 'arena' | 'tithe' | 'enforcer';
@@ -44,6 +50,7 @@ export interface Encounter {
   deadly: boolean;
   /** 奇遇引發的戰鬥，得勝後額外給予的戰利品 */
   spoils?: string;
+  sequel?: Sequel;
   kind?: EncounterKind;
   /** 宗門任務，得勝後給予的貢獻 */
   merit?: number;

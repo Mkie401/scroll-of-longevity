@@ -131,7 +131,7 @@ export class LifeView {
     );
 
     const adventure = life.adventure ? byId(adventures, life.adventure) : null;
-    const [speaker, role] = adventure ? [fillNames(life, adventure.speaker ?? adventure.name), adventure.during === 'story' && adventure.category === 'story' ? '故人' : adventure.during === 'crisis' ? '破局' : adventure.during === 'writ' ? '魔令目標' : '奇遇'] : [life.name, standing(life)];
+    const [speaker, role] = adventure ? [fillNames(life, adventure.speaker ?? adventure.name), (adventure.during === 'story' || adventure.during === 'sequel') && adventure.category === 'story' ? '故人' : adventure.during === 'crisis' ? '破局' : adventure.during === 'writ' ? '魔令目標' : '奇遇'] : [life.name, standing(life)];
     this.speaker.replaceChildren(h('div', { class: 'portrait', 'aria-hidden': 'true' }, speaker.slice(0, 1)), h('b', {}, speaker), h('span', {}, role));
     const offer = life.treasureOffer?.map((id) => byId(treasures, id));
     this.dialogue.hidden = !adventure && !offer;
@@ -289,6 +289,7 @@ export class LifeView {
         : kind === 'enforcer' ? { id: 'avoid', label: '低頭', note: '血稅加倍收走，不動手', onClick: run({ type: 'avoid' }) }
         : kind === 'arena' ? { id: 'avoid', label: '棄戰', note: life.sect!.arena!.wins ? '彩頭歸對手，人無傷' : '這一屆不再登臺', onClick: run({ type: 'avoid' }) }
         : kind === 'boss' ? { id: 'avoid', label: '暫退', note: '尚未動手，沒有損失', onClick: run({ type: 'avoid' }) }
+        : life.encounter.sequel && !deadly ? { id: 'avoid', label: '認輸', note: '過幾招便罷手，算是敗了', onClick: run({ type: 'avoid' }) }
         : { id: 'avoid', label: kind === 'prison' ? '收手' : deadly ? '逃離' : bout ? '認輸' : '避開', note: delve ? fleeNote(life, delve) : kind === 'prison' ? '沒有損失' : deadly ? flee : bout ? '以目前名次結算' : '沒有損失', onClick: run({ type: 'avoid' }) },
       ];
     }

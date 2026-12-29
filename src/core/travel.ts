@@ -219,9 +219,9 @@ export function gapReward(life: Life, enemyStage: number): number {
 }
 
 /** 高出一個大境界以上，尋常對手只看一眼就能逼退。牽涉恩怨、任務、戰利品或秘境的對手嚇不走 */
-export function canIntimidate(life: Life, { stage, deadly, kind, spoils, merit, who, name }: Encounter): boolean {
+export function canIntimidate(life: Life, { stage, deadly, kind, spoils, sequel, merit, who, name }: Encounter): boolean {
   const realm = realmIndex(life.stage);
-  return realm >= balance.intimidate.realm && realmIndex(stage) < realm && !deadly && !kind && !spoils && !merit && !who && !name && !life.delve;
+  return realm >= balance.intimidate.realm && realmIndex(stage) < realm && !deadly && !kind && !spoils && !sequel && !merit && !who && !name && !life.delve;
 }
 
 /** 以威壓逼退眼前的敵人，不花時間也不受傷；對方有時會丟下靈石 */
@@ -267,8 +267,21 @@ export const isCornered = (life: Life): boolean =>
 export const hearsBell = (life: Life): boolean =>
   Boolean(life.encounter?.deadly && !life.delve && !isCornered(life) && ![...CONCEDABLE, 'tribulation'].includes(life.encounter.kind) && chargesLeft(life, 'bells'));
 
+/** 劇情戰鬥分出勝負，接著發生後面那一段 */
+function followUp(save: LivingSave, rng: Rng, sequel: Encounter['sequel'], won: boolean): void {
+  const next = won ? sequel?.won : sequel?.lost;
+  if (next) begin(save, rng, byId(adventures, next));
+}
+
 /** 避開眼前的敵人；回傳是否因此喪命（海上燈火耗盡） */
 export function avoidEncounter(save: LivingSave, rng: Rng): boolean {
+  const sequel = save.life.encounter?.sequel;
+  const died = withdraw(save, rng);
+  if (!died) followUp(save, rng, sequel, false);
+  return died;
+}
+
+function withdraw(save: LivingSave, rng: Rng): boolean {
   const { life } = save;
   const encounter = requireEncounter(life);
   const { deadly, kind } = encounter;
@@ -385,6 +398,13 @@ function rewindDeath(life: Life): string[] {
 const GRUDGES: Encounter['kind'][] = ['feud', 'pursuit', 'usurper'];
 
 export function fightEncounter(save: LivingSave, rng: Rng, burning = false, offering = false): BattleResult {
+  const sequel = save.life.encounter?.sequel;
+  const result = resolveFight(save, rng, burning, offering);
+  if (!result.slainBy && !result.rewound) followUp(save, rng, sequel, result.report.winner === 'player');
+  return result;
+}
+
+function resolveFight(save: LivingSave, rng: Rng, burning: boolean, offering: boolean): BattleResult {
   const { life } = save;
   const encounter = requireEncounter(life);
   const enemy = byId(enemies, encounter.enemyId);

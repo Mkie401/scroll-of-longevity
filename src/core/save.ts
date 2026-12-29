@@ -129,6 +129,7 @@ function checkCombat(life: Json): void {
       (encounter.laws as string[]).forEach((id) => byId<{ id: string }>(laws, id));
     }
     if (encounter.spoils !== undefined) byId(spoils, String(encounter.spoils));
+    if (encounter.sequel !== undefined) Object.values(requireObject(encounter.sequel, 'sequel')).forEach((id) => byId(adventures, String(id)));
   }
 }
 

@@ -73,6 +73,7 @@
     {"id": "taibaiStillWater", "name": "靜水劍", "slot": "sword", "tier": 2, "sect": "taibai", "passive": {"stats": {"attack": 0.08, "speed": 0.06}, "elementDamage": {"sword": 0.12}}, "look": {"color": "#c7dce6"}, "lore": "懸劍殿北隅落下的舊劍，劍身如寒潭止水，出鞘時聽不見半點風聲。"},
     {"id": "taibaiCloudCleaver", "name": "斷雲劍", "slot": "sword", "tier": 2, "sect": "taibai", "passive": {"stats": {"attack": 0.12}, "elementDamage": {"sword": 0.1}, "pursuit": 0.08}, "look": {"color": "#e2e6e8"}, "lore": "刃口微狹、劍鋒極利，前代主人曾憑它連斬三名同階魔修。"},
     {"id": "taibaiNameless", "name": "無名殘劍", "slot": "sword", "tier": 2, "sect": "taibai", "passive": {"stats": {"attack": 0.09}, "critical": 0.1, "ignoreDefense": 0.08}, "look": {"color": "#a8a49c"}, "lore": "劍身留著一道雷擊焦痕，沒有銘文，卻是殿中少數敢在陰天低鳴的舊刃。"},
-    {"id": "pawnSeal", "name": "死當印", "slot": "treasure", "tier": 4, "unique": true, "passive": {"stats": {"spirit": 0.12}, "damage": 0.08, "critical": 0.06}, "look": {"color": "#8c3f33", "shape": "seal"}, "lore": "印文只有兩個字：死當。蓋過這方印的東西，從來沒有人贖回去過。"}
+    {"id": "pawnSeal", "name": "死當印", "slot": "treasure", "tier": 4, "unique": true, "passive": {"stats": {"spirit": 0.12}, "damage": 0.08, "critical": 0.06}, "look": {"color": "#8c3f33", "shape": "seal"}, "lore": "印文只有兩個字：死當。蓋過這方印的東西，從來沒有人贖回去過。"},
+    {"id": "dragonClasp", "name": "龍紋玉扣", "slot": "treasure", "tier": 2, "unique": true, "passive": {"stats": {"hp": 0.04}, "guard": 0.05, "senseGuard": 0.1}, "look": {"color": "#4f8078", "shape": "seal"}, "lore": "原是一對。另一枚還在她髮間，兩枚離得近了，會輕輕碰一下。"}
   ]
 }

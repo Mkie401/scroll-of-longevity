@@ -35,8 +35,8 @@ function live(meet: number, farewell: number | null, disciple: number | null) {
 
 describe('人物劇情的架構', () => {
   it('資料齊全，每一頁手稿與每個回響都有出處', () => {
-    for (const { beats, echoes, pages: written } of characters) {
-      const effects = beats.flatMap((b) => [...(b.outcomes ?? []), ...(b.choices ?? []).flatMap((c) => c.outcomes)]).flatMap((o) => o.effects);
+    for (const { beats, sequels = [], echoes, pages: written } of characters) {
+      const effects = [...beats, ...sequels].flatMap((b) => [...(b.outcomes ?? []), ...(b.choices ?? []).flatMap((c) => c.outcomes)]).flatMap((o) => o.effects);
       const flags = effects.flatMap((e) => (e.type === 'flag' ? [e.id] : []));
       for (const { id } of written) expect(effects, id).toContainEqual({ type: 'page', id });
       for (const id of echoes) expect(flags).toContain(id);

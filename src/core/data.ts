@@ -43,7 +43,7 @@ import type { ArtPassive } from './art-rules';
 import type { RelicPassive, RelicRules } from './relic-rules';
 import type { WayPassive } from './way-rules';
 import { readPhysique, type InnateEffect, type Physique, type PhysiquePassive, type RawPhysique } from './physique-rules';
-import type { AbodeFacilityId, AttributeId, CircleRole, CombatId, DeathCause, EncounterKind, EnemyKind, FinalChoice, GearSlot, GuardWay, HallId, Mentor, Tier, TrialKind } from './types';
+import type { AbodeFacilityId, AttributeId, CircleRole, CombatId, DeathCause, EncounterKind, EnemyKind, FinalChoice, GearSlot, GuardWay, HallId, Mentor, Sequel, Tier, TrialKind } from './types';
 
 export interface Realm {
   id: string;
@@ -620,6 +620,8 @@ export interface Skill {
   anyRoot?: boolean;
   /** 宗門的外門、內門、真傳技法；wander 只由奇遇與秘境取得，secret 是宗門秘傳 */
   rank: 'outer' | 'inner' | 'true' | 'wander' | 'secret';
+  /** 另有來歷，不會隨機得到 */
+  unique?: boolean;
   /** 投胎時可能自帶的入門技法 */
   starter?: boolean;
   cooldown: number;
@@ -856,6 +858,8 @@ export interface Character {
   echoes: string[];
   pages: Page[];
   beats: Beat[];
+  /** 劇情裡的戰鬥分出勝負之後接著發生的一段，由 fight 效果的 sequel 指定 */
+  sequels?: Adventure[];
 }
 
 export type HeirloomRequirement =
@@ -1043,7 +1047,7 @@ export type Effect =
   /** match 為靈根相合的宗門 */
   | { type: 'joinSect'; sect: string }
   /** enemyId 可用 @own 或 @rival 指同門或敵宗弟子，@local 指所在地的敵人 */
-  | { type: 'fight'; enemyId: string; offset: number; strength: number; deadly: boolean; spoils?: string; kind?: EncounterKind; who?: CircleRole; laws?: LawId[] }
+  | { type: 'fight'; enemyId: string; offset: number; strength: number; deadly: boolean; spoils?: string; kind?: EncounterKind; who?: CircleRole; laws?: LawId[]; sequel?: Sequel }
   /** 與三人組某一位的情誼，負數為交惡 */
   | { type: 'bond'; who: CircleRole; value: number }
   /** 在門中的聲望 */
@@ -1116,10 +1120,10 @@ export interface Aside extends Condition {
   text: string;
 }
 
-/** kin 為妖獸放行時，delve 為踏入秘境時，fate 為躲不掉的宿命 */
+/** sequel 為劇情戰鬥的後續，kin 為妖獸放行時，delve 為踏入秘境時，fate 為躲不掉的宿命 */
 export type Occasion =
   | 'travel' | 'sit' | 'settle' | 'story' | 'crisis' | 'keepsake' | 'kin' | 'delve' | 'fate'
-  | 'circle' | 'court' | 'writ' | 'cliff';
+  | 'circle' | 'court' | 'writ' | 'cliff' | 'sequel';
 
 /** 奇遇。日常小奇遇只有 outcomes，其餘由玩家在 choices 中選擇 */
 export interface Adventure {
@@ -2072,6 +2076,7 @@ export const scenarioCategories: { id: string; name: string }[] = perksJson.scen
 export const legacyPerks = legacyPerksJson.nodes as unknown as LegacyPerk[];
 export const characters: Character[] = (charactersJson as unknown as Character[]).map((person) => ({
   ...person, beats: person.beats.map((beat) => ({ ...beat, category: 'story', during: 'story', weight: 1 })),
+  ...(person.sequels && { sequels: person.sequels.map((sequel) => ({ ...sequel, category: 'story', during: 'sequel', weight: 1 })) }),
 }));
 /** 各宗祖師留在碑上的話，讀過也跨世保留 */
 export const ancestorPages: (Page & { sect: string })[] = sectTrials.sects.flatMap(({ sect, name, words = [] }) => words.map((text, i) => ({
@@ -2079,7 +2084,7 @@ export const ancestorPages: (Page & { sect: string })[] = sectTrials.sects.flatM
 })));
 export const pages: Page[] = [...characters.flatMap((person) => person.pages), ...ancestorPages];
 /** 人物劇情也是奇遇，共用選項、存檔與圖鑑的規則 */
-export const adventures = [...adventuresJson.adventures as Adventure[], ...characters.flatMap(({ beats }) => beats)];
+export const adventures = [...adventuresJson.adventures as Adventure[], ...characters.flatMap(({ beats, sequels = [] }) => [...beats, ...sequels])];
 export const adventureCategories: { id: string; name: string }[] = adventuresJson.categories;
 export const spoils = adventuresJson.spoils as { id: string; effects: Effect[] }[];
 /** 見聞書架：線索、人物與祖師遺刻三冊的說明，以及奇遇文案裡人名的通用稱呼 */
