@@ -1,7 +1,8 @@
 import { boonFactor } from './boons';
 import { balance, texts } from './data';
 import { customOf, isHome } from './training';
-import { addLog, cultivationMultiplier, isFull, remainingMonths, requirementOf, sittingGain, traitsOf } from './life';
+import { relicSum } from './relic-effects';
+import { addChronicle, addLog, addCultivation, cultivationMultiplier, isFull, remainingMonths, sittingGain, traitsOf } from './life';
 import type { Rng } from './rng';
 import { realmOf } from './stages';
 import { fadeToxicity } from './toxicity';
@@ -20,6 +21,17 @@ function starve(life: Life, activity: Activity): void {
   life.lifespanMonths -= Math.round(years * 12);
 }
 
+/** 長明燈芯：壽元耗盡時再燃幾年，每世一次 */
+function relight(life: Life): boolean {
+  const years = relicSum(life, 'wickYears');
+  if (!years || life.relicState.wick !== 'unlit') return false;
+  life.relicState.wick = 'lit';
+  life.lifespanMonths = life.ageMonths + years * 12;
+  addLog(life, texts.wickLit.replace('{}', String(years)), 'bad');
+  addChronicle(life, '壽元已盡，長明燈芯替你又燃了起來。', 'milestone');
+  return true;
+}
+
 /** 推進一個月。所有會花時間的行動都經過這裡，回傳壽元是否已盡。burden 是負重打坐，修為乘上 sitFactor，也不算沉澱。 */
 export function advanceMonth(save: LivingSave, rng: Rng, activity: Activity, sitFactor = 1): boolean {
   const { life } = save;
@@ -30,12 +42,12 @@ export function advanceMonth(save: LivingSave, rng: Rng, activity: Activity, sit
       : realmOf(life.stage).passiveGain * cultivationMultiplier(life);
   const { variance: spread, luckPerPoint } = balance.cultivation;
   if (gain > 0) {
-    life.cultivation = Math.min(
-      requirementOf(life),
-      life.cultivation + gain * rng.vary(spread, (life.attributes.luck - 5) * luckPerPoint),
-    );
+    addCultivation(life, gain * rng.vary(spread, (life.attributes.luck - 5) * luckPerPoint));
   }
 
+  // 連坐的加成看在同一處坐了多久，一上路就斷了
+  if (activity === 'sit') life.relicState.satMonths += 1;
+  if (activity === 'travel') life.relicState.satMonths = 0;
   starve(life, activity);
 
   const { art } = life.loadout;
@@ -67,5 +79,5 @@ export function advanceMonth(save: LivingSave, rng: Rng, activity: Activity, sit
     life.lifespanWarned = true;
     addLog(life, texts.lifespanWarning, 'bad');
   }
-  return remaining <= 0;
+  return remaining <= 0 && !relight(life);
 }

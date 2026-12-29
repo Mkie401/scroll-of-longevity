@@ -1496,6 +1496,8 @@ button:disabled { cursor: not-allowed; }
 .choosing > button:disabled { opacity: 0.55; }
 .choosing > button[aria-pressed='true'] { border-color: var(--malachite); outline: 2px solid var(--malachite); outline-offset: -2px; }
 .relics span { color: var(--ink-soft); font-size: 0.9rem; }
+.relics span.pair { margin-top: 5px; padding-top: 5px; border-top: 1px dashed var(--line); font-size: 0.82rem; }
+.compass-ways { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .perk-summary .balance { font-size: 1.05rem; }
 .slip.perks { width: min(1120px, 100% - 32px); max-width: none; padding: 20px 28px; }
 .perks header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; }

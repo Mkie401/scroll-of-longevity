@@ -5,6 +5,7 @@ import { boonFactor, boonSum } from './boons';
 import { circleOf, dissolveCircle, formCircle, isAround, mentorBookOf, SEAT } from './circle';
 import { gainGear } from './gear';
 import { isOpenTo, locationOf } from './map';
+import { masterCopied } from './relic-effects';
 import { customOf } from './training';
 import type { Rng } from './rng';
 import { LAST_STAGE, stageName } from './stages';
@@ -80,6 +81,7 @@ export function enterSect(life: Life, meta: Meta, sect: Sect, rng: Rng): string[
   life.sect = { id: sect.id, rank: 0, merit, totalMerit: merit, joinedAge: life.ageMonths, ...freshStanding() };
   if (!meta.sectsJoined.includes(sect.id)) meta.sectsJoined.push(sect.id);
   const first = byId(skills, sect.skills[0]!);
+  masterCopied(life, first.id);
   if (!life.knownSkills.includes(first.id)) {
     life.knownSkills.push(first.id);
     notes.push(`習得技法「${first.name}」`);

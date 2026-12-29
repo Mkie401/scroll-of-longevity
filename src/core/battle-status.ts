@@ -101,6 +101,10 @@ export function statusesOf(unit: Unit): BattleStatus[] {
   add(wards, () => ({ id: 'ward', good: true, name: wards > 1 ? `護身 x${wards}` : '護身', detail: `抵擋接下來 ${wards} 次攻擊${reprisal ? '，擋下時反擊' : ''}`, count: wards }));
   add(thorns.value, () => ({ id: 'thorns', good: true, name: '反震', detail: `受擊時反彈自身防禦 ${percent(thorns.value)} 的傷害`, rounds: thorns.roundsLeft }));
   add(renewing.value, () => ({ id: 'renew', good: true, name: '生機', detail: `每回合結束回復 ${percent(renewing.value)} 氣血`, rounds: renewing.roundsLeft }));
+  const { edge: rule, scale } = { edge: passives.find(({ edge }) => edge)?.edge, scale: passives.find((passive) => passive.scale)?.scale };
+  add(rule && unit.edge, () => ({ id: 'edge', good: true, name: unit.edge >= rule!.need ? '劍意已滿' : `劍意 x${unit.edge}`, detail: unit.edge >= rule!.need ? '下一次攻擊技法必定暴擊' : `存滿 ${rule!.need} 分後，下一次攻擊技法必定暴擊`, count: unit.edge }));
+  add(scale && unit.scales, () => ({ id: 'scale', good: true, name: `護心鱗 x${unit.scales}`, detail: `單次攻擊超過氣血上限 ${percent(scale!.above)} 的部分減去 ${percent(scale!.cut)}`, count: unit.scales }));
+  add(passives.some(({ rebuke }) => rebuke) && !unit.rebuked, () => ({ id: 'rebuke', good: true, name: '鎮魂', detail: '免去第一次控制或封技，並封住對手一門技法' }));
   add(momentum, () => ({ id: 'momentum', good: true, name: '蓄勢', detail: `下一門造成傷害的技法威力 ${signed(momentum!.power)}、無視 ${percent(momentum!.ignoreDefense)} 防禦、不耗靈力${momentum!.critical ? '，必定暴擊' : ''}` }));
   add(asked, () => ({ id: 'asked', good: true, name: '問天未答', detail: `下一次出手是重擊「${asking!.answer.name}」，不耗靈力` }));
   const passiveOf = <K extends 'augury' | 'simplicity' | 'drought'>(key: K) => passives.find((passive) => passive[key])?.[key];

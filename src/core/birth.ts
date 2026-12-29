@@ -1,4 +1,4 @@
-import { adventures, arts, balance, byId, consequences, elements, map, names, origins, realms, rootGrades, sectRules, sects, skills, type Origin } from './data';
+import { adventures, arts, balance, byId, consequences, elements, endings, map, names, origins, realms, rootGrades, sectRules, sects, skills, type Origin } from './data';
 import { gainClue } from './clues';
 import { bareHands, gainGear, rollGear } from './gear';
 import { addChronicle, addLog, clampAttribute, isRootless, rootName } from './life';
@@ -10,6 +10,7 @@ import { untrained } from './training';
 import { canUseSkill, skillSlots } from './arts';
 import { boonAttribute, boonFactor, boonRootPool, boonSum, type Boons } from './boons';
 import { isWorldly } from './keepsake';
+import { freshRelicState, relicSum } from './relic-effects';
 import { relicSlots } from './relics';
 import { relearn } from './rewards';
 import type { AttributeId, Life, Meta } from './types';
@@ -78,7 +79,7 @@ function bornInSect(life: Life, meta: Meta, rng: Rng): void {
 /** 前世留下的功法與技法 */
 function grantLegacy(life: Life, meta: Meta, rng: Rng): void {
   const origin = byId(origins, life.originId);
-  life.stones = boonSum(life, 'startingStones') + (origin.stones ?? 0);
+  life.stones = boonSum(life, 'startingStones') + (origin.stones ?? 0) + Math.round(Math.min(relicSum(life, 'purseCap'), meta.purse * relicSum(life, 'purseShare')));
   life.flags.push(...(origin.flags ?? []));
   if (origin.startingArts) {
     life.knownArts.push(...rng.sample(arts.filter((art) => !art.secret && !art.sect && !art.basic), origin.startingArts).map((art) => art.id));
@@ -117,9 +118,21 @@ function grantHeritage(life: Life, meta: Meta, rng: Rng): void {
   if (note) addLog(life, `${note}。全文收在圖鑑裡。`, 'good');
 }
 
+/** 上一世的死因；帶著特殊結局的也算在同一類 */
+export const pastCause = ({ lastCause }: Pick<Meta, 'lastCause'>): string | null =>
+  endings.find(({ flag, cause }) => (flag ?? cause) === lastCause)?.cause ?? null;
+
+/** 前塵再讀：玉簡上還留著前一世抄下的技法 */
+function rereadSlip(life: Life, { slip }: Meta): void {
+  if (!slip || !relicSum(life, 'slip')) return;
+  life.relicState.copied = slip;
+  if (life.knownSkills.includes(slip)) life.relicState.copied = null;
+  else life.knownSkills.push(slip);
+}
+
 export function createLife(rng: Rng, meta: Meta): Life {
   const worn = meta.equipped.slice(0, relicSlots(meta));
-  const legacy = { upgrades: { ...meta.upgrades }, scenarios: [...meta.scenariosOn], relics: worn };
+  const legacy = { upgrades: { ...meta.upgrades }, scenarios: [...meta.scenariosOn] };
   const origin = rollOrigin(rng, meta, legacy);
   const boons = { ...legacy, originId: origin.id };
   const roots = rollRoots(rng, origin, boons);
@@ -158,12 +171,15 @@ export function createLife(rng: Rng, meta: Meta): Life {
     lifespanWarned: false,
     ...startingKit(roots.length ? rng.pick(skills.filter((s) => s.starter && roots.includes(s.element))).id : BODY.skill),
     ...boons,
+    relics: worn,
+    relicState: freshRelicState(pastCause(meta)),
     remembered: boonSum(boons, 'inheritSkill') ? meta.lastSkill : null,
     crossSkill: null,
     chronicle: [],
     log: [],
   };
   grantLegacy(life, meta, rng);
+  rereadSlip(life, meta);
   addChronicle(life, `生為${byId(origins, origin.id).name}，${isRootless(life) ? '身無靈根，仍' : `身具${rootName(life)}，`}踏入仙途。`, 'milestone');
   if (origin.bornInSect) bornInSect(life, meta, rng);
   if (boonSum(life, 'startCrippled')) startCrippled(life, rng);

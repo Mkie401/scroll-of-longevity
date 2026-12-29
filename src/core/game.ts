@@ -16,12 +16,14 @@ import { wear } from './gear';
 import { seekHeirloom } from './heirloom';
 import { addChronicle, addLog, clampAttribute, isAtCap, isFull, isRootless } from './life';
 import { mark } from './keepsake';
+import { streakFactor } from './pace';
 import { chooseArtBranch } from './arts';
 import { chooseMasteryBranch, recast } from './mastery';
 import { destineOrigin } from './origins';
 import { toggleScenario, unlockPerk, unlockScenario } from './perks';
 import { choosePhysique, redrawPhysiques } from './physique';
-import { toggleRelic } from './relics';
+import { copySkill, setCompass, toggleRelic } from './relics';
+import { relicSum } from './relic-effects';
 import { enterRealm, explore, kindleLamp, leaveRealm } from './expedition';
 import { Rng } from './rng';
 import { applyFacility } from './facility';
@@ -34,7 +36,7 @@ import { drawStipend, seekRefuge } from './discipline';
 import { settle } from './settlement';
 import { realmIndex, realmOf } from './stages';
 import type { BattleResult } from './fighter';
-import { avoidEncounter, buy, equip, fightEncounter, intimidateEncounter, luckFactor, moveTo, travel } from './travel';
+import { avoidEncounter, buy, equip, fightEncounter, hearsBell, intimidateEncounter, luckFactor, moveTo, travel } from './travel';
 import { claimTreasure } from './treasure-offer';
 import { advanceMonth } from './time';
 import { chooseFinal, faceTribulation, inTribulation, prepareGuard, startTribulation, withdrawTribulation } from './tribulation';
@@ -123,6 +125,10 @@ export type Action =
   | { type: 'chooseArtBranch'; artId: string; branchId: string }
   /** 化境重參：抹去一門技法的化境，或一門鎮派功法的道統 */
   | { type: 'recast'; target: 'skill' | 'art'; id: string }
+  /** 引路羅盤要找哪一類奇遇；null 為不指定 */
+  | { type: 'setCompass'; category: string | null }
+  /** 把落敗對手的一門技法抄進無字玉簡 */
+  | { type: 'copySkill'; id: string }
   | { type: 'wear'; slot: GearSlot; id: string | null }
   /** 大乘期籌備護道底蘊 */
   | { type: 'prepareGuard'; way: GuardWay }
@@ -146,13 +152,13 @@ export interface ActionResult {
 }
 
 /** 遇敵、奇遇與秘境中也能做的事 */
-const ANYTIME: Action['type'][] = ['equip', 'chooseMasteryBranch', 'chooseArtBranch', 'recast', 'wear', 'rename', 'choosePhysique', 'redrawPhysique'];
+const ANYTIME: Action['type'][] = ['equip', 'chooseMasteryBranch', 'chooseArtBranch', 'recast', 'wear', 'setCompass', 'copySkill', 'rename', 'choosePhysique', 'redrawPhysique'];
 
 export const NAME_MAX = 8;
 
 export function newSave(seed: number): Save {
   return {
-    version: 30,
+    version: 31,
     rng: seed | 0,
     worldMonths: 0,
     phase: 'birth',
@@ -172,6 +178,8 @@ export function newSave(seed: number): Save {
       sectsJoined: [],
       relics: [],
       equipped: [],
+      purse: 0,
+      slip: null,
       marked: null,
       destined: null,
       lastSkill: null,
@@ -260,6 +268,12 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
       return { save };
     case 'redrawPhysique':
       redrawPhysiques(life, meta, rng);
+      return { save };
+    case 'setCompass':
+      setCompass(life, action.category);
+      return { save };
+    case 'copySkill':
+      copySkill(life, action.id);
       return { save };
     case 'wear':
       wear(life, action.slot, action.id);
@@ -435,8 +449,11 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
     case 'leaveSect':
       leaveSect(life, action.way);
       return { save };
-    case 'avoid':
-      return avoidEncounter(save, rng) ? end(save, 'secretRealm') : { save };
+    case 'avoid': {
+      const chased = hearsBell(life) && relicSum(life, 'chase') > 0;
+      if (avoidEncounter(save, rng)) return end(save, 'secretRealm');
+      return { save, story: chased ? meetAdventure(save, rng, life.relicState.compass ?? undefined) : undefined };
+    }
     case 'intimidate':
       intimidateEncounter(save, rng);
       return { save };
@@ -527,9 +544,12 @@ function sit(save: LivingSave, rng: Rng, months: number): ActionResult {
   const chance = (settling ? settleChance : eventChance[realmIndex(life.stage)]!) * luckFactor(life) * boonFactor(life, 'adventureFactor');
   const stories: Story[] = [];
   let elapsed = 0;
+  const { wick } = life.relicState;
   while (elapsed < limit && (settling ? settlingMonthsLeft(life) > 0 : !isFull(life))) {
     elapsed += 1;
-    if (advanceMonth(save, rng, 'sit')) return end(save, 'lifespan');
+    if (advanceMonth(save, rng, 'sit', streakFactor(life))) return end(save, 'lifespan');
+    // 燈芯剛燃起，剩下的日子要怎麼過，交給玩家決定
+    if (life.relicState.wick !== wick) break;
     // 長時間打坐遇到壽元警示時停下，讓玩家決定最後的安排
     if (!warnedBefore && life.lifespanWarned) break;
     // 三人組的事都要抉擇，會打斷打坐
@@ -542,6 +562,7 @@ function sit(save: LivingSave, rng: Rng, months: number): ActionResult {
     // 需要抉擇的事會打斷打坐，感悟則不會
     if (life.adventure) break;
   }
+  if (life.adventure || life.encounter) life.relicState.satMonths *= relicSum(life, 'streakKept');
   if (settling) {
     addLog(life, pickFresh(life, rng, texts.settle));
     return { save, story: gather(stories) };

@@ -9,11 +9,12 @@ import { describeTraining, untrained } from './training';
 import { bodyAllowsSkill } from './crippled';
 import { meetEnemy } from './foes';
 import { gainGear, rollGear } from './gear';
-import { clampAttribute, embracesAll, isFull, isRootless, monthlyGain, requirementOf, traitsOf } from './life';
+import { addCultivation, clampAttribute, embracesAll, isFull, isRootless, monthlyGain, traitsOf } from './life';
 import { gainMastery, MASTERY_MAX, masteryLevel, masteryName, masteryPoints } from './mastery';
 import { gainPill, rollPill } from './pills';
 import { keepItem, retrieveItem } from './companion';
-import { boonFactor, describeBoons } from './boons';
+import { describeRelic } from './relic-effects';
+import { boonFactor } from './boons';
 import { physiqueOf } from './physique';
 import { claimRelic } from './relics';
 import type { Rng } from './rng';
@@ -37,10 +38,7 @@ export const priceOf = (life: Life, value: number): number =>
 
 /** 遊歷、差事與奇遇的修為以打坐月數計；境界愈高，一次際遇抵得上愈久的苦修 */
 export function gainCultivation(life: Life, sittingMonths: number): number {
-  const before = life.cultivation;
-  const months = sittingMonths * balance.travel.gainByRealm[realmIndex(life.stage)]!;
-  life.cultivation = Math.min(requirementOf(life), before + monthlyGain(life) * months);
-  return life.cultivation - before;
+  return addCultivation(life, monthlyGain(life) * sittingMonths * balance.travel.gainByRealm[realmIndex(life.stage)]!);
 }
 
 /** 帶著醫者的療傷丹，用掉後消失 */
@@ -369,7 +367,7 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
       }
       case 'relic': {
         const relic = claimRelic(save, rng);
-        if (relic) notes.push(`得到飾品「${relic.name}」，${describeBoons(relic.effects)}，${life.relics.includes(relic.id) ? '已戴在身上' : '欄位已滿，下一世可以選帶'}`);
+        if (relic) notes.push(`得到飾品「${relic.name}」，${describeRelic(relic, life.relicState.past)}，${life.relics.includes(relic.id) ? '已戴在身上' : '欄位已滿，下一世可以選帶'}`);
         else notes.push(...applyEffects(save, rng, relicRules.exhausted).notes);
         break;
       }

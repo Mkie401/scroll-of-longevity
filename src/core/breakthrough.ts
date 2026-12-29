@@ -8,6 +8,7 @@ import {
   addLog,
   clampAttribute,
   isFull,
+  requirementOf,
   remainingMonths,
   rootDrawback,
   traitsOf,
@@ -24,6 +25,7 @@ import { fillNames, guardWords, isGuarded, spendGuard } from './circle';
 import { COMPANION, hasCompanion, spendCompanion } from './companion';
 import { boonFactor, boonSum, treeOnly } from './boons';
 import { rhymeBonus } from './bosses';
+import { relicSum } from './relic-effects';
 import { physiqueLifespan } from './physique';
 import type { Rng } from './rng';
 import {
@@ -36,6 +38,7 @@ import {
 import { advanceMonth } from './time';
 import { efficacyOf, potencyOf, toxicDeviation, toxicMajorPenalty } from './toxicity';
 import type { Life, LivingSave, Meta, Tier } from './types';
+import { whole } from './numbers';
 
 export interface RateFactor {
   label: string;
@@ -138,7 +141,7 @@ function breakthroughFactors(life: Life, pill?: string, burning = false): RateFa
     { label: '輪迴樹', value: boonSum(treeOnly(life), 'breakthroughBonus') + (major ? boonSum(life, 'majorBonus') : 0) },
     { label: '道韻', value: major ? rhymeBonus(life) : 0 },
     { label: '燃壽', value: burning ? balance.burnLifespan.breakthroughBonus : 0 },
-    { label: '飾品', value: boonSum({ relics: life.relics }, 'breakthroughBonus') },
+    { label: '燈芯', value: life.relicState.wick === 'lit' ? relicSum(life, 'wickBonus') : 0 },
     ...life.afflictions.map((affliction) => {
       const data = byId(consequences, affliction.id);
       return { label: data.name, value: data.breakthroughBonus ?? 0 };
@@ -264,6 +267,14 @@ const NASCENT_STAGE = 9;
 /** 以殘軀結嬰，活到壽終可得「殘軀問道」結局 */
 export const UNBROKEN = 'unbroken';
 
+/** 納元珠放還存下的修為 */
+function releasePearl(life: Life): number {
+  const { pearl } = life.relicState;
+  life.relicState.pearl = 0;
+  life.cultivation = Math.min(requirementOf(life), pearl);
+  return whole(life.cultivation);
+}
+
 /** 結成金丹，回傳評分明細 */
 function formCore(life: Life, parts: CorePart[], uplift: boolean): CoreReport {
   const score = sumOf(parts);
@@ -326,12 +337,16 @@ export function attemptBreakthrough(save: LivingSave, rng: Rng, pill?: string, b
     return { ...fail(save, rng, preview, '敗於心魔', text, demon.crushed), battle: demon.battle };
   }
 
+  const steadier = demon?.retried ? relicSum(life, 'retryMood') : 0;
+  life.attributes.mood = clampAttribute(life.attributes.mood + steadier);
+
   if (rng.chance(preview.rate)) {
     const previousRealm = realmOf(life.stage);
     life.stage = preview.targetStage;
     life.maxStage = Math.max(life.maxStage, life.stage);
     life.cultivation = 0;
     if (preview.major) life.rhymes = [];
+    const stored = releasePearl(life);
     life.afflictions = life.afflictions.filter(
       (a) => a.untilStage === undefined || life.stage < a.untilStage,
     );
@@ -340,6 +355,7 @@ export function attemptBreakthrough(save: LivingSave, rng: Rng, pill?: string, b
       const gained = realmOf(life.stage).lifespanYears - previousRealm.lifespanYears;
       life.lifespanMonths += Math.round(gained * 12 * physiqueLifespan(life) * boonFactor(life, 'lifespanFactor'));
       life.lifespanWarned = false;
+      if (life.relicState.wick === 'lit') life.relicState.wick = 'spent';
     }
     if (life.stage === NASCENT_STAGE && crippledOf(life)) life.flags.push(UNBROKEN);
     // 心魔為師：結丹時一半機會讓品級跳升，其餘竊得天賦
@@ -350,7 +366,7 @@ export function attemptBreakthrough(save: LivingSave, rng: Rng, pill?: string, b
     const stolen = gifted && !uplift ? stealTalent(life, rng) : null;
     const core = report?.grade ?? '';
     const text = rng.pick(texts.breakthroughSuccess) + (preview.major && breakthroughOmenText ? breakthroughOmenText : '');
-    addLog(life, `${text}你已是${target}。${core && `結成${core}，評分 ${report!.score}。`}${stolen ? `從心魔手中竊得天賦${stolen}。` : ''}`, 'good');
+    addLog(life, `${text}你已是${target}。${core && `結成${core}，評分 ${report!.score}。`}${stolen ? `從心魔手中竊得天賦${stolen}。` : ''}${stored ? `納元珠放還修為 ${stored}。` : ''}`, 'good');
     addChronicle(life, `突破至${target}${core && `，結成${core}`}。`, preview.major ? 'milestone' : 'good');
     if (forming && !life.abode) addLog(life, `丹成之後，你想有個自己的地方。聽說${abodeSite().name}的地脈適合開闢洞府。`);
     const clue = clueFromBreakthrough(life, meta, rng);
@@ -381,6 +397,11 @@ function fail({ life, meta }: LivingSave, rng: Rng, preview: BreakthroughPreview
 
   const madness = crushed && !boonSum(life, 'onlySevere') && eligible(life, 'medium').find(({ id }) => id === 'deviation');
   const consequence = madness || rollConsequence(life, rng, preview.severity);
+  if (consequence?.id === 'deviation' && relicSum(life, 'deviationWard') && !life.relicState.warded) {
+    life.relicState.warded = true;
+    addLog(life, texts.cicadaWard, 'good');
+    return { type: 'failure', title, text: `${text}${texts.cicadaWard}` };
+  }
   if (consequence && consequence.tier !== 'light' && isGuarded(life)) {
     const mentor = spendGuard(life);
     const words = guardWords(life)?.seclusion;

@@ -1,5 +1,5 @@
 import { abodeRules, byId, enemies, goods, locations, map, tribulation, type Location } from '../core/data';
-import { ferryHome, foesMet, isOpenTo, isTrespassing, locationOf, threatOf, travelMonths } from '../core/map';
+import { ferryHome, foesMet, isOpenTo, isTrespassing, journeyMonths, locationOf, threatOf } from '../core/map';
 import { bossAt, describeRhyme, whyCannotChallenge } from '../core/bosses';
 import { canEnterRealm } from '../core/expedition';
 import { isRootless } from '../core/life';
@@ -31,7 +31,7 @@ export const realmStatus = (life: Life, location: Location): string =>
 export function openPlace(location: Location, save: LivingSave, { dispatch }: AppContext): void {
   const { life } = save;
   const here = life.location === location.id;
-  const months = here ? null : travelMonths(life, location.id);
+  const months = here ? null : journeyMonths(life, location.id);
   const busy = Boolean(life.encounter || life.adventure || life.delve);
   const rows: [string, string][] = [];
   const sect = sectAt(location.id);
@@ -77,12 +77,12 @@ export function openPlace(location: Location, save: LivingSave, { dispatch }: Ap
         h('p', { class: 'note' }, `需 ${guardStones(life, guard)} 靈石，現有 ${life.stones}。${barred ? `${barred}。` : ''}`))] : []),
       ...(blocked ? [h('p', { class: 'note' }, blocked)] : []),
     ],
-    choices: blocked || !months
+    choices: blocked || months === null
       ? guard && !barred && !busy ? [{ label: `煉製${guard.name}`, primary: true, onChoose: () => dispatch({ type: 'prepareGuard', way: 'array' }) }, { label: '關閉' }]
       : canChallenge ? [{ label: boss.challenge, primary: true, onChoose: () => dispatch({ type: 'challengeBoss', id: boss.id }) }, { label: '關閉' }]
       : [{ label: '關閉', primary: true }]
       : [
-        { label: `前往（${duration(months)}）`, primary: true, onChoose: () => dispatch({ type: 'move', to: location.id }) },
+        { label: months ? `前往（${duration(months)}）` : '循燈歸去（不費時日）', primary: true, onChoose: () => dispatch({ type: 'move', to: location.id }) },
         { label: '關閉' },
       ],
   });

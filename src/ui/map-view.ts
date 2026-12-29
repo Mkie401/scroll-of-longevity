@@ -2,7 +2,7 @@ import { canEnterRealm } from '../core/expedition';
 import { isAwaited } from '../core/characters';
 import { byId, locations, map, realms, type Location } from '../core/data';
 import { sectOf } from '../core/sect';
-import { foesMet, isOpenTo, isTrespassing, threatOf, travelMonths } from '../core/map';
+import { foesMet, isHaven, isOpenTo, isTrespassing, journeyMonths, threatOf, travelMonths } from '../core/map';
 import { stageName, stageRange } from '../core/stages';
 import type { Life, LivingSave } from '../core/types';
 import { h, svg } from './dom';
@@ -151,7 +151,7 @@ export function createMap(onSelect: (location: Location) => void): MapView {
       const range = location.foes ?? foesMet(life, location);
       const threat = threatOf(life, location);
       const foes = range && stageRange(...range);
-      const months = neighbours.has(location.id) ? travelMonths(life, location.id) : null;
+      const months = neighbours.has(location.id) || isHaven(life, location.id) ? journeyMonths(life, location.id) : null;
       const node = h('button', {
         type: 'button', 'data-location': location.id, 'data-kind': location.kind,
         class: ['place', here && 'here', !open && 'sealed', open && awake && 'awake', location.kind === 'secretRealm' && !awake && 'spent', mine && 'mine', awaited && 'awaited'].filter(Boolean).join(' '),
