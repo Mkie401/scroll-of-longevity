@@ -120,5 +120,36 @@
   "cliff": {
     "monthlyChance": 0.12,
     "moodChance": 0.4
+  },
+  "arena": {
+    "strengths": [0.88, 0.94, 0.99, 1.04, 1.1, 1.15, 1.2],
+    "pot": [
+      { "merit": 15, "stones": 6, "months": 4 },
+      { "merit": 20, "stones": 8, "months": 5 },
+      { "merit": 25, "stones": 10, "months": 6 },
+      { "merit": 30, "stones": 12, "months": 7 },
+      { "merit": 40, "stones": 16, "months": 8 },
+      { "merit": 50, "stones": 20, "months": 10 },
+      { "merit": 60, "stones": 28, "months": 12 }
+    ],
+    "recover": 0.2,
+    "spare": { "recover": 0.35, "text": "你把刀收了回去。他爬起來，沒有道謝，只說：下回換我。" },
+    "cripple": { "share": 0.5, "infamy": 4, "feudChance": 0.15, "text": "臺下響起一片叫好聲。沒有人問他叫什麼名字。" },
+    "championEffects": [{ "type": "pill", "major": true }],
+    "openText": "臺上的血還沒洗。執事把一只空碗放在臺角：贏一場，往裡頭添一份。想走，隨時端碗走人。",
+    "leaveText": "你端起碗走下臺。有人失望，有人鬆了一口氣。",
+    "loseText": "你倒下時，看見別人端走了那只碗。"
+  },
+  "tithe": {
+    "periodMonths": 120,
+    "graceMonths": 24,
+    "stones": [15, 25, 40],
+    "blood": { "hp": 0.03, "merit": 100 },
+    "lifespan": { "years": 3, "merit": 150 },
+    "captive": { "months": 3, "strengths": [1, 1.03, 1.06], "infamy": 6, "feudChance": 0.25, "text": "你下山抓人抵稅，在官道旁攔下了{prey}的{name}。" },
+    "enforcer": { "name": "執法弟子", "strength": 1.06, "penalty": 2, "text": "第三天夜裡，有人在門外磨刀，磨得很慢，像是在等你改變主意。" },
+    "elderPerMonth": 1.2,
+    "noticeText": "門縫底下塞進來一張帳紙。上頭只有你的名字和一個數目，沒有寫期限。",
+    "elderText": "從這一天起，帳紙由你來寫。"
   }
 }

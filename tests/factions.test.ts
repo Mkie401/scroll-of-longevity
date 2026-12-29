@@ -309,6 +309,8 @@ describe('正派的門規與庇護', () => {
 
   it('前兩份試玩檔的存檔補上缺的欄位', () => {
     const save = member('wanhun', 1);
+    // 血稅從讀檔的這一刻起算
+    save.life.sect!.lastTithe = save.life.ageMonths;
     expect(living(parseSave(sectTrialFile(save, ['infamy', 'feuds'], ['writ', 'lastDuel', 'lastUsurped', 'lastStipend'])))).toEqual({ ...save, meta: { ...save.meta, collection: collectionOf(save.life) } });
     save.life.sect!.writ = { task: 'nothing', sect: 'taibai', name: '甲', approach: null };
     expect(() => parseSave(JSON.stringify(save))).toThrow('nothing');

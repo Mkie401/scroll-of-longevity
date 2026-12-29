@@ -1,4 +1,5 @@
 import { abodeRules, byId, enemies, goods, locations, map, tribulation, type Location } from '../core/data';
+import { arenaPause } from '../core/blood-arena';
 import { ferryHome, foesMet, isOpenTo, isTrespassing, journeyMonths, locationOf, threatOf } from '../core/map';
 import { bossAt, describeRhyme, whyCannotChallenge } from '../core/bosses';
 import { canEnterRealm } from '../core/expedition';
@@ -32,7 +33,7 @@ export function openPlace(location: Location, save: LivingSave, { dispatch }: Ap
   const { life } = save;
   const here = life.location === location.id;
   const months = here ? null : journeyMonths(life, location.id);
-  const busy = Boolean(life.encounter || life.adventure || life.delve);
+  const busy = Boolean(life.encounter || life.adventure || life.delve || arenaPause(life));
   const rows: [string, string][] = [];
   const sect = sectAt(location.id);
   if (sect) rows.push(...sectFacts(sect));

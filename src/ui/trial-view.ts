@@ -1,7 +1,7 @@
 import { sectTrials, type SectTrial } from '../core/data';
 import { lootName } from '../core/haul';
 import type { LivingSave, Life, TrialDelve, TrialKind } from '../core/types';
-import { boutsWon } from '../core/sect';
+import { boutsWon, sectOf } from '../core/sect';
 import { caughtChance, checkChance, disputeWays, isTrialFinal, trialOf, trialPrice, trialSchedule, wayOf, whyCannotTry, type DisputeWay } from '../core/sect-trial';
 import type { Action } from '../core/game';
 import { h, svg } from './dom';
@@ -136,7 +136,7 @@ export function trialSection(save: LivingSave, enter: (action: Action) => () => 
         ...(trial.kind === 'arena' ? [h('p', { class: 'note' }, `祖師印記現有 ${marks} 枚。求取本宗秘傳時，每 ${sectTrials.marksNeeded} 枚可抵一項未達成的條件，階級除外；沒有秘傳可求時改給貢獻 ${sectTrials.spareMark}。`)] : []),
         ...(trial.kind === 'stele' ? [h('p', { class: 'note' }, `功法殘頁現有 ${life.fragments} 張，湊滿 ${sectTrials.fragmentsNeeded} 張可拼成一部功法。陣盤佔整備的陣法欄，一次佈下一個。`)] : []),
         h('p', { class: 'note' }, `每十年開放一次，${duration(months)}後${open ? '關閉' : '開啟'}，每次開放只能進去一趟，費時${duration(sectTrials.months)}。${pass
-          ? '你已得到保送，不必花費貢獻。' : `內門以上以貢獻換取名額；單屆大比勝${sectTrials.passBouts === 2 ? '兩' : chineseNumber(sectTrials.passBouts)}場，或奪得秘境名額，可免費保送（單屆最多曾勝 ${boutsWon(life)} 場）。`}`)),
+          ? '你已得到保送，不必花費貢獻。' : `內門以上以貢獻換取名額；單屆${sectOf(life)!.faction === 'demonic' ? '血擂' : '大比'}勝${sectTrials.passBouts === 2 ? '兩' : chineseNumber(sectTrials.passBouts)}場，或奪得秘境名額，可免費保送（單屆最多曾勝 ${boutsWon(life)} 場）。`}`)),
       h('button', { type: 'button', class: 'button', disabled: barred !== null, onClick: enter({ type: 'trial' }) }, barred ?? (price ? `${price} 貢獻` : '保送入內'))),
   ];
 }

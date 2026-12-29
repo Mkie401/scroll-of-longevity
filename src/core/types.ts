@@ -30,7 +30,7 @@ export interface Affliction {
 
 /** 遊歷遇上、尚未決定迎戰或避開的敵人 */
 /** 宗門帶來的戰鬥：戰爭、大比、離宗比試與追殺 */
-export type EncounterKind = 'war' | 'tournament' | 'leaving' | 'pursuit' | 'heirloom' | 'prison' | 'quota' | 'blood' | 'usurper' | 'writ' | 'writClaim' | 'feud' | 'boss' | 'tribulation';
+export type EncounterKind = 'war' | 'tournament' | 'leaving' | 'pursuit' | 'heirloom' | 'prison' | 'quota' | 'blood' | 'usurper' | 'writ' | 'writClaim' | 'feud' | 'boss' | 'tribulation' | 'arena' | 'tithe' | 'enforcer';
 
 /** 師門三人組：師父、同期的同門、掌權長老 */
 export type CircleRole = 'mentor' | 'rival' | 'elder';
@@ -140,6 +140,25 @@ export interface Membership {
   lastUsurped: number;
   /** 正派：最近一次領月俸時的年齡（月，沒領過為 -1，從入門起算） */
   lastStipend: number;
+  /** 魔道：正在打的血擂，沒有為 null */
+  arena: ArenaRun | null;
+  /** 魔道：最近一次繳清血稅（長老為收帳）與收到帳紙時的年齡（月，沒有過為 -1） */
+  lastTithe: number;
+  titheNoted: number;
+}
+
+/** 一趟血擂：碗裡的彩頭在收手時才到手，落敗則歸對手 */
+export interface ArenaRun {
+  wins: number;
+  merit: number;
+  /** 還沒依境界換算的靈石 */
+  stones: number;
+  /** 折算成打坐月數的修為 */
+  months: number;
+  /** 帶進下一場的氣血比例 */
+  health: number;
+  /** 剛倒下、等你處置的人；處置過為 null */
+  fallen: string | null;
 }
 
 /** 在宗門的設施裡練出來、這一世有效的東西 */
@@ -582,7 +601,7 @@ export interface Meta {
 }
 
 interface SaveBase {
-  version: 33;
+  version: 34;
   /** 亂數狀態一併存檔，重新整理也無法改變結果 */
   rng: number;
   worldMonths: number;

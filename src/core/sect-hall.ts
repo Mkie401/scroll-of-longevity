@@ -82,7 +82,7 @@ export function donate(life: Life): void {
   addLog(life, `你向宗門上繳 ${cost} 靈石。${addMerit(life, sectRules.donation.merit)}。`);
 }
 
-const PASSED = '保送下一次宗門秘境';
+export const PASSED = '保送下一次宗門秘境';
 const CRIPPLED = '殘軀無法修習';
 
 export interface Offer {
@@ -205,7 +205,7 @@ export function finishQuota(save: LivingSave, rng: Rng, won: boolean): string[] 
 
 export function enterTournament(save: LivingSave): void {
   const { life, worldMonths } = save;
-  requireHall(life);
+  if (requireHall(life).faction === 'demonic') throw new Error('魔宗不辦大比，只開血擂');
   const { open, edition } = tournamentSchedule(worldMonths);
   if (!open) throw new Error('宗門大比尚未開始');
   if (life.lastTournament === edition) throw new Error('這一屆已經比過了');

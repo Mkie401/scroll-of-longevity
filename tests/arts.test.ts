@@ -302,7 +302,7 @@ describe('第 23 版存檔', () => {
     const save = born(1, { knownArts: ['lieyangArt'] });
     const old = JSON.parse(JSON.stringify({ ...save, version: 21 }));
     delete old.life.artBranches;
-    expect(parseSave(JSON.stringify(old))).toEqual({ ...save, version: 33, meta: { ...save.meta, collection: collectionOf(save.life) } });
+    expect(parseSave(JSON.stringify(old))).toEqual({ ...save, version: 34, meta: { ...save.meta, collection: collectionOf(save.life) } });
     const broken = (artBranches: Record<string, string>) => () => parseSave(JSON.stringify({ ...save, life: { ...save.life, artBranches } }));
     expect(broken({ lieyangArt: 'nothing' })).toThrow('artBranches');
     expect(broken({ taibaiArt: 'swordRain' })).toThrow('artBranches');

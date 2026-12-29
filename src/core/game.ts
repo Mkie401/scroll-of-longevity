@@ -33,6 +33,8 @@ import { contendQuota, doMission, donate, enterTournament, exchange, leaveSect, 
 import { enterTrial } from './sect-trial';
 import { challenge, dropWrit, pursueWrit, takeWrit } from './demonic';
 import { drawStipend, seekRefuge } from './discipline';
+import { arenaPause, continueArena, decideFallen, enterArena, leaveArena, type ArenaFate } from './blood-arena';
+import { collectTithe, payTithe, type TitheWay } from './tithe';
 import { settle } from './settlement';
 import { realmIndex, realmOf } from './stages';
 import type { BattleResult } from './fighter';
@@ -107,6 +109,14 @@ export type Action =
   | { type: 'dropWrit' }
   /** 正派：領月俸，被追殺時退回山門 */
   | { type: 'stipend' }
+  /** 魔道：登上血擂、處置倒下的人、再戰或收手 */
+  | { type: 'arena' }
+  | { type: 'arenaFate'; way: ArenaFate }
+  | { type: 'arenaNext' }
+  | { type: 'arenaLeave' }
+  /** 魔道：繳血稅或抗稅；長老改為收帳 */
+  | { type: 'tithe'; way: TitheWay }
+  | { type: 'collectTithe' }
   | { type: 'refuge' }
   | { type: 'openAbode' }
   | { type: 'improveAbode'; facility: AbodeFacilityId }
@@ -160,7 +170,7 @@ export const NAME_MAX = 8;
 
 export function newSave(seed: number): Save {
   return {
-    version: 33,
+    version: 34,
     rng: seed | 0,
     worldMonths: 0,
     phase: 'birth',
@@ -247,6 +257,7 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
   if (life.encounter && !['fight', 'avoid', 'intimidate', 'refuge', ...ANYTIME].includes(action.type)) {
     throw new Error('敵人當前，須先決定迎戰或避開');
   }
+  if (arenaPause(life) && !['arenaFate', 'arenaNext', 'arenaLeave', ...ANYTIME].includes(action.type)) throw new Error('人還在血臺上，須先決定再戰或收手');
   if (life.adventure && !['choose', ...ANYTIME].includes(action.type)) throw new Error('奇遇當前，須先做出選擇');
   if (life.treasureOffer && !['claimTreasure', ...ANYTIME].includes(action.type)) throw new Error('異寶當前，須先取捨');
   if (inTribulation(life) && !['advanceTribulation', 'withdrawTribulation', 'chooseFinalEnding', ...ANYTIME].includes(action.type)) {
@@ -427,6 +438,29 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
       if (!wasFull) announceFull(life);
       return { save };
     }
+    case 'arena':
+      enterArena(save, rng);
+      return { save };
+    case 'arenaFate':
+    case 'arenaLeave': {
+      const wasFull = isFull(life);
+      if (action.type === 'arenaLeave') leaveArena(save, rng);
+      else decideFallen(save, rng, action.way);
+      if (!wasFull) announceFull(life);
+      return { save };
+    }
+    case 'arenaNext':
+      continueArena(life, rng);
+      return { save };
+    case 'tithe': {
+      const wasFull = isFull(life);
+      if (payTithe(save, rng, action.way)) return end(save, 'lifespan');
+      if (!wasFull) announceFull(life);
+      return { save };
+    }
+    case 'collectTithe':
+      collectTithe(life);
+      return { save };
     case 'refuge':
       seekRefuge(life);
       return { save };
@@ -550,6 +584,7 @@ function sit(save: LivingSave, rng: Rng, months: number): ActionResult {
   const stories: Story[] = [];
   let elapsed = 0;
   const { wick } = life.relicState;
+  const noted = life.sect?.titheNoted;
   while (elapsed < limit && (settling ? settlingMonthsLeft(life) > 0 : !isFull(life))) {
     elapsed += 1;
     if (advanceMonth(save, rng, 'sit', streakFactor(life))) return end(save, 'lifespan');
@@ -560,6 +595,8 @@ function sit(save: LivingSave, rng: Rng, months: number): ActionResult {
     // 三人組的事都要抉擇，會打斷打坐
     stirCircle(save, rng, 1);
     if (life.adventure || life.encounter) break;
+    // 帳紙剛送到，繳還是不繳，交給玩家決定
+    if (life.sect?.titheNoted !== noted) break;
     if (meetFate(save, rng, balance.fate.perMonth)) break;
     if (!rng.chance(chance)) continue;
     const story = meetAdventure(save, rng, undefined, { during: settling ? 'settle' : 'sit', satMonths: elapsed });

@@ -1813,6 +1813,31 @@ export interface FactionRules {
   stipend: { perMonth: number[]; capMonths: number; medicineEvery: number; medicineMonths: number; text: string };
   refuge: { merit: number[]; text: string };
   cliff: { monthlyChance: number; moodChance: number };
+  /** 血擂：strengths 與 pot 依第幾場；share 為廢人時多拿這一場彩頭的比例 */
+  arena: {
+    strengths: number[];
+    pot: { merit: number; stones: number; months: number }[];
+    recover: number;
+    spare: { recover: number; text: string };
+    cripple: { share: number; infamy: number; feudChance: number; text: string };
+    championEffects: Effect[];
+    openText: string;
+    leaveText: string;
+    loseText: string;
+  };
+  /** 血稅：stones 與 captive.strengths 依階級；blood 與 lifespan 是一份的數目，階級每高一階多繳一份 */
+  tithe: {
+    periodMonths: number;
+    graceMonths: number;
+    stones: number[];
+    blood: { hp: number; merit: number };
+    lifespan: { years: number; merit: number };
+    captive: { months: number; strengths: number[]; infamy: number; feudChance: number; text: string };
+    enforcer: { name: string; strength: number; penalty: number; text: string };
+    elderPerMonth: number;
+    noticeText: string;
+    elderText: string;
+  };
 }
 
 /** 十年一度的賽事 */
