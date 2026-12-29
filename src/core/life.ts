@@ -2,6 +2,7 @@ import { facilityValue } from './abode';
 import { attunedRoot } from './arts';
 import { balance, byId, consequences, elements, heavenlyGrades, locations, origins, physiques, ranks, rootGrades, sects, type RootElement, type RootGrade } from './data';
 import { boonCombat, boonFactor, boonSum } from './boons';
+import { relicSum } from './relic-effects';
 import type { Physique, PhysiqueTraits } from './physique-rules';
 import { LAST_STAGE, isMajorStage, realmIndex, realmOf, requiredCultivation, subMultiplier } from './stages';
 import type { CombatId, EntryKind, Life } from './types';
@@ -110,13 +111,28 @@ export function stageStats(
   };
 }
 
+/** 含靈玉蟬記得壽盡的滋味：壽元將盡時修為加快 */
+const dusk = (life: Life): number =>
+  remainingMonths(life) < life.lifespanMonths * relicSum(life, 'duskShare') ? relicSum(life, 'duskCultivation') : 0;
+
+/** 修為增加；圓滿後多出來的，帶著納元珠時存下一部分。傳回實際增加的量 */
+export function addCultivation(life: Life, amount: number): number {
+  const required = requirementOf(life);
+  const before = life.cultivation;
+  life.cultivation = Math.min(required, before + amount);
+  const spilled = amount - (life.cultivation - before);
+  const share = spilled > 0 ? relicSum(life, 'pearlShare') : 0;
+  if (share) life.relicState.pearl = Math.max(life.relicState.pearl, Math.min(required * relicSum(life, 'pearlCap'), life.relicState.pearl + spilled * share));
+  return life.cultivation - before;
+}
+
 /** 靈根、悟性與身上後果合計的修練倍率 */
 export function cultivationMultiplier(life: Life): number {
   const base =
     (potentialOf(life)?.cultivation ?? 1) *
     rootMultiplier(life) *
     (1 + (life.attributes.insight - 5) * balance.cultivation.insightPerPoint) *
-    boonFactor(life, 'cultivationFactor') * (realmIndex(life.stage) === 0 ? boonFactor(life, 'qiRealmFactor') : 1);
+    (1 + dusk(life)) * boonFactor(life, 'cultivationFactor') * (realmIndex(life.stage) === 0 ? boonFactor(life, 'qiRealmFactor') : 1);
   return life.afflictions.reduce(
     (total, affliction) =>
       total * (byId(consequences, affliction.id).cultivationMultiplier ?? 1),

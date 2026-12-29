@@ -1,4 +1,4 @@
-import { byId, origins, relics, type BoonEffects, type Passive } from './data';
+import { byId, origins, type BoonEffects, type Passive } from './data';
 import { STAT_NAMES } from './gear';
 import { treeEffects } from './perks';
 import type { AttributeId, CombatId, Life } from './types';
@@ -7,17 +7,16 @@ type NumberKey = { [K in keyof BoonEffects]-?: BoonEffects[K] extends number | u
 type FactorKey = Extract<NumberKey, `${string}Factor`>;
 type SumKey = Exclude<NumberKey, FactorKey>;
 
-/** 跨世帶來的加成：輪迴樹的節點與情境、飾品、特殊出身，以及改版前投胎時的加成 */
-export type Boons = Partial<Pick<Life, 'upgrades' | 'scenarios' | 'relics' | 'carried' | 'originId'>>;
+/** 跨世帶來的加成：輪迴樹的節點與情境、特殊出身，以及改版前投胎時的加成 */
+export type Boons = Partial<Pick<Life, 'upgrades' | 'scenarios' | 'carried' | 'originId'>>;
 
 const effectsOf = (boons: Boons): BoonEffects[] => [
   ...treeEffects(boons),
   ...(boons.carried ?? []),
-  ...(boons.relics ?? []).map((id) => byId(relics, id).effects),
   ...(boons.originId ? [byId(origins, boons.originId).effects ?? {}] : []),
 ];
 
-/** 只看輪迴樹，不含飾品與出身 */
+/** 只看輪迴樹，不含出身 */
 export const treeOnly = ({ upgrades, scenarios, carried }: Boons): Boons => ({ upgrades, scenarios, carried });
 
 export const boonSum = (boons: Boons, key: SumKey): number =>

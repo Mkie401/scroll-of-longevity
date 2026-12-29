@@ -16,7 +16,7 @@ export const isWorldly = ({ rank, element }: Skill): boolean =>
 export const keepsakesOf = (life: Life): Keepsake[] => (boonSum(life, 'keepsakes')
   ? [
     ...life.gear.owned.map((id): Keepsake => ({ kind: 'gear', id })),
-    ...life.knownSkills.filter((id) => isWorldly(byId(skills, id))).map((id): Keepsake => ({ kind: 'skill', id })),
+    ...life.knownSkills.filter((id) => id !== life.relicState.copied && isWorldly(byId(skills, id))).map((id): Keepsake => ({ kind: 'skill', id })),
   ]
   : []);
 

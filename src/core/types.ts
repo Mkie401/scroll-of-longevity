@@ -325,6 +325,29 @@ export interface BodyState {
   inherited: string | null;
 }
 
+/** 飾品在這一世的狀態 */
+export interface RelicState {
+  /** 上一世的死因，投胎時記下 */
+  past: string | null;
+  /** 在同一處連續打坐了幾個月 */
+  satMonths: number;
+  /** 納元珠存下的修為 */
+  pearl: number;
+  /** 長明燈芯：還沒用、正在燃、已燃盡 */
+  wick: 'unlit' | 'lit' | 'spent';
+  demonRetried: boolean;
+  /** 含靈玉蟬已免去過一次走火入魔 */
+  warded: boolean;
+  /** 逐風鈴與前塵銅錢在哪個大境界用了幾次 */
+  bells: { realm: number; used: number };
+  coins: { realm: number; used: number };
+  /** 羅盤所指的奇遇類別 */
+  compass: string | null;
+  /** 抄在玉簡裡的技法，與上一名落敗對手可抄的技法 */
+  copied: string | null;
+  seen: string[];
+}
+
 export interface Life {
   name: string;
   originId: string;
@@ -434,6 +457,7 @@ export interface Life {
   crossSkill: string | null;
   /** 帶在身上的飾品 */
   relics: string[];
+  relicState: RelicState;
   /** 這一世得到的秘境異寶，用掉的不列 */
   treasures: string[];
   /** 異寶之中，已煉入肉身的靈根寶物 */
@@ -517,6 +541,9 @@ export interface Meta {
   /** 得到過的飾品，與下一世要帶的 */
   relics: string[];
   equipped: string[];
+  /** 上一世結束時剩下的靈石，與留在玉簡裡的技法 */
+  purse: number;
+  slip: string | null;
   /** 刻上印記、等著取回的東西 */
   marked: Keepsake | null;
   /** 以輪迴點指定的下一世出身，與付出的點數 */
@@ -549,7 +576,7 @@ export interface Meta {
 }
 
 interface SaveBase {
-  version: 30;
+  version: 31;
   /** 亂數狀態一併存檔，重新整理也無法改變結果 */
   rng: number;
   worldMonths: number;

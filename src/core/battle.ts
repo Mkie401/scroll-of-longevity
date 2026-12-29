@@ -157,6 +157,10 @@ export interface Unit extends Fighter {
   sanctity: number;
   /** 萬法不侵：還要幾回合才能再化去一次 */
   nullify: { every: number; wait: number } | null;
+  /** 飾品：存下的劍意、護心鱗還能擋幾次、鎮魂小印用過沒有 */
+  edge: number;
+  scales: number;
+  rebuked: boolean;
   /** 不朽道軀的層數 */
   ascension: number;
   /** 每回合開始時的氣血與靈力 */
@@ -303,6 +307,7 @@ function createUnit(side: Side, fighter: Fighter, foe: Fighter, rng: Rng): Unit 
     form: rng.vary(balance.battle.formVariance, luckBias(fighter)),
     thorns: { value: 0, roundsLeft: 0 }, exposed: { value: 0, roundsLeft: 0 }, renewing: { value: 0, roundsLeft: 0 }, reprisal: 0,
     momentum: null, forbidden: null, lastCast: null, dazedAt: -Infinity, scattered: { spent: 0, refund: 0 },
+    edge: 0, scales: fighter.passives.find(({ scale }) => scale)?.scale?.times ?? 0, rebuked: false,
     debts: [], deferred: 0, hexagram: null, foreseen: false, mirrored: null, asked: false, haste: 0, field: { thunderIn: null, parched: false, inverted: false },
   };
 }
@@ -319,11 +324,11 @@ const passiveSum = (unit: Unit, key: PassiveSum): number =>
 type PassiveFactor = 'healingReceivedFactor' | 'leechFactor' | 'qiCostFactor';
 const passiveFactor = (unit: Unit, key: PassiveFactor): number => unit.passives.reduce((product, passive) => product * (passive[key] ?? 1), 1);
 
-type PassiveFlag = 'freezeImmune' | 'slowImmune' | 'burnImmune' | 'noShield' | 'noWoodHeal' | 'noNaturalQiRegen' | 'castWithHpWhenOom' | 'burnStack' | 'pursuitCritical' | 'pursuitEach' | 'stubbornPoison';
+type PassiveFlag = 'freezeImmune' | 'slowImmune' | 'burnImmune' | 'noShield' | 'noWoodHeal' | 'noNaturalQiRegen' | 'castWithHpWhenOom' | 'burnStack' | 'pursuitCritical' | 'pursuitEach' | 'stubbornPoison' | 'swordReturn' | 'calmSea';
 const has = (unit: Unit, key: PassiveFlag): boolean => unit.passives.some((passive) => passive[key]);
 
 /** 借光、竭澤、問卦這類一門功法一條規則的被動；主修與輔修不會是同一門，取第一個即可 */
-const ruleOf = <K extends 'debt' | 'yielding' | 'drought' | 'augury' | 'mirror' | 'simplicity' | 'lastGuard' | 'minionBurn' | 'pursuitBurn'>(unit: Unit, key: K): Passive[K] =>
+const ruleOf = <K extends 'debt' | 'yielding' | 'drought' | 'augury' | 'mirror' | 'simplicity' | 'lastGuard' | 'minionBurn' | 'pursuitBurn' | 'edge' | 'hourglass' | 'scale' | 'rebuke' | 'calm'>(unit: Unit, key: K): Passive[K] =>
   unit.passives.find((passive) => passive[key])?.[key];
 
 const burnsOn = ({ dots }: Unit): number => dots.filter(({ status }) => status === 'burn').length;
@@ -349,7 +354,7 @@ const uphillBonus = (unit: Unit, key: 'damagePerStage' | 'guardPerStage'): numbe
   unit.uphill * unit.passives.reduce((sum, { reverseSuppression }) => sum + (reverseSuppression?.[key] ?? 0), 0);
 
 /** 開戰時就算定的效果，奪不走 */
-const SETTLED: (keyof Passive)[] = ['stats', 'bodyAttack', 'formation', 'realmGuard', 'undying', 'fated', 'nullify', 'companion', 'openingPoison', 'mindful', 'ward', 'minions', 'defenseAttack', 'spiritDefense', 'mirror', 'openingBleed'];
+const SETTLED: (keyof Passive)[] = ['stats', 'bodyAttack', 'formation', 'realmGuard', 'undying', 'fated', 'nullify', 'companion', 'openingPoison', 'mindful', 'ward', 'minions', 'defenseAttack', 'spiritDefense', 'mirror', 'openingBleed', 'edge', 'hourglass', 'scale', 'rebuke', 'calm', 'swordReturn', 'calmSea'];
 
 function baseStatOf(unit: Unit, stat: CombatId): number {
   const bonus = unit.modifiers.reduce((sum, m) => sum + (m.stat === stat ? m.value : 0), stat === 'spirit' ? defianceOf(unit, 'spirit') : stat === 'defense' ? ascendBonus(unit) : 0);
@@ -586,8 +591,21 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     return dealt;
   }
 
+  /** 護心鱗：過重的一擊只承受一部分 */
+  function soften(target: Unit, amount: number): number {
+    const rule = ruleOf(target, 'scale');
+    const most = rule ? target.stats.hp * rule.above : Infinity;
+    if (!rule || target.scales === 0 || amount <= most) return amount;
+    target.scales -= 1;
+    const spared = (amount - most) * rule.cut;
+    aftershock += `${target.name}胸前的護心鱗一燙，卸去${Math.max(1, Math.round(spared))}點傷害。`;
+    if (has(target, 'calmSea') && cleansable(target, has(opponent(target), 'stubbornPoison'))) aftershock += `風平浪靜，${cleanseOne(target)}`;
+    return amount - spared;
+  }
+
   /** 直接傷害：護盾之外的部分，可能有一些先記成光陰債 */
-  function bear(target: Unit, amount: number): number {
+  function bear(target: Unit, blow: number): number {
+    const amount = soften(target, blow);
     const debt = ruleOf(target, 'debt');
     const deferred = debt ? Math.round(Math.max(0, amount - target.shield.amount) * debt.ratio) : 0;
     if (deferred > 0) {
@@ -728,6 +746,17 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
 
   function subdue(target: Unit, status: ControlStatus, rounds: number): string {
     if ((status === 'freeze' && has(target, 'freezeImmune')) || resists(target)) return `${target.name}不為所動。`;
+    const rebuke = ruleOf(target, 'rebuke');
+    if (rebuke && !target.rebuked) {
+      target.rebuked = true;
+      const foe = opponent(target);
+      const sealed = foe.sanctity > 0 ? undefined : sealOne(foe, rebuke.rounds);
+      if (sealed) {
+        foe.afflictions += 1;
+        reflect(foe, (other) => { if (other.sanctity === 0) sealOne(other, rebuke.rounds); });
+      }
+      return `鎮魂小印一沉，${target.name}不受${STATUS_NAMES[status]}所制${sealed ? `，反將${foe.name}的${sealed.name}封住` : ''}。`;
+    }
     target.afflictions += 1;
     target.control = { name: STATUS_NAMES[status], turns: rounds };
     reflect(target, (foe) => subdue(foe, status, rounds));
@@ -1277,6 +1306,10 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     const offensive = isOffensive(skill);
     const surge = offensive && !isInnate(actor, skill) ? actor.momentum : null;
     if (surge) actor.momentum = null;
+    // 斷鋒墜存滿的劍意，全數灌進這一擊
+    const need = ruleOf(actor, 'edge')?.need;
+    const honed = offensive && !gratis && !isInnate(actor, skill) && need !== undefined && actor.edge >= need;
+    if (honed) actor.edge = 0;
     const scatter = effectOf(skill, 'scatterStones');
     if (scatter) {
       const cost = scatterCost(actor, scatter.stones);
@@ -1325,7 +1358,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     };
     const cleaving = pierce(surge?.ignoreDefense ?? 0, heavy ? passiveSum(actor, 'heavyPierce') : 0);
     const hit = (power: number, bonus: number, ignoreDefense = 0, sense?: boolean, sharp = 0): Strike =>
-      strike(actor, target, power, element, bonus, pierce(ignoreDefense, cleaving), sense, surge?.critical ? 1 : sharp);
+      strike(actor, target, power, element, bonus, pierce(ignoreDefense, cleaving), sense, surge?.critical || honed ? 1 : sharp);
     for (const effect of nullified ? [] : skill.effects) {
       if (effect.type === 'detonate' && target.poison.stacks > 0) {
         land(hit(effect.power * target.poison.stacks, extra));
@@ -1419,10 +1452,17 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     const jolt = jolts && rng.chance(jolts) ? subdue(target, 'paralyze', 1) : '';
     const reversal = stray || multiplier <= 1 || total === 0 ? '' : reverse(actor, target, total);
     const opened = broken ? `${target.name}的護體之法應指而碎。${breaker!.stunRounds && target.hp > 0 ? subdue(target, 'stun', breaker!.stunRounds) : ''}` : '';
-    const notes = (nullified ? `${target.name}萬法不侵，傷害盡數化去。` : '') + shieldText(absorbed) + aside + opened + lasting + jolt + (offensive && !stray && !evaded ? aftermath(actor, target, total, leech) : '') + reversal;
+    if (hits > 0 && offensive && !stray && !gratis && !critical && !isInnate(actor, skill)) hone(actor);
+    const notes = (honed ? '斷鋒墜上的劍意盡數出鞘。' : '') + (nullified ? `${target.name}萬法不侵，傷害盡數化去。` : '') + shieldText(absorbed) + aside + opened + lasting + jolt + (offensive && !stray && !evaded ? aftermath(actor, target, total, leech) : '') + reversal;
     say(actor.side, { type: 'skill', skillId: skill.id, hits, critical }, `${parts.join('')}。${notes}`, hits > 0 ? { target: target.side, amount: total } : undefined);
     if (!offensive || stray || over()) return;
     for (let i = 0; i < pursuits; i++) pursue(actor, target, skill.effects.some((effect) => effect.type === 'pursue'));
+  }
+
+  /** 斷鋒墜：沒有暴擊的攻擊，把不甘存成劍意 */
+  function hone(unit: Unit): void {
+    const need = ruleOf(unit, 'edge')?.need;
+    if (need) unit.edge = Math.min(need, unit.edge + 1);
   }
 
   function normalAttack(actor: Unit, target: Unit): void {
@@ -1446,6 +1486,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     const absorbed = blows.reduce((sum, blow) => sum + blow.absorbed, 0);
     const critical = blows.some((blow) => blow.critical);
     const dodged = blows.every((blow) => blow.dodged);
+    if (!critical) hone(actor);
     if (caged) caged.dealt += damage;
     if (dodged) {
       say(actor.side, { type: 'attack', critical }, `${actor.name}以${actor.attackName}攻來，${target.name}側身避過。`);
@@ -1620,6 +1661,19 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     const roll = rng.next();
     unit.hexagram = roll < augury.lucky ? 'lucky' : roll < augury.lucky + augury.ill ? 'ill' : null;
     if (unit.hexagram) say(null, { type: 'omen', side: unit.side, lucky: unit.hexagram === 'lucky' }, `${unit.name}擲出一卦，${unit.hexagram === 'lucky' ? '大吉。這回合技法信手拈來' : '大凶。這回合須得小心，下回合必有轉機'}。`);
+  }
+
+  /** 回合開始時發動的飾品：星砂漏倒轉，定海砂平浪 */
+  function stirRelics(unit: Unit): void {
+    if (ruleOf(unit, 'hourglass')?.round === rounds.length) {
+      const waiting = unit.skills.filter(({ id }) => unit.cooldowns.delete(id));
+      const need = has(unit, 'swordReturn') ? ruleOf(unit, 'edge')?.need ?? 0 : 0;
+      unit.edge = Math.max(unit.edge, need);
+      if (waiting.length || need) say(null, { type: 'recover', side: unit.side }, `${unit.name}的星砂漏倒轉，${[waiting.length && '所有技法的冷卻歸零', need && '劍意存滿'].filter(Boolean).join('，')}。`);
+    }
+    const calm = ruleOf(unit, 'calm');
+    if (!calm || rounds.length % calm.every !== 0 || !cleansable(unit, has(opponent(unit), 'stubbornPoison'))) return;
+    say(null, { type: 'recover', side: unit.side }, `${unit.name}握緊定海砂，心浪漸平，${cleanseOne(unit)}`);
   }
 
   function endRound(unit: Unit): void {
@@ -1818,6 +1872,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
       }
       divine(unit);
       resign(unit);
+      stirRelics(unit);
       if (rounds.length === 1) awaken(unit, 'opening');
       awaken(unit, 'cycle');
     }

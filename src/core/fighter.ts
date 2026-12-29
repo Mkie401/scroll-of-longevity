@@ -9,6 +9,7 @@ import { activeHeirlooms } from './heirloom';
 import { combatStats, gradeOf, naturalRoots, remainingMonths } from './life';
 import { activeBranch, masteryLevel, ownSkill } from './mastery';
 import { scalePassive } from './passive';
+import { battleRelics, relicPassives } from './relic-effects';
 import { physiqueOf, physiquePassive, physiquePassives } from './physique';
 import { realmIndex } from './stages';
 import { heldTreasures, treasurePassive } from './treasure';
@@ -33,6 +34,8 @@ export interface BattleResult {
   gear: string[];
   /** 陣法、異火、常伴的丹靈與燈靈 */
   heirlooms: string[];
+  /** 在戰鬥中起作用的飾品與成對效果 */
+  relics: { name: string; description: string }[];
   /** 出身自帶的異變，畫面據此列出 */
   origin: string;
   /** 體質與當時的加成 */
@@ -83,7 +86,7 @@ export function playerFighter(life: Life): Fighter {
   const roots = naturalRoots(life);
   if (ownDamage) passives.push({ elementDamage: Object.fromEntries(roots.map((root) => [root, ownDamage])) });
   passives.push(...physiquePassives(life));
-  passives.push(...boonPassives(life));
+  passives.push(...boonPassives(life), ...relicPassives(life));
   const crippled = crippledOf(life);
   if (crippled) passives.push(crippled.boon.passive);
   passives.push(...activeArts(life).map(({ passive }) => passive), ...activeResonances(life).flatMap(({ passive }) => passive ?? []), ...possessions(life), ...trainingPassives(life), ...toxicPassives(life));
@@ -114,7 +117,7 @@ export function playerFighter(life: Life): Fighter {
 }
 
 /** 戰鬥畫面上列出的功法、天賦、技法與隨身之物 */
-export const profileOf = (life: Life): Pick<BattleResult, 'arts' | 'talents' | 'skills' | 'gear' | 'heirlooms' | 'origin' | 'physique'> => ({
+export const profileOf = (life: Life): Pick<BattleResult, 'arts' | 'talents' | 'skills' | 'gear' | 'heirlooms' | 'relics' | 'origin' | 'physique'> => ({
   arts: activeArts(life).map(({ art, second }) => ({
     name: second ? `${art.name}（輔修）` : art.name, description: describeArt(life, art),
   })).concat(activeResonances(life).map(({ name, description }) => ({ name: `共鳴．${name}`, description }))),
@@ -122,6 +125,7 @@ export const profileOf = (life: Life): Pick<BattleResult, 'arts' | 'talents' | '
   skills: usableSkills(life).map((id) => ({ id, mastery: masteryLevel(life, id), branch: activeBranch(life, id)?.id })),
   gear: wornGear(life).map((item) => item.id),
   heirlooms: [...activeHeirlooms(life), ...heldTreasures(life).filter((item) => treasurePassive(life, item))].map(({ id }) => id),
+  relics: battleRelics(life),
   origin: life.originId,
   physique: life.physique ? { id: life.physique, passive: physiquePassive(life)! } : null,
 });

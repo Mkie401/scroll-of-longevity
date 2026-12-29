@@ -1,8 +1,10 @@
-import { sectlessStart, startingKit, wanderingStart } from './birth';
+import { pastCause, sectlessStart, startingKit, wanderingStart } from './birth';
 import {
   abodeRules, adventures, arts, balance, bosses, byId, clueEntries, consequences, domains, elements, elixirs, endings, enemies, expeditions, factionRules, gearItems, gearRules, heirlooms, laws, legacyPerks, legacyPhysiques, locations, map, origins, pages, perks, physiques, pills, plates, ranks, realms, relicRules, relics, renamedPhysiques, scenarios, sectRules, sects, sectTrials, skillConditions, skills, spoils, treasures, tribulation, type BoonEffects, type LegacyPerk,
 } from './data';
 import { bareHands } from './gear';
+import { freshRelicState } from './relic-effects';
+import { COMPASS } from './relics';
 import { newSave } from './game';
 import { naturalRoots, rootGrade } from './life';
 import { pillFor } from './pills';
@@ -16,7 +18,7 @@ import { championFlag, freshStanding } from './sect';
 import { canLay } from './heirloom';
 import { wayOf } from './sect-trial';
 import { isWildArt, isWildSkill } from './wild';
-import type { Entry, Life, Save, TrialDelve } from './types';
+import type { Entry, Life, Meta, Save, TrialDelve } from './types';
 
 export const SAVE_KEY = 'scroll-of-longevity.save';
 
@@ -540,6 +542,26 @@ function upgradeFromV29(save: Json): void {
   save.version = 30;
 }
 
+/** 第 31 版飾品改為各有機制。進行中的一世已經得到的壽元與運氣不收回，其餘改用新效果 */
+function upgradeFromV30(save: Json): void {
+  const meta = requireObject(save.meta, 'meta');
+  Object.assign(meta, { purse: 0, slip: null });
+  if (save.phase === 'life') requireObject(save.life, 'life').relicState = freshRelicState(pastCause(meta as unknown as Meta));
+  save.version = 31;
+}
+
+function checkRelicState(life: Json): void {
+  const state = requireObject(life.relicState, 'relicState');
+  requireNumbers(state, ['satMonths', 'pearl']);
+  requireArrays(state, ['seen']);
+  for (const key of ['bells', 'coins']) requireNumbers(requireObject(state[key], 'relicState'), ['realm', 'used']);
+  if (!['unlit', 'lit', 'spent'].includes(String(state.wick)) || typeof state.demonRetried !== 'boolean' || typeof state.warded !== 'boolean') throw new Error('存檔欄位有誤：relicState');
+  if (state.past !== null && !endings.some(({ cause }) => cause === state.past)) throw new Error('存檔欄位有誤：relicState');
+  if (state.compass !== null && !COMPASS.some(({ id }) => id === state.compass)) throw new Error('存檔欄位有誤：relicState');
+  (state.seen as string[]).forEach((id) => byId(skills, id));
+  if (state.copied !== null && !(life.knownSkills as string[]).includes(String(state.copied))) throw new Error('存檔欄位有誤：relicState');
+}
+
 function checkTreasures(life: Json): void {
   requireArrays(life, ['treasures']);
   (life.treasures as string[]).forEach((id) => byId(treasures, id));
@@ -815,7 +837,8 @@ export function parseSave(text: string): Save {
   if (save.version === 27) upgradeFromV27(save);
   if (save.version === 28) upgradeFromV28(save);
   if (save.version === 29) upgradeFromV29(save);
-  if (save.version !== 30) throw new Error('不支援這個存檔版本');
+  if (save.version === 30) upgradeFromV30(save);
+  if (save.version !== 31) throw new Error('不支援這個存檔版本');
   requireNumbers(save, ['rng', 'worldMonths']);
 
   const meta = requireObject(save.meta, 'meta');
@@ -831,6 +854,8 @@ export function parseSave(text: string): Save {
   if (meta.marked !== null) checkKeepsake(meta.marked);
   checkDestined(meta.destined);
   dropKeptSkill(meta);
+  requireNumbers(meta, ['purse']);
+  if (meta.slip !== null) byId(skills, String(meta.slip));
   checkPastLife(meta);
   checkLegacy(meta);
   checkCollection(requireObject(meta.collection, 'collection'));
@@ -859,6 +884,7 @@ export function parseSave(text: string): Save {
     checkTraining(life);
     checkPhysique(life);
     checkRelics(life);
+    checkRelicState(life);
     checkTreasures(life);
     checkClues(life);
     checkHeirlooms(life);

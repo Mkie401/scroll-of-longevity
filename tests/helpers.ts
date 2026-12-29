@@ -47,8 +47,8 @@ export function sectTrialFile(save: LivingSave, lifeKeys: string[] = [], sectKey
   return JSON.stringify(old);
 }
 
-/** 第 27 到 29 版才有的跨世欄位 */
-export const LEGACY_KEYS = ['highestStageReached', 'unlockedWildArts', 'unlockedWildSkills', 'tribulationSeen', 'heirArt', 'collection', 'treasureMisses'];
+/** 第 27 到 31 版才有的跨世欄位 */
+export const LEGACY_KEYS = ['highestStageReached', 'unlockedWildArts', 'unlockedWildSkills', 'tribulationSeen', 'heirArt', 'collection', 'treasureMisses', 'purse', 'slip'];
 
 /** 改寫成第 13 版以前的內容：沒有新輪迴樹、飾品選帶與功法熟練度 */
 export function outdated(save: Save, version: number): any {
@@ -57,7 +57,7 @@ export function outdated(save: Save, version: number): any {
   for (const key of ['upgrades', 'scenarios', 'scenariosOn', 'equipped', 'marked', 'destined', 'lastSkill', 'abode', 'lastCause', 'keptByPainter', ...LEGACY_KEYS]) delete old.meta[key];
   Object.assign(old.meta, { perks: [], perksOff: [] });
   if (old.life) {
-    for (const key of ['upgrades', 'scenarios', 'carried', 'remembered', 'crossSkill', 'artMonths', 'stolenTalents', ...ABODE_KEYS, 'plates', 'fragments', 'infamy', 'feuds', 'graft', 'heavenly', 'treasures', 'embodied', 'treasureOffer', 'imprint']) delete old.life[key];
+    for (const key of ['upgrades', 'scenarios', 'carried', 'remembered', 'crossSkill', 'artMonths', 'stolenTalents', ...ABODE_KEYS, 'plates', 'fragments', 'infamy', 'feuds', 'graft', 'heavenly', 'treasures', 'embodied', 'treasureOffer', 'imprint', 'relicState']) delete old.life[key];
     old.life.perks = [];
   }
   return old;

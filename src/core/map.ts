@@ -1,4 +1,6 @@
 import { balance, byId, expeditions, locations, map, sects, type Location, type RealmKind } from './data';
+import { abodeRules } from './data';
+import { relicSum } from './relic-effects';
 import { traitsOf } from './life';
 import { LAST_STAGE } from './stages';
 import type { Life } from './types';
@@ -39,6 +41,14 @@ export function travelMonths(life: Life, to: string): number | null {
   }
   return isOpenTo(life, byId(locations, to)) ? distance.get(to) ?? null : null;
 }
+
+/** 帶著歸舟燈時，一步就能回去的地方 */
+export const isHaven = (life: Life, to: string): boolean =>
+  relicSum(life, 'homeward') > 0 && isOpenTo(life, byId(locations, to)) &&
+  ((life.sect !== null && byId(sects, life.sect.id).location === to) || (life.abode !== null && abodeRules.site === to));
+
+/** 動身前往一個地方實際要花的月數；歸舟燈照得見的地方為 0 */
+export const journeyMonths = (life: Life, to: string): number | null => (isHaven(life, to) ? 0 : travelMonths(life, to));
 
 const clamp = (value: number, [low, high]: [number, number]) => Math.min(high, Math.max(low, value));
 

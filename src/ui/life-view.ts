@@ -1,7 +1,8 @@
 import { burnCost, canBreakthrough, pillBonus, previewBreakthrough, settledBonus, settlingMonthsLeft, settlingRate } from '../core/breakthrough';
 import { boostedStats, clashDomains, clashSpirit } from '../core/battle';
 import { domainOf } from '../core/domains';
-import { boonSum, describeBoons } from '../core/boons';
+import { activePairs, describeRelic } from '../core/relic-effects';
+import { boonSum } from '../core/boons';
 import { infamyName } from '../core/demonic';
 import { canSeekRefuge, refugeCost } from '../core/discipline';
 import { fillNames, foeName, isGuarded, nameOf } from '../core/circle';
@@ -26,12 +27,12 @@ import { MEDICINE } from '../core/rewards';
 import { locationOf } from '../core/map';
 import { heldTreasures, lifesaverOf } from '../core/treasure';
 import { canGraft, canRefine, treasureNote, treasureOptions } from '../core/treasure-offer';
-import { paceOf } from '../core/pace';
+import { paceOf, streakFactor } from '../core/pace';
 import { realmIndex, stageName } from '../core/stages';
 import type { Affliction, Encounter, Life, LivingSave } from '../core/types';
 import { activeTalents, playerFighter } from '../core/fighter';
 import { probe } from '../core/divine-sense';
-import { ALLY, enemyFighter, escapeLoss, escapeUnsettles, estimateWinRate, canIntimidate, isCornered } from '../core/travel';
+import { ALLY, enemyFighter, escapeLoss, escapeUnsettles, estimateWinRate, canIntimidate, hearsBell, isCornered } from '../core/travel';
 import { rankOf, sectAt, sectOf } from '../core/sect';
 import { guardsOf, inTribulation, offersGuard, whyCannotGuard } from '../core/tribulation';
 import { describeToxicity, efficacyOf, isTurbid, toxicityFrom } from '../core/toxicity';
@@ -123,7 +124,7 @@ export class LifeView {
 
     this.colophon.replaceChildren(
       h('h1', {}, stageName(life.stage)),
-      h('p', {}, isAtCap(life) ? '大乘圓滿，劫雲已聚' : isFull(life) ? `修為已滿，沉澱 +${percent(settledBonus(life))}` : `每月約得 ${whole(sittingGain(life))}`),
+      h('p', {}, isAtCap(life) ? '大乘圓滿，劫雲已聚' : isFull(life) ? `修為已滿，沉澱 +${percent(settledBonus(life))}` : `每月約得 ${whole(sittingGain(life) * streakFactor(life))}`),
       h('div', { class: 'cultivation' }, h('b', {}, String(tally(life.cultivation))), h('span', {}, `/ ${tally(required)}`)),
     );
 
@@ -266,7 +267,7 @@ export class LifeView {
       const { deadly, kind } = life.encounter;
       const bout = kind === 'tournament' || kind === 'quota';
       const loss = escapeLoss(life);
-      const flee = [loss ? `損失修為 ${percent(loss)}` : '不損修為', escapeUnsettles(life) && '心神不寧'].filter(Boolean).join('，');
+      const flee = hearsBell(life) ? '鈴聲先響，不付代價' : [loss ? `損失修為 ${percent(loss)}` : '不損修為', escapeUnsettles(life) && '心神不寧'].filter(Boolean).join('，');
       const delve = expeditionOf(life);
       const cowed = canIntimidate(life, life.encounter);
       return [
@@ -317,7 +318,7 @@ export class LifeView {
       ]
       : [
         ...pace.sit.map(({ months, label }, i) => ({ id: SITTING[i]!, label, note: pace.realm ? `${months} 個月` : duration(months), disabled: full, onClick: run({ type: 'sit', months }) })),
-        { id: 'sitFull', label: '坐至瓶頸', note: full ? (isAtCap(life) ? '修為已滿' : '沉澱已極') : canSitThrough(life) ? roughly(Math.ceil((requirementOf(life) - life.cultivation) / sittingGain(life))) : '一點靈明點滿解鎖', disabled: full || !canSitThrough(life), onClick: run({ type: 'sitUntilFull' }) },
+        { id: 'sitFull', label: '坐至瓶頸', note: full ? (isAtCap(life) ? '修為已滿' : '沉澱已極') : canSitThrough(life) ? roughly(Math.ceil((requirementOf(life) - life.cultivation) / (sittingGain(life) * streakFactor(life)))) : '一點靈明點滿解鎖', disabled: full || !canSitThrough(life), onClick: run({ type: 'sitUntilFull' }) },
       ];
     const done = isAtCap(life);
     const buttons: ActionButton[] = [
@@ -462,7 +463,8 @@ export class LifeView {
           ...(life.abode ? [['洞府', abodeSummary(life.abode)] as [string, string]] : []),
           ...(life.flags.includes(MEDICINE) ? [['丹藥', '醫者的療傷丹，下次在戰鬥或奇遇中受傷時自動服下，免去傷勢'] as [string, string]] : []),
           ...heldTreasures(life).map((item): [string, string] => ['異寶', `${item.name}，${treasureFact(life, item)}`]),
-          ...life.relics.map((id) => byId(relics, id)).map((relic): [string, string] => ['飾品', `${relic.name}，${describeBoons(relic.effects)}`]),
+          ...life.relics.map((id) => byId(relics, id)).map((relic): [string, string] => ['飾品', `${relic.name}，${describeRelic(relic, life.relicState.past)}`]),
+          ...activePairs(life).map((pair): [string, string] => ['成對', `${pair.name}，${pair.description}`]),
           ...treeFacts(life),
           ...life.afflictions.map((a): [string, string] => {
             const data = byId(consequences, a.id);

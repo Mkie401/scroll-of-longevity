@@ -3,7 +3,7 @@ import { boonFactor } from './boons';
 import { bodyAllowsSkill } from './crippled';
 import { byId, commons, enemies, facilities, ranks, sects, skills, type Facility, type FacilityOption, type Skill } from './data';
 import { wornItem } from './gear';
-import { addChronicle, addLog, clampAttribute, isFull, isRootless, monthlyGain, remainingMonths, requirementOf } from './life';
+import { addChronicle, addCultivation, addLog, clampAttribute, isFull, isRootless, monthlyGain, remainingMonths } from './life';
 import { MASTERY_MAX, gainMastery, masteryLevel } from './mastery';
 import { gainCultivation, inflict, learnSkill, scaleStones } from './rewards';
 import type { Rng } from './rng';
@@ -131,7 +131,7 @@ export function applyFacility(save: LivingSave, rng: Rng, id: string): boolean {
       break;
     case 'lecture':
       // 講的是基礎，不像遊歷所得那樣隨大境界放大
-      life.cultivation = Math.min(requirementOf(life), life.cultivation + monthlyGain(life) * effect.gainMonths);
+      addCultivation(life, monthlyGain(life) * effect.gainMonths);
       notes.push(`修為增加 ${whole(life.cultivation - before)}`);
       break;
     case 'comprehend':
