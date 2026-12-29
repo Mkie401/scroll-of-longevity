@@ -493,7 +493,7 @@ const offerCards = (life: Life, offer: Treasure[]): Node[] => [
   // 先看得到每件的用處，來歷放在後面
   h('div', { class: 'offer' }, ...offer.map((item) => {
     const note = treasureNote(life, item);
-    return h('section', {}, relicIcon(item), h('p', {}, h('b', {}, item.name), ` ${describeTreasure(item)}。`, ...(note ? [h('span', { class: 'note' }, `${note}。`)] : [])));
+    return h('section', {}, relicIcon(item), h('p', {}, h('b', {}, item.name), item.graft && !canGraft(life, item) ? ' ' : ` ${describeTreasure(item)}。`, ...(note ? [h('span', { class: 'note' }, `${note}。`)] : [])));
   }), ...(offer.some(({ imprint }) => imprint) ? laws.map(({ id, name }) => h('p', { class: 'note' }, `${name}：${treasureRules.imprints[id]}。`)) : [])),
   ...offer.map(({ lore }) => h('p', { class: 'note' }, lore)),
 ];
