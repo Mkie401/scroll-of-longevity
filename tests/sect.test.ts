@@ -105,8 +105,8 @@ describe('練氣期的宗門弟子', () => {
   const young = (location: string, change = {}) => at(location, { stage: 0, maxStage: 0, sect: membership(), ...change });
 
   it('能領差事、累積貢獻、兌換與參加大比，晉升仍看境界', () => {
-    for (const { location, id } of sects) {
-      const met = living(act(young(location, { sect: membership(id) }), { type: 'mission', id: 'patrol' }).save);
+    for (const { location, id, faction } of sects) {
+      const met = living(act(young(location, { sect: membership(id) }), { type: 'mission', id: faction === 'demonic' ? 'tribute' : 'patrol' }).save);
       expect(win(met).life.sect!.totalMerit).toBe(Math.round(18 * sectRules.juniorMerit));
     }
     const rich = young('lieyang', { sect: membership('lieyang', { merit: 500, totalMerit: 500 }) });
