@@ -77,14 +77,14 @@ describe('孤燈換防', () => {
 });
 
 describe('守門的師父', () => {
-  it('共用的隱脈劇情只留下煮茶，其餘四則不會遇到', () => {
+  it('不會遇到各宗共用的隱脈劇情', () => {
     const stories = ['masterGuidance', 'masterLegacy', 'hermitWound', 'hermitShield', 'hermitParting'];
     const met = [0, 50].flatMap((bond) => {
       const save = disciple(2, { stage: 9, maxStage: 9, flags: ['mentor:hermit'] });
       addBond(save.life, 'mentor', bond);
       return stories.filter((id) => meets(save, id));
     });
-    expect([...new Set(met)]).toEqual(['masterGuidance']);
+    expect(met).toEqual([]);
   });
 
   it('死鬥落敗時隔著群山相救，不離開石門，每個大境界一次', () => {
