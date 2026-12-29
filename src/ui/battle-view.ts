@@ -8,7 +8,8 @@ import type { BattleResult } from '../core/fighter';
 import { h } from './dom';
 import { chineseNumber } from './format';
 import { innateNote } from './origin-view';
-import { innateText, physiqueGrade } from './physique-view';
+import { gradeName } from '../core/physique';
+import { innateText } from './physique-view';
 import { describeSkill } from './skill-text';
 import { statusIcon } from './status-icon';
 import { demonLook, playerLook } from './battle/look';
@@ -137,7 +138,7 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
   const passives = [
     ...result.arts,
     ...result.talents,
-    ...(born ? [{ name: born.name, description: `${physiqueGrade(born)}，${describePassive(result.physique!.passive)}` }] : []),
+    ...(born ? [{ name: born.name, description: `${gradeName(born)}，${describePassive(result.physique!.passive)}` }] : []),
   ].map((passive) => chip(passive.name, passive.description));
   const learned = [...skillChips.values()];
   const divine = born && (born.innate ?? born.vow?.innate ?? born.trait);

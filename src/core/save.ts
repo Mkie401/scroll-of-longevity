@@ -1,6 +1,6 @@
 import { pastCause, sectlessStart, startingKit, wanderingStart } from './birth';
 import {
-  abodeRules, adventures, arts, balance, bosses, byId, clueEntries, consequences, domains, elements, elixirs, endings, enemies, expeditions, factionRules, gearItems, gearRules, heirlooms, laws, legacyPerks, legacyPhysiques, locations, map, origins, pages, perks, physiques, pills, plates, ranks, realms, relicRules, relics, renamedPhysiques, routes, scenarios, sectRules, sects, sectTrials, skillConditions, skills, spoils, treasures, tribulation, type BoonEffects, type LegacyPerk,
+  abodeRules, adventures, arts, balance, bosses, byId, clueEntries, consequences, domains, elements, elixirs, endings, enemies, expeditions, factionRules, gearItems, gearRules, heirlooms, immortal, immortalForms, laws, legacyPerks, legacyPhysiques, locations, map, origins, pages, perks, physiques, pills, plates, ranks, realms, relicRules, relics, renamedPhysiques, routes, scenarios, sectRules, sects, sectTrials, skillConditions, skills, spoils, treasures, tribulation, type BoonEffects, type LegacyPerk,
 } from './data';
 import { bareHands } from './gear';
 import { freshRelicState } from './relic-effects';
@@ -14,6 +14,7 @@ import { Rng } from './rng';
 import { LAST_STAGE } from './stages';
 import { addToCollection, checkCollection, emptyCollection, recordCollection } from './collection';
 import { formCircle } from './circle';
+import { IMMORTAL } from './immortal';
 import { rememberNames } from './names';
 import { championFlag, freshStanding } from './sect';
 import { canLay } from './heirloom';
@@ -622,9 +623,21 @@ function upgradeFromV34(save: Json): void {
   save.version = 35;
 }
 
-/** 第 37 版：記住做下日後會有餘波的事時的年紀。第 36 版留給同時進行的仙體改版，結構上不影響這裡 */
+const freshPowers = () => {
+  const { unsealed, sealedRoots, powers, reaped, shedRealm, secondDomain } = freshBody();
+  return { unsealed, sealedRoots, powers, reaped, shedRealm, secondDomain };
+};
+
+/** 第 36 版加入仙體 */
+function upgradeFromV35(save: Json): void {
+  requireObject(save.meta, 'meta').immortalMisses = 0;
+  if (save.phase === 'life') Object.assign(requireObject(requireObject(save.life, 'life').bodyState, 'bodyState'), freshPowers());
+  save.version = 36;
+}
+
+/** 第 37 版：記住做下日後會有餘波的事時的年紀 */
 function upgradeFromV36(save: Json): void {
-  if (save.phase === 'life') requireObject(save.life, 'life').deeds ??= {};
+  if (save.phase === 'life') requireObject(save.life, 'life').deeds = {};
   save.version = 37;
 }
 
@@ -638,7 +651,7 @@ function checkLegacy(meta: Json): void {
   if (meta.lineage !== null) byId(sects, String(meta.lineage));
   requireArrays(meta, ['lastRecipes']);
   (meta.lastRecipes as string[]).forEach((id) => byId(abodeRules.recipes, id));
-  requireNumbers(meta, ['highestStageReached', 'treasureMisses']);
+  requireNumbers(meta, ['highestStageReached', 'treasureMisses', 'immortalMisses']);
   checkStage(meta.highestStageReached);
   requireArrays(meta, ['unlockedWildArts', 'unlockedWildSkills']);
   const seen = meta.unlockedWildArts as string[];
@@ -710,10 +723,18 @@ function checkRelics(value: Json): void {
 
 function checkPhysique(life: Json): void {
   const state = requireObject(life.bodyState, 'bodyState');
-  requireNumbers(state, ['hungry', 'devoured', 'rewound']);
+  requireNumbers(state, ['hungry', 'devoured', 'rewound', 'unsealed']);
   if (typeof state.overcame !== 'boolean') throw new Error('存檔欄位有誤：bodyState');
   if (state.inherited !== null) byId(skills, String(state.inherited));
   if (life.physique !== null) byId(physiques, String(life.physique));
+  requireArrays(state, ['sealedRoots']);
+  rootGrade(state.sealedRoots as string[]);
+  requireArrays(state, ['powers']);
+  requireNumbers(state, ['shedRealm']);
+  requireNumbers(requireObject(state.reaped, 'bodyState'), ['realm', 'used']);
+  if (state.secondDomain !== null) byId(domains, String(state.secondDomain));
+  if ((state.powers as string[]).length > Number(state.unsealed) || !(state.powers as string[]).every((id, i) => immortal.seals[i]?.powers.some((power) => power.id === id))) throw new Error('存檔欄位有誤：powers');
+  if (!immortalForms[Number(state.unsealed)] || (life.physique !== IMMORTAL && (state.unsealed !== 0 || (state.sealedRoots as string[]).length > 0))) throw new Error('存檔欄位有誤：bodyState');
   if (life.physiqueDraw === null) return;
   const draw = requireObject(life.physiqueDraw, 'physiqueDraw');
   requireArrays(draw, ['options']);
@@ -905,7 +926,7 @@ export function parseSave(text: string): Save {
   if (save.version === 32) upgradeFromV32(save);
   if (save.version === 33) upgradeFromV33(save);
   if (save.version === 34) upgradeFromV34(save);
-  if (save.version === 35) save.version = 36;
+  if (save.version === 35) upgradeFromV35(save);
   if (save.version === 36) upgradeFromV36(save);
   if (save.version !== 37) throw new Error('不支援這個存檔版本');
   requireNumbers(save, ['rng', 'worldMonths']);

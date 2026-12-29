@@ -1,13 +1,13 @@
 import { attunedRoot, isAttuned } from '../core/arts';
 import { balance, byId, elements, sects } from '../core/data';
 import { STAT_NAMES } from '../core/gear';
-import { GRAFT_MULTIPLIER, gradeOf, isRootless, rootDrawback, rootMultiplier } from '../core/life';
+import { GRAFT_MULTIPLIER, gradeOf, isRootless, rootDrawback, rootMultiplier, traitsOf } from '../core/life';
 import type { CombatId, Life } from '../core/types';
 import { percent, signedPercent as signed } from '../core/numbers';
 
 /** 修練倍率；特殊靈根另寫主修相合功法時的倍率 */
 export function rootSpeed(life: Life): string {
-  if (isRootless(life)) return `淬體打磨，修練倍率 ${percent(rootMultiplier(life))}（${balance.tempering.map(percent).join('、')}，隨大境界提高）`;
+  if (isRootless(life)) return `淬體打磨，修練倍率 ${percent(rootMultiplier(life))}${traitsOf(life).lockRootMultiplier ? '' : `（${balance.tempering.map(percent).join('、')}，隨大境界提高）`}`;
   const { multiplier, matchedMultiplier } = gradeOf(life);
   if (!matchedMultiplier) {
     const speed = `修練倍率 ${percent(rootMultiplier(life))}`;

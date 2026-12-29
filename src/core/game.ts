@@ -11,12 +11,15 @@ import { stirCircle, visit } from './circle-story';
 import { boonFactor, boonSum } from './boons';
 import { attemptBreakthrough, settlingMonthsLeft, type BreakthroughOutcome } from './breakthrough';
 import { challengeBoss } from './bosses';
-import { balance, byId, missions, texts } from './data';
+import { balance, byId, immortal, missions, texts } from './data';
 import { wear } from './gear';
 import { seekHeirloom } from './heirloom';
+import { chooseSecondDomain } from './domains';
+import { choosePower, powerChoice, powerOf, summonScourge } from './immortal';
 import { addChronicle, addLog, clampAttribute, isAtCap, isFull, isRootless } from './life';
 import { mark } from './keepsake';
-import { streakFactor } from './pace';
+import { paceOf, streakFactor } from './pace';
+import { applyEffects } from './rewards';
 import { chooseArtBranch } from './arts';
 import { chooseMasteryBranch, recast } from './mastery';
 import { destineOrigin } from './origins';
@@ -38,7 +41,7 @@ import { collectTithe, payTithe, type TitheWay } from './tithe';
 import { settle } from './settlement';
 import { realmIndex, realmOf } from './stages';
 import type { BattleResult } from './fighter';
-import { avoidEncounter, buy, equip, fightEncounter, hearsBell, intimidateEncounter, luckFactor, moveTo, travel } from './travel';
+import { avoidEncounter, buy, equip, fightEncounter, hearsBell, intimidateEncounter, learnSomething, luckFactor, moveTo, travel } from './travel';
 import { claimTreasure } from './treasure-offer';
 import { advanceMonth } from './time';
 import { chooseFinal, faceTribulation, inTribulation, prepareGuard, startTribulation, withdrawTribulation } from './tribulation';
@@ -131,6 +134,12 @@ export type Action =
   | { type: 'intimidate' }
   /** 向此地的道標強敵登門挑戰 */
   | { type: 'challengeBoss'; id: string }
+  /** 仙體引下頭頂的天罰 */
+  | { type: 'summonScourge' }
+  /** 解開封印後，二選一取回仙人能力 */
+  | { type: 'choosePower'; id: string }
+  /** 雙域的第二座領域 */
+  | { type: 'chooseSecondDomain'; id: string }
   | { type: 'equip'; loadout: Loadout }
   /** 五重的技法二選一參悟化境 */
   | { type: 'chooseMasteryBranch'; skillId: string; branchId: string }
@@ -164,7 +173,7 @@ export interface ActionResult {
 }
 
 /** 遇敵、奇遇與秘境中也能做的事 */
-const ANYTIME: Action['type'][] = ['equip', 'chooseMasteryBranch', 'chooseArtBranch', 'recast', 'wear', 'setCompass', 'copySkill', 'rename', 'choosePhysique', 'redrawPhysique'];
+const ANYTIME: Action['type'][] = ['equip', 'chooseMasteryBranch', 'chooseArtBranch', 'recast', 'wear', 'setCompass', 'copySkill', 'rename', 'choosePhysique', 'redrawPhysique', 'choosePower', 'chooseSecondDomain'];
 
 export const NAME_MAX = 8;
 
@@ -211,6 +220,7 @@ export function newSave(seed: number): Save {
       lastRecipes: [],
       pastNames: [],
       treasureMisses: 0,
+      immortalMisses: 0,
       collection: emptyCollection(),
     },
   };
@@ -260,6 +270,7 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
   }
   if (arenaPause(life) && !['arenaFate', 'arenaNext', 'arenaLeave', ...ANYTIME].includes(action.type)) throw new Error('人還在血臺上，須先決定再戰或收手');
   if (life.adventure && !['choose', ...ANYTIME].includes(action.type)) throw new Error('奇遇當前，須先做出選擇');
+  if (powerChoice(life) && !ANYTIME.includes(action.type)) throw new Error('封印剛解，須先選定取回的能力');
   if (life.treasureOffer && !['claimTreasure', ...ANYTIME].includes(action.type)) throw new Error('異寶當前，須先取捨');
   if (inTribulation(life) && !['advanceTribulation', 'withdrawTribulation', 'chooseFinalEnding', ...ANYTIME].includes(action.type)) {
     throw new Error('天劫當前，沒有別的事可做');
@@ -319,6 +330,15 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
     }
     case 'challengeBoss':
       challengeBoss(save, action.id);
+      return { save };
+    case 'choosePower':
+      choosePower(life, action.id);
+      return { save };
+    case 'chooseSecondDomain':
+      chooseSecondDomain(life, action.id);
+      return { save };
+    case 'summonScourge':
+      summonScourge(life);
       return { save };
     case 'delve': {
       const { died, story } = enterRealm(save, rng, action.oil);
@@ -606,6 +626,8 @@ function sit(save: LivingSave, rng: Rng, months: number): ActionResult {
     if (life.adventure) break;
   }
   if (life.adventure || life.encounter) life.relicState.satMonths *= relicSum(life, 'streakKept');
+  const outing = sendAvatar(save, rng, elapsed);
+  if (outing) stories.push(outing);
   if (settling) {
     addLog(life, pickFresh(life, rng, texts.settle));
     return { save, story: gather(stories) };
@@ -620,6 +642,26 @@ function sit(save: LivingSave, rng: Rng, months: number): ActionResult {
   }
   announceFull(life);
   return { save, story: gather(stories) };
+}
+
+/** 分身趁本尊閉關在外遊歷：帶回靈石與所學，偶爾引來一則奇遇 */
+function sendAvatar(save: LivingSave, rng: Rng, elapsed: number): Story | undefined {
+  const { life } = save;
+  const power = powerOf(life, 'avatar');
+  if (!power) return undefined;
+  const trips = Math.min(power.trips!, Math.floor(elapsed / (paceOf(life).travel.months * 4)));
+  if (trips < 1) return undefined;
+  const { win } = balance.stones;
+  const notes: string[] = [];
+  let stones = 0;
+  for (let i = 0; i < trips; i++) {
+    stones += rng.int(win.normal[0]!, win.normal[1]!);
+    const learned = rng.chance(power.loot!) && learnSomething(life, rng, balance.travel.win.normal.innerWeight);
+    if (learned) notes.push(learned);
+  }
+  notes.unshift(...applyEffects(save, rng, [{ type: 'stones', value: stones }]).notes);
+  addLog(life, `${immortal.texts.avatar}${notes.join('，')}。`, 'good');
+  return life.adventure || life.encounter || !rng.chance(power.tale!) ? undefined : meetAdventure(save, rng);
 }
 
 /** 久坐途中可能有好幾次感悟，結束時合成一則 */

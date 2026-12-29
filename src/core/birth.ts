@@ -1,4 +1,5 @@
 import { adventures, arts, balance, byId, consequences, elements, endings, map, origins, realms, rootGrades, sectRules, sects, skills, type Origin } from './data';
+import { IMMORTAL, rollImmortal } from './immortal';
 import { gainClue } from './clues';
 import { bareHands, gainGear, rollGear } from './gear';
 import { addChronicle, addLog, clampAttribute, isRootless, rootName } from './life';
@@ -198,6 +199,6 @@ export function createLife(rng: Rng, meta: Meta): Life {
   if (boonSum(life, 'startCrippled')) startCrippled(life, rng);
   addLog(life, origin.intro);
   grantHeritage(life, meta, rng);
-  life.physiqueDraw = { options: drawPhysiques(rng, life), redraws: 0 };
+  life.physiqueDraw = { options: [...drawPhysiques(rng, life), ...(rollImmortal(life, meta, rng) ? [IMMORTAL] : [])], redraws: 0 };
   return life;
 }

@@ -34,6 +34,8 @@ export interface Fighter {
   innates?: ({ skill: Skill } & Pick<Innate, 'when' | 'below' | 'interval' | 'stacks'>)[];
   /** 開場展開的領域；還不到煉虛的人沒有 */
   domain?: DomainId;
+  /** 雙域：與第一座同時展開 */
+  secondDomain?: DomainId;
   /** 這個人守著的殘界法則，對雙方都生效 */
   laws?: LawId[];
   /** 法則不同時生效，每滿幾回合輪到下一條 */
@@ -201,6 +203,12 @@ export interface Unit extends Fighter {
   renewing: Timed;
   /** 護身擋下攻擊時反擊的威力 */
   reprisal: number;
+  /** 仙瞳已經看破過一招 */
+  eluded: boolean;
+  /** 打中過自己的技法 */
+  familiar: Set<string>;
+  /** 上次吐還時累計承受的傷害 */
+  repaid: number;
   /** 蓄好的勢，下一門造成傷害的技法用掉 */
   momentum: Extract<WanderEffect, { type: 'gatherMomentum' }> | null;
   /** 這幾個回合不能施展技法 */
@@ -312,6 +320,7 @@ function createUnit(side: Side, fighter: Fighter, foe: Fighter, rng: Rng): Unit 
     form: rng.vary(balance.battle.formVariance, luckBias(fighter)),
     thorns: { value: 0, roundsLeft: 0 }, exposed: { value: 0, roundsLeft: 0 }, renewing: { value: 0, roundsLeft: 0 }, reprisal: 0,
     momentum: null, forbidden: null, lastCast: null, dazedAt: -Infinity, scattered: { spent: 0, refund: 0 },
+    eluded: false, familiar: new Set(), repaid: 0,
     edge: 0, scales: fighter.passives.find(({ scale }) => scale)?.scale?.times ?? 0, rebuked: false,
     debts: [], deferred: 0, hexagram: null, foreseen: false, mirrored: null, asked: false, haste: 0, field: { thunderIn: null, parched: false, inverted: false },
   };
@@ -322,7 +331,7 @@ type PassiveSum = 'damage' | 'heavySkill' | 'skillDamage' | 'alternate' | 'heali
   | 'heavyPierce' | 'overflow' | 'healStrike' | 'healPoison' | 'swell' | 'qiOnHit' | 'selfBurn' | 'burnGuard' | 'harvest' | 'counter' | 'singleSword' | 'pursuitChain' | 'focus' | 'paralyze' | 'comboParalyze'
   | 'minionLeech' | 'soulLeech' | 'leechFury' | 'poisonLeech' | 'bulwark' | 'linger' | 'frostfire' | 'bloodForge' | 'openingBleed'
   | 'qiRegen' | 'dodge' | 'swift' | 'rage' | 'minionPower' | 'alternateQiRestore' | 'selfBleedPerRound' | 'lawWard'
-  | 'freeSwords' | 'openingPierce' | 'grit' | 'openingShield' | 'wellspring' | 'ailmentDamage' | 'exploit';
+  | 'freeSwords' | 'openingPierce' | 'grit' | 'openingShield' | 'wellspring' | 'ailmentDamage' | 'exploit' | 'temperedBone' | 'hush' | 'counterflow';
 
 const passiveSum = (unit: Unit, key: PassiveSum): number =>
   unit.passives.reduce((sum, passive) => sum + (passive[key] ?? 0), 0);
@@ -330,11 +339,11 @@ const passiveSum = (unit: Unit, key: PassiveSum): number =>
 type PassiveFactor = 'healingReceivedFactor' | 'leechFactor' | 'qiCostFactor';
 const passiveFactor = (unit: Unit, key: PassiveFactor): number => unit.passives.reduce((product, passive) => product * (passive[key] ?? 1), 1);
 
-type PassiveFlag = 'freezeImmune' | 'slowImmune' | 'burnImmune' | 'noShield' | 'noWoodHeal' | 'noNaturalQiRegen' | 'castWithHpWhenOom' | 'burnStack' | 'pursuitCritical' | 'pursuitEach' | 'stubbornPoison' | 'swordReturn' | 'calmSea';
+type PassiveFlag = 'freezeImmune' | 'slowImmune' | 'burnImmune' | 'noShield' | 'noWoodHeal' | 'noNaturalQiRegen' | 'castWithHpWhenOom' | 'burnStack' | 'pursuitCritical' | 'pursuitEach' | 'stubbornPoison' | 'swordReturn' | 'calmSea' | 'eludeFirst' | 'lawless';
 const has = (unit: Unit, key: PassiveFlag): boolean => unit.passives.some((passive) => passive[key]);
 
 /** 借光、竭澤、問卦這類一門功法一條規則的被動；主修與輔修不會是同一門，取第一個即可 */
-const ruleOf = <K extends 'debt' | 'yielding' | 'drought' | 'augury' | 'mirror' | 'simplicity' | 'lastGuard' | 'minionBurn' | 'pursuitBurn' | 'edge' | 'hourglass' | 'scale' | 'rebuke' | 'calm'>(unit: Unit, key: K): Passive[K] =>
+const ruleOf = <K extends 'debt' | 'yielding' | 'drought' | 'augury' | 'mirror' | 'simplicity' | 'lastGuard' | 'minionBurn' | 'pursuitBurn' | 'edge' | 'hourglass' | 'scale' | 'rebuke' | 'calm' | 'swallow' | 'returned'>(unit: Unit, key: K): Passive[K] =>
   unit.passives.find((passive) => passive[key])?.[key];
 
 const burnsOn = ({ dots }: Unit): number => dots.filter(({ status }) => status === 'burn').length;
@@ -360,7 +369,7 @@ const uphillBonus = (unit: Unit, key: 'damagePerStage' | 'guardPerStage'): numbe
   unit.uphill * unit.passives.reduce((sum, { reverseSuppression }) => sum + (reverseSuppression?.[key] ?? 0), 0);
 
 /** 開戰時就算定的效果，奪不走 */
-const SETTLED: (keyof Passive)[] = ['stats', 'bodyAttack', 'formation', 'realmGuard', 'undying', 'fated', 'nullify', 'companion', 'openingPoison', 'mindful', 'ward', 'minions', 'defenseAttack', 'spiritDefense', 'mirror', 'openingBleed', 'edge', 'hourglass', 'scale', 'rebuke', 'calm', 'swordReturn', 'calmSea', 'freeSwords', 'openingShield', 'wellspring'];
+const SETTLED: (keyof Passive)[] = ['stats', 'bodyAttack', 'formation', 'realmGuard', 'undying', 'fated', 'nullify', 'companion', 'openingPoison', 'mindful', 'ward', 'minions', 'defenseAttack', 'spiritDefense', 'mirror', 'openingBleed', 'edge', 'hourglass', 'scale', 'rebuke', 'calm', 'swordReturn', 'calmSea', 'freeSwords', 'openingShield', 'wellspring', 'hush', 'returned', 'eludeFirst'];
 
 function baseStatOf(unit: Unit, stat: CombatId): number {
   const bonus = unit.modifiers.reduce((sum, m) => sum + (m.stat === stat ? m.value : 0), stat === 'spirit' ? defianceOf(unit, 'spirit') : stat === 'defense' ? ascendBonus(unit) : 0);
@@ -489,7 +498,15 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     unit.stats[image.stat] += image.value;
     unit.mirrored = image.stat;
   });
-  const clash = clashDomains({ domain: playerInfo.domain, spirit: clashSpirit(player.stats.spirit, player.passives) }, { domain: enemyInfo.domain, spirit: clashSpirit(enemy.stats.spirit, enemy.passives) });
+  // 仙軀歸位：對手展不開領域
+  const spread = ({ domain, secondDomain }: Fighter, foe: Unit) => (ruleOf(foe, 'returned') ? [] : [domain, secondDomain]);
+  const [[playerDomain, playerSecond], [enemyDomain, enemySecond]] = [spread(playerInfo, enemy), spread(enemyInfo, player)] as const;
+  const clash = clashDomains({ domain: playerDomain, spirit: clashSpirit(player.stats.spirit, player.passives) }, { domain: enemyDomain, spirit: clashSpirit(enemy.stats.spirit, enemy.passives) });
+  /** 雙域：沒被壓碎的人，第二座領域跟著展開 */
+  const seconds = ([[player, playerSecond], [enemy, enemySecond]] as const)
+    .filter(([unit, id]) => id && (clash.crushedBy === null || clash.crushedBy === unit.side) && !clash.active.includes(id))
+    .map(([unit, id]) => [unit, byId(domains, id!)] as const);
+  for (const [, { id }] of seconds) if (!clash.active.includes(id)) clash.active.push(id);
   const field = clash.active.map((id): Domain => byId(domains, id));
   const laws = [...new Set([...playerInfo.laws ?? [], ...enemyInfo.laws ?? []])];
   const lawCycle = laws.length > 1 ? playerInfo.lawCycle ?? enemyInfo.lawCycle : undefined;
@@ -497,7 +514,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
   let ruling = lawsAt(laws, lawCycle, 1);
   const lawOf = <Id extends LawId>(id: Id) => (ruling.includes(id) ? byId(allLaws, id).rules as LawRules[Id] : undefined);
   /** 落在這個人身上的法則：場上的，或對手法印刻著的 */
-  const lawOn = <Id extends LawId>(unit: Unit, id: Id) => lawOf(id) ?? (opponent(unit).imprint === id ? byId(allLaws, id).rules as LawRules[Id] : undefined);
+  const lawOn = <Id extends LawId>(unit: Unit, id: Id) => (has(unit, 'lawless') ? undefined : lawOf(id) ?? (opponent(unit).imprint === id ? byId(allLaws, id).rules as LawRules[Id] : undefined));
   /** 兩座領域不會改動同一條規則，取第一個即可 */
   const domainRule = <K extends keyof DomainRules>(key: K): DomainRules[K] => field.find(({ rules }) => rules[key] !== undefined)?.rules[key];
   const [noDefense, sureHit, invertEvery] = [domainRule('noDefense'), domainRule('sureHit'), domainRule('invertEvery')];
@@ -509,6 +526,8 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
   const isParched = (unit: Unit): boolean => rounds.length >= (lawOn(unit, 'qiDrought')?.from ?? Infinity);
   /** 重生時的震懾，等著寫進戰報 */
   let aftershock = '';
+  /** 劫骨認得眼前這一招，這次攻擊減去的比例 */
+  let dampened = 0;
   /** 正在把負面狀態映回去，不再來回映照 */
   let mirroring = false;
   /** 畫下的牢籠，與期間雙方普通攻擊的總傷 */
@@ -522,6 +541,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
   const lawBite = (unit: Unit): number => 1 - passiveSum(unit, 'lawWard');
   /** 雷罰倒數此刻認定的一方 */
   const condemned = (): Unit => {
+    if (has(player, 'lawless') !== has(enemy, 'lawless')) return has(player, 'lawless') ? enemy : player;
     if (player.realm !== enemy.realm) return player.realm > enemy.realm ? player : enemy;
     return player.hp / player.stats.hp >= enemy.hp / enemy.stats.hp ? player : enemy;
   };
@@ -685,7 +705,18 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
       if (shield.hp <= 0) bury(target);
       return { amount: 0, critical, absorbed };
     }
-    return { amount: smite(actor, target, force), critical, absorbed: 0 };
+    if (flowsBack(target, element)) {
+      const healed = mend(target, force * passiveSum(target, 'counterflow'));
+      aftershock += `五行逆流，${target.name}${healed ? `反而回復${healed}點氣血` : '毫髮無傷'}。`;
+      return { amount: 0, critical: false, absorbed: 0 };
+    }
+    return { amount: smite(actor, target, force * (1 - dampened)), critical, absorbed: 0 };
+  }
+
+  /** 逆五行：剋制本命第一種靈根的屬性；特殊靈根沒有剋星，改認同屬性 */
+  function flowsBack({ elements: [own], passives }: Unit, element: string | null): boolean {
+    if (!element || !own || !passives.some(({ counterflow }) => counterflow)) return false;
+    return byId(elements, own).special ? element === own : elements.some(({ id, overcomes }) => id === element && overcomes === own);
   }
 
   /** 對方身陷處境時的傷害加成 */
@@ -1312,6 +1343,11 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
       const cooldown = Math.max(Math.min(1, hastened), hastened - passiveSum(actor, 'swift') - actor.hasty.value);
       actor.cooldowns.set(skill.id, cooldown + 1 + (isInnate(actor, skill) ? 0 : slowness));
     }
+    if (!gratis && !isInnate(actor, skill) && has(target, 'eludeFirst') && !target.eluded) {
+      target.eluded = true;
+      say(actor.side, { type: 'skill', skillId: skill.id, hits: 0, critical: false }, `${actor.name}施展${skill.name}，${target.name}早已看在眼裡，這一招落了空。`);
+      return;
+    }
     const mirror = effectOf(skill, 'mirrorArt');
     if (mirror) {
       const { lastCast } = target;
@@ -1381,6 +1417,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     const cleaving = pierce(surge?.ignoreDefense ?? 0, heavy ? passiveSum(actor, 'heavyPierce') : 0);
     const hit = (power: number, bonus: number, ignoreDefense = 0, sense?: boolean, sharp = 0): Strike =>
       strike(actor, target, power, element, bonus, pierce(ignoreDefense, cleaving), sense, surge?.critical || honed ? 1 : sharp);
+    dampened = target.familiar.has(skill.id) ? passiveSum(target, 'temperedBone') : 0;
     for (const effect of nullified ? [] : skill.effects) {
       if (effect.type === 'detonate' && target.poison.stacks > 0) {
         land(hit(effect.power * target.poison.stacks, extra));
@@ -1458,6 +1495,9 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
         setModifier(target, { source: 'soulDrain', stat: 'spirit', value: Math.max(-balance.battle.maxSoulDrain, before - drain), roundsLeft: 3 });
       }
     }
+    if (dampened && struck > 0) aside += `${target.name}的骨頭記得這一招，傷害減半。`;
+    dampened = 0;
+    if (struck > 0) target.familiar.add(skill.id);
     const multiplier = relationOf(actor, element, target, isInverted());
     const evaded = offensive && hits > 0 && dodges === hits;
     const chosen = element === skill.element ? '' : `，化為${elementName(element)}行`;
@@ -1732,6 +1772,8 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
       unit.hp -= burning;
       say(null, { type: 'ailment', status: 'sha' }, `${unit.name}血煞沸騰，自損${burning}點氣血。`, { target: unit.side, amount: burning });
     }
+    regurgitate(unit);
+    if (over()) return;
     const seared = Math.min(unit.hp - 1, Math.round(unit.stats.hp * passiveSum(unit, 'selfBurn')));
     if (seared > 0) {
       unit.hp -= seared;
@@ -1766,6 +1808,29 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     reform(unit);
     tick(unit.cooldowns);
     tick(unit.seals);
+  }
+
+  /** 吞雷：存滿的傷害一次打回去 */
+  function regurgitate(unit: Unit): void {
+    const rule = ruleOf(unit, 'swallow');
+    const stored = unit.taken - unit.repaid;
+    if (!rule || unit.hp <= 0 || stored < unit.stats.hp * rule.full) return;
+    unit.repaid = unit.taken;
+    const target = opponent(unit);
+    const amount = hurt(target, stored * rule.share);
+    say(unit.side, { type: 'attack', critical: false }, `${unit.name}張口一吐，吞下的雷一併還了回去，造成${amount}點傷害。`, { target: target.side, amount });
+  }
+
+  /** 言出法隨：開口便封住對手最強的技法 */
+  function silence(unit: Unit): void {
+    const lasting = passiveSum(unit, 'hush');
+    const target = opponent(unit);
+    const best = [...target.skills].sort((a, b) => b.qiCost - a.qiCost)[0];
+    if (!lasting || !best || target.sanctity > 0) return;
+    target.seals.set(best.id, lasting);
+    target.afflictions += 1;
+    say(null, { type: 'shift' }, `${unit.name}只說了一個字。${target.name}的${best.name}封住${lasting}回合。`);
+    reflect(target, (foe) => { if (foe.sanctity === 0) sealOne(foe, lasting); });
   }
 
   /** 常伴的召喚物倒下後，隔幾回合重新凝聚 */
@@ -1810,9 +1875,9 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     const { crushedBy } = clash;
     const text = crushedBy
       ? `雙域相撞，${(crushedBy === 'player' ? player : enemy).name}以神識壓碎對方法域，「${field[0]!.name}」籠罩全場。${field[0]!.opening}`
-      : field.length > 1 ? `${player.name}展開「${field[0]!.name}」，${enemy.name}展開「${field[1]!.name}」。神識相持不下，雙域並立。`
-        : `${player.domain && enemy.domain ? '雙方展開同一座' : `${(player.domain ? player : enemy).name}展開`}「${field[0]!.name}」。${field[0]!.opening}`;
-    say(null, { type: 'domain', ids: clash.active, crushed: crushedBy !== null }, text);
+      : playerDomain && enemyDomain && playerDomain !== enemyDomain ? `${player.name}展開「${field[0]!.name}」，${enemy.name}展開「${field[1]!.name}」。神識相持不下，雙域並立。`
+        : `${playerDomain && enemyDomain ? '雙方展開同一座' : `${(playerDomain ? player : enemy).name}展開`}「${field[0]!.name}」。${field[0]!.opening}`;
+    say(null, { type: 'domain', ids: clash.active, crushed: crushedBy !== null }, text + seconds.map(([unit, { name }]) => `${unit.name}另展開「${name}」，兩座領域同臨。`).join(''));
   }
 
   /** 法印在開場亮起；與場上相同的法則不會再疊一次 */
@@ -1850,14 +1915,14 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     // 法印的劫雷只找對手；場上的已經劈了他就不再重複
     for (const unit of [player, enemy]) {
       const target = opponent(unit);
-      if (unit.imprint !== 'thunderCountdown' || target === struck || over()) continue;
+      if (unit.imprint !== 'thunderCountdown' || has(target, 'lawless') || target === struck || over()) continue;
       const amount = hurt(target, Math.max(statOf(unit, 'attack'), statOf(unit, 'spirit')) * thunderRules.power * lawBite(target));
       say(null, { type: 'thunder' }, `第${rounds.length}回合，${unit.name}掌中法印一亮，殘缺劫雷劈去${target.name}${amount}點氣血。`, { target: target.side, amount });
     }
     if (!thunder || !struck || over()) return;
     const target = struck;
     const might = Math.max(...[player, enemy].flatMap((unit) => [statOf(unit, 'attack'), statOf(unit, 'spirit')]));
-    const reason = player.realm === enemy.realm ? '生機最盛' : '修為越線';
+    const reason = has(opponent(target), 'lawless') ? '才是外來之物' : player.realm === enemy.realm ? '生機最盛' : '修為越線';
     const amount = hurt(target, might * thunder.power * lawBite(target));
     say(null, { type: 'thunder' }, `第${rounds.length}回合，殘缺劫雷落下，認定${target.name}${reason}，劈去${amount}點氣血。`, { target: target.side, amount });
   }
@@ -1870,6 +1935,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     if (amount) say(null, { type: 'ailment', status: 'drought' }, `四野無靈，${unit.name}以氣血支撐，損失${amount}點氣血。`, { target: unit.side, amount });
   }
 
+  for (const unit of [player, enemy]) unit.sanctity = ruleOf(unit, 'returned')?.rounds ?? 0;
   for (const unit of [player, enemy]) {
     const stacks = passiveSum(unit, 'openingPoison');
     if (stacks) addPoison(unit, opponent(unit), stacks);
@@ -1884,6 +1950,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
       for (const { prologue } of [playerInfo, enemyInfo]) if (prologue) say(null, { type: 'shift' }, prologue);
       unfold();
       showImprint();
+      for (const unit of [player, enemy]) silence(unit);
     }
     turnLaws();
     swapBuffs();

@@ -7,7 +7,7 @@ import { infamyName } from '../core/demonic';
 import { canSeekRefuge, refugeCost } from '../core/discipline';
 import { fillNames, foeName, isGuarded, nameOf } from '../core/circle';
 import { choiceCost, describeAdventure, openChoices, whyCannotAfford } from '../core/adventure';
-import { abodeRules, adventures, balance, byId, consequences, domains, elements, elixirs, endings, enemies, factionRules, laws, map, pills, ranks, relics, sects, texts, treasureRules, treasures, type Asking, type Domain, type Treasure } from '../core/data';
+import { abodeRules, adventures, balance, byId, consequences, domains, elements, elixirs, endings, enemies, factionRules, laws, map, pills, ranks, relics, sects, texts, treasureRules, treasures, type Asking, type Domain, type Power, type Treasure } from '../core/data';
 import { inAbode, whyCannotOpen } from '../core/abode';
 import { COMPANION, hasCompanion, isDaoMate, hasScroll, unfoldScroll } from '../core/companion';
 import { describePassive, slotName, STAT_NAMES, wornGear } from '../core/gear';
@@ -23,6 +23,7 @@ import {
   goldenCoreOf, isAtCap, isFull, naturalRoots, remainingMonths, requirementOf, rootName, sittingGain,
   traitsOf,
 } from '../core/life';
+import { canShed, dueSeal, powerChoice } from '../core/immortal';
 import { offerCost } from '../core/physique';
 import { MEDICINE, scaleStones } from '../core/rewards';
 import { locationOf } from '../core/map';
@@ -134,9 +135,10 @@ export class LifeView {
     const [speaker, role] = adventure ? [fillNames(life, adventure.speaker ?? adventure.name), adventure.during === 'story' && adventure.category === 'story' ? '故人' : adventure.during === 'crisis' ? '破局' : adventure.during === 'writ' ? '魔令目標' : '奇遇'] : [life.name, standing(life)];
     this.speaker.replaceChildren(h('div', { class: 'portrait', 'aria-hidden': 'true' }, speaker.slice(0, 1)), h('b', {}, speaker), h('span', {}, role));
     const offer = life.treasureOffer?.map((id) => byId(treasures, id));
-    this.dialogue.hidden = !adventure && !offer;
+    const powers = powerChoice(life);
+    this.dialogue.hidden = !adventure && !offer && !powers;
     this.log.hidden = !this.dialogue.hidden;
-    this.dialogue.replaceChildren(...(adventure ? [h('h2', {}, adventure.name), ...describeAdventure(save, adventure).map((text) => h('p', {}, text))] : offer ? offerCards(life, offer) : []));
+    this.dialogue.replaceChildren(...(adventure ? [h('h2', {}, adventure.name), ...describeAdventure(save, adventure).map((text) => h('p', {}, text))] : offer ? offerCards(life, offer) : powers ? powerCards(powers) : []));
     this.log.replaceChildren(
       ...life.log.map((entry) => h('li', { class: entry.kind }, h('span', {}, ageYears(entry.age)), h('p', {}, entry.text))),
     );
@@ -146,7 +148,7 @@ export class LifeView {
     this.encounter.hidden = !life.encounter && !pause;
     this.encounter.replaceChildren(...(life.encounter ? encounterCard(life, life.encounter) : pause ? arenaCard(life, pause) : []));
 
-    this.actions.classList.toggle('facing', Boolean(life.encounter || life.adventure || life.delve || life.treasureOffer || arenaPause(life)));
+    this.actions.classList.toggle('facing', Boolean(life.encounter || life.adventure || life.delve || life.treasureOffer || powerChoice(life) || arenaPause(life)));
     const buttons = this.actionButtons(save);
     this.actions.classList.toggle('crowded', buttons.length > 8);
     this.actions.replaceChildren(...buttons.map((button) =>
@@ -243,6 +245,8 @@ export class LifeView {
     const prepare: ActionButton = {
       id: 'loadout', label: '整備', note: '裝備與技法', onClick: () => openLoadout(this.context),
     };
+    const powers = powerChoice(life);
+    if (powers) return [...powers.map(({ id, name }) => ({ id, label: name, note: '選定後這一世不能更改', onClick: run({ type: 'choosePower', id }) })), prepare];
     if (life.treasureOffer) {
       return [
         ...life.treasureOffer.map((id) => byId(treasures, id)).flatMap((item): ActionButton[] => {
@@ -288,7 +292,7 @@ export class LifeView {
         : kind === 'writClaim' ? { id: 'avoid', label: '讓給他', note: '魔令作廢，得少許貢獻', onClick: run({ type: 'avoid' }) }
         : kind === 'enforcer' ? { id: 'avoid', label: '低頭', note: '血稅加倍收走，不動手', onClick: run({ type: 'avoid' }) }
         : kind === 'arena' ? { id: 'avoid', label: '棄戰', note: life.sect!.arena!.wins ? '彩頭歸對手，人無傷' : '這一屆不再登臺', onClick: run({ type: 'avoid' }) }
-        : kind === 'boss' ? { id: 'avoid', label: '暫退', note: '尚未動手，沒有損失', onClick: run({ type: 'avoid' }) }
+        : kind === 'boss' || kind === 'scourge' ? { id: 'avoid', label: '暫退', note: '尚未動手，沒有損失', onClick: run({ type: 'avoid' }) }
         : { id: 'avoid', label: kind === 'prison' ? '收手' : deadly ? '逃離' : bout ? '認輸' : '避開', note: delve ? fleeNote(life, delve) : kind === 'prison' ? '沒有損失' : deadly ? flee : bout ? '以目前名次結算' : '沒有損失', onClick: run({ type: 'avoid' }) },
       ];
     }
@@ -329,6 +333,7 @@ export class LifeView {
         { id: 'sitFull', label: '坐至瓶頸', note: full ? (isAtCap(life) ? '修為已滿' : '沉澱已極') : canSitThrough(life) ? roughly(Math.ceil((requirementOf(life) - life.cultivation) / (sittingGain(life) * streakFactor(life)))) : '一點靈明點滿解鎖', disabled: full || !canSitThrough(life), onClick: run({ type: 'sitUntilFull' }) },
       ];
     const done = isAtCap(life);
+    const seal = dueSeal(life);
     const buttons: ActionButton[] = [
       ...(done ? [] : sitting),
       { id: 'rest', label: '靜養', note: '半年，療傷', onClick: run({ type: 'rest' }) },
@@ -338,11 +343,12 @@ export class LifeView {
         : location.id === abodeRules.site && life.stage >= abodeRules.openStage ? [{ id: 'abode', label: '開闢洞府', note: whyCannotOpen(life) ?? '跨世保留', onClick: () => openAbodeGate(this.context) }] : []),
       ...(location.kind === 'market' ? [{ id: 'shop', label: '坊市', note: '買丹藥殘卷', onClick: () => openShop(this.context) }] : []),
       ...(offersGuard(life, 'array') ? [{ id: 'guard', label: '避雷陣盤', note: whyCannotGuard(life, 'array') ?? '籌備護道', onClick: () => openPlace(location, save, this.context) }] : []),
+      ...(seal ? [{ id: 'scourge', label: '引下天罰', note: `勝則解開${seal.name}`, primary: isFull(life), onClick: run({ type: 'summonScourge' }) }] : []),
       prepare,
     ];
     if (done) {
       buttons.push(
-        { id: 'tribulation', label: '引動天劫', note: guardsOf(life).length ? '護道已備' : '尚無護道', primary: true, onClick: () => openTribulation(save, this.context) },
+        { id: 'tribulation', label: '引動天劫', note: seal ? '須先勝過天罰' : guardsOf(life).length ? '護道已備' : '尚無護道', primary: !seal, disabled: Boolean(seal), onClick: () => openTribulation(save, this.context) },
         { id: 'retire', label: '封山不渡', note: `以《${retreatName(life)}》作結`, onClick: () => this.confirmRetire(life) },
         { id: 'end', label: '閉門終老', note: '靜候壽元耗盡', onClick: run({ type: 'awaitEnd' }) },
       );
@@ -351,7 +357,7 @@ export class LifeView {
     const ready = canBreakthrough(life);
     buttons.push({
       id: 'breakthrough', label: '突破', primary: ready, disabled: !ready,
-      note: ready ? `${pillsFor(life.stage + 1).some(({ id }) => pillCount(life, id)) && !traitsOf(life).noPills ? '有丹可服' : '成功率'} ${percent(previewBreakthrough(life).rate)}` : '修為未滿',
+      note: ready ? `${pillsFor(life.stage + 1).some(({ id }) => pillCount(life, id)) && !traitsOf(life).noPills ? '有丹可服' : '成功率'} ${percent(previewBreakthrough(life).rate)}` : isFull(life) ? '須先勝過天罰' : '修為未滿',
       onClick: () => this.confirmBreakthrough(life),
     });
     buttons.push({ id: 'retire', label: '歸隱', note: '結束這一世', onClick: () => this.confirmRetire(life) });
@@ -508,6 +514,12 @@ const offerCards = (life: Life, offer: Treasure[]): Node[] => [
   ...offer.map(({ lore }) => h('p', { class: 'note' }, lore)),
 ];
 
+/** 解開封印後，二選一的仙人能力 */
+const powerCards = (powers: Power[]): Node[] => [
+  h('h2', {}, '封印已解，取回一種仙人之能'),
+  h('div', { class: 'offer' }, ...powers.map(({ name, description }) => h('section', {}, h('p', {}, h('b', {}, name), ` ${description}。`)))),
+];
+
 /** 十年以上只說整年，按鈕才放得下 */
 const roughly = (months: number): string => `約${duration(months >= 120 ? Math.round(months / 12) * 12 : months)}`;
 
@@ -520,7 +532,7 @@ function standing(life: Life): string {
   return life.pursuit ? '叛門之人' : '散修';
 }
 
-const ENCOUNTER_TITLES = { war: '宗門戰爭', tournament: '宗門大比', leaving: '離宗比試', pursuit: '宗門追兵', heirloom: '秘傳試煉', prison: '萬法牢獄', quota: '秘境名額', blood: '血鬥奪位', usurper: '有人奪位', writ: '魔令', writClaim: '同門搶功', feud: '仇家尋仇', boss: '道標強敵', tribulation: '天劫', arena: '血擂', tithe: '抓人抵稅', enforcer: '抗稅' } as const;
+const ENCOUNTER_TITLES = { war: '宗門戰爭', tournament: '宗門大比', leaving: '離宗比試', pursuit: '宗門追兵', heirloom: '秘傳試煉', prison: '萬法牢獄', quota: '秘境名額', blood: '血鬥奪位', usurper: '有人奪位', writ: '魔令', writClaim: '同門搶功', feud: '仇家尋仇', boss: '道標強敵', tribulation: '天劫', arena: '血擂', tithe: '抓人抵稅', enforcer: '抗稅', scourge: '天罰' } as const;
 
 /** 血擂上勝了一場：碗裡有什麼，再打下去有幾分把握 */
 function arenaCard(life: Life, pause: ArenaRun): Node[] {
@@ -571,7 +583,9 @@ function encounterCard(life: Life, encounter: Encounter): Node[] {
     ...(delve && !encounter.deadly && isFatal(delve) ? [h('p', { class: 'warning' }, '燈火所剩無幾，戰敗會使燈火耗盡，這一世會直接結束。')] : []),
     ...(encounter.foeHealth ? [h('p', { class: 'note' }, `偷襲得手，對手只剩 ${percent(encounter.foeHealth)} 氣血。`)] : []),
     ...(encounter.ownHealth ? [h('p', { class: 'warning' }, `${encounter.kind === 'arena' ? '帶著上一場的傷' : '行蹤被察覺'}，你以 ${percent(encounter.ownHealth)} 氣血應戰。`)] : []),
-    ...(encounter.deadly && encounter.kind !== 'tribulation' && hasDoll(life) ? [h('p', { class: 'note' }, '懷中的替死木偶微微發燙。落敗時，它會替你死一次。')]
+    ...(encounter.kind === 'scourge' ? [h('p', { class: 'note' }, '它衝著這副身子而來。落敗時，誰也替不了你。')]
+      : encounter.deadly && encounter.kind !== 'tribulation' && canShed(life) ? [h('p', { class: 'note' }, '落敗時，你會留下一副軀殼脫身，這個大境界只有一次。')]
+      : encounter.deadly && encounter.kind !== 'tribulation' && hasDoll(life) ? [h('p', { class: 'note' }, '懷中的替死木偶微微發燙。落敗時，它會替你死一次。')]
       : encounter.deadly && !life.delve && life.flags.includes(ALLY)
       ? [h('p', { class: 'note' }, '柳青禾的信符還在懷中，落敗時可保住性命一次。')]
       : encounter.deadly && !life.delve && isGuarded(life) ? [h('p', { class: 'note' }, `落敗時，師父${nameOf(life, 'mentor')}會出手保住你的性命。`)]

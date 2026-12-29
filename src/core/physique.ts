@@ -1,16 +1,20 @@
 import { artElement, canUseSkill, skillSlots } from './arts';
 import { boonSum, type Boons } from './boons';
-import { arts, balance, byId, physiqueGrades, physiqueRules, physiques, routes, skills, type Innate, type Passive, type Physique } from './data';
+import { arts, balance, byId, gradedPhysiques, physiqueGrades, physiqueRules, physiques, routes, skills, type Innate, type Passive, type Physique } from './data';
 import { bareHands } from './gear';
-import { addChronicle, addLog, clampAttribute, remainingMonths } from './life';
+import { IMMORTAL, isImmortal, powersOf, sealBody } from './immortal';
+import { addChronicle, addLog, bodyOf, clampAttribute, remainingMonths } from './life';
 import { scalePassive } from './passive';
 import { masterCopied } from './relic-effects';
 import type { Rng } from './rng';
 import type { AttributeId, BodyState, Life, Meta } from './types';
 
-export const physiqueOf = (life: Life): Physique | null => (life.physique ? byId(physiques, life.physique) : null);
+export const physiqueOf = (life: Life): Physique | null => bodyOf(life);
 
-export const freshBody = (): BodyState => ({ hungry: 0, devoured: 0, rewound: 0, overcame: false, inherited: null });
+/** 品階的名稱；仙體不分品階 */
+export const gradeName = ({ grade }: Physique): string => physiqueGrades.find(({ id }) => id === grade)?.name ?? '無品級';
+
+export const freshBody = (): BodyState => ({ hungry: 0, devoured: 0, rewound: 0, overcame: false, inherited: null, unsealed: 0, sealedRoots: [], powers: [], reaped: { realm: -1, used: 0 }, shedRealm: -1, secondDomain: null });
 
 /** 目前的修行：主修功法決定屬性與宗門；沒有時，看排在最前面、有屬性的技法 */
 function practiceOf(life: Life): { element?: string; sect?: string } {
@@ -36,7 +40,7 @@ export function physiquePassive(life: Life): Passive | null {
 /** 體質在戰鬥中的所有被動：基礎效果，以及不隨路線放大的代價與神通 */
 export function physiquePassives(life: Life): Passive[] {
   const physique = physiqueOf(life);
-  return physique ? [physiquePassive(life)!, ...physique.fixed] : [];
+  return physique ? [physiquePassive(life)!, ...physique.fixed, ...powersOf(life).flatMap(({ passive }) => passive ?? [])] : [];
 }
 
 /** 燃命決戰要獻出的月數；體質沒有這種神通，或餘下的壽元不夠時為 null */
@@ -70,7 +74,7 @@ export function physiqueOdds(life: Life): { name: string; chance: number }[] {
 export function drawPhysiques(rng: Rng, boons: Boons = {}, count = physiqueRules.choices + boonSum(boons, 'extraChoices')): string[] {
   const drawn: string[] = [];
   while (drawn.length < count) {
-    const left = physiques.filter(({ id }) => !drawn.includes(id));
+    const left = gradedPhysiques.filter(({ id }) => !drawn.includes(id));
     const grade = rng.weighted(physiqueGrades.filter(({ id }) => left.some((p) => p.grade === id)), (grade) => gradeWeight(boons, grade));
     drawn.push(rng.pick(left.filter((p) => p.grade === grade.id)).id);
   }
@@ -90,7 +94,9 @@ export function redrawPhysiques(life: Life, meta: Meta, rng: Rng): void {
   if (!life.physiqueDraw || cost === null) throw new Error('不能再重抽體質');
   if (cost > meta.points) throw new Error('輪迴點數不足');
   meta.points -= cost;
-  life.physiqueDraw = { options: drawPhysiques(rng, life), redraws: life.physiqueDraw.redraws + 1 };
+  // 仙體抽不出來，已經遇上的也不會因為重抽而錯過
+  const met = life.physiqueDraw.options.filter((id) => id === IMMORTAL);
+  life.physiqueDraw = { options: [...drawPhysiques(rng, life), ...met], redraws: life.physiqueDraw.redraws + 1 };
 }
 
 /** 選定這一世的體質，之後不能更換 */
@@ -106,9 +112,10 @@ export function choosePhysique(life: Life, id: string, meta: Pick<Meta, 'lastSki
   life.birthMood = clampAttribute(life.birthMood + (initAttributes.mood ?? 0));
   if (noGear) life.gear.worn = bareHands().worn;
   if (luckLock) life.attributes.luck = luckLock;
-  addChronicle(life, `覺醒${physique.name}（${byId(physiqueGrades, physique.grade).name}）。`, 'milestone');
+  addChronicle(life, `覺醒${physique.name}（${gradeName(physique)}）。`, 'milestone');
   addLog(life, `你覺醒了${physique.name}。${physique.lore}`, 'good');
   if (inheritTopSkill && meta.lastSkill) inherit(life, meta.lastSkill);
+  if (isImmortal(life)) sealBody(life);
 }
 
 /** 上一世最熟練的技法還留在掌心：不拘靈根都能施展，也不從一重練起 */

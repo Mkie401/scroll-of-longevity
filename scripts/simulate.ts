@@ -1,13 +1,14 @@
 /** 以固定策略自動玩大量輪迴，檢查數值平衡：npm run simulate */
 import { openChoices, whyCannotAfford } from '../src/core/adventure';
-import { abodeRules, adventures, arts, balance, bosses, byId, commons, elixirs, endings, expeditions, factionRules, gearItems, heirlooms, locations, missions, origins, perkBranches, perks, physiqueGrades, physiques, rootGrades, routes, scenarios, sects, sectTrials, skills, treasures, type Location } from '../src/core/data';
+import { abodeRules, adventures, arts, balance, bosses, byId, commons, elixirs, endings, expeditions, factionRules, gearItems, heirlooms, locations, missions, origins, perkBranches, perks, gradedPhysiques, physiqueGrades, physiques, rootGrades, routes, scenarios, sects, sectTrials, skills, treasures, type Location } from '../src/core/data';
 import { wornItem } from '../src/core/gear';
 import { simulateBattle } from '../src/core/battle';
 import { createLife } from '../src/core/birth';
 import { playerFighter, readyInnate } from '../src/core/fighter';
 import { Rng } from '../src/core/rng';
 import { act, canSitThrough, newSave, type Action } from '../src/core/game';
-import { isAtCap, isFull, rootGrade, traitsOf } from '../src/core/life';
+import { dueSeal, isImmortal, powerChoice } from '../src/core/immortal';
+import { isAtCap, isFull, remainingMonths, rootGrade, traitsOf } from '../src/core/life';
 import { locationOf, threatOf, travelMonths } from '../src/core/map';
 import { reachable } from '../src/core/maze';
 import { isLanding, towerRoom, trialChance } from '../src/core/tower';
@@ -305,6 +306,8 @@ function choose(save: LivingSave, wander: boolean): Action {
     const best = life.physiqueDraw.options.reduce((a, b) => (gradeOf(b) > gradeOf(a) ? b : a));
     return gradeOf(best) === 0 && redrawCost(life) === 0 ? { type: 'redrawPhysique' } : { type: 'choosePhysique', id: best };
   }
+  const powers = powerChoice(life);
+  if (powers) return { type: 'choosePower', id: powers[picks === undefined ? save.worldMonths % 2 : Number(picks[life.bodyState.powers.length] ?? 0)]!.id };
   if (life.treasureOffer) {
     // 能用的裡面輪流挑
     const usable = life.treasureOffer.flatMap((id) => {
@@ -327,7 +330,7 @@ function choose(save: LivingSave, wander: boolean): Action {
     if (better) return better;
     if (canIntimidate(life, life.encounter)) return { type: 'intimidate' };
     // 挑戰之前估過勝算；暫退不花時間，在這裡重估會來回不停
-    if (life.encounter.kind === 'boss') return { type: 'fight' };
+    if (life.encounter.kind === 'boss' || life.encounter.kind === 'scourge') return { type: 'fight' };
     // 提審俘虜隨時可以重來，勝算不高就換一個
     const threshold = life.encounter.kind === 'prison' ? 0.92 : life.encounter.deadly ? 0.75 : 0.5;
     if (estimateWinRate(life, life.encounter, 10) >= threshold || isCornered(life)) return { type: 'fight' };
@@ -339,6 +342,17 @@ function choose(save: LivingSave, wander: boolean): Action {
     return tuneDomain(life, tribulationEncounter(life)) ?? { type: 'advanceTribulation' };
   }
   if (life.delve) return inRealm(life, life.delve as Exclude<Delve, { kind: 'tribulation' }>);
+  // 有把握就引下天罰；修為已滿而別無長進時，賭上這一世
+  const seal = dueSeal(life);
+  if (seal) {
+    const { enemy, strength, laws } = seal.trial;
+    const rate = estimateWinRate(life, { enemyId: enemy.id, stage: life.stage, strength, deadly: true, kind: 'scourge', ...(laws && { laws }) }, 40);
+    const stuck = isFull(life) && (life.stage % 3 === 2);
+    if (rate >= (stuck ? 0.6 : 0.85) || (stuck && remainingMonths(life) < life.lifespanMonths * 0.15)) return { type: 'summonScourge' };
+    if (stuck) return life.afflictions.some((a) => a.id === 'meridian') ? { type: 'rest' } : locationOf(life).kind === 'sect' || locationOf(life).kind === 'secretRealm' || inAbode(life) ? roaming(save) ?? { type: 'rest' } : { type: 'travel' };
+  }
+  // 仙體結丹前打不過多少人，一半的年頭閉門打坐
+  if (isImmortal(life) && life.stage < 6 && !isFull(life) && Math.floor(life.ageMonths / 24) % 2 === 0 && !life.afflictions.some(({ id }) => id === 'meridian')) return { type: 'sit', months: 12 };
   // 噬道之體快挨餓時，放下別的事去找對手
   const { hungerMonthsLimit } = traitsOf(life);
   if (hungerMonthsLimit && life.bodyState.hungry > hungerMonthsLimit / 2 && !life.afflictions.some((a) => a.id === 'meridian')) {
@@ -406,6 +420,8 @@ function choose(save: LivingSave, wander: boolean): Action {
 /** 用 --without=trades,ways 拿掉幾頁，比較那幾頁的份量；--route=sword 固定走一條本命道途，沒寫就四條輪流 */
 const option = (name: string) => process.argv.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
 const dropped = option('without')?.split(',') ?? [];
+/** 仙體每道封印選左（0）或右（1），例如 --powers=0101010，沒寫就輪流 */
+const picks = option('powers');
 const wayOfLife = (index: number): string => option('route') ?? routes[index % routes.length]!.id;
 
 /** 輪迴樹升滿時的節點，不含情境與尚未開放的 */
@@ -666,7 +682,7 @@ function growTree(wander: boolean, players: number, lives: number): void {
 /** 只有體質不同的兩個人對打：同樣的靈根、功法、技法與裝備，看體質值多少勝率；「相當戰力」是對手全屬性要乘上多少才打成平手 */
 function duelPhysiques(ids: string[]): void {
   const meta = newSave(1).meta;
-  const table = physiques.filter(({ id }) => ids.length === 0 || ids.includes(id)).map((physique) => {
+  const table = gradedPhysiques.filter(({ id }) => ids.length === 0 || ids.includes(id)).map((physique) => {
     const { id, name, routes: suited } = physique;
     const fits = sects.filter((sect) => !suited.length || suited.some((route) => byId(routes, route).sects.includes(sect.id)));
     const rate = (stage: number, offset: number, offer: boolean, devoured: number, strength = 1) => {
