@@ -2,7 +2,7 @@ import type { BreakthroughOutcome } from '../core/breakthrough';
 import { readClue } from '../core/adventure';
 import type { CorePart } from '../core/golden-core';
 import type { Meta } from '../core/types';
-import { readingView } from './codex-view';
+import { readingView } from './reading-view';
 import { openDialog } from './dialog';
 import { h } from './dom';
 
