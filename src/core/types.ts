@@ -36,7 +36,9 @@ export interface Sequel {
 
 /** 遊歷遇上、尚未決定迎戰或避開的敵人 */
 /** 宗門帶來的戰鬥：戰爭、大比、離宗比試與追殺 */
-export type EncounterKind = 'war' | 'tournament' | 'leaving' | 'pursuit' | 'heirloom' | 'prison' | 'quota' | 'blood' | 'usurper' | 'writ' | 'writClaim' | 'feud' | 'boss' | 'tribulation' | 'arena' | 'tithe' | 'enforcer' | 'scourge' | 'assembly';
+export type EncounterKind = 'war' | 'tournament' | 'leaving' | 'pursuit' | 'heirloom' | 'prison' | 'quota' | 'blood' | 'usurper' | 'writ' | 'writClaim' | 'feud' | 'boss' | 'tribulation' | 'arena' | 'tithe' | 'enforcer' | 'scourge' | 'assembly'
+  /** 後期強敵：隱世老祖、上古兇獸、渡劫殘魂 */
+  | 'elder' | 'hunt' | 'remnant';
 
 /** 師門三人組：師父、同期的同門、掌權長老 */
 export type CircleRole = 'mentor' | 'rival' | 'elder';
@@ -75,7 +77,75 @@ export interface Encounter {
   rule?: string;
   /** 開場的第一條戰報 */
   prologue?: string;
+  /** 與兇獸的第幾次交手，與自己剩餘的靈力比例 */
+  bout?: number;
+  ownQi?: number;
+  /** 與老祖的賭注，與交給女冠的那門技法 */
+  stake?: Stake;
+  lent?: string;
+  /** 站在眼前的是敗在天劫下的前世 */
+  past?: Fallen;
 }
+
+/** 押給老祖的東西 */
+export type Stake = { kind: 'years' } | { kind: 'stones' } | { kind: 'gear'; id: string };
+
+/** 還沒分出勝負的兇獸：下一次是第幾次交手，雙方剩餘的比例，與上次交手時的年齡（月） */
+export interface Hunt {
+  id: string;
+  bout: number;
+  foe: number;
+  health: number;
+  qi: number;
+  since: number;
+}
+
+/** 敗在天劫下的那一世，留在落雷原的樣子 */
+export interface Fallen {
+  name: string;
+  roots: string[];
+  art: string | null;
+  skills: { id: string; level: number; branch?: string }[];
+}
+
+/** 後期強敵在這一世的紀錄 */
+export interface LegendState {
+  /** 已分出勝負的，不論輸贏；其中勝過的 */
+  met: string[];
+  beaten: string[];
+  hunts: Hunt[];
+  /** 向老祖學來的看家本領，一世一門 */
+  craft: string | null;
+  /** 還沒嵌進裝備的獸核，與已嵌好的（裝備 id 對獸核） */
+  spare: string[];
+  cores: Record<string, string>;
+}
+
+/** 斂息或張揚 */
+export type Stance = 'veil' | 'flaunt';
+/** 會被天痕抹去記憶的舊識；ally 是柳青禾 */
+export type Acquaintance = CircleRole | 'ally';
+
+/** 天道在這一世留下的痕跡 */
+export interface Heaven {
+  /** 0 到 100，過了門檻就加深一級 */
+  trace: number;
+  stance: Stance | null;
+  /** 上次改換姿態、有人忘記你與落下試雷時的年齡（月），沒有過為 -1 */
+  stanceAge: number;
+  lastForgot: number;
+  lastThunder: number;
+  /** 各地被坐空的月數 */
+  drained: Record<string, number>;
+  /** 洞府多養了一道靈脈 */
+  vein: boolean;
+  forgotten: Acquaintance[];
+  kept: Acquaintance[];
+  /** 看出的天劫破綻 */
+  breaches: number;
+}
+
+export type BreachWay = 'sight' | 'order' | 'miss';
 
 /** 魔令：升階前要完成的一件事 */
 export interface Writ {
@@ -309,6 +379,8 @@ export interface TribulationDelve {
   qi: number;
   /** 處決陣靈已碎，等著在斷橋前作出抉擇 */
   deciding?: boolean;
+  /** 這一劫用掉的破綻；撥動輪次時先行的是第幾條法則 */
+  breach?: { way: BreachWay; first?: LawId };
 }
 
 /** 論道會籤表上的一席 */
@@ -502,6 +574,8 @@ export interface Life {
   realmsVisited: string[];
   /** 這一世擊敗過的道標強敵 */
   defeatedBosses: string[];
+  legends: LegendState;
+  heaven: Heaven;
   /** 從強敵身上得來、還沒用掉的道韻（強敵 id），下一次衝擊大境界時用掉 */
   rhymes: string[];
   sect: Membership | null;
@@ -513,6 +587,8 @@ export interface Life {
   /** 魔道行事累積的惡名，離宗後仍在 */
   infamy: number;
   feuds: Feud[];
+  /** 做下日後會有餘波的事時的年紀，以月計 */
+  deeds: Record<string, number>;
   /** 用過的人名，由舊到新，含自己與前幾世見過的 */
   metNames: string[];
   training: Training;
@@ -669,10 +745,12 @@ export interface Meta {
   /** 連續幾世沒有遇上仙體，遇上後歸零 */
   immortalMisses: number;
   collection: Collection;
+  /** 最近一次敗在天劫下的那一世，沒有過為 null */
+  past: Fallen | null;
 }
 
 interface SaveBase {
-  version: 36;
+  version: 38;
   /** 亂數狀態一併存檔，重新整理也無法改變結果 */
   rng: number;
   worldMonths: number;

@@ -1,5 +1,7 @@
 import { applyConsequence, settledBonus, settlingMonthsLeft } from './breakthrough';
-import { abodeRules, arts, balance, byId, consequences, elements, elixirs, gearItems, gearRules, heirlooms, origins, pills, plates, relicRules, sects, sectTrials, skills, spoils, type Art, type Effect, type Elixir, type Skill } from './data';
+import { abodeRules, arts, balance, byId, consequences, elements, elixirs, gearItems, gearRules, heaven, heirlooms, legends, origins, pills, plates, relicRules, sects, sectTrials, skills, spoils, type Art, type Effect, type Elixir, type Skill } from './data';
+import { addTrace, gainBreach } from './heaven';
+import { isNameless } from './heaven-rules';
 import { canStudy, canUseSkill, needsRoot, skillSlots } from './arts';
 import { addBond, addRenown } from './circle';
 import { gainClue } from './clues';
@@ -34,7 +36,7 @@ export function scaleStones(life: Life, value: number): number {
 
 /** 坊市價格，商賈出身另有折扣 */
 export const priceOf = (life: Life, value: number): number =>
-  Math.round(scaleStones(life, value) * (byId(origins, life.originId).discount ?? 1) * boonFactor(life, 'priceFactor'));
+  Math.round(scaleStones(life, value) * (isNameless(life) ? heaven.stranger.price : 1) * (byId(origins, life.originId).discount ?? 1) * boonFactor(life, 'priceFactor'));
 
 /** 遊歷、差事與奇遇的修為以打坐月數計；境界愈高，一次際遇抵得上愈久的苦修 */
 export function gainCultivation(life: Life, sittingMonths: number): number {
@@ -104,9 +106,13 @@ export function whyUseless(life: Life, effects: Effect[]): string | null {
   return useless ? '目前用不上' : whyCannotDose(life, effects);
 }
 
-/** 把 @own、@rival 換成同門或敵宗弟子 */
+/** 把 @own、@rival 換成同門或敵宗弟子，@kindred 換成修你同一路魔功的人，離了宗也算 */
 function resolveEnemy(life: Life, rng: Rng, enemyId: string): string {
   if (!enemyId.startsWith('@')) return enemyId;
+  if (enemyId === '@kindred') {
+    const roots = [life.sect?.id, ...[...life.formerSects].reverse()].flatMap((id) => (id ? [byId(sects, id)] : []));
+    return roots.find(({ faction }) => faction === 'demonic')?.disciple ?? 'bandit';
+  }
   const sect = sectOf(life);
   if (!sect) throw new Error('沒有宗門可對應');
   return enemyId === '@own' ? sect.disciple : rng.pick(rivalsOf(sect)).disciple;
@@ -278,8 +284,29 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
         if (note) notes.push(note);
         break;
       }
+      case 'trace': {
+        const before = life.heaven.trace;
+        addTrace(life, effect.value);
+        if (life.heaven.trace !== before) notes.push(effect.value > 0 ? '天痕加深' : '天痕變淡');
+        break;
+      }
+      case 'breach': {
+        const note = gainBreach(life);
+        if (note) notes.push(note);
+        break;
+      }
+      case 'craft': {
+        const { craft } = byId(legends, effect.id);
+        life.legends.craft = effect.id;
+        if (!life.flags.includes('craft')) life.flags.push('craft');
+        notes.push(`學會「${craft!.name}」，${craft!.description}`);
+        break;
+      }
       case 'flag':
         if (!life.flags.includes(effect.id)) life.flags.push(effect.id);
+        break;
+      case 'deed':
+        life.deeds[effect.id] = life.ageMonths;
         break;
       case 'clearFlag':
         life.flags = life.flags.filter((id) => id !== effect.id);
@@ -421,6 +448,7 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
           ...(effect.spoils && { spoils: effect.spoils }),
           ...(effect.kind && { kind: effect.kind }),
           ...(effect.who && { who: effect.who }),
+          ...(effect.name && { name: effect.name }),
           ...(effect.sequel && { sequel: effect.sequel }),
           ...(effect.laws && { laws: effect.laws }),
         };

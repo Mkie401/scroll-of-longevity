@@ -7,6 +7,7 @@ import { canEnterRealm } from '../core/expedition';
 import { isRootless } from '../core/life';
 import { describeToxicity } from '../core/toxicity';
 import { abodeSummary } from './abode-view';
+import { drainOf } from '../core/heaven-rules';
 import { priceOf } from '../core/rewards';
 import { sectAt } from '../core/sect';
 import { stageName, stageRange } from '../core/stages';
@@ -16,6 +17,7 @@ import type { Life, LivingSave } from '../core/types';
 import type { Story } from '../core/adventure';
 import { beatAt, isAwaited } from '../core/characters';
 import { readingView } from './reading-view';
+import { legendName, legendNotes, legendsHere, openLegend } from './legend-view';
 import { sectFacts } from './sect-view';
 import type { AppContext } from './app';
 import { openDialog } from './dialog';
@@ -30,8 +32,9 @@ export const realmStatus = (life: Life, location: Location): string =>
   location.sealed ?? (!canEnterRealm(life, location.id) ? '這一世已去過' : life.realmsVisited.includes(location.id) ? '還可再去一次' : '一世只能去一次');
 
 /** 點選地圖上的地點：看說明，並決定是否前往 */
-export function openPlace(location: Location, save: LivingSave, { dispatch }: AppContext): void {
+export function openPlace(location: Location, save: LivingSave, context: AppContext): void {
   const { life } = save;
+  const { dispatch } = context;
   const here = life.location === location.id;
   const months = here ? null : journeyMonths(life, location.id);
   const busy = Boolean(life.encounter || life.adventure || life.delve || arenaPause(life));
@@ -46,6 +49,8 @@ export function openPlace(location: Location, save: LivingSave, { dispatch }: Ap
       ['死鬥', location.dangerFactor === 0 ? '不會發生' : level(location.dangerFactor, [[0.8, '罕見'], [1.2, '偶有']], '須當心')],
     );
   }
+  const drained = drainOf({ ...life, location: location.id });
+  if (drained > 0) rows.push(['枯竭', `被你坐空 ${percent(drained)} 靈氣，離開後慢慢恢復`]);
   const met = foesMet(life, location);
   const threat = threatOf(life, location);
   if (location.foes) rows.push(['境界', stageRange(...location.foes)]);
@@ -64,6 +69,7 @@ export function openPlace(location: Location, save: LivingSave, { dispatch }: Ap
   const barred = guard && whyCannotGuard(life, 'array');
   const refusal = boss && whyCannotChallenge(life, boss);
   const canChallenge = boss && !busy && !refusal;
+  const foes = here && !busy ? legendsHere(life).map((legend) => ({ label: `會${legendName(legend, save.meta)}`, onChoose: () => openLegend(context, legend) })) : [];
   openDialog({
     title: location.name,
     className: 'place-card',
@@ -75,6 +81,7 @@ export function openPlace(location: Location, save: LivingSave, { dispatch }: Ap
       ...(boss ? [h('div', { class: 'landmark-foe' },
         h('p', {}, boss.text),
         h('p', { class: 'note' }, `這是死鬥，動手之前隨時能退。勝者${describeRhyme(boss, life)}。${refusal && here ? `${refusal}。` : ''}`))] : []),
+      ...legendNotes(save, location.id),
       ...(guard ? [h('div', { class: 'landmark-foe' },
         h('p', {}, `驛站角落的老匠人專刻${guard.name}。${guard.description}。`),
         h('p', { class: 'note' }, `需 ${guardStones(life, guard)} 靈石，現有 ${life.stones}。${barred ? `${barred}。` : ''}`))] : []),
@@ -83,7 +90,7 @@ export function openPlace(location: Location, save: LivingSave, { dispatch }: Ap
     choices: blocked || months === null
       ? guard && !barred && !busy ? [{ label: `煉製${guard.name}`, primary: true, onChoose: () => dispatch({ type: 'prepareGuard', way: 'array' }) }, { label: '關閉' }]
       : canChallenge ? [{ label: boss.challenge, primary: true, onChoose: () => dispatch({ type: 'challengeBoss', id: boss.id }) }, { label: '關閉' }]
-      : [{ label: '關閉', primary: true }]
+      : [...foes, { label: '關閉', primary: true }]
       : [
         { label: months ? `前往（${duration(months)}）` : '循燈歸去（不費時日）', primary: true, onChoose: () => dispatch({ type: 'move', to: location.id }) },
         { label: '關閉' },

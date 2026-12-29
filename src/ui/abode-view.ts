@@ -1,7 +1,8 @@
 import { abodeSite, describeFacility, improveCost, inAbode, whyCannotOpen } from '../core/abode';
 import { arenaPause } from '../core/blood-arena';
-import { abodeRules, byId } from '../core/data';
+import { abodeRules, byId, heaven } from '../core/data';
 import type { Action } from '../core/game';
+import { veinCost, whyCannotOpenVein } from '../core/heaven';
 import { auraOf, isRootless } from '../core/life';
 import type { Abode, AbodeFacilityId, Entry, Life, LivingSave } from '../core/types';
 import { abodeForeground, abodeScenery, FACILITY_DRAWINGS } from './abode-scene';
@@ -127,12 +128,19 @@ export function openFacility({ currentSave, dispatch }: AppContext, id: AbodeFac
       h('p', { class: 'note' }, text),
       ...(result ? [h('p', { class: `result ${result.kind}`, role: 'status' }, result.text)] : []),
       h('p', { class: 'balance' }, '靈石 ', h('strong', {}, String(life.stones)), id === 'array' && (isRootless(life) ? '，無靈根打坐不吃靈氣，只算結丹評分' : `，此處打坐倍率 ${percent(auraOf(life))}`)),
-      h('ul', {}, upgrade(save)),
+      h('ul', {}, upgrade(save), id === 'array' && life.stage >= heaven.minStage && veinRow(life)),
       ...(id === 'furnace' ? alchemyPanel(life, (action) => act(action, action.type === 'brew' ? action.recipe : ''), () => {
         render();
         body.querySelector<HTMLButtonElement>('.dose button')?.focus();
       }) : []),
     );
+  }
+
+  /** 天痕落下後，一道靈脈不夠坐 */
+  function veinRow(life: Life): HTMLElement {
+    const reason = whyCannotOpenVein(life);
+    return h('li', {}, h('div', {}, h('b', {}, '另引靈脈'), h('span', {}, life.heaven.vein ? '兩道靈脈輪流歇著，在洞府打坐不再坐空靈氣。' : `在洞府打坐不再坐空靈氣，只管這一世。需 ${veinCost(life)} 靈石。`)),
+      h('span', {}, h('button', { type: 'button', class: 'button', 'data-mark': 'vein', disabled: reason !== null, onClick: act({ type: 'openVein' }, 'vein') }, reason ?? '引脈')));
   }
 
   render();

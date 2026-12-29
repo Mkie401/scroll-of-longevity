@@ -9,6 +9,8 @@ import cluesJson from '../data/clues.json';
 import consequencesJson from '../data/consequences.json';
 import elixirsJson from '../data/elixirs.json';
 import bossesJson from '../data/bosses.json';
+import heavenJson from '../data/heaven.json';
+import legendsJson from '../data/legends.json';
 import domainsJson from '../data/domains.json';
 import enemiesJson from '../data/enemies.json';
 import endingsJson from '../data/endings.json';
@@ -42,11 +44,12 @@ import texts from '../data/texts.json';
 import hearsayJson from '../data/hearsay.json';
 import tribulationJson from '../data/tribulation.json';
 import type { ArtPassive } from './art-rules';
+import type { LegendPassive } from './legend-rules';
 import type { RelicPassive, RelicRules } from './relic-rules';
 import type { ImmortalPassive } from './immortal-rules';
 import type { WayPassive } from './way-rules';
 import { readPhysique, type InnateEffect, type Physique, type PhysiquePassive, type PhysiqueTraits, type RawPhysique } from './physique-rules';
-import type { AbodeFacilityId, AttributeId, CircleRole, CombatId, DeathCause, EncounterKind, EnemyKind, FinalChoice, GearSlot, GuardWay, HallId, Mentor, Sequel, Tier, TrialKind } from './types';
+import type { AbodeFacilityId, Acquaintance, AttributeId, BreachWay, CircleRole, CombatId, DeathCause, EncounterKind, EnemyKind, FinalChoice, GearSlot, GuardWay, HallId, Mentor, Sequel, Stance, Tier, TrialKind } from './types';
 
 export interface Realm {
   id: string;
@@ -648,7 +651,7 @@ export interface Formation {
   power: number;
 }
 
-export interface Passive extends PhysiquePassive, ArtPassive, RelicPassive, WayPassive, ImmortalPassive {
+export interface Passive extends PhysiquePassive, ArtPassive, RelicPassive, WayPassive, LegendPassive, ImmortalPassive {
   stats?: Partial<Record<CombatId, number>>;
   /** 每回合回復的最大氣血比例 */
   regen?: number;
@@ -968,7 +971,7 @@ export interface Look {
   robe: string;
   trim: string;
   skin: string;
-  feature: 'human' | 'masked' | 'fox' | 'bear' | 'python' | 'ape' | 'eagle' | 'spider';
+  feature: 'human' | 'masked' | 'fox' | 'bear' | 'python' | 'ape' | 'eagle' | 'spider' | 'whale' | 'hydra' | 'turtle';
   scale: number;
   bulk: number;
   weapon?: 'sword' | 'blade';
@@ -1036,6 +1039,8 @@ export type Effect =
   | { type: 'clue'; id: string }
   | { type: 'flag'; id: string }
   | { type: 'clearFlag'; id: string }
+  /** 做下日後會有餘波的事，記住當時的年紀 */
+  | { type: 'deed'; id: string }
   | { type: 'wait'; months: number }
   | { type: 'merit'; value: number }
   /** 隨機一件合乎境界的裝備；better 較容易得到高一階的 */
@@ -1049,8 +1054,8 @@ export type Effect =
   | { type: 'retrieveKeptItem' }
   /** match 為靈根相合的宗門 */
   | { type: 'joinSect'; sect: string }
-  /** enemyId 可用 @own 或 @rival 指同門或敵宗弟子，@local 指所在地的敵人 */
-  | { type: 'fight'; enemyId: string; offset: number; strength: number; deadly: boolean; spoils?: string; kind?: EncounterKind; who?: CircleRole; laws?: LawId[]; sequel?: Sequel }
+  /** enemyId 可用 @own 或 @rival 指同門或敵宗弟子，@kindred 指修你同一路魔功的人，@local 指所在地的敵人；name 是對手的稱呼 */
+  | { type: 'fight'; enemyId: string; offset: number; strength: number; deadly: boolean; spoils?: string; kind?: EncounterKind; who?: CircleRole; name?: string; laws?: LawId[]; sequel?: Sequel }
   /** 與三人組某一位的情誼，負數為交惡 */
   | { type: 'bond'; who: CircleRole; value: number }
   /** 在門中的聲望 */
@@ -1074,7 +1079,13 @@ export type Effect =
   /** 論道會上回復氣血的比例 */
   | { type: 'mend'; value: number }
   /** 叛出宗門 */
-  | { type: 'leaveSect' };
+  | { type: 'leaveSect' }
+  /** 天痕加深或變淡 */
+  | { type: 'trace'; value: number }
+  /** 看出天劫的一處破綻 */
+  | { type: 'breach' }
+  /** 學會這位老祖的看家本領 */
+  | { type: 'craft'; id: string };
 
 /** 依這一世的線頭與上一世的重大選擇，才會出現的選項或結果 */
 export interface Condition {
@@ -1125,10 +1136,12 @@ export interface Aside extends Condition {
   text: string;
 }
 
-/** sequel 為劇情戰鬥的後續，kin 為妖獸放行時，delve 為踏入秘境時，fate 為躲不掉的宿命 */
+/** sequel 為劇情戰鬥的後續，kin 為妖獸放行時，delve 為踏入秘境時，fate 為躲不掉的宿命，aftermath 為從前做下的事的餘波 */
 export type Occasion =
   | 'travel' | 'sit' | 'settle' | 'story' | 'crisis' | 'keepsake' | 'kin' | 'delve' | 'fate'
-  | 'circle' | 'court' | 'writ' | 'cliff' | 'sequel' | 'assembly';
+  | 'circle' | 'court' | 'writ' | 'cliff' | 'sequel' | 'assembly' | 'aftermath'
+  /** 勝過後期強敵之後，與無雲之日的試雷 */
+  | 'legend' | 'thunder';
 
 /** 奇遇。日常小奇遇只有 outcomes，其餘由玩家在 choices 中選擇 */
 export interface Adventure {
@@ -1164,6 +1177,8 @@ export interface Adventure {
   /** 與三人組的情誼須落在範圍內 */
   bonds?: { who: CircleRole; min?: number; max?: number }[];
   minAge?: number;
+  /** 做下某件事之後過了幾年，maxYears 之後就來不及了 */
+  after?: { deed: string; years: number; maxYears?: number };
   /** 至少經歷過幾世 */
   minLives?: number;
   /** 連鎖條件：須全部具備、具備其一、不得具備 */
@@ -1319,6 +1334,65 @@ export interface Boss {
   /** 擊敗後留下的道韻，提高下一次大境界突破 */
   rhyme: { name: string; bonus: number };
   rewards: Effect[];
+}
+
+/** 看家本領與獸核：一條規則與它的說明 */
+export interface Craft {
+  name: string;
+  passive: Passive;
+  description: string;
+}
+
+/** 後期強敵。老祖有 sense、stake 與 craft，兇獸有 core，殘魂有 page */
+export interface Legend {
+  id: string;
+  kind: 'elder' | 'beast' | 'remnant';
+  enemy: Enemy;
+  location: string;
+  /** 至少是這個階段，玩家更高時跟著提高 */
+  stage: number;
+  minStage: number;
+  strength: number;
+  laws: LawId[];
+  lawCycle?: number;
+  text: string;
+  challenge: string;
+  /** 他的專屬規則，與給玩家看的說明 */
+  rule: Passive;
+  description: string;
+  /** 神識要有他的幾成才看得出來 */
+  sense?: number;
+  stake?: string;
+  /** 開戰前借走一門技法 */
+  borrows?: boolean;
+  craft?: Craft;
+  /** 兇獸一次交手打幾回合，沒寫用共同的 */
+  rounds?: number;
+  core?: Craft;
+  rewards?: Effect[];
+  won?: string;
+  /** 有前世敗在天劫下時，站在這裡的是他 */
+  past?: boolean;
+  pastText?: string;
+  pastIntro?: string;
+  page?: Page;
+  story?: {
+    name: string; category?: string; speaker: string; text: string;
+    prize?: { label: string; text: string; effects: Effect[] };
+    learn?: { label: string; text: string };
+    free?: { label: string; text: string };
+    refine?: { label: string; text: string };
+  };
+}
+
+export interface HeavenLevel {
+  id: 'drained' | 'forgotten' | 'nameless' | 'thunder';
+  at: number;
+  name: string;
+  /** 一字的印記 */
+  seal: string;
+  text: string;
+  description: string;
 }
 
 export type RealmKind = 'cave' | 'tower' | 'maze' | 'voyage' | 'palace';
@@ -2063,6 +2137,38 @@ export const tribulation = tribulationJson as unknown as {
   };
   choices: FinalOption[];
 };
+export const legendRules = legendsJson as unknown as {
+  wagers: { years: number; stones: number };
+  hunt: { bouts: number; rounds: number; ownPerMonth: number; foePerMonth: number };
+  kinds: Record<Legend['kind'], { name: string; rule: string }>;
+  legends: Legend[];
+  refine: { cultivation: number; trace: number };
+  free: { trace: number };
+  texts: { part: string; lost: string; faint: string };
+};
+export const { legends } = legendRules;
+export const heaven = heavenJson as unknown as {
+  minStage: number;
+  max: number;
+  levels: HeavenLevel[];
+  deepen: { advance: number; domain: number; flauntPerYear: number };
+  veil: { fadePerYear: number; cultivation: number };
+  /** 改換姿態之間要隔幾個月 */
+  stanceWait: number;
+  stances: { id: Stance; name: string; text: string; description: string }[];
+  /** 同一處坐滿 from 個月後開始枯竭，再坐 span 個月到底；離開後每月恢復 recover 個月 */
+  drain: { from: number; span: number; most: number; recover: number };
+  vein: { stones: number; text: string };
+  forget: { every: number; years: number };
+  stranger: { price: number; merit: number };
+  thunder: { gap: number; monthly: number; flaunt: number };
+  breaches: { most: number; lawWard: number };
+  ways: { id: BreachWay; name: string; text: string; description: string }[];
+  people: Record<Acquaintance, { forget: string }>;
+  recall: string;
+  kept: string;
+  stories: Adventure[];
+};
 /** 仙人能力；不在戰鬥中生效的，數值寫在各自的欄位 */
 export interface Power {
   id: string;
@@ -2098,7 +2204,7 @@ export const immortal = immortalJson as unknown as {
   seals: Seal[];
   texts: { gather: string; retreat: string; awaken: string; shed: string; tread: string; avatar: string; defeat: string; defeatChronicle: string };
 };
-export const enemies: Enemy[] = [...enemiesJson as Enemy[], ...bosses.map(({ enemy }) => enemy), ...immortal.seals.map(({ trial }) => trial.enemy)];
+export const enemies: Enemy[] = [...enemiesJson as Enemy[], ...bosses.map(({ enemy }) => enemy), ...legends.map(({ enemy }) => enemy), ...immortal.seals.map(({ trial }) => trial.enemy)];
 export const domainRules = domainsJson as unknown as {
   /** 從這個階段起能展開領域 */
   unlockStage: number;
@@ -2170,14 +2276,28 @@ export const assembly = {
   pages: Page[];
   scenes: AssemblyScene[];
 };
-export const pages: Page[] = [...characters.flatMap((person) => person.pages), ...ancestorPages, ...assembly.pages];
+/** 送走渡劫殘魂時留下的遺言，同樣跨世保留 */
+export const remnantPages: Page[] = legends.flatMap(({ page }) => page ?? []);
+export const pages: Page[] = [...characters.flatMap((person) => person.pages), ...ancestorPages, ...assembly.pages, ...remnantPages];
+/** 勝過老祖與殘魂之後的抉擇，由強敵的資料組成 */
+const legendStories: Adventure[] = legends.flatMap(({ id, story, page }) => {
+  if (!story) return [];
+  const { name, category = 'legacy', speaker, text, prize, learn, free, refine } = story;
+  const choices: Choice[] = [
+    ...(prize ? [{ label: prize.label, outcomes: [{ text: prize.text, effects: prize.effects }] }] : []),
+    ...(learn ? [{ label: learn.label, hint: '一世只能學一家', without: ['craft'], outcomes: [{ text: learn.text, effects: [{ type: 'craft' as const, id }] }] }] : []),
+    ...(free ? [{ label: free.label, hint: '得其遺言，天痕變淡', outcomes: [{ text: free.text, effects: [...(page ? [{ type: 'page' as const, id: page.id }] : []), { type: 'trace' as const, value: legendRules.free.trace }] }] }] : []),
+    ...(refine ? [{ label: refine.label, hint: '修為大進，天痕加深', outcomes: [{ text: refine.text, effects: [{ type: 'cultivation' as const, months: legendRules.refine.cultivation }, { type: 'trace' as const, value: legendRules.refine.trace }] }] }] : []),
+  ];
+  return [{ id: `legend_${id}`, name, category, weight: 1, during: 'legend' as const, speaker, text, choices }];
+});
 /** 人物劇情也是奇遇，共用選項、存檔與圖鑑的規則 */
-export const adventures = [...adventuresJson.adventures as Adventure[], ...characters.flatMap(({ beats, sequels = [] }) => [...beats, ...sequels]), ...assembly.scenes];
+export const adventures = [...adventuresJson.adventures as Adventure[], ...characters.flatMap(({ beats, sequels = [] }) => [...beats, ...sequels]), ...assembly.scenes, ...legendStories, ...heaven.stories.map((story): Adventure => ({ ...story, weight: 1, during: 'thunder' }))];
 export const adventureCategories: { id: string; name: string }[] = adventuresJson.categories;
 export const spoils = adventuresJson.spoils as { id: string; effects: Effect[] }[];
 /** 見聞書架：線索、人物與祖師遺刻三冊的說明，以及奇遇文案裡人名的通用稱呼 */
 export const hearsay = hearsayJson as {
-  books: { id: 'clues' | 'characters' | 'ancestors'; name: string; note: string }[];
+  books: { id: 'clues' | 'characters' | 'ancestors' | 'remnants'; name: string; note: string }[];
   names: Record<string, string>;
   /** 通用稱呼放進去不通順的奇遇，另外指定 */
   fits: Record<string, Record<string, string>>;
@@ -2227,6 +2347,7 @@ export const innateSkills: Skill[] = [...physiques.flatMap(({ innate, vow }) => 
   asInnate({ ...innate, element: innate.element ?? 'none' }));
 /** 特定敵人獨有的招式，玩家學不到 */
 const signatureSkills: Skill[] = enemies.flatMap(({ asking }) => (asking ? [asInnate(asking.answer)] : []));
+const lastSkills: Skill[] = legends.flatMap(({ rule }) => (rule.lastStand ? [asInnate(rule.lastStand)] : []));
 export const elixirRules = elixirsJson as unknown as {
   toxicity: {
     max: number;
@@ -2297,4 +2418,4 @@ export function byId<T extends { id: string }>(items: readonly T[], id: string):
 export const elementName = (id: string): string => byId([...elements, ...schools], id).name;
 
 /** 包含體質神通在內的技法 */
-export const anySkill = (id: string): Skill => byId([...skills, ...innateSkills, ...signatureSkills], id);
+export const anySkill = (id: string): Skill => byId([...skills, ...innateSkills, ...signatureSkills, ...lastSkills], id);

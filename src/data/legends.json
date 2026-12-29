@@ -1,0 +1,192 @@
+{
+  "seen": 18,
+  "wagers": { "years": 1500, "stones": 60 },
+  "hunt": { "bouts": 3, "rounds": 8, "ownPerMonth": 0.05, "foePerMonth": 0.02 },
+  "kinds": {
+    "elder": { "name": "隱世老祖", "rule": "點到為止，不傷性命。雙方各押一樣東西，勝負只此一局" },
+    "beast": { "name": "上古兇獸", "rule": "這是死鬥，至多交手三次。前兩次打滿回合便各自退開，傷勢都留到下一次；你休整愈久，牠復原愈多" },
+    "remnant": { "name": "渡劫殘魂", "rule": "這是死鬥，場上還留著當年的劫雷。勝負只此一次" }
+  },
+  "legends": [
+    {
+      "id": "chessElder", "kind": "elder", "location": "bamboo", "stage": 19, "minStage": 18, "sense": 0.95, "strength": 1.0, "laws": [],
+      "enemy": {
+        "id": "chessElder", "name": "觀棋叟", "kind": "human", "element": "wood", "weight": 1, "minRealm": 6, "attackName": "落子",
+        "skills": ["thoughtStorm", "vineBind", "rejuvenate", "skySword"], "stats": { "spirit": 1.1, "speed": 0.95 },
+        "intro": "他在棋盤對面擺了一只空碗，請你先落子。",
+        "look": { "robe": "#6f7a66", "trim": "#d9d2b6", "skin": "#c9b99f", "feature": "human", "scale": 1.0, "bulk": 0.85 }
+      },
+      "text": "竹林深處有人獨自下棋，左手與右手對弈。練氣時你從這裡走過許多次，一次也沒有看見他。",
+      "challenge": "坐下來對弈",
+      "rule": { "undo": { "times": 3, "rounds": 3, "under": 0.45 } },
+      "description": "氣血低於 45% 時悔棋，至多三次，每次把雙方的氣血與靈力退回三回合前。要趁他來不及悔棋，一口氣分出勝負",
+      "stake": "他押一件六階古寶。",
+      "craft": { "name": "悔棋", "passive": { "undo": { "times": 1, "rounds": 3, "under": 0.3 } }, "description": "每場一次，回合結束時氣血低於 30%，便把雙方的氣血與靈力退回三回合前" },
+      "story": {
+        "name": "棋局終了", "category": "people", "speaker": "觀棋叟",
+        "text": "他把棋子一顆一顆收回碗裡，收到最後一顆時停了很久。「三萬年來，頭一回有人不讓我悔。」他指了指桌上的東西，又指了指棋盤。",
+        "prize": { "label": "收下他押的東西", "text": "「拿去吧，擺在這裡也只是壓紙。」他轉過棋盤，又開始自己跟自己下。", "effects": [{ "type": "gear", "tier": 5 }] },
+        "learn": { "label": "請教悔棋的手法", "text": "「悔棋不難，難在記得住三步之前。」他抓著你的手，把方才那局倒著擺了一遍。" }
+      }
+    },
+    {
+      "id": "debtElder", "kind": "elder", "location": "miasma", "stage": 20, "minStage": 18, "sense": 0.95, "strength": 1.12, "laws": [],
+      "enemy": {
+        "id": "debtElder", "name": "賒命翁", "kind": "human", "element": "poison", "weight": 1, "minRealm": 6, "attackName": "算盤",
+        "skills": ["soulLock", "bloodRiver", "venomSwarm", "soulBite"], "stats": { "hp": 1.12, "attack": 0.92, "speed": 0.9 },
+        "intro": "他翻開一本帳簿，舔了舔筆尖，抬手請你先動手。",
+        "look": { "robe": "#54453f", "trim": "#c2a76a", "skin": "#b9a389", "feature": "human", "scale": 0.98, "bulk": 1.05 }
+      },
+      "text": "瘴市最裡面有個攤子，什麼也不賣，只擺著一本帳。起霧時買賣的人都繞著它走。",
+      "challenge": "在帳上寫下名字",
+      "rule": { "ledger": { "rounds": 3, "ratio": 0.6, "idle": true } },
+      "description": "前三回合不還手，把受的傷一筆筆記下；第四回合起逐筆奉還六成，邊還邊打。前三回合打得愈重，後面還得愈狠",
+      "stake": "他押兩千年壽元。",
+      "craft": { "name": "賒帳", "passive": { "ledger": { "rounds": 2, "ratio": 0.4 } }, "description": "開戰前兩回合所受的傷記在帳上，第三、第四回合各奉還四成" },
+      "story": {
+        "name": "兩不相欠", "category": "people", "speaker": "賒命翁",
+        "text": "他把帳簿從頭翻到尾，找到你的名字，用筆劃掉。「少見。多半是我劃別人的。」",
+        "prize": { "label": "收下他押的壽元", "text": "他從簿子裡撕下一頁遞來，紙上沒有字，摸著卻是溫的。「別問原本是誰的。」", "effects": [{ "type": "lifespan", "years": 2000 }] },
+        "learn": { "label": "請教賒帳的手法", "text": "「記得住，還得起，就這兩樣。」他把筆借你用了一晚。" }
+      }
+    },
+    {
+      "id": "silentNun", "kind": "elder", "location": "frozenAbyss", "stage": 20, "minStage": 18, "sense": 0.95, "strength": 1.08, "laws": [], "borrows": true,
+      "enemy": {
+        "id": "silentNun", "name": "無聲女冠", "kind": "human", "element": "ice", "weight": 1, "minRealm": 6, "attackName": "拂塵",
+        "skills": ["iceSeal"], "stats": { "spirit": 1.12, "attack": 1.06, "defense": 0.95 },
+        "intro": "她把空著的手掌攤開，朝你伸了過來。她在等你放上一門技法。",
+        "look": { "robe": "#c3cdd1", "trim": "#5d707b", "skin": "#e0d6c8", "feature": "human", "scale": 1.0, "bulk": 0.8 }
+      },
+      "text": "冰面上有一行腳印，走到淵心便沒有了。你放出神識，才看見一位女冠立在那裡，雪落不到她身上。",
+      "challenge": "把手伸過去",
+      "rule": { "qiCostFactor": 0 },
+      "description": "開戰前要從你裝備的技法裡挑一門交給她，她用你的修為施展，不耗靈力，打完才還。交出去的這一場不能用",
+      "stake": "她押一枚大境界破境丹，與二十四個月的苦修所得。",
+      "craft": { "name": "借法", "passive": { "borrow": { "rounds": 4 } }, "description": "開戰時借走對手威力最大的技法，當場以自己的修為施展一次，並讓它四回合內無法使用" },
+      "story": {
+        "name": "完璧歸還", "category": "people", "speaker": "無聲女冠",
+        "text": "她把那門技法原樣還到你掌心，還多添了一點涼意。她指了指自己的喉嚨，搖搖頭，又朝你攤開兩隻手，要你選一邊。",
+        "prize": { "label": "選左手", "text": "左手裡是一枚丹藥，蠟封上結著薄霜。她看你收好，便轉身走進雪裡。", "effects": [{ "type": "pill", "major": true }, { "type": "cultivation", "months": 24 }] },
+        "learn": { "label": "選右手", "text": "右手是空的。你把手放上去，忽然想起一門自己從沒學過的技法，又忽然忘了。" }
+      }
+    },
+    {
+      "id": "swallowKun", "kind": "beast", "location": "seaEye", "stage": 19, "minStage": 18, "strength": 0.98, "laws": [],
+      "enemy": {
+        "id": "swallowKun", "name": "吞舟鯤", "kind": "beast", "element": "water", "weight": 1, "minRealm": 6, "attackName": "翻身",
+        "skills": ["boundlessWaves", "tideSurge", "waterArrows"], "stats": { "hp": 1.25, "defense": 1.05, "speed": 0.8 },
+        "intro": "海眼忽然停了。過了一會你才明白，是有什麼東西把它堵住了。",
+        "look": { "robe": "#2f4a58", "trim": "#c5cdc4", "skin": "#4f6c78", "feature": "whale", "scale": 1.32, "bulk": 1.4 }
+      },
+      "text": "海眼底下有一道影子，比最大的船還長。漁家說那是礁石，可是礁石不會換地方。",
+      "challenge": "潛入海眼",
+      "rule": { "engulf": { "every": 3 } },
+      "description": "每三回合張口一次，把雙方的護盾、增益、負面狀態與召喚物一併吞掉",
+      "core": { "name": "吞舟獸核", "passive": { "engulf": { "every": 5, "own": true } }, "description": "每五回合吞掉自己身上的負面狀態，以及對手的護盾、增益與召喚物" },
+      "rewards": [{ "type": "stones", "value": 40 }],
+      "won": "牠沉了下去，海眼又開始轉。浪頭送來一枚獸核，裡面隱約有船影。"
+    },
+    {
+      "id": "nineHeads", "kind": "beast", "location": "beastGrave", "stage": 19, "minStage": 18, "strength": 0.94, "laws": [],
+      "enemy": {
+        "id": "nineHeads", "name": "九首虺", "kind": "beast", "element": "poison", "weight": 1, "minRealm": 6, "attackName": "撕咬",
+        "skills": ["ninthThunder", "boundlessWaves", "scorchHeaven", "goldSlash", "iceSpike", "venomSwarm", "vineBind", "earthSpike", "boneVenom"], "stats": { "hp": 1.15, "qi": 1.6, "speed": 0.85 },
+        "intro": "先抬起來的是一顆頭，然後是第二顆。數到第九顆時，牠也數完了你。",
+        "look": { "robe": "#4b553a", "trim": "#c0b27c", "skin": "#7a8059", "feature": "hydra", "scale": 1.24, "bulk": 1.2 }
+      },
+      "text": "骨堆裡盤著九條頸子，八顆頭睡著，總有一顆醒著。醒著的那顆每天輪換。",
+      "challenge": "叫醒其餘八顆頭",
+      "rule": { "heads": { "count": 9, "speed": 0.05, "every": 3, "lose": true } },
+      "description": "氣血每去掉九分之一就斷一首，少一招，先斷的是最弱的招；剩下的頭出手更快，每斷三首技法冷卻再少一回合",
+      "core": { "name": "九首獸核", "passive": { "heads": { "count": 4, "speed": 0.06, "every": 2 } }, "description": "氣血每去掉四分之一，速度 +6%；去掉一半後，技法冷卻少一回合" },
+      "rewards": [{ "type": "ingredient", "value": 6 }],
+      "won": "最後一顆頭低了下來，像是睡著了。你從九條頸子交會的地方取出獸核。"
+    },
+    {
+      "id": "skyTurtle", "kind": "beast", "location": "beastGrave", "stage": 20, "minStage": 18, "strength": 1, "laws": [], "rounds": 4,
+      "enemy": {
+        "id": "skyTurtle", "name": "負天龜", "kind": "beast", "element": "earth", "weight": 1, "minRealm": 6, "attackName": "翻身",
+        "skills": [], "stats": { "hp": 1.75, "defense": 1.35, "speed": 0.4 },
+        "intro": "山動了一下。你腳下這片坡，原來是牠的背。",
+        "look": { "robe": "#5c5a4a", "trim": "#a99e78", "skin": "#7d7a63", "feature": "turtle", "scale": 1.3, "bulk": 1.5 }
+      },
+      "text": "原上有一座小山，山上的樹都朝同一個方向斜。獵骨的人說，它去年還在東邊。",
+      "challenge": "試著打破牠的殼",
+      "rule": { "shell": true, "crush": { "at": 4 } },
+      "description": "從不出手。三次交手各四回合，合計十二回合；最後一次打滿時殼還沒破，牠便翻身壓下，你當場落敗",
+      "core": { "name": "負天獸核", "passive": { "crush": { "at": 12, "ratio": 0.5 } }, "description": "戰到第十二回合結束，對手還沒倒下，便有山影壓下，奪去他剩餘氣血的一半" },
+      "rewards": [{ "type": "gear", "tier": 5 }],
+      "won": "殼裂了一道縫，裡面的光照了出來。牠把頭縮回去，再也沒有伸出來。"
+    },
+    {
+      "id": "thunderCounter", "kind": "remnant", "location": "thunderPlain", "stage": 21, "minStage": 21, "strength": 1.1, "laws": ["qiDrought"],
+      "enemy": {
+        "id": "thunderCounter", "name": "數雷人", "kind": "human", "element": "thunder", "weight": 1, "minRealm": 7, "attackName": "屈指",
+        "skills": ["fiveThunder", "thunderStep", "palmThunder"], "stats": { "speed": 1.05, "defense": 0.95 },
+        "intro": "他扳著手指，數到第三下時停住，抬頭看你，像是要你替他數下去。",
+        "look": { "robe": "#4e4a5b", "trim": "#c1b98d", "skin": "#8b8278", "feature": "human", "scale": 1.04, "bulk": 0.9 }
+      },
+      "text": "有個人坐在焦土上數雷。數錯了，就從頭再數。",
+      "challenge": "替他數下去",
+      "rule": { "tally": { "every": 3, "power": 0.2 } },
+      "description": "每三回合落一道劫雷，劈在這三回合裡傷害較低的一方身上，損失兩成氣血上限",
+      "page": { "id": "remnantCounter", "title": "數雷人的手指", "preface": "刻在焦土上的一排短橫，最後一道沒有刻完。", "text": "第一道是試，第二道是量，第三道才是劈。\n它每回都照這個次序，像在做一件做熟了的事。\n我數了這麼久，沒有一回聽出它在生氣。" },
+      "story": {
+        "name": "數完了", "speaker": "數雷人",
+        "text": "他的手指全部伸直了，沒有再彎回去。殘魂淡得像一層灰，還留在原地。",
+        "free": { "label": "送他上路", "text": "你替他把最後一道短橫刻完。他低頭看了看，點點頭，散在風裡。" },
+        "refine": { "label": "煉化殘魂", "text": "殘魂入體，你聽見很遠的地方響了一下。天上沒有雲。" }
+      }
+    },
+    {
+      "id": "halfImmortal", "kind": "remnant", "location": "thunderPlain", "stage": 22, "minStage": 21, "strength": 0.9, "laws": ["karmaMirror"],
+      "enemy": {
+        "id": "halfImmortal", "name": "半步仙", "kind": "human", "element": "sword", "weight": 1, "minRealm": 7, "attackName": "殘劍",
+        "skills": ["oneSword", "myriadSwords", "swordQi"], "stats": { "attack": 1.05, "hp": 0.92 },
+        "intro": "他一隻腳踏在半空，另一隻腳還在地上。這個姿勢，他站了很多年。",
+        "look": { "robe": "#d2cdbd", "trim": "#86724e", "skin": "#a89a88", "feature": "human", "scale": 1.1, "bulk": 0.92, "weapon": "sword" }
+      },
+      "text": "一個人停在邁步的當口，腳下有半級看不見的臺階。他差的就是這半步。",
+      "challenge": "站到他面前",
+      "rule": { "lastStand": { "id": "halfStep", "name": "半步", "element": "sword", "effects": [{ "type": "damage", "power": 5, "hits": 1 }] } },
+      "description": "倒下後會再站起來一次，只出一招「半步」，威力是普通攻擊的五倍，是全場最重的一擊。打倒他之前，先留好護盾與氣血",
+      "page": { "id": "remnantHalf", "title": "半步", "preface": "他鞋底刻著一行小字，磨得只剩一半。", "text": "上面沒有人攔我。\n我把腳抬起來，才發現不是臺階太高，是這一級根本沒有做完。\n後來的人，不必再練腿力了。" },
+      "story": {
+        "name": "那半步", "speaker": "半步仙",
+        "text": "他終於把懸著的那隻腳放了下來，兩隻腳都踩在地上。他看起來鬆了一口氣。",
+        "free": { "label": "送他上路", "text": "你扶他坐下。他坐了一會，說地上比較踏實，便不見了。" },
+        "refine": { "label": "煉化殘魂", "text": "他三萬年的修為壓進你的丹田。你覺得頭頂低了一寸，再抬頭，天還是那麼高。" }
+      }
+    },
+    {
+      "id": "pastSelf", "kind": "remnant", "location": "thunderPlain", "stage": 22, "minStage": 21, "strength": 0.92, "laws": ["thunderCountdown", "decayingLife"], "lawCycle": 3, "past": true,
+      "enemy": {
+        "id": "pastSelf", "name": "無名劫灰", "kind": "human", "element": "fire", "weight": 1, "minRealm": 7, "attackName": "殘掌",
+        "skills": ["scorchHeaven", "ninthThunder", "shatterWard"], "stats": { "spirit": 1.05 },
+        "intro": "灰燼聚成一個人的樣子。他站得很直，像是還沒想起自己已經輸了。",
+        "look": { "robe": "#5a5350", "trim": "#a8a198", "skin": "#8f867c", "feature": "human", "scale": 1.0, "bulk": 0.95 }
+      },
+      "text": "焦土中央有一處淺坑，灰還是熱的。這裡倒下過很多人，多半沒有留下名字。",
+      "pastText": "焦土中央站著一個人。你認得他的背影，認得他握兵刃的手勢，也認得他的名字。",
+      "pastIntro": "{name}轉過身來。他看了你很久，像在想自己後來變成了什麼樣子。",
+      "challenge": "走到坑邊",
+      "rule": {},
+      "description": "場上的劫雷每三回合換一種法則。若你有一世敗在天劫下，站在這裡的就是那一世的你，用當時的名字、功法與技法",
+      "page": { "id": "remnantAsh", "title": "灰裡的字", "preface": "手指寫在灰上，風一吹就要散。", "text": "它劈下來的時候沒有看我。\n我喊了自己的名字，它也沒有停。\n像掃地的人，不會去問灰塵是誰。" },
+      "story": {
+        "name": "灰裡的人", "speaker": "殘魂",
+        "text": "灰燼慢慢塌下去，只剩一雙眼睛還看著你。",
+        "free": { "label": "送他上路", "text": "你把灰攏在一起，堆成一個小小的墳。沒有碑，你在上面放了一塊石頭。" },
+        "refine": { "label": "煉化殘魂", "text": "灰燼滲進你的掌心，帶著一點焦味。你忽然記起一場沒有經歷過的雷。" }
+      }
+    }
+  ],
+  "refine": { "cultivation": 60, "trace": 15 },
+  "free": { "trace": -15 },
+  "texts": {
+    "part": "打滿了回合，誰也沒能放倒誰。你退到遠處，牠也沒有追來。",
+    "lost": "你把押上的東西推了過去。",
+    "faint": "這裡似乎有人看著你，神識卻探不清楚。"
+  }
+}

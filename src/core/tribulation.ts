@@ -2,13 +2,13 @@ import type { BattleReport } from './battle';
 import { boonSum } from './boons';
 import { dueSeal, powerOf, tribulationStrength } from './immortal';
 import { isComplete } from './clues';
-import { immortal, mainClues, tribulation, type Guard, type TribulationStep, type Ward } from './data';
+import { byId, heaven, immortal, laws as allLaws, mainClues, tribulation, type Guard, type LawId, type TribulationStep, type Ward } from './data';
 import { addChronicle, addLog, isAtCap } from './life';
 import { scaleStones } from './rewards';
 import { addMerit, sectOf } from './sect';
 import { stageName } from './stages';
 import { isHome } from './training';
-import type { Encounter, FinalChoice, GuardWay, Life, Meta, TribulationDelve } from './types';
+import type { BreachWay, Encounter, FinalChoice, GuardWay, Life, Meta, TribulationDelve } from './types';
 
 const { guards, steps, texts, choices } = tribulation;
 
@@ -76,9 +76,13 @@ export const wardFor = (life: Life, { wards }: TribulationStep): Ward | undefine
 /** 眼前這一劫：扣掉護道化去的部分 */
 export function tribulationEncounter(life: Life & { delve: TribulationDelve }, step = stepOf(life.delve)): Encounter {
   const ward = wardFor(life, step);
+  const left = step.laws.filter((id) => !ward?.laws.includes(id));
+  const breach = step === stepOf(life.delve) ? life.delve.breach : undefined;
+  // 撥動輪次：從選定的那一條開始，其餘照原來的順序接下去
+  const start = breach?.first ? Math.max(0, left.indexOf(breach.first)) : 0;
   return {
     enemyId: step.enemy, stage: tribulation.stage, strength: step.strength * tribulationStrength(life), deadly: true, kind: 'tribulation',
-    laws: step.laws.filter((id) => !ward?.laws.includes(id)),
+    laws: [...left.slice(start), ...left.slice(0, start)],
     ...(step.domain && !ward?.domain && { domain: step.domain }),
     ...(step.lawCycle && { lawCycle: step.lawCycle }),
     ...(ward && { prologue: ward.text }),
@@ -87,6 +91,29 @@ export function tribulationEncounter(life: Life & { delve: TribulationDelve }, s
 
 function requireTribulation(life: Life): asserts life is Life & { delve: TribulationDelve } {
   if (!inTribulation(life)) throw new Error('天劫未至');
+}
+
+/** 眼前這一劫還不能用這種破綻的原因 */
+export function whyCannotBreach(life: Life & { delve: TribulationDelve }, way: BreachWay): string | null {
+  if (life.delve.deciding) return '三劫已過';
+  if (life.delve.breach) return '這一劫已用過破綻';
+  if (life.heaven.breaches < 1) return '還沒有看出破綻';
+  const { laws, lawCycle } = tribulationEncounter(life);
+  if (way === 'order' && !(lawCycle && laws!.length > 1)) return '這一劫的法則不輪替';
+  if (way === 'miss' && !laws!.includes('thunderCountdown')) return '這一劫沒有雷罰';
+  if (way === 'sight' && !laws!.length) return '這一劫沒有法則';
+  return null;
+}
+
+/** 用掉一處破綻，只管眼前這一劫 */
+export function useBreach(life: Life, way: BreachWay, first?: LawId): void {
+  requireTribulation(life);
+  const reason = whyCannotBreach(life, way);
+  if (reason) throw new Error(reason);
+  if (way === 'order' && !(first && tribulationEncounter(life).laws!.includes(first))) throw new Error('須選定先行的法則');
+  life.heaven.breaches -= 1;
+  life.delve.breach = { way, ...(way === 'order' && { first }) };
+  addLog(life, `${byId(heaven.ways, way).text}${way === 'order' ? `「${byId(allLaws, first!).name}」先行。` : ''}`, 'good');
 }
 
 /** 迎向眼前這一劫，用掉該用的護道 */
@@ -118,6 +145,7 @@ export function passTribulation(life: Life, { winner, rounds, maxHp, maxQi }: Ba
   const remain = (left: number, most: number) => Math.min(1, Math.max(0, left / most) + recovery);
   addChronicle(life, fill(texts.chronicle, delve), 'milestone');
   addLog(life, texts.passed[delve.step - 1]!, 'good');
+  delete delve.breach;
   if (delve.step === 3) delve.deciding = true;
   else Object.assign(delve, { step: delve.step + 1, health: remain(hp.player, maxHp.player), qi: remain(qi.player, maxQi.player) });
   return true;

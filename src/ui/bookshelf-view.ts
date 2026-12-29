@@ -1,6 +1,6 @@
 import { nextBeat } from '../core/characters';
 import { isComplete } from '../core/clues';
-import { ancestorPages, assembly, characters, clues, hearsay, mainClues, type Character, type Clue } from '../core/data';
+import { ancestorPages, assembly, remnantPages, characters, clues, hearsay, mainClues, type Character, type Clue } from '../core/data';
 import { recall, recorded, recordedCategories } from '../core/hearsay';
 import type { LivingSave, Meta, Save } from '../core/types';
 import { h, svg } from './dom';
@@ -54,10 +54,12 @@ function characterView(save: Save, person: Character): HTMLElement[] {
 
 function books(save: Save): Book[] {
   const { meta } = save;
+  const departed = remnantPages.filter(({ id }) => meta.pages.includes(id));
   const engraved = ancestorPages.filter(({ id }) => meta.pages.includes(id));
   const special: Record<(typeof hearsay.books)[number]['id'], Pick<Book, 'found' | 'total' | 'content'>> = {
     clues: { found: clues.filter((clue) => isComplete(meta, clue)).length, total: clues.length, content: () => clues.map((clue) => clueView(meta, clue)) },
     characters: { found: characters.filter((person) => isMet(meta, person)).length, total: characters.length, content: () => characters.flatMap((person) => characterView(save, person)) },
+    remnants: { found: departed.length, total: remnantPages.length, content: () => departed.map((page) => h('li', {}, readingView(page))) },
     ancestors: { found: engraved.length, total: ancestorPages.length, content: () => engraved.map((page) => h('li', {}, readingView(page))) },
   };
   const fill = (note: string) => note

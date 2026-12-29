@@ -1,6 +1,6 @@
 /** 以固定策略自動玩大量輪迴，檢查數值平衡：npm run simulate */
 import { openChoices, whyCannotAfford } from '../src/core/adventure';
-import { abodeRules, adventures, arts, assembly, balance, bosses, byId, commons, elixirs, endings, expeditions, factionRules, gearItems, heirlooms, locations, missions, origins, perkBranches, perks, gradedPhysiques, physiqueGrades, physiques, rootGrades, routes, scenarios, sects, sectTrials, skills, treasures, type Location } from '../src/core/data';
+import { abodeRules, adventures, arts, assembly, balance, bosses, byId, commons, legends, elixirs, endings, expeditions, factionRules, gearItems, heirlooms, locations, missions, origins, perkBranches, perks, gradedPhysiques, physiqueGrades, physiques, rootGrades, routes, scenarios, sects, sectTrials, skills, treasures, type Location } from '../src/core/data';
 import { wornItem } from '../src/core/gear';
 import { simulateBattle } from '../src/core/battle';
 import { createLife } from '../src/core/birth';
@@ -14,6 +14,7 @@ import { reachable } from '../src/core/maze';
 import { isLanding, towerRoom, trialChance } from '../src/core/tower';
 import { treasureOptions } from '../src/core/treasure-offer';
 import { bossAt, whyCannotChallenge } from '../src/core/bosses';
+import { legendEncounter, legendsAt, lendable, perceives, restedHunt, whyCannotStake } from '../src/core/legends';
 import { canBurn } from '../src/core/palace';
 import { canUnfold, domainOf, openDomains } from '../src/core/domains';
 import { hasArrived, heading, kindleCost, lampRisk, oilPrice, returnCost } from '../src/core/voyage';
@@ -43,7 +44,7 @@ import { assemblyOptions, assemblySchedule, groupOf, whyNoAssembly, winsOf } fro
 import { checkChance, disputeWays, isTrial, trialOf, wayOf, whyCannotTry } from '../src/core/sect-trial';
 import type { Abode, CircleRole, Delve, Life, LivingSave, Save, TrialDelve } from '../src/core/types';
 import { heirArts } from '../src/core/wild';
-import { guardsOf, inTribulation, tribulationEncounter, whyCannotChoose, whyCannotGuard } from '../src/core/tribulation';
+import { guardsOf, inTribulation, tribulationEncounter, whyCannotBreach, whyCannotChoose, whyCannotGuard } from '../src/core/tribulation';
 import { whyCannotDetox } from '../src/core/toxicity';
 import { inAbode } from '../src/core/abode';
 import { furnaceLevel, whyCannotBrew, whyCannotTake } from '../src/core/alchemy';
@@ -119,7 +120,7 @@ function roaming(save: LivingSave): Action | undefined {
   }
   // 有把握就去挑戰道標強敵，道韻留給下一次大境界；沒把握的先記著，修為長進再來
   // 逐一估勝算很花時間，走到面前或每隔五年才看一次
-  const weigh = bossAt(life, life.location) !== undefined || Math.floor(save.worldMonths / 12) % 5 === 0;
+  const weigh = bossAt(life, life.location) !== undefined || legendsAt(life, life.location).length > 0 || Math.floor(save.worldMonths / 12) % 5 === 0;
   const target = !weigh || life.stage < 12 || life.afflictions.some((a) => a.id === 'meridian') ? undefined : bosses.find(({ id, location, minStage, stage, strength, laws, domain, enemy }) =>
     life.stage >= minStage && !life.defeatedBosses.includes(id) && travelMonths(life, location) !== null &&
     estimateWinRate(life, { enemyId: enemy.id, stage, strength, laws, domain, deadly: true, kind: 'boss' }, 12) >= 0.75);
@@ -128,6 +129,12 @@ function roaming(save: LivingSave): Action | undefined {
     if (life.location === assembly.location) return { type: 'assembly' };
     if (travelMonths(life, assembly.location) !== null) return { type: 'move', to: assembly.location };
   }
+  // 後期強敵：勝過一次就不再有；傷過的兇獸等自己養好了再去
+  const foe = !weigh || life.stage < 18 || life.afflictions.some((a) => a.id === 'meridian') ? undefined : legends.find((legend) =>
+    life.stage >= legend.minStage && !life.legends.met.includes(legend.id) && travelMonths(life, legend.location) !== null && perceives(life, legend) &&
+    restedHunt(life, legend.id).health >= 0.95 && (legend.kind !== 'elder' || whyCannotStake(life, { kind: 'stones' }) === null) &&
+    estimateWinRate(life, legendEncounter(life, save.meta, legend), 10) >= (legend.kind === 'elder' ? 0.5 : 0.8));
+  if (foe) return go(foe.location) ?? { type: 'challengeLegend', id: foe.id, ...(foe.kind === 'elder' && { stake: { kind: 'stones' } }), ...(foe.borrows && lendable(life).length > 0 && { lent: lendable(life).at(-1)! }) };
   const own = sectOf(life);
   if (life.stage < 3 && !own) return life.stones >= 120 ? go('market') : go(hunt(life));
   if (!own) {
@@ -341,7 +348,7 @@ function choose(save: LivingSave, wander: boolean): Action {
     if (better) return better;
     if (canIntimidate(life, life.encounter)) return { type: 'intimidate' };
     // 挑戰之前估過勝算；暫退不花時間，在這裡重估會來回不停
-    if (life.encounter.kind === 'boss' || life.encounter.kind === 'scourge') return { type: 'fight' };
+    if (life.encounter.kind === 'boss' || life.encounter.kind === 'scourge' || life.encounter.kind === 'elder' || life.encounter.kind === 'hunt' || life.encounter.kind === 'remnant') return { type: 'fight' };
     // 提審俘虜隨時可以重來，勝算不高就換一個
     const threshold = life.encounter.kind === 'prison' ? 0.92 : life.encounter.kind === 'assembly' ? 0 : life.encounter.deadly ? 0.75 : 0.5;
     if (estimateWinRate(life, life.encounter, 10) >= threshold || isCornered(life)) return { type: 'fight' };
@@ -350,6 +357,8 @@ function choose(save: LivingSave, wander: boolean): Action {
   }
   if (inTribulation(life)) {
     if (life.delve.deciding) return { type: 'chooseFinalEnding', id: whyCannotChoose(save.meta, 'breakBound') === null ? 'breakBound' : 'carveNight' };
+    const way = (['miss', 'sight'] as const).find((id) => whyCannotBreach(life, id) === null);
+    if (way) return { type: 'useBreach', way };
     return tuneDomain(life, tribulationEncounter(life)) ?? { type: 'advanceTribulation' };
   }
   if (life.delve) return inRealm(save, life.delve as Exclude<Delve, { kind: 'tribulation' }>);
@@ -445,6 +454,8 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
   const demons = { player: 0, enemy: 0 };
   const trials = Object.fromEntries(Object.keys(sectTrials.templates).map((kind) => [kind, { 進入: 0, 走完: 0, 力竭: 0 }]));
   const landmarks = Object.fromEntries(bosses.map(({ enemy }) => [enemy.name, { 交手: 0, 勝: 0 }]));
+  const late = Object.fromEntries(legends.map(({ enemy }) => [enemy.name, { 交手: 0, 勝: 0, 分: 0 }]));
+  const sky = { 圓滿: 0, 天痕: 0, 試雷: 0, 破綻: 0, 忘記: 0 };
   const steps = Object.fromEntries(['第一劫', '第二劫', '第三劫'].map((name) => [name, { 交手: 0, 勝: 0 }]));
   const finals = new Map<string, number>();
   let guarded = 0;
@@ -453,6 +464,8 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
   const chosen = new Map<string, number>();
   const paths = Object.fromEntries((['righteous', 'demonic'] as const).map((id) => [id, { 世數: 0, 圓滿: 0, 死鬥身亡: 0, 內門: 0, 真傳: 0, 長老: 0, 惡名: 0, 血鬥勝: 0, 血鬥敗: 0, 魔令勝: 0, 魔令敗: 0, 尋仇: 0, 奪位: 0, 避禍: 0 }]));
   const blood = { 登臺: 0, 勝場: 0, 收手: 0, 落敗: 0, 棄戰: 0, 全勝: 0, 繳靈石: 0, 繳氣血: 0, 繳壽元: 0, 抓人勝: 0, 抓人敗: 0, 抗稅勝: 0, 抗稅敗: 0, 收帳: 0 };
+  /** 收割與餘波各遇到幾次，以及遇上時的年紀 */
+  const fallout = Object.fromEntries(adventures.filter(({ during, choices = [] }) => during === 'aftermath' || choices.some(({ outcomes }) => outcomes.some(({ effects }) => effects.some(({ type }) => type === 'deed')))).map(({ id }) => [id, { 次數: 0, 年紀: 0 }]));
   const bySect = new Map<string, { lives: number; cap: number; slain: number; heirloom: number }>();
   for (let seed = 0; seed < total; seed++) {
     const start = newSave(seed * 7919);
@@ -504,10 +517,20 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
       }
       if (!capped && isAtCap(life)) {
         capped = true;
+        sky.圓滿 += 1;
+        sky.天痕 += life.heaven.trace;
+        sky.試雷 += life.heaven.lastThunder >= 0 ? 1 : 0;
+        sky.破綻 += life.heaven.breaches;
+        sky.忘記 += life.heaven.forgotten.length;
         row.cap += 1;
       }
       core = life.goldenCore ?? core;
       const action = choose(save, wander);
+      const event = life.adventure && action.type === 'choose' ? fallout[life.adventure] : undefined;
+      if (event) {
+        event.次數 += 1;
+        event.年紀 += life.ageMonths / 12;
+      }
       const result = act(save, action);
       const met = life.encounter?.kind;
       if (faction && action.type === 'refuge') paths[faction]!.避禍 += 1;
@@ -549,6 +572,12 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
         const record = Object.values(steps)[life.delve.step - 1]!;
         record.交手 += 1;
         if (result.battle!.report.winner === 'player') record.勝 += 1;
+      }
+      if (result.battle && (met === 'elder' || met === 'hunt' || met === 'remnant')) {
+        const record = late[byId(legends, life.encounter!.enemyId).enemy.name]!;
+        record.交手 += 1;
+        if (result.battle.parted) record.分 += 1;
+        else if (result.battle.report.winner === 'player') record.勝 += 1;
       }
       if (met === 'boss' && result.battle) {
         const record = landmarks[byId(bosses, life.encounter!.enemyId).enemy.name]!;
@@ -629,6 +658,10 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
     console.table(assemblies);
     console.log('道標強敵');
     console.table(landmarks);
+    console.log('後期強敵');
+    console.table(late);
+    const each = (value: number) => (value / Math.max(1, sky.圓滿)).toFixed(1);
+    console.log(`圓滿 ${sky.圓滿} 世，平均天痕 ${each(sky.天痕)}，遇過試雷 ${percent(sky.試雷, sky.圓滿)}，破綻 ${each(sky.破綻)}，被 ${each(sky.忘記)} 人忘記`);
     console.log(`倒懸古宮 ${Object.entries(palace).map(([key, count]) => `${key} ${count}`).join('，')}。煉虛後每場展開的領域 ${[...chosen].map(([name, count]) => `${name} ${count}`).join('，') || '無'}`);
   }
   if (bySect.size) {
@@ -638,6 +671,8 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
     console.table(Object.fromEntries(Object.entries(paths).map(([id, path]) => [id === 'righteous' ? '正派' : '魔道', { ...path, 惡名: path.世數 ? Math.round(path.惡名 / path.世數) : 0 }])));
     console.log('血擂與血稅');
     console.table([blood]);
+    console.log('收割與餘波');
+    console.table(Object.fromEntries(Object.entries(fallout).map(([id, { 次數, 年紀 }]) => [byId(adventures, id).name, { 次數, 平均年紀: 次數 ? Math.round(年紀 / 次數) : 0 }])));
     console.log('各宗門');
     console.table(sects.flatMap(({ name }) => {
       const entry = bySect.get(name);

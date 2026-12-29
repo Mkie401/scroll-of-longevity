@@ -1,0 +1,62 @@
+{
+  "minStage": 18,
+  "max": 100,
+  "levels": [
+    { "id": "drained", "at": 12, "name": "靈氣避人", "seal": "竭", "text": "你坐過的地方，草木比別處黃得早一些。",
+      "description": "在同一處坐久了，當地靈氣會漸漸枯竭，離開後慢慢恢復。換個地方，或在洞府多養一道靈脈" },
+    { "id": "forgotten", "at": 32, "name": "舊識相忘", "seal": "忘", "text": "有人與你擦肩而過，走了幾步又回頭，像是差一點想起了什麼。",
+      "description": "舊識一個個不認得你。忘了你的人不再護道，也無從探望。花壽元替一個人留名，他就不會忘" },
+    { "id": "nameless", "at": 55, "name": "無名之人", "seal": "無", "text": "名冊翻到你那一頁，墨跡淡得只剩一道水痕。",
+      "description": "宗門差事與坊市都把你當成生人：貢獻減半，價錢加五成。仇家與追兵也找不到你" },
+    { "id": "thunder", "at": 70, "name": "試雷", "seal": "雷", "text": "晴天裡，遠處響了一聲。沒有雲，也沒有雨。",
+      "description": "無雲之日會忽然落雷。可以引開、避開或硬承，未必無傷，也可能看出其中的破綻" }
+  ],
+  "deepen": { "advance": 14, "domain": 1, "flauntPerYear": 1 },
+  "veil": { "fadePerYear": 0.5, "cultivation": 0.75 },
+  "stanceWait": 24,
+  "stances": [
+    { "id": "veil", "name": "斂息", "text": "你把氣息一層層收回去，收到連自己都快要找不到。", "description": "天痕不再加深，還會緩緩淡去；不能展開領域，打坐修為只有七成五" },
+    { "id": "flaunt", "name": "張揚", "text": "你不再收著氣息。頭頂那片天，似乎往下壓了一寸。", "description": "天痕逐年加深，異象來得更快；試雷來得更勤，破綻也更容易看見" }
+  ],
+  "drain": { "from": 36, "span": 180, "most": 0.4, "recover": 2 },
+  "vein": { "stones": 40, "text": "你在洞府地底另引了一道靈脈，讓它們輪流歇著。" },
+  "forget": { "every": 180, "years": 500 },
+  "stranger": { "price": 1.5, "merit": 0.5 },
+  "thunder": { "gap": 60, "monthly": 0.02, "flaunt": 2 },
+  "breaches": { "most": 3, "lawWard": 0.3 },
+  "ways": [
+    { "id": "sight", "name": "看清陣紋", "text": "你早看過這道雷是怎麼落的。陣紋還沒亮，你已經站到了它最薄的地方。", "description": "這一劫的法則落在你身上時減輕三成" },
+    { "id": "order", "name": "撥動輪次", "text": "你在陣紋交接的地方按了一下，輪次就此換了先後。", "description": "決定這一劫先輪到哪一條法則" },
+    { "id": "miss", "name": "錯開落點", "text": "你記得它落下前的那一瞬停頓。", "description": "這一劫認定你的第一道劫雷落空" }
+  ],
+  "people": {
+    "mentor": { "forget": "你向師父行禮。他還了一禮，客氣地問你是哪一脈的弟子。" },
+    "rival": { "forget": "你在山道上喊了同門一聲。他停下來，很有禮貌地說你認錯人了。" },
+    "elder": { "forget": "長老翻了三遍名冊，抬頭問你：你是來找誰的？" },
+    "ally": { "forget": "柳青禾託人把信符要了回去。信上說，她不記得給過誰這樣的東西。" }
+  },
+  "recall": "天色尋常的一天，有人忽然叫出了你的名字。",
+  "kept": "你折去五百年壽元，把自己的名字寫進{}記得的事裡。",
+  "stories": [
+    { "id": "clearThunder", "name": "試雷", "category": "peril", "repeat": true, "speaker": "無雲之日",
+      "text": "天很晴。你正走著，頭頂忽然亮了一下，一道極細的雷筆直落下來，不快，像是在量什麼。",
+      "retellings": [
+        { "flags": ["breach:2"], "text": "又是一個晴天。這一回你沒有抬頭，只看著自己的影子。影子淡下去的那一瞬，你知道它要落在哪裡。" },
+        { "flags": ["breach:1"], "text": "沒有雲，也沒有風。那道細雷又來了，停頓的長短與上一回一模一樣。" }
+      ],
+      "choices": [
+        { "label": "引它落向別處", "hint": "靠悟性看出它的路數", "outcomes": [
+          { "weight": 5, "favors": "insight", "text": "你放出一縷神識當餌，雷跟著拐了過去。它拐彎的地方，露出一個極小的缺口。", "effects": [{ "type": "breach" }] },
+          { "weight": 5, "text": "它拐了過去，又原樣拐了回來，在你身旁的石頭上留下一個點。它記下這裡了。", "effects": [{ "type": "trace", "value": 6 }] }
+        ] },
+        { "label": "避開", "hint": "多半無傷，但會被它記住", "outcomes": [
+          { "weight": 7, "favors": "luck", "text": "你退開三步，雷落在原地，沒有追來。焦痕是一個圓，圓得過分。", "effects": [{ "type": "trace", "value": 4 }] },
+          { "weight": 3, "text": "你避得慢了些，雷擦過肩頭，半身的真元散了一角。", "effects": [{ "type": "trace", "value": 4 }, { "type": "loseCultivation", "ratio": 0.08 }] }
+        ] },
+        { "label": "站著承下來", "hint": "必定受傷，也看得最清楚", "outcomes": [
+          { "weight": 7, "favors": "mood", "text": "雷從頭頂貫到腳底，每一寸怎麼走，你都記得清清楚楚。", "effects": [{ "type": "breach" }, { "type": "affliction", "id": "meridian" }] },
+          { "weight": 3, "text": "你咬著牙站穩了，卻什麼也沒看清，只聞到自己的焦味。", "effects": [{ "type": "affliction", "id": "meridian" }, { "type": "loseCultivation", "ratio": 0.08 }] }
+        ] }
+      ] }
+  ]
+}

@@ -11,13 +11,15 @@ import { stirCircle, visit } from './circle-story';
 import { boonFactor, boonSum } from './boons';
 import { attemptBreakthrough, settlingMonthsLeft, type BreakthroughOutcome } from './breakthrough';
 import { challengeBoss } from './bosses';
-import { balance, byId, immortal, missions, texts } from './data';
+import { balance, byId, immortal, missions, texts, type LawId } from './data';
 import { wear } from './gear';
 import { seekHeirloom } from './heirloom';
 import { chooseSecondDomain } from './domains';
 import { choosePower, powerChoice, powerOf, summonScourge } from './immortal';
 import { addChronicle, addLog, clampAttribute, isAtCap, isFull, isRootless } from './life';
+import { keepName, meetThunder, openVein, setStance } from './heaven';
 import { mark } from './keepsake';
+import { challengeLegend, embedCore } from './legends';
 import { paceOf, streakFactor } from './pace';
 import { applyEffects } from './rewards';
 import { chooseArtBranch } from './arts';
@@ -45,8 +47,8 @@ import type { BattleResult } from './fighter';
 import { avoidEncounter, buy, equip, fightEncounter, hearsBell, intimidateEncounter, learnSomething, luckFactor, moveTo, travel } from './travel';
 import { claimTreasure } from './treasure-offer';
 import { advanceMonth } from './time';
-import { chooseFinal, faceTribulation, inTribulation, prepareGuard, startTribulation, withdrawTribulation } from './tribulation';
-import type { AbodeFacilityId, CircleRole, DeathCause, FinalChoice, GearSlot, GuardWay, HallId, Keepsake, Life, LivingSave, Loadout, Save } from './types';
+import { chooseFinal, faceTribulation, inTribulation, prepareGuard, startTribulation, useBreach, withdrawTribulation } from './tribulation';
+import type { AbodeFacilityId, Acquaintance, BreachWay, CircleRole, DeathCause, FinalChoice, GearSlot, GuardWay, HallId, Keepsake, Life, LivingSave, Loadout, Save, Stake, Stance } from './types';
 import { takeAntidote } from './toxicity';
 import { chooseHeirArt } from './wild';
 import { chooseRoute } from './perks';
@@ -137,6 +139,16 @@ export type Action =
   | { type: 'intimidate' }
   /** 向此地的道標強敵登門挑戰 */
   | { type: 'challengeBoss'; id: string }
+  /** 找上隱世老祖、兇獸或殘魂；老祖要押注，女冠還要借走一門技法 */
+  | { type: 'challengeLegend'; id: string; stake?: Stake; lent?: string }
+  /** 把獸核嵌進裝備，嵌下就取不出來 */
+  | { type: 'embedCore'; core: string; gear: string }
+  /** 斂息、張揚，或回到平常；替舊識留名；在洞府多養一道靈脈 */
+  | { type: 'setStance'; stance: Stance | null }
+  | { type: 'keepName'; who: Acquaintance }
+  | { type: 'openVein' }
+  /** 渡劫時用掉一處破綻；撥動輪次要選定先行的法則 */
+  | { type: 'useBreach'; way: BreachWay; first?: LawId }
   /** 仙體引下頭頂的天罰 */
   | { type: 'summonScourge' }
   /** 解開封印後，二選一取回仙人能力 */
@@ -176,13 +188,13 @@ export interface ActionResult {
 }
 
 /** 遇敵、奇遇與秘境中也能做的事 */
-const ANYTIME: Action['type'][] = ['equip', 'chooseMasteryBranch', 'chooseArtBranch', 'recast', 'wear', 'setCompass', 'copySkill', 'rename', 'choosePhysique', 'redrawPhysique', 'choosePower', 'chooseSecondDomain'];
+const ANYTIME: Action['type'][] = ['equip', 'chooseMasteryBranch', 'chooseArtBranch', 'recast', 'wear', 'embedCore', 'setCompass', 'copySkill', 'rename', 'choosePhysique', 'redrawPhysique', 'choosePower', 'chooseSecondDomain'];
 
 export const NAME_MAX = 8;
 
 export function newSave(seed: number): Save {
   return {
-    version: 36,
+    version: 38,
     rng: seed | 0,
     worldMonths: 0,
     phase: 'birth',
@@ -225,6 +237,7 @@ export function newSave(seed: number): Save {
       treasureMisses: 0,
       immortalMisses: 0,
       collection: emptyCollection(),
+      past: null,
     },
   };
 }
@@ -276,7 +289,7 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
   if (life.adventure && !['choose', ...ANYTIME].includes(action.type)) throw new Error('奇遇當前，須先做出選擇');
   if (powerChoice(life) && !ANYTIME.includes(action.type)) throw new Error('封印剛解，須先選定取回的能力');
   if (life.treasureOffer && !['claimTreasure', ...ANYTIME].includes(action.type)) throw new Error('異寶當前，須先取捨');
-  if (inTribulation(life) && !['advanceTribulation', 'withdrawTribulation', 'chooseFinalEnding', ...ANYTIME].includes(action.type)) {
+  if (inTribulation(life) && !['advanceTribulation', 'useBreach', 'withdrawTribulation', 'chooseFinalEnding', ...ANYTIME].includes(action.type)) {
     throw new Error('天劫當前，沒有別的事可做');
   }
   if (life.delve && !inTribulation(life) && !life.encounter && !life.adventure && !['explore', 'kindle', 'leaveRealm', ...ANYTIME].includes(action.type)) {
@@ -334,6 +347,24 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
     }
     case 'challengeBoss':
       challengeBoss(save, action.id);
+      return { save };
+    case 'challengeLegend':
+      challengeLegend(save, action.id, action);
+      return { save };
+    case 'embedCore':
+      embedCore(life, action.core, action.gear);
+      return { save };
+    case 'setStance':
+      setStance(life, action.stance);
+      return { save };
+    case 'keepName':
+      keepName(life, action.who);
+      return { save };
+    case 'openVein':
+      openVein(life);
+      return { save };
+    case 'useBreach':
+      useBreach(life, action.way, action.first);
       return { save };
     case 'choosePower':
       choosePower(life, action.id);
@@ -631,7 +662,7 @@ function sit(save: LivingSave, rng: Rng, months: number): ActionResult {
     if (heraldAssembly(save)) break;
     // 帳紙剛送到，繳還是不繳，交給玩家決定
     if (life.sect?.titheNoted !== noted) break;
-    if (meetFate(save, rng, balance.fate.perMonth)) break;
+    if (meetFate(save, rng, balance.fate.perMonth) || meetThunder(save, rng, 1)) break;
     if (!rng.chance(chance)) continue;
     const story = meetAdventure(save, rng, undefined, { during: settling ? 'settle' : 'sit', satMonths: elapsed });
     if (story) stories.push(story);

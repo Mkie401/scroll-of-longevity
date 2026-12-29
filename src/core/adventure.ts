@@ -57,10 +57,20 @@ export function isEligible({ life, meta }: LivingSave, adventure: Adventure, { d
     (kind !== 'sect' || !adventure.sect || sectOf(life)?.location === life.location) &&
     life.ageMonths >= (adventure.minAge ?? 0) * 12 &&
     meta.lives >= (adventure.minLives ?? 0) &&
+    isDue(life, adventure) &&
     (adventure.flags ?? []).every(has) &&
     !(adventure.without ?? []).some(has) &&
     (!adventure.anyFlags || adventure.anyFlags.some(has))
   );
+}
+
+/** 做下的那件事，過的年月正好 */
+function isDue({ deeds, ageMonths }: LivingSave['life'], { after }: Adventure): boolean {
+  if (!after) return true;
+  const done = deeds[after.deed];
+  if (done === undefined) return false;
+  const years = (ageMonths - done) / 12;
+  return years >= after.years && years < (after.maxYears ?? Infinity);
 }
 
 /** 避世清修的人容易遇上的奇遇 */
@@ -102,6 +112,16 @@ export function meetFate(save: LivingSave, rng: Rng, urgency: number): boolean {
   if (!fate) return false;
   if (life.stage <= fate.minStage! && !rng.chance(urgency)) return false;
   begin(save, rng, fate);
+  return true;
+}
+
+const AFTERMATHS = adventures.filter(({ during }) => during === 'aftermath');
+
+/** 從前害過的人，家人還在世上走動；年月到了，遊歷時就容易碰上，不和其他奇遇搶機會 */
+export function meetAftermath(save: LivingSave, rng: Rng): boolean {
+  const aftermath = AFTERMATHS.find((a) => isEligible(save, a, { during: 'aftermath' }));
+  if (!aftermath || !rng.chance(balance.aftermath.perTravel)) return false;
+  begin(save, rng, aftermath);
   return true;
 }
 
