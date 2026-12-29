@@ -1,5 +1,6 @@
 import { expeditions, type MazeContent } from './data';
 import { meetEnemy } from './foes';
+import { offerTreasure } from './treasure-offer';
 import { leaveWith, lootFavor, pack } from './haul';
 import { addLog } from './life';
 import { inflict } from './rewards';
@@ -170,7 +171,7 @@ export function winInMaze(save: LivingSave, rng: Rng, delve: MazeDelve): string[
   const notes = pack(delve.haul, loot);
   delve.fight = null;
   delve.cells[delve.at]!.kind = 'sand';
-  return boss ? [...notes, ...leaveWith(save, rng, { text: rules.texts.triumph, triumph: true, told: true })] : notes;
+  return boss ? [...notes, ...leaveWith(save, rng, { text: rules.texts.triumph, triumph: true, told: true }), ...offerTreasure(save, rng)] : notes;
 }
 
 /** 敗退或避開都退回上一處，守著的東西還在那裡 */

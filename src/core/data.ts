@@ -26,6 +26,7 @@ import physiquesJson from '../data/physiques.json';
 import pillsJson from '../data/pills.json';
 import realmsJson from '../data/realms.json';
 import relicsJson from '../data/relics.json';
+import treasuresJson from '../data/treasures.json';
 import rootsJson from '../data/roots.json';
 import trialsJson from '../data/sect-trials.json';
 import groundsJson from '../data/sect-grounds.json';
@@ -718,6 +719,29 @@ export interface Relic {
   effects: BoonEffects;
   look: { color: string; shape: TreasureShape };
   lore: string;
+}
+
+/** 秘境最深處的異寶，只留這一世 */
+export interface Treasure {
+  id: string;
+  name: string;
+  /** 出自哪一座秘境 */
+  realm: RealmKind;
+  /** 附生這種特殊靈根，原有的靈根不變 */
+  graft?: string;
+  /** 洗去一種靈根；只有一種時淬成天靈根 */
+  wash?: boolean;
+  /** 死鬥落敗時保命一次 */
+  lifesaver?: boolean;
+  /** 多幾格技法欄位 */
+  skillSlots?: number;
+  /** 選一條殘界法則，只對敵人生效 */
+  imprint?: boolean;
+  passive?: Passive;
+  description: string;
+  lore: string;
+  gainText: string;
+  look: { color: string; shape: TreasureShape };
 }
 
 /** 主線線索，跨世保留。text 留空表示劇情還沒寫 */
@@ -1884,6 +1908,18 @@ export const elements: RootElement[] = rootsJson.elements;
 export const schools: School[] = rootsJson.schools;
 export const minions: Minion[] = minionsJson;
 export const rootGrades: RootGrade[] = rootsJson.grades;
+/** 海市靈泉淬成的天靈根：五行與特殊靈根各一種，投胎不會抽到 */
+export const heavenlyGrades: RootGrade[] = rootsJson.heavenly;
+export const treasureRules = treasuresJson as unknown as {
+  /** 走到秘境最深處時出現的機率，每落空一次加 step，跨世累積 */
+  chance: { base: number; step: number };
+  /** 不能附生的人改為煉入肉身 */
+  temper: { hp: number };
+  /** 法則刻在法印上時的說明 */
+  imprints: Record<LawId, string>;
+  treasures: Treasure[];
+};
+export const { treasures } = treasureRules;
 export const consequences = consequencesJson as Consequence[];
 export const endings = endingsJson as Ending[];
 export const achievements = achievementsJson as Achievement[];

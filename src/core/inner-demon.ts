@@ -16,7 +16,8 @@ export function demonFighter(life: Life): Fighter {
   // 輪迴樹寫的是整體強度，攤到每項屬性上，乘起來才是那個倍數
   const power = rules.power * boonFactor(life, 'demonFactor') ** (1 / own.length) * (1 - (life.attributes.mood - 5) * rules.moodPerPoint);
   const stats = Object.fromEntries(own.map(([id, value]) => [id, Math.round(value * power)])) as Record<CombatId, number>;
-  return { ...self, name: '心魔', stats, luck: 5 };
+  // 法印只對敵人生效，心魔學不去
+  return { ...self, imprint: undefined, name: '心魔', stats, luck: 5 };
 }
 
 /** 迎戰心魔的自己；宗風只助本人，心魔學不去 */

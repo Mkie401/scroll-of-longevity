@@ -270,7 +270,7 @@ describe('無靈根', () => {
       expect(alive.life.sect && byId(sects, alive.life.sect.id).element).toBeNull();
       expect(parseSave(JSON.stringify(alive))).toEqual(alive);
     }
-    expect(rootName([])).toBe('無靈根');
+    expect(rootName({ roots: [], graft: null, heavenly: false })).toBe('無靈根');
     expect(rootGrade([]).id).toBe('none');
   });
 

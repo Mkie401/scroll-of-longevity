@@ -24,7 +24,7 @@ export function settlementView(
   return h(
     'main',
     { class: 'hanging settlement' },
-    h('p', { class: 'eyebrow' }, `${settlement.name}，${byId(origins, settlement.originId).name}，${rootName(settlement.roots)}`),
+    h('p', { class: 'eyebrow' }, `${settlement.name}，${byId(origins, settlement.originId).name}，${rootName(settlement)}`),
     h('h1', {}, ending.name),
     h('p', { class: 'lead' }, ending.text),
     ...(ending.asides ?? []).filter(({ flag }) => settlement.asides.includes(flag)).map(({ text }) => h('p', { class: 'lead' }, text)),
