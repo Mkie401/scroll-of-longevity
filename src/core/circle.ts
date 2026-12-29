@@ -1,4 +1,5 @@
-import { adventures, byId, names, sectRules, sects } from './data';
+import { adventures, byId, sectRules, sects } from './data';
+import { newcomer } from './names';
 import type { Rng } from './rng';
 import { realmIndex } from './stages';
 import type { Circle, CircleRole, Encounter, Life, Mentor } from './types';
@@ -65,13 +66,7 @@ export function fillNames(life: Life, text: string): string {
 
 /** 進內門時定下三個人，直到離開宗門都不會變 */
 export function formCircle(life: Life, rng: Rng, bond = 0): void {
-  const taken = new Set([life.name]);
-  const person = () => {
-    let name: string;
-    do name = rng.pick(names.surnames) + rng.pick(names.given); while (taken.has(name));
-    taken.add(name);
-    return name;
-  };
+  const person = () => newcomer(life, rng);
   life.sect!.circle = {
     names: { hermit: person(), magnate: person(), rival: person(), elder: person(), strict: person(), weary: person() },
     bond: { mentor: bond, rival: bond, elder: bond }, lastMet: life.ageMonths, visited: {}, guarded: [],

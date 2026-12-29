@@ -3,8 +3,9 @@ import { canUseSkill } from './arts';
 import { boonFactor, boonSum } from './boons';
 import { addRenown } from './circle';
 import { ELDER } from './duty';
-import { adventures, balance, byId, factionRules, names, ranks, sects, skills, type Approach, type Effect, type Rank, type WritTask } from './data';
+import { adventures, balance, byId, factionRules, ranks, sects, skills, type Approach, type Effect, type Rank, type WritTask } from './data';
 import { addChronicle, addLog } from './life';
+import { newcomer } from './names';
 import { applyEffects, learnSkill, scaleStones } from './rewards';
 import type { Rng } from './rng';
 import { addMerit, huntersFor, nextRank, raise, rivalsOf, sectOf } from './sect';
@@ -21,7 +22,6 @@ const SPARED = 'spared';
 const WAIVED = 'writ:waived';
 
 const isDemonic = (life: Life): boolean => sectOf(life)?.faction === 'demonic';
-const someone = (rng: Rng): string => rng.pick(names.surnames) + rng.pick(names.given);
 
 export const infamyName = ({ infamy }: Life): string => fame.tiers.filter(({ at }) => infamy >= at).at(-1)!.name;
 
@@ -37,7 +37,7 @@ export const infamyReward = (life: Life): number => (isDemonic(life) ? 1 + life.
 
 export function addFeud(life: Life, rng: Rng, sect: string): string | undefined {
   if (life.feuds.length >= grudges.max) return undefined;
-  const name = someone(rng);
+  const name = newcomer(life, rng);
   life.feuds.push({ sect, name });
   return `${byId(sects, sect).name}的${name}記住了你`;
 }
@@ -88,7 +88,7 @@ export function challenge(life: Life, rng: Rng): void {
   ascentOf(life);
   if (duelWait(life)) throw new Error('血臺未乾，還不能再戰');
   life.sect!.lastDuel = life.ageMonths;
-  const name = someone(rng);
+  const name = newcomer(life, rng);
   life.encounter = { ...holderOf(life), name };
   addLog(life, bloodDuel.texts[life.sect!.rank]!.replace('{name}', name), 'bad');
 }
@@ -115,7 +115,7 @@ export function stirUsurper(life: Life, rng: Rng, months: number): boolean {
   if (life.ageMonths - Math.max(sect.lastUsurped, sect.joinedAge) < usurpers.gapMonths) return false;
   if (!rng.chance(1 - (1 - usurpers.monthlyChance) ** months)) return false;
   sect.lastUsurped = life.ageMonths;
-  const name = someone(rng);
+  const name = newcomer(life, rng);
   life.encounter = {
     enemyId: sectOf(life)!.disciple, stage: Math.max(0, life.stage + usurpers.offset), strength: usurpers.strength, deadly: true, kind: 'usurper', name,
   };
@@ -166,7 +166,7 @@ export function takeWrit(life: Life, rng: Rng, id: string): void {
   const task = writTask(id);
   if (task.rank !== life.sect!.rank) throw new Error('這道魔令不是給你的');
   if (life.sect!.totalMerit < nextRank(life)!.merit) life.flags.push(WAIVED);
-  life.sect!.writ = { task: id, sect: rng.pick(rivalsOf(sect)).id, name: someone(rng), approach: null };
+  life.sect!.writ = { task: id, sect: rng.pick(rivalsOf(sect)).id, name: newcomer(life, rng), approach: null };
   addLog(life, fillWrit(life.sect!.writ, writs.takeText));
 }
 
@@ -222,7 +222,7 @@ export function winWrit(save: LivingSave, rng: Rng): string[] {
   const approach = byId(writs.approaches, writ.approach!);
   const stolen = writTask(writ.task).steals || rng.chance(boonSum(life, 'writSteal')) ? stealSkill(save, rng, writ.sect) : [];
   if (rng.chance((approach.claimed ?? 0) * boonFactor(life, 'mishapFactor'))) {
-    const name = someone(rng);
+    const name = newcomer(life, rng);
     life.encounter = { enemyId: sectOf(life)!.disciple, stage: life.stage, strength: writs.claim.strength, deadly: false, kind: 'writClaim', name };
     addLog(life, writs.claim.text.replace('{name}', name), 'bad');
     return stolen;

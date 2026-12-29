@@ -1,7 +1,8 @@
-import { adventures, arts, balance, byId, consequences, elements, endings, map, names, origins, realms, rootGrades, sectRules, sects, skills, type Origin } from './data';
+import { adventures, arts, balance, byId, consequences, elements, endings, map, origins, realms, rootGrades, sectRules, sects, skills, type Origin } from './data';
 import { gainClue } from './clues';
 import { bareHands, gainGear, rollGear } from './gear';
 import { addChronicle, addLog, clampAttribute, isRootless, rootName } from './life';
+import { pickName, rememberNames } from './names';
 import { rollOrigin } from './origins';
 import { drawPhysiques, freshBody } from './physique';
 import type { Rng } from './rng';
@@ -153,8 +154,10 @@ export function createLife(rng: Rng, meta: Meta): Life {
   const firstRealm = realms[0];
   if (!firstRealm) throw new Error('缺少境界資料');
 
+  const name = pickName(rng, meta.pastNames, origin.surnames);
   const life: Life = {
-    name: rng.pick(origin.surnames ?? names.surnames) + rng.pick(names.given),
+    name,
+    metNames: rememberNames(meta.pastNames, name),
     roots,
     graft: null,
     heavenly: false,

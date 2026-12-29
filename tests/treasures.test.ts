@@ -99,7 +99,7 @@ describe('附生靈根', () => {
     const old = JSON.parse(JSON.stringify(took('frostSoul', { roots: ['fire'] })));
     old.version = 29;
     delete old.life.embodied;
-    expect(parseSave(JSON.stringify(old)).version).toBe(33);
+    expect(parseSave(JSON.stringify(old)).version).toBe(34);
   });
 
   it('結算不把附生的靈根算成底蘊，存檔擋下不合理的附生', () => {
