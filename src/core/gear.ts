@@ -128,7 +128,7 @@ function suits(life: Life, { passive }: GearItem): boolean {
 /** 從還沒有的裝備中挑一件，不會超過目前境界太多；全都有了則回傳 null */
 export function rollGear(life: Life, rng: Rng, slot?: GearSlot, better = false, tier?: number): GearItem | null {
   const { tierWeights, betterChance, mismatchFactor } = gearRules.rules;
-  const fresh = gearItems.filter((item) => !item.sect && !life.gear.owned.includes(item.id) && (!slot || item.slot === slot) && (tier === undefined || item.tier === tier));
+  const fresh = gearItems.filter((item) => !item.sect && !item.unique && !life.gear.owned.includes(item.id) && (!slot || item.slot === slot) && (tier === undefined || item.tier === tier));
   if (tier !== undefined) return fresh.length ? rng.weighted(fresh, (item) => (suits(life, item) ? 1 : mismatchFactor)) : null;
   // 品階到古寶為止，合體與大乘不再往上
   const realm = Math.min(realmIndex(life.stage), gearRules.tiers.length - 1);

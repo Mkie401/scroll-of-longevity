@@ -312,7 +312,7 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
         break;
       }
       case 'plate': {
-        const pool = plates.filter(({ id }) => !life.plates.includes(id));
+        const pool = plates.filter(({ id, unique }) => !life.plates.includes(id) && (effect.id ? id === effect.id : !unique));
         if (pool.length) {
           const plate = rng.pick(pool);
           life.plates.push(plate.id);

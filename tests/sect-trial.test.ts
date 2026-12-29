@@ -228,7 +228,7 @@ describe('禁地殘碑', () => {
     const save = disciple('zhenyue');
     const rng = new Rng(3);
     plates.forEach(() => applyEffects(save, rng, [{ type: 'plate' }]));
-    expect([...save.life.plates].sort()).toEqual(plates.map(({ id }) => id).sort());
+    expect([...save.life.plates].sort()).toEqual(plates.filter(({ unique }) => !unique).map(({ id }) => id).sort());
     expect(save.life.loadout.formation).toBe(save.life.plates[0]);
     const other = save.life.plates[1]!;
     save.life.loadout.skills = [];

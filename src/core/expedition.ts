@@ -12,6 +12,7 @@ import type { Rng } from './rng';
 import { advanceMonth } from './time';
 import { climbTower, enterTower, isLanding, retreatInTower, winInTower } from './tower';
 import type { CaveDelve, Life, LivingSave } from './types';
+import { mappedRealms } from './pawn';
 import { offerTreasure } from './treasure-offer';
 import { isTrial, leaveTrial, retreatInTrial, tryWay, winInTrial } from './sect-trial';
 import { embark, kindle, retreatAtSea, sail, sailHome, winAtSea } from './voyage';
@@ -29,7 +30,7 @@ export function canEnterRealm({ realmsVisited, ...life }: Life, id: string): boo
   if (locations.find((place) => place.id === id)?.sealed) return false;
   const visits = realmsVisited.filter((other) => other === id).length;
   const repeats = realmsVisited.length - new Set(realmsVisited).size;
-  return visits === 0 || (visits === 1 && repeats < boonSum(life, 'extraRealms'));
+  return visits === 0 || (visits === 1 && repeats < boonSum(life, 'extraRealms') + mappedRealms(life));
 }
 
 /** 踏入秘境時的隱藏敘事 */

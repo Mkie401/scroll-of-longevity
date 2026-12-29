@@ -323,6 +323,8 @@ export interface BoonEffects {
   relicSlots?: number;
   /** 每一世能再進幾座去過的秘境 */
   extraRealms?: number;
+  /** 無名當主的帳本記得上一世典當過什麼 */
+  pawnLedger?: number;
   /** 帶著殘軀投胎 */
   startCrippled?: number;
   /** 技法欄位鎖死在幾格 */
@@ -711,6 +713,8 @@ export interface GearItem {
   tier: number;
   /** 宗門專屬，不會隨機得到 */
   sect?: string;
+  /** 另有來歷，不會隨機得到 */
+  unique?: boolean;
   passive: Passive;
   look: { color: string; shape?: TreasureShape };
   lore: string;
@@ -993,7 +997,7 @@ export type Effect =
   /** 祖師印記，求取秘傳時抵一項條件；用不上的宗門換成貢獻 */
   | { type: 'mark' }
   /** 一個還沒有的陣盤 */
-  | { type: 'plate' }
+  | { type: 'plate'; /** 指定某一件 */ id?: string }
   /** 功法殘頁，湊齊可拼成一部功法 */
   | { type: 'fragment' }
   /** 了結魔令並升階；infamy 是惡名的倍率，spared 為放過對方 */
@@ -1016,6 +1020,17 @@ export interface Condition {
   /** 在宗門裡的階級；無門無派的人不符合 minRank */
   minRank?: number;
   maxRank?: number;
+  /** 這一世須有的跨世加成 */
+  boon?: 'pawnLedger';
+  /** 這幾條主線線索都還沒得到過 */
+  withoutClues?: string[];
+}
+
+/** 當鋪收的東西：壽元、運氣，或聲望達到 renown 後連同貢獻與情誼一併交出 */
+export interface Price {
+  years?: number;
+  luck?: number;
+  renown?: number;
 }
 
 export interface Outcome extends Condition {
@@ -1031,6 +1046,10 @@ export interface Choice extends Condition {
   hint?: string;
   /** 選擇前須付的靈石，隨境界放大 */
   stones?: number;
+  /** 改付手上靈石的這個比例，stones 是最低價 */
+  stoneShare?: number;
+  /** 靈石以外的代價 */
+  price?: Price;
   outcomes: Outcome[];
 }
 
@@ -1417,6 +1436,8 @@ export interface SectTrial {
 export interface Plate {
   id: string;
   name: string;
+  /** 另有來歷，不會隨機得到 */
+  unique?: boolean;
   look: { color: string; shape: TreasureShape };
   lore: string;
   passive: Passive;

@@ -126,6 +126,7 @@
     "firstRealmByRoot": { "foundation": 1, "golden": 2, "nascent": 3, "soulFormation": 4, "voidRefining": 5, "bodyIntegration": 6, "mahayana": 7 },
     "specialRootMultiplier": 1.5
   },
+  "pawn": { "adventureFactor": 0.85 },
   "chengyun": {
     "noteChance": 0.4
   }

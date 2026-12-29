@@ -29,7 +29,7 @@ describe('化神與煉虛', () => {
       expect(values).toHaveLength(realms.length);
     }
     expect(Object.keys(balance.points.firstRealmByRoot)).toEqual(realms.slice(1).map(({ id }) => id));
-    for (const tier of [4, 5]) for (const { id } of gearRules.slots) expect(gearItems.filter((item) => item.tier === tier && item.slot === id)).toHaveLength(3);
+    for (const tier of [4, 5]) for (const { id } of gearRules.slots) expect(gearItems.filter((item) => item.tier === tier && item.slot === id && !item.unique)).toHaveLength(3);
   });
 
   it('服下對症的丹藥，衝得過化神與煉虛，壽元隨之增長', () => {

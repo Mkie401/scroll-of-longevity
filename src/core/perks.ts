@@ -6,7 +6,7 @@ type Levels = Record<string, number>;
 /** 節點的等級，沒點亮為 0 */
 export const perkLevel = (levels: Levels, id: string): number => levels[id] ?? 0;
 
-const FEATURES: Record<string, BoonEffects> = { qi_refining_batch_meditate: { batchSit: 1 }, pawnbroker_cross_life_ledger: {} };
+const FEATURES: Record<string, BoonEffects> = { qi_refining_batch_meditate: { batchSit: 1 }, pawnbroker_cross_life_ledger: { pawnLedger: 1 } };
 /** 預設的體質三選一 */
 const BASE_CHOICES = 3;
 

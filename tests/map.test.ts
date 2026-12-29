@@ -159,7 +159,7 @@ describe('奇遇', () => {
       adventure.locations?.forEach((id) => byId(locations, id));
       expect(Boolean(adventure.choices) !== Boolean(adventure.outcomes)).toBe(true);
       // 至少有一個不花靈石的選項，玩家才不會卡住
-      if (adventure.choices) expect(adventure.choices.some((choice) => !choice.stones)).toBe(true);
+      if (adventure.choices) expect(adventure.choices.some((choice) => !choice.stones && !choice.price)).toBe(true);
       for (const [index, choice] of (adventure.choices ?? []).entries()) {
         choice.outcomes.forEach(({ effects }) => effects.forEach(check));
         for (let seed = 0; seed < 20; seed++) {
@@ -167,6 +167,10 @@ describe('奇遇', () => {
           // 有些選項要先有線頭，或上一世留下的約定才看得到
           before.life.flags.push(...choice.flags ?? []);
           before.meta.echoes.push(...choice.echoes ?? []);
+          if (choice.boon) before.life.upgrades.upg_unfinished_karma = 1;
+          const { years = 0, renown } = choice.price ?? {};
+          before.life.lifespanMonths += years * 12;
+          if (renown) before.life.sect ??= { id: 'gengjin', rank: 0, merit: 0, totalMerit: 0, joinedAge: 0, ...freshStanding(), renown };
           const { save, story } = act(before, { type: 'choose', index });
           expect(story?.text).toBeTruthy();
           expect(living(save).life.adventure).toBeNull();

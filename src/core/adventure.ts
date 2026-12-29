@@ -8,6 +8,7 @@ import { isComplete } from './clues';
 import { fillNames } from './circle';
 import { applyEffects, enrich, scaleStones } from './rewards';
 import { isLore } from './lore';
+import { payPrice, whyCannotPay } from './pawn';
 import type { Rng } from './rng';
 import type { LivingSave, Meta } from './types';
 
@@ -113,8 +114,9 @@ export function begin(save: LivingSave, rng: Rng, adventure: Adventure): Story |
 }
 
 /** 這一世的線頭與上一世的重大選擇是否都相符 */
-const fits = ({ life, meta }: LivingSave, { flags = [], without = [], echoes = [], withoutEchoes = [], minRank = -1, maxRank = Infinity }: Condition): boolean =>
+const fits = ({ life, meta }: LivingSave, { flags = [], without = [], echoes = [], withoutEchoes = [], minRank = -1, maxRank = Infinity, boon, withoutClues = [] }: Condition): boolean =>
   (life.sect?.rank ?? -1) >= minRank && (life.sect?.rank ?? -1) <= maxRank &&
+  (!boon || boonSum(life, boon) > 0) && !withoutClues.some((id) => meta.clues.includes(id)) &&
   flags.every((id) => life.flags.includes(id)) && !without.some((id) => life.flags.includes(id)) &&
   echoes.every((id) => meta.echoes.includes(id)) && !withoutEchoes.some((id) => meta.echoes.includes(id));
 
@@ -146,8 +148,12 @@ export function readClue(meta: Meta, id: string): Reading {
 }
 
 export function choiceCost(save: LivingSave, choice: Choice): number {
-  return scaleStones(save.life, choice.stones ?? 0);
+  return Math.max(scaleStones(save.life, choice.stones ?? 0), Math.ceil(save.life.stones * (choice.stoneShare ?? 0)));
 }
+
+/** 付不起這個選項的原因 */
+export const whyCannotAfford = (save: LivingSave, choice: Choice): string | null =>
+  (choiceCost(save, choice) > save.life.stones ? '靈石不足' : whyCannotPay(save.life, choice.price ?? {}));
 
 export function chooseOption(save: LivingSave, rng: Rng, index: number): { story: Story; died: boolean } {
   const { life } = save;
@@ -156,11 +162,13 @@ export function chooseOption(save: LivingSave, rng: Rng, index: number): { story
   const choice = openChoices(save, adventure).find((option) => option.index === index)?.choice;
   if (!choice) throw new Error('沒有這個選項');
   const cost = choiceCost(save, choice);
-  if (cost > life.stones) throw new Error('靈石不足');
+  const obstacle = whyCannotAfford(save, choice);
+  if (obstacle) throw new Error(obstacle);
   life.stones -= cost;
+  const paid = [...(cost ? [`靈石 -${cost}`] : []), ...payPrice(life, choice.price ?? {})];
   life.adventure = null;
   addChronicle(life, `${locationOf(life).name}，${adventure.name}：${fillNames(life, choice.label)}。`);
-  return resolve(save, rng, adventure, choice.outcomes, cost ? [`靈石 -${cost}`] : []);
+  return resolve(save, rng, adventure, choice.outcomes, paid);
 }
 
 function resolve(
