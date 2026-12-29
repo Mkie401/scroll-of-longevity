@@ -25,7 +25,7 @@ import { offerCost } from '../core/physique';
 import { MEDICINE } from '../core/rewards';
 import { locationOf } from '../core/map';
 import { heldTreasures, lifesaverOf } from '../core/treasure';
-import { canGraft, treasureNote, treasureOptions } from '../core/treasure-offer';
+import { canGraft, canRefine, treasureNote, treasureOptions } from '../core/treasure-offer';
 import { paceOf } from '../core/pace';
 import { realmIndex, stageName } from '../core/stages';
 import type { Affliction, Encounter, Life, LivingSave } from '../core/types';
@@ -244,7 +244,7 @@ export class LifeView {
         ...life.treasureOffer.map((id) => byId(treasures, id)).flatMap((item): ActionButton[] => {
           const options = treasureOptions(life, item);
           const label = options && !item.imprint && naturalRoots(life).length === 1 ? '淬成天靈根' : null;
-          if (!options) return [{ id: item.id, label: `取${item.name}`, note: item.graft && !canGraft(life, item) ? '煉入肉身' : item.graft ? '附生靈根' : '收下', onClick: run({ type: 'claimTreasure', id: item.id }) }];
+          if (!options) return [{ id: item.id, label: `取${item.name}`, note: canRefine(life, item) ? '淬成天靈根' : item.graft && !canGraft(life, item) ? `化作${item.body!.name}` : item.graft ? '附生靈根' : '收下', onClick: run({ type: 'claimTreasure', id: item.id }) }];
           if (!options.length) return [{ id: item.id, label: `取${item.name}`, note: '現在用不上', disabled: true, onClick: () => undefined }];
           return options.map((option) => ({ id: `${item.id}-${option.id}`, label: item.name, note: label ?? (item.imprint ? `刻入${option.name}` : `洗去${option.name}靈根`), onClick: run({ type: 'claimTreasure', id: item.id, option: option.id }) }));
         }),

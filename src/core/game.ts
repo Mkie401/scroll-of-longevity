@@ -151,7 +151,7 @@ export const NAME_MAX = 8;
 
 export function newSave(seed: number): Save {
   return {
-    version: 29,
+    version: 30,
     rng: seed | 0,
     worldMonths: 0,
     phase: 'birth',
@@ -308,7 +308,7 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
       return { save };
     }
     case 'claimTreasure':
-      return { save, story: claimTreasure(save, rng, action.id, action.option) };
+      return { save, story: claimTreasure(save, action.id, action.option) };
     case 'buy': {
       const wasFull = isFull(life);
       const story = buy(save, rng, action.id);

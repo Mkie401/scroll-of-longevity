@@ -75,15 +75,31 @@ describe('附生靈根', () => {
     expect(whyCannotJoin(plain.life, byId(sects, 'lingshuang'))).not.toBe(whyCannotJoin(life, byId(sects, 'lingshuang')));
   });
 
-  it('已附生、本來就有或無靈根的人改為煉入肉身', () => {
-    const wood = byId(treasures, 'tribulationWood');
-    for (const change of [{ roots: [] }, { roots: ['thunder'] }, { roots: ['fire', 'ice'], graft: 'ice' }]) {
-      const save = offered([wood.id], change);
-      expect(canGraft(save.life, wood)).toBe(false);
-      const { life } = claim(save, wood.id);
-      expect(life.roots).toEqual(change.roots);
-      expect(life.training.body.hp).toBeCloseTo(save.life.training.body.hp + treasureRules.temper.hp);
+  it('已附生或無靈根的人改為煉入肉身，得到專屬能力', () => {
+    for (const item of treasures.filter(({ graft }) => graft)) {
+      for (const change of [{ roots: [] }, { roots: ['fire', item.graft === 'ice' ? 'sword' : 'ice'], graft: item.graft === 'ice' ? 'sword' : 'ice' }]) {
+        const save = offered([item.id], change);
+        expect(canGraft(save.life, item)).toBe(false);
+        const after = claim(save, item.id);
+        expect(after.life).toMatchObject({ roots: change.roots, embodied: [item.id], treasures: [item.id] });
+        expect(playerFighter(after.life).passives).toContainEqual(item.body!.passive);
+        expect(parseSave(JSON.stringify(after))).toEqual(after);
+      }
     }
+  });
+
+  it('本命就是同一種靈根時淬成天靈根，已是天靈根才煉入肉身', () => {
+    const { life } = took('frostSoul', { roots: ['ice'] });
+    expect(rootName(life)).toBe('天冰靈根');
+    expect(life.embodied).toEqual([]);
+    expect(took('frostSoul', { roots: ['ice'], heavenly: true }).life.embodied).toEqual(['frostSoul']);
+  });
+
+  it('第一版試玩的存檔仍讀得進來', () => {
+    const old = JSON.parse(JSON.stringify(took('frostSoul', { roots: ['fire'] })));
+    old.version = 29;
+    delete old.life.embodied;
+    expect(parseSave(JSON.stringify(old)).version).toBe(30);
   });
 
   it('結算不把附生的靈根算成底蘊，存檔擋下不合理的附生', () => {

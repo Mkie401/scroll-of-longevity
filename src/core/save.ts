@@ -534,9 +534,17 @@ function upgradeFromV28(save: Json): void {
   save.version = 29;
 }
 
+/** 第 30 版把附生不了的靈根寶物改為煉入肉身的專屬能力 */
+function upgradeFromV29(save: Json): void {
+  if (save.phase === 'life') requireObject(save.life, 'life').embodied = [];
+  save.version = 30;
+}
+
 function checkTreasures(life: Json): void {
   requireArrays(life, ['treasures']);
   (life.treasures as string[]).forEach((id) => byId(treasures, id));
+  requireArrays(life, ['embodied']);
+  if (!(life.embodied as string[]).every((id) => (life.treasures as string[]).includes(id) && byId(treasures, id).body)) throw new Error('存檔欄位有誤：embodied');
   if (life.treasureOffer !== null) {
     requireArrays(life, ['treasureOffer']);
     (life.treasureOffer as string[]).forEach((id) => byId(treasures, id));
@@ -806,7 +814,8 @@ export function parseSave(text: string): Save {
   if (save.version === 26) upgradeFromV26(save);
   if (save.version === 27) upgradeFromV27(save);
   if (save.version === 28) upgradeFromV28(save);
-  if (save.version !== 29) throw new Error('不支援這個存檔版本');
+  if (save.version === 29) upgradeFromV29(save);
+  if (save.version !== 30) throw new Error('不支援這個存檔版本');
   requireNumbers(save, ['rng', 'worldMonths']);
 
   const meta = requireObject(save.meta, 'meta');

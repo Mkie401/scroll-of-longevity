@@ -156,7 +156,8 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
   }
   const gear = result.gear.map((id) => byId(gearItems, id))
     .map((item) => chip(item.name, `${slotName(item.slot)}，${describePassive(item.passive)}`));
-  const secrets = result.heirlooms.map((id) => byId([...heirlooms, ...plates, ...treasures], id)).map((item) => chip(item.name, describePassive(item.passive!)));
+  const secrets = result.heirlooms.map((id) => byId([...heirlooms, ...plates, ...treasures], id)).map((item) =>
+    'body' in item && item.body ? chip(item.body.name, item.body.description) : chip(item.name, describePassive(item.passive!)));
   const dialog = h(
     'dialog',
     { class: 'slip battle', 'aria-label': title },

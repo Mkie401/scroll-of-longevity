@@ -9,5 +9,6 @@ export function treasureFact(life: Life, treasure: Treasure): string {
   if (treasure.imprint && life.imprint) {
     return `刻著「${byId(laws, life.imprint).name}」：${treasureRules.imprints[life.imprint]}`;
   }
+  if (life.embodied.includes(treasure.id)) return `煉入肉身，化作「${treasure.body!.name}」：${treasure.body!.description}`;
   return describeTreasure(treasure);
 }

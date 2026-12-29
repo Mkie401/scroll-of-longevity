@@ -11,7 +11,7 @@ import { activeBranch, masteryLevel, ownSkill } from './mastery';
 import { scalePassive } from './passive';
 import { physiqueOf, physiquePassive, physiquePassives } from './physique';
 import { realmIndex } from './stages';
-import { heldTreasures } from './treasure';
+import { heldTreasures, treasurePassive } from './treasure';
 import { toxicPassives } from './toxicity';
 import { trainingPassives } from './training';
 import type { DeathCause, Life } from './types';
@@ -63,7 +63,7 @@ const heritage = (passive: Passive, factor: number): Passive => (factor === 1 ? 
 
 /** 身上裝備與秘傳的效果 */
 const possessions = (life: Life): Passive[] => [
-  ...heldTreasures(life).flatMap(({ passive }) => passive ?? []),
+  ...heldTreasures(life).flatMap((item) => treasurePassive(life, item) ?? []),
   ...wornGear(life).map(({ slot, passive }) => heritage(passive, slot === 'treasure' ? boonFactor(life, 'treasureFactor') : 1)),
   ...activeHeirlooms(life).flatMap(({ id, passive }) => (passive ? [heritage(passive, id === life.loadout.formation ? boonFactor(life, 'formationFactor') * (1 + (physiquePassive(life)?.formationPower ?? 0)) : 1)] : [])),
 ];
@@ -121,7 +121,7 @@ export const profileOf = (life: Life): Pick<BattleResult, 'arts' | 'talents' | '
   talents: [...activeTalents(life), ...(crippledOf(life) ? [crippledOf(life)!.boon] : [])].map(({ name, passive }) => ({ name, description: describePassive(passive) })),
   skills: usableSkills(life).map((id) => ({ id, mastery: masteryLevel(life, id), branch: activeBranch(life, id)?.id })),
   gear: wornGear(life).map((item) => item.id),
-  heirlooms: [...activeHeirlooms(life), ...heldTreasures(life).filter(({ passive }) => passive)].map(({ id }) => id),
+  heirlooms: [...activeHeirlooms(life), ...heldTreasures(life).filter((item) => treasurePassive(life, item))].map(({ id }) => id),
   origin: life.originId,
   physique: life.physique ? { id: life.physique, passive: physiquePassive(life)! } : null,
 });

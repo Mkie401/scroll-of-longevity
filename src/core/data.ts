@@ -728,6 +728,8 @@ export interface Treasure {
   realm: RealmKind;
   /** 附生這種特殊靈根，原有的靈根不變 */
   graft?: string;
+  /** 附生不了的人改為煉入肉身，整世都有這份能力 */
+  body?: { name: string; description: string; passive: Passive };
   /** 洗去一種靈根；只有一種時淬成天靈根 */
   wash?: boolean;
   /** 死鬥落敗時保命一次 */
@@ -1912,8 +1914,6 @@ export const heavenlyGrades: RootGrade[] = rootsJson.heavenly;
 export const treasureRules = treasuresJson as unknown as {
   /** 走到秘境最深處時出現的機率，每落空一次加 step，跨世累積 */
   chance: { base: number; step: number };
-  /** 不能附生的人改為煉入肉身 */
-  temper: { hp: number };
   /** 法則刻在法印上時的說明 */
   imprints: Record<LawId, string>;
   treasures: Treasure[];
