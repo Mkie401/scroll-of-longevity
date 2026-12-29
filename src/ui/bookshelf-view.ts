@@ -1,6 +1,6 @@
 import { nextBeat } from '../core/characters';
 import { isComplete } from '../core/clues';
-import { ancestorPages, characters, clues, hearsay, mainClues, type Character, type Clue } from '../core/data';
+import { ancestorPages, assembly, characters, clues, hearsay, mainClues, type Character, type Clue } from '../core/data';
 import { recall, recorded, recordedCategories } from '../core/hearsay';
 import type { LivingSave, Meta, Save } from '../core/types';
 import { h, svg } from './dom';
@@ -68,7 +68,10 @@ function books(save: Save): Book[] {
     ...recordedCategories.map(({ id, name }) => {
       const all = recorded.filter(({ category }) => category === id);
       const seen = all.filter((a) => meta.adventuresSeen.includes(a.id));
-      return { id, name, found: seen.length, total: all.length, content: () => seen.map((a) => entry(a.name, recall(a))) };
+      return { id, name, found: seen.length, total: all.length, content: () => [
+        ...seen.map((a) => entry(a.name, recall(a))),
+        ...(id === 'assembly' ? assembly.pages.filter((page) => meta.pages.includes(page.id)).map((page) => h('li', {}, readingView(page))) : []),
+      ] };
     }),
   ];
 }

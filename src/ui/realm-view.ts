@@ -16,6 +16,7 @@ import { h, svg } from './dom';
 import { chineseNumber, duration, percent, lostShare } from './format';
 import { realmArt, realmEmblem } from './realm-art';
 import { ATTRIBUTES, haulList, wayCard, type Exploring, type Fact, type RealmButton, type Run, type Way } from './realm-parts';
+import { assemblyScene, assemblySupply } from './assembly-view';
 import { tribulationScene, tribulationSupply } from './tribulation-view';
 import { trialButtons, trialDefeatNote, trialFleeNote, trialLow, trialScene, trialSupply } from './trial-view';
 
@@ -318,9 +319,13 @@ export const realmDanger = (delve: Delve | null): string =>
   (delve?.kind === 'voyage' && delve.lamp <= expeditions.voyage.low) || (isTrial(delve) && trialLow(delve)) ? 'low' : '';
 
 /** 秘境的整個畫面；遇敵時只留下背景與資源，讓位給遇敵卡 */
-export function realmScene({ life, meta }: LivingSave, delve: Delve, run: Run): Node[] {
+export function realmScene(save: LivingSave, delve: Delve, run: Run): Node[] {
+  const { life, meta } = save;
   if (delve.kind === 'tribulation') {
     return [realmArt(delve.kind), h('div', { class: 'realm-side' }, ...tribulationSupply(life, delve)), h('div', { class: 'realm-main' }, ...tribulationScene(life, meta, run))];
+  }
+  if (delve.kind === 'assembly') {
+    return [realmArt(delve.kind), h('div', { class: 'realm-side' }, ...assemblySupply(delve)), h('div', { class: 'realm-main' }, ...(life.encounter || life.adventure ? [] : assemblyScene(save, delve, run)))];
   }
   const main = life.encounter ? [] : isTrial(delve) ? trialScene(life, delve, run) : delve.kind === 'cave' ? caveScene(delve) : delve.kind === 'tower' ? towerScene(life, delve, run)
     : delve.kind === 'maze' ? mazeScene(life, delve, run) : delve.kind === 'palace' ? palaceScene(life, delve) : voyageScene(life, delve, run);

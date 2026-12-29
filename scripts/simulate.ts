@@ -1,6 +1,6 @@
 /** 以固定策略自動玩大量輪迴，檢查數值平衡：npm run simulate */
 import { openChoices, whyCannotAfford } from '../src/core/adventure';
-import { abodeRules, adventures, arts, balance, bosses, byId, commons, elixirs, endings, expeditions, factionRules, gearItems, heirlooms, locations, missions, origins, perkBranches, perks, gradedPhysiques, physiqueGrades, physiques, rootGrades, routes, scenarios, sects, sectTrials, skills, treasures, type Location } from '../src/core/data';
+import { abodeRules, adventures, arts, assembly, balance, bosses, byId, commons, elixirs, endings, expeditions, factionRules, gearItems, heirlooms, locations, missions, origins, perkBranches, perks, gradedPhysiques, physiqueGrades, physiques, rootGrades, routes, scenarios, sects, sectTrials, skills, treasures, type Location } from '../src/core/data';
 import { wornItem } from '../src/core/gear';
 import { simulateBattle } from '../src/core/battle';
 import { createLife } from '../src/core/birth';
@@ -39,6 +39,7 @@ import { approachCost, canAscend, duelWait, holderOf, preyOf, whyNoWrit, writTas
 import { canSeekRefuge, refugeCost, stipendOf } from '../src/core/discipline';
 import { arenaFoe, arenaPause, whyNoArena } from '../src/core/blood-arena';
 import { captiveOf, collects, cutOf, owesTithe, whyCannotPay, type TitheWay } from '../src/core/tithe';
+import { assemblyOptions, assemblySchedule, groupOf, whyNoAssembly, winsOf } from '../src/core/assembly';
 import { checkChance, disputeWays, isTrial, trialOf, wayOf, whyCannotTry } from '../src/core/sect-trial';
 import type { Abode, CircleRole, Delve, Life, LivingSave, Save, TrialDelve } from '../src/core/types';
 import { heirArts } from '../src/core/wild';
@@ -123,6 +124,10 @@ function roaming(save: LivingSave): Action | undefined {
     life.stage >= minStage && !life.defeatedBosses.includes(id) && travelMonths(life, location) !== null &&
     estimateWinRate(life, { enemyId: enemy.id, stage, strength, laws, domain, deadly: true, kind: 'boss' }, 12) >= 0.75);
   if (target) return go(target.location) ?? (bossAt(life, life.location) && !whyCannotChallenge(life, target) ? { type: 'challengeBoss', id: target.id } : undefined);
+  if (groupOf(life.stage) >= 0 && assemblySchedule(save.worldMonths).open && whyNoAssembly(save) === null && !life.afflictions.some((a) => a.id === 'meridian')) {
+    if (life.location === assembly.location) return { type: 'assembly' };
+    if (travelMonths(life, assembly.location) !== null) return { type: 'move', to: assembly.location };
+  }
   const own = sectOf(life);
   if (life.stage < 3 && !own) return life.stones >= 120 ? go('market') : go(hunt(life));
   if (!own) {
@@ -245,10 +250,16 @@ function inTrial(life: Life, delve: TrialDelve): Action {
 }
 
 /** 謹慎但不膽小的走法：挑勝算高的路，資源見底就撤 */
-function inRealm(life: Life, delve: Exclude<Delve, { kind: 'tribulation' }>): Action {
+function inRealm(save: LivingSave, delve: Exclude<Delve, { kind: 'tribulation' }>): Action {
+  const { life } = save;
   if (isTrial(delve)) return inTrial(life, delve);
   const best = (scores: number[]): Action => ({ type: 'explore', index: scores.indexOf(Math.max(...scores)) });
   switch (delve.kind) {
+    case 'assembly': {
+      const options = assemblyOptions(save, delve);
+      const wish = ['merit', 'contend', ...(delve.health < 0.6 ? ['treat'] : []), 'scout', 'treat', 'bout', 'scene', 'meditate', 'dawn'];
+      return best(options.map(({ type, barred }) => (barred ? -99 : -wish.indexOf(type))));
+    }
     case 'cave': return delve.cleared ? { type: 'explore', index: 0 } : { type: 'leaveRealm' };
     case 'tower': {
       if (delve.vigor <= 2 && isLanding(delve) && delve.floor) return { type: 'leaveRealm' };
@@ -332,7 +343,7 @@ function choose(save: LivingSave, wander: boolean): Action {
     // 挑戰之前估過勝算；暫退不花時間，在這裡重估會來回不停
     if (life.encounter.kind === 'boss' || life.encounter.kind === 'scourge') return { type: 'fight' };
     // 提審俘虜隨時可以重來，勝算不高就換一個
-    const threshold = life.encounter.kind === 'prison' ? 0.92 : life.encounter.deadly ? 0.75 : 0.5;
+    const threshold = life.encounter.kind === 'prison' ? 0.92 : life.encounter.kind === 'assembly' ? 0 : life.encounter.deadly ? 0.75 : 0.5;
     if (estimateWinRate(life, life.encounter, 10) >= threshold || isCornered(life)) return { type: 'fight' };
     if (offerCost(life) !== null && life.encounter.deadly && estimateWinRate(life, life.encounter, 10, true) >= Math.max(threshold, 0.75)) return { type: 'fight', offer: true };
     return { type: canSeekRefuge(life) && life.sect!.merit >= refugeCost(life) ? 'refuge' : 'avoid' };
@@ -341,7 +352,7 @@ function choose(save: LivingSave, wander: boolean): Action {
     if (life.delve.deciding) return { type: 'chooseFinalEnding', id: whyCannotChoose(save.meta, 'breakBound') === null ? 'breakBound' : 'carveNight' };
     return tuneDomain(life, tribulationEncounter(life)) ?? { type: 'advanceTribulation' };
   }
-  if (life.delve) return inRealm(life, life.delve as Exclude<Delve, { kind: 'tribulation' }>);
+  if (life.delve) return inRealm(save, life.delve as Exclude<Delve, { kind: 'tribulation' }>);
   // 有把握就引下天罰；修為已滿而別無長進時，賭上這一世
   const seal = dueSeal(life);
   if (seal) {
@@ -437,6 +448,7 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
   const steps = Object.fromEntries(['第一劫', '第二劫', '第三劫'].map((name) => [name, { 交手: 0, 勝: 0 }]));
   const finals = new Map<string, number>();
   let guarded = 0;
+  const assemblies = Object.fromEntries(assembly.groups.map(({ name }) => [name, { 赴會: 0, 上籤表: 0, 勝場: 0, 進決賽: 0, 奪魁: 0 }]));
   const palace = { 進入: 0, 走完: 0, 敗退: 0, 自行離開: 0 };
   const chosen = new Map<string, number>();
   const paths = Object.fromEntries((['righteous', 'demonic'] as const).map((id) => [id, { 世數: 0, 圓滿: 0, 死鬥身亡: 0, 內門: 0, 真傳: 0, 長老: 0, 惡名: 0, 血鬥勝: 0, 血鬥敗: 0, 魔令勝: 0, 魔令敗: 0, 尋仇: 0, 奪位: 0, 避禍: 0 }]));
@@ -523,6 +535,15 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
         if (text.startsWith('走完')) record.走完 += 1;
         if (text.includes('力竭')) record.力竭 += 1;
       }
+      if (life.delve?.kind === 'assembly' && life.delve.day < 4 && result.save.phase === 'life' && result.save.life.delve?.kind === 'assembly' && result.save.life.delve.day === 4) {
+        const record = assemblies[assembly.groups[life.delve.group]!.name]!;
+        const wins = winsOf(life.delve);
+        record.赴會 += 1;
+        record.勝場 += wins;
+        if (life.delve.seat === 'done') record.上籤表 += 1;
+        if (wins >= assembly.wagerWins) record.進決賽 += 1;
+        if (wins === assembly.rounds.length) record.奪魁 += 1;
+      }
       if (action.type === 'startTribulation' && guardsOf(life).length) guarded += 1;
       if (action.type === 'advanceTribulation' && inTribulation(life)) {
         const record = Object.values(steps)[life.delve.step - 1]!;
@@ -583,7 +604,7 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
   if (forced !== undefined || wearing) {
     const all = [...rows.values()];
     const sum = (key: keyof Row) => all.reduce((acc, row) => acc + row[key], 0);
-    console.log(JSON.stringify({ id: forced ?? wearing, lives: total, golden: sum('golden'), nascent: sum('nascent'), cap: sum('cap'), slain: sum('slain'), fights: sum('fights'), wins: sum('wins'), points: Math.round(sum('points') / total), demon: demons, cores: Object.fromEntries(cores) }));
+    console.log(JSON.stringify({ id: forced ?? wearing, lives: total, golden: sum('golden'), nascent: sum('nascent'), cap: sum('cap'), slain: sum('slain'), fights: sum('fights'), wins: sum('wins'), points: Math.round(sum('points') / total), demon: demons, cores: Object.fromEntries(cores), assemblies }));
     return;
   }
   const percent = (n: number, d: number) => (d ? `${((n / d) * 100).toFixed(0)}%` : '-');
@@ -604,6 +625,8 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
     console.table(steps);
   }
   if (wander) {
+    console.log(assembly.name);
+    console.table(assemblies);
     console.log('道標強敵');
     console.table(landmarks);
     console.log(`倒懸古宮 ${Object.entries(palace).map(([key, count]) => `${key} ${count}`).join('，')}。煉虛後每場展開的領域 ${[...chosen].map(([name, count]) => `${name} ${count}`).join('，') || '無'}`);

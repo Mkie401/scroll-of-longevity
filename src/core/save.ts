@@ -1,6 +1,6 @@
 import { pastCause, sectlessStart, startingKit, wanderingStart } from './birth';
 import {
-  abodeRules, adventures, arts, balance, bosses, byId, clueEntries, consequences, domains, elements, elixirs, endings, enemies, expeditions, factionRules, gearItems, gearRules, heirlooms, immortal, immortalForms, laws, legacyPerks, legacyPhysiques, locations, map, origins, pages, perks, physiques, pills, plates, ranks, realms, relicRules, relics, renamedPhysiques, routes, scenarios, sectRules, sects, sectTrials, skillConditions, skills, spoils, treasures, tribulation, type BoonEffects, type LegacyPerk,
+  abodeRules, adventures, arts, assembly, balance, bosses, byId, clueEntries, consequences, domains, elements, elixirs, endings, enemies, expeditions, factionRules, gearItems, gearRules, heirlooms, immortal, immortalForms, laws, legacyPerks, legacyPhysiques, locations, map, origins, pages, perks, physiques, pills, plates, ranks, realms, relicRules, relics, renamedPhysiques, routes, scenarios, sectRules, sects, sectTrials, skillConditions, skills, spoils, treasures, tribulation, type BoonEffects, type LegacyPerk,
 } from './data';
 import { bareHands } from './gear';
 import { freshRelicState } from './relic-effects';
@@ -20,7 +20,7 @@ import { championFlag, freshStanding } from './sect';
 import { canLay } from './heirloom';
 import { wayOf } from './sect-trial';
 import { isWildArt, isWildSkill } from './wild';
-import type { Entry, Life, Meta, Save, TrialDelve } from './types';
+import type { AssemblyDelve, Entry, Life, Meta, Save, TrialDelve } from './types';
 
 export const SAVE_KEY = 'scroll-of-longevity.save';
 
@@ -130,6 +130,7 @@ function checkCombat(life: Json): void {
       (encounter.laws as string[]).forEach((id) => byId<{ id: string }>(laws, id));
     }
     if (encounter.spoils !== undefined) byId(spoils, String(encounter.spoils));
+    if (encounter.sequel !== undefined) Object.values(requireObject(encounter.sequel, 'sequel')).forEach((id) => byId(adventures, String(id)));
   }
 }
 
@@ -797,6 +798,18 @@ function checkDelve(delve: Json, life: Json): void {
   const wrong = () => new Error('存檔欄位有誤：delve');
   if (delve.kind === 'cave') {
     if (!map.secretRealm.floors[delve.floor as number]) throw wrong();
+    return;
+  }
+  if (delve.kind === 'assembly') {
+    requireNumbers(delve, ['group', 'day', 'acts', 'self', 'health']);
+    requireArrays(delve, ['entrants', 'rounds', 'scouted', 'seen']);
+    const { group, day, seat, entrants, rounds, self, prize, rule, seen } = delve as unknown as AssemblyDelve;
+    if (!assembly.groups[group] || !assembly.days[day - 1] || !['open', 'held', 'done', 'out'].includes(seat) || !entrants[self]) throw wrong();
+    entrants.forEach((entrant) => byId(enemies, entrant.enemyId));
+    if (!rounds.length || !rounds.every((alive) => Array.isArray(alive) && alive.every((index) => entrants[index]))) throw wrong();
+    byId(gearItems, prize);
+    byId(assembly.rules, rule);
+    seen.forEach((id) => byId(assembly.scenes, id));
     return;
   }
   if (delve.kind === 'tribulation') {

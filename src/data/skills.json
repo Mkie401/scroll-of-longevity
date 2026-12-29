@@ -266,5 +266,6 @@
   {"id": "scatterStones", "name": "散財陣雨", "element": "none", "rank": "wander", "cooldown": 4, "qiCost": 0.08, "effects": [{"type": "scatterStones", "stones": 3}, {"type": "damage", "power": 1.4, "hits": 1}, {"type": "shield", "ratio": 0.12, "reflect": 0}], "branches": [
     {"id": "gather", "name": "聚寶", "description": "贏了，就彎腰撿回來", "change": {"scatterStones": {"refund": 0.6}}},
     {"id": "dazzle", "name": "迷眼", "description": "滿地靈石，他忍不住低頭看了一眼", "add": [{"type": "control", "status": "stun", "chance": 0.3, "rounds": 1}]}
-  ]}
+  ]},
+  {"id": "abyssSeal", "name": "鎖淵印", "element": "none", "rank": "wander", "unique": true, "cooldown": 5, "qiCost": 0.16, "effects": [{"type": "damage", "power": 1, "hits": 1}, {"type": "seal", "rounds": 1}, {"type": "weaken", "value": 0.1, "rounds": 2}], "branches": [{"id": "vault", "name": "重鎖", "description": "鎖了一道，再鎖一道：封技多一回合", "change": {"seal": {"rounds": 2}}}, {"id": "keeper", "name": "守淵", "description": "鎖住別人的同時，也替自己關上一扇門", "add": [{"type": "shield", "ratio": 0.12, "reflect": 0}]}]}
 ]
