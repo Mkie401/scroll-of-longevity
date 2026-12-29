@@ -13,7 +13,7 @@ import { guardStones, offersGuard, whyCannotGuard } from '../core/tribulation';
 import type { Life, LivingSave } from '../core/types';
 import type { Story } from '../core/adventure';
 import { beatAt, isAwaited } from '../core/characters';
-import { readingView } from './codex-view';
+import { readingView } from './reading-view';
 import { sectFacts } from './sect-view';
 import type { AppContext } from './app';
 import { openDialog } from './dialog';
