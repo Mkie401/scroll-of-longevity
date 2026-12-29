@@ -1060,6 +1060,9 @@ button:disabled { cursor: not-allowed; }
 .log li > span, .chronicle li > span { color: var(--ink-soft); }
 .encounter[hidden], .log[hidden], .dialogue[hidden] { display: none; }
 .dialogue { height: 172px; overflow-y: auto; padding-right: 8px; }
+.offer section { display: flex; gap: 10px; align-items: center; padding: 3px 0; }
+.offer section > :first-child { flex: none; width: 44px; height: 44px; }
+.offer p { margin: 0; font-size: 0.95rem; line-height: 1.45; }
 .dialogue h2 { font-size: 1.25rem; font-weight: normal; line-height: 1.5; }
 .log li:not(:last-child) { opacity: 0.78; }
 .good p { color: var(--good); }

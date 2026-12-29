@@ -133,6 +133,11 @@ export function createLife(rng: Rng, meta: Meta): Life {
   const life: Life = {
     name: rng.pick(origin.surnames ?? names.surnames) + rng.pick(names.given),
     roots,
+    graft: null,
+    heavenly: false,
+    treasures: [],
+    treasureOffer: null,
+    imprint: null,
     attributes,
     birthMood: attributes.mood,
     ageMonths: balance.startAgeYears * 12,
@@ -158,7 +163,7 @@ export function createLife(rng: Rng, meta: Meta): Life {
     log: [],
   };
   grantLegacy(life, meta, rng);
-  addChronicle(life, `生為${byId(origins, origin.id).name}，${isRootless(life) ? '身無靈根，仍' : `身具${rootName(roots)}，`}踏入仙途。`, 'milestone');
+  addChronicle(life, `生為${byId(origins, origin.id).name}，${isRootless(life) ? '身無靈根，仍' : `身具${rootName(life)}，`}踏入仙途。`, 'milestone');
   if (origin.bornInSect) bornInSect(life, meta, rng);
   if (boonSum(life, 'startCrippled')) startCrippled(life, rng);
   addLog(life, origin.intro);

@@ -1,6 +1,7 @@
 import { arts, balance, byId, elements, resonances, schools, sects, skills, type Art, type ArtBranch, type Passive, type Resonance, type Skill } from './data';
 import { boonBest, boonSum } from './boons';
 import { bodyAllowsArt, bodyAllowsSkill } from './crippled';
+import { heldTreasures } from './treasure';
 import { addChronicle, embracesAll, isRootless, traitsOf } from './life';
 import { scalePassive } from './passive';
 import { realmIndex, realmOf } from './stages';
@@ -94,7 +95,11 @@ export function secondFactor(life: Life, loadout: Loadout = life.loadout): numbe
   );
 }
 
-export const skillSlots = (life: Life): number => (boonSum(life, 'skillSlots') || realmOf(life.stage).skillSlots) + (traitsOf(life).extraSkillSlots ?? 0);
+export const skillSlots = (life: Life): number => (boonSum(life, 'skillSlots') || realmOf(life.stage).skillSlots) + extraSkillSlots(life);
+
+/** 體質與異寶另外多出的技法欄位 */
+export const extraSkillSlots = (life: Pick<Life, 'physique' | 'treasures'>): number =>
+  (traitsOf(life).extraSkillSlots ?? 0) + heldTreasures(life).reduce((sum, { skillSlots: more = 0 }) => sum + more, 0);
 
 /** 正在生效的主修與輔修功法 */
 export function activeArts(life: Life, loadout: Loadout = life.loadout): ActiveArt[] {
@@ -117,10 +122,13 @@ export function activeArts(life: Life, loadout: Loadout = life.loadout): ActiveA
 }
 
 /** 主修功法已經入門，且與靈根相合 */
-export function isAttuned(life: Life): boolean {
+export const isAttuned = (life: Life): boolean => attunedRoot(life) !== null;
+
+/** 主修功法合的是哪一種靈根 */
+export function attunedRoot(life: Life): string | null {
   const main = activeArts(life).find(({ second }) => !second);
   const element = main && artElement(main.art);
-  return Boolean(element && life.roots.includes(element));
+  return element && life.roots.includes(element) ? element : null;
 }
 
 /** 沒有靈根就碰不得的技法；無相心法也幫不了無靈根的人 */

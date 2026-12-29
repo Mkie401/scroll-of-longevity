@@ -14,7 +14,7 @@ import {
 import { recordCollection } from './collection';
 import { wornGear } from './gear';
 import { keepsakesOf } from './keepsake';
-import { addChronicle } from './life';
+import { addChronicle, naturalRoots } from './life';
 import { pointBonus } from './perks';
 import { realmIndex } from './stages';
 import { recordWild } from './wild';
@@ -53,14 +53,14 @@ function isAchieved({ condition }: Achievement, life: Life, meta: Meta): boolean
 /** 無靈根自成一類 */
 const ROOTLESS = 'none';
 
-/** 靈根以種類分別計算，多靈根的每一種都各自領取。以投胎後曾持有的現有靈根為準。 */
+/** 附生的靈根不算。靈根以種類分別計算，多靈根的每一種都各自領取。以投胎後曾持有的現有靈根為準。 */
 function rootRewards(life: Life, meta: Meta): PointLine[] {
   const rewards: Record<string, number> = balance.points.firstRealmByRoot;
   const lines: PointLine[] = [];
   for (const realm of realms.slice(0, realmIndex(life.maxStage) + 1)) {
     const base = rewards[realm.id];
     if (base === undefined) continue;
-    for (const id of life.roots.length ? life.roots : [ROOTLESS]) {
+    for (const id of life.roots.length ? naturalRoots(life) : [ROOTLESS]) {
       const key = `${id}:${realm.id}`;
       if (meta.rootRealms.includes(key)) continue;
       meta.rootRealms.push(key);
@@ -123,6 +123,8 @@ export function settle(life: Life, meta: Meta, cause: DeathCause): Settlement {
     name: life.name,
     originId: life.originId,
     roots: life.roots,
+    graft: life.graft,
+    heavenly: life.heavenly,
     ageMonths: life.ageMonths,
     maxStage: life.maxStage,
     endingId: ending.id,

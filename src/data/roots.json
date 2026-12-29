@@ -28,5 +28,9 @@
     { "id": "penta", "name": "五靈根", "count": 5, "special": false, "weight": 12, "multiplier": 0.8, "coreScore": 8, "breakthroughBonus": -0.05, "qualityFactor": 0.4, "talentFactor": 0.4 },
     { "id": "special", "name": "特殊靈根", "count": 1, "special": true, "weight": 6, "multiplier": 1.1, "matchedMultiplier": 1.6, "ownDamage": 0.1, "coreScore": 28, "breakthroughBonus": 0.03, "qualityFactor": 1.5, "talentFactor": 1 },
     { "id": "none", "name": "無靈根", "count": 0, "special": false, "weight": 1, "multiplier": 1, "coreScore": 0, "breakthroughBonus": 0, "qualityFactor": 1, "talentFactor": 0.4 }
+  ],
+  "heavenly": [
+    { "id": "heavenly", "name": "天靈根", "count": 1, "special": false, "weight": 0, "multiplier": 1.8, "breakthroughBonus": 0.08, "majorBonus": 0.08, "purity": { "advantage": 0.4, "disadvantage": -0.1 }, "coreScore": 30, "qualityFactor": 1, "talentFactor": 1.2 },
+    { "id": "heavenlySpecial", "name": "天靈根", "count": 1, "special": true, "weight": 0, "multiplier": 1.3, "matchedMultiplier": 1.8, "ownDamage": 0.15, "coreScore": 30, "breakthroughBonus": 0.06, "qualityFactor": 1, "talentFactor": 1.2 }
   ]
 }

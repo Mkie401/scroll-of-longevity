@@ -1,10 +1,10 @@
-import { activeResonances, artBranch, artLayer, canSettleArt, canStudy, canStudySecond, canUseSkill, describeArt, isWhole, resonancesOf, secondFactor, skillSlots } from '../core/arts';
+import { activeResonances, artBranch, artLayer, canSettleArt, canStudy, canStudySecond, canUseSkill, describeArt, extraSkillSlots, isWhole, resonancesOf, secondFactor, skillSlots } from '../core/arts';
 import { boostedStats } from '../core/battle';
 import { boonSum, describeBoons } from '../core/boons';
 import { homemade, superbNote, whyCannotTake } from '../core/alchemy';
 import { bodyAllowsSkill } from '../core/crippled';
 import {
-  arts, balance, byId, elements, elixirRules, elixirs, gearItems, gearRules, heirlooms, pills, plates, realms, relics, skillConditions, skills, type Art, type Elixir, type GearItem, type Heirloom, type Pill, type Plate, type Relic, type Skill, type SkillConditionId,
+  arts, balance, byId, elements, elixirRules, elixirs, gearItems, gearRules, heirlooms, pills, plates, realms, relics, skillConditions, skills, treasures, type Art, type Elixir, type GearItem, type Heirloom, type Pill, type Plate, type Relic, type Skill, type SkillConditionId, type Treasure,
 } from '../core/data';
 import { STAT_NAMES, describePassive, slotName } from '../core/gear';
 import type { Action } from '../core/game';
@@ -19,11 +19,13 @@ import { playerLook } from './battle/look';
 import { POSES, drawFigure } from './battle/rig';
 import { canUnfold, defaultDomain, domainOf, openDomains } from '../core/domains';
 import { formationOf } from '../core/heirloom';
+import { heldTreasures } from '../core/treasure';
+import { treasureFact } from './treasure-text';
 import { traitsOf } from '../core/life';
 import { h } from './dom';
 import { chineseNumber, percent, tally } from './format';
 import { artIcon, gearIcon, pillIcon, relicIcon, skillIcon } from './item-icon';
-import { ART_GRADES, GEAR_GRADES, RANK_GRADES, RELIC_GRADE, gradeOfArt, gradeOfElixir, gradeOfPill } from './item-grade';
+import { ART_GRADES, CURIO_GRADE, GEAR_GRADES, RANK_GRADES, RELIC_GRADE, gradeOfArt, gradeOfElixir, gradeOfPill } from './item-grade';
 import { describeSkill, skillLabel } from './skill-text';
 import { themeButton } from './theme';
 
@@ -68,7 +70,7 @@ interface Slot {
 const gradeNames = (tab: Tab): string[] => (tab === 'gear' ? GEAR_GRADES : ART_GRADES);
 
 const TYPES: Record<Tab, { id: string; name: string }[]> = {
-  gear: [...gearRules.slots, { id: 'pill', name: '丹藥' }, { id: 'relic', name: '飾品' }],
+  gear: [...gearRules.slots, { id: 'pill', name: '丹藥' }, { id: 'relic', name: '飾品' }, { id: 'curio', name: '異寶' }],
   arts: [{ id: 'skill', name: '技法' }, { id: 'art', name: '功法' }, { id: 'formation', name: '陣法' }, { id: 'heirloom', name: '秘傳' }],
 };
 
@@ -77,7 +79,7 @@ const relations = elements
   .flatMap((e) => (e.overcomes ? [`${e.name}剋${byId(elements, e.overcomes).name}`] : []))
   .join('，');
 const NOTES: Record<Tab, string> = {
-  gear: '裝備只在戰鬥中生效，這一世結束後不會留下。飾品跨世保留，投胎前選定要帶的幾件。',
+  gear: '裝備只在戰鬥中生效，這一世結束後不會留下。飾品跨世保留，投胎前選定要帶的幾件；異寶只留這一世。',
   arts: `輪到你出手時，依格位由上而下施放第一門能用的技法，格位下方可設施放條件。${relations}，相剋時傷害提高。`,
 };
 
@@ -99,6 +101,9 @@ const antidoteEntry = ({ training }: Life): Item => ({
 });
 const relicEntry = (relic: Relic): Item => ({
   id: relic.id, name: relic.name, grade: RELIC_GRADE, type: 'relic', icon: () => relicIcon(relic), worn: true,
+});
+const curioEntry = (item: Treasure): Item => ({
+  id: item.id, name: item.name, grade: CURIO_GRADE, type: 'curio', icon: () => relicIcon(item), worn: true,
 });
 /** 陣法要佈下才生效；異火與丹靈得到後一直生效 */
 const heirloomEntry = (life: Life, item: Heirloom): Item => ({
@@ -143,7 +148,7 @@ function itemsOf(life: Life, tab: Tab): Item[] {
       ...life.plates.map((id) => plateEntry(life, byId(plates, id))),
     ];
   items.sort((a, b) => b.grade - a.grade);
-  return tab === 'gear' ? [...items, ...relics.filter(({ id }) => life.relics.includes(id)).map(relicEntry)] : items;
+  return tab === 'gear' ? [...items, ...heldTreasures(life).map(curioEntry), ...relics.filter(({ id }) => life.relics.includes(id)).map(relicEntry)] : items;
 }
 
 function slotsOf(life: Life, tab: Tab): Slot[] {
@@ -157,7 +162,7 @@ function slotsOf(life: Life, tab: Tab): Slot[] {
   const artSlot = (label: string, id: string | null, locked?: string): Slot =>
     ({ label, side: 'left', type: 'art', locked, item: id ? artEntry(life, byId(arts, id)) : undefined });
   const open = skillSlots(life);
-  const { extraSkillSlots: extra = 0 } = traitsOf(life);
+  const extra = extraSkillSlots(life);
   const most = Math.max(boonSum(life, 'skillSlots'), ...realms.map((realm) => realm.skillSlots)) + extra;
   return [
     artSlot('主修', art),
@@ -340,6 +345,7 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
           : item.type === 'pill' ? (life.medicines.includes(item.id) ? elixirDetail(life, byId(elixirs, item.id)) : pillDetail(life, byId(pills, item.id)))
             : item.type === 'formation' ? formationDetail(life, formationOf(item.id))
               : item.type === 'heirloom' ? heirloomDetail(byId(heirlooms, item.id))
+          : item.type === 'curio' ? curioDetail(life, byId(treasures, item.id))
           : item.type === 'relic' ? relicDetail(byId(relics, item.id))
             : gearDetail(life, byId(gearItems, item.id));
     return h('div', { class: 'item-detail' },
@@ -393,6 +399,8 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
     lines: [`化去 ${elixirRules.toxicity.antidote} 點丹毒，${elixirRules.toxicity.antidoteWait} 個月內只能服一份`, `目前丹毒 ${describeToxicity(life)}。`],
     controls: [dose(life, whyCannotDetox(life), { type: 'takeAntidote' })],
   });
+
+  const curioDetail = (life: Life, item: Treasure): Detail => ({ title: `${item.name}（秘境異寶）`, lines: [treasureFact(life, item), item.lore], controls: [] });
 
   const relicDetail = (relic: Relic): Detail => ({ title: relic.name, lines: [describeBoons(relic.effects), relic.lore], controls: [] });
 

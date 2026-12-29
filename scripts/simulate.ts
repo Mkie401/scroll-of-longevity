@@ -1,6 +1,6 @@
 /** 以固定策略自動玩大量輪迴，檢查數值平衡：npm run simulate */
 import { choiceCost, openChoices } from '../src/core/adventure';
-import { abodeRules, adventures, arts, balance, bosses, byId, commons, elixirs, endings, expeditions, factionRules, gearItems, heirlooms, locations, missions, origins, perks, physiqueGrades, physiques, rootGrades, routes, scenarios, sects, sectTrials, skills, type Location } from '../src/core/data';
+import { abodeRules, adventures, arts, balance, bosses, byId, commons, elixirs, endings, expeditions, factionRules, gearItems, heirlooms, locations, missions, origins, perks, physiqueGrades, physiques, rootGrades, routes, scenarios, sects, sectTrials, skills, treasures, type Location } from '../src/core/data';
 import { wornItem } from '../src/core/gear';
 import { simulateBattle } from '../src/core/battle';
 import { createLife } from '../src/core/birth';
@@ -11,6 +11,7 @@ import { isAtCap, isFull, rootGrade, traitsOf } from '../src/core/life';
 import { locationOf, threatOf, travelMonths } from '../src/core/map';
 import { reachable } from '../src/core/maze';
 import { isLanding, towerRoom, trialChance } from '../src/core/tower';
+import { treasureOptions } from '../src/core/treasure-offer';
 import { bossAt, whyCannotChallenge } from '../src/core/bosses';
 import { canBurn } from '../src/core/palace';
 import { canUnfold, domainOf, openDomains } from '../src/core/domains';
@@ -288,6 +289,14 @@ function choose(save: LivingSave, wander: boolean): Action {
     const gradeOf = (id: string) => physiqueGrades.findIndex((g) => g.id === byId(physiques, id).grade);
     const best = life.physiqueDraw.options.reduce((a, b) => (gradeOf(b) > gradeOf(a) ? b : a));
     return gradeOf(best) === 0 && redrawCost(life) === 0 ? { type: 'redrawPhysique' } : { type: 'choosePhysique', id: best };
+  }
+  if (life.treasureOffer) {
+    // 能用的裡面輪流挑
+    const usable = life.treasureOffer.flatMap((id) => {
+      const options = treasureOptions(life, byId(treasures, id));
+      return options ? options.map((option) => ({ id, option: option.id })) : [{ id }];
+    });
+    return { type: 'claimTreasure', ...usable[save.worldMonths % usable.length]! };
   }
   if (life.adventure) {
     // 在付得起的選項中輪流挑，讓每種結果都有機會出現
