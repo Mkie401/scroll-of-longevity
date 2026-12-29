@@ -5,7 +5,7 @@ import { boutsWon } from '../core/sect';
 import { caughtChance, checkChance, disputeWays, isTrialFinal, trialOf, trialPrice, trialSchedule, wayOf, whyCannotTry, type DisputeWay } from '../core/sect-trial';
 import type { Action } from '../core/game';
 import { h, svg } from './dom';
-import { chineseNumber, duration, percent } from './format';
+import { chineseNumber, duration, percent, lostShare } from './format';
 import { realmEmblem } from './realm-art';
 import { ATTRIBUTES, wayCard, type Fact, type RealmButton, type Run, type Way } from './realm-parts';
 
@@ -62,11 +62,11 @@ function track(delve: TrialDelve): HTMLElement | false {
   return h('ol', { class: 'trial-track' }, ...names.map((name, i) => h('li', { class: i < delve.step ? 'done' : i === delve.step ? 'now' : undefined, 'aria-current': i === delve.step ? 'step' : undefined }, name)));
 }
 
-const NOTES: Record<TrialKind, string> = {
-  arena: `氣血不會回滿，每場之間只恢復 ${percent(templates.arena.recover!)}。落敗會遺落一半行囊，見好就收則全數保留。`,
+const notesOf = (life: Life): Record<TrialKind, string> => ({
+  arena: `氣血不會回滿，每場之間只恢復 ${percent(templates.arena.recover!)}。落敗時行囊遺落${lostShare(life)}，見好就收則全數保留。`,
   vein: '每條路要花的步數不同，步數用完便帶著行囊離開。',
-  stele: '失敗會損耗心神，耗盡便被逐出，行囊遺落一半。隨時可以帶著行囊離開。',
-};
+  stele: `失敗會損耗心神，耗盡便被逐出，行囊遺落${lostShare(life)}。隨時可以帶著行囊離開。`,
+});
 
 export function trialScene(life: Life, delve: TrialDelve, run: Run): Node[] {
   const trial = trialOf(life)!;
@@ -75,12 +75,12 @@ export function trialScene(life: Life, delve: TrialDelve, run: Run): Node[] {
   return [h('div', { class: 'choices' },
     h('h2', {}, dispute ? `${dispute.name}也看中了${lootName(dispute.loot)}` : trial.name),
     h('p', { class: 'note' }, dispute
-      ? `${rivalry[delve.kind].text.replace('{name}', dispute.name)}對方的行囊裡已有${lootText(dispute.carried)}。` : NOTES[delve.kind]),
+      ? `${rivalry[delve.kind].text.replace('{name}', dispute.name)}對方的行囊裡已有${lootText(dispute.carried)}。` : notesOf(life)[delve.kind]),
     track(delve),
     h('div', { class: isTrialFinal(delve) && !dispute ? 'ways last' : 'ways' }, ...ways.map((way, index) => wayCard(way, run({ type: 'explore', index }), index))))];
 }
 
-export function trialSupply(delve: TrialDelve): HTMLElement {
+export function trialSupply(life: Life, delve: TrialDelve): HTMLElement {
   const { kind, vigor } = delve;
   const low = trialLow(delve) ? ' low' : '';
   if (kind === 'arena') {
@@ -88,7 +88,7 @@ export function trialSupply(delve: TrialDelve): HTMLElement {
     bar.style.width = percent(vigor);
     return h('div', { class: `supply arena${low}` }, h('p', {}, h('b', {}, `氣血 ${percent(vigor)}`), h('span', {}, '帶著傷打下一場')), h('div', { class: 'wound', 'aria-hidden': 'true' }, bar));
   }
-  const [label, full, note] = kind === 'vein' ? ['步數', templates.vein.steps, '用完便離開，行囊全數保留'] : ['心神', templates.stele.mind!, '耗盡會被逐出，行囊遺落一半'];
+  const [label, full, note] = kind === 'vein' ? ['步數', templates.vein.steps, '用完便離開，行囊全數保留'] : ['心神', templates.stele.mind!, `耗盡會被逐出，行囊遺落${lostShare(life)}`];
   return h('div', { class: `supply ${kind}${low}` },
     h('p', {}, h('b', {}, `${label} ${vigor}`), h('span', {}, note)),
     h('div', { class: 'beads', 'aria-hidden': 'true' }, ...Array.from({ length: Math.max(full, vigor) }, (_, i) =>
@@ -100,8 +100,8 @@ export const trialButtons = (delve: TrialDelve, run: Run): RealmButton[] =>
 
 export const trialFleeNote = ({ kind, dispute }: TrialDelve): string =>
   dispute ? '東西歸對方' : kind === 'arena' ? '就此下臺，行囊保留' : '花去的步數退回一步';
-export const trialDefeatNote = ({ kind, dispute }: TrialDelve): string =>
-  dispute ? '敗則讓出，不受傷' : kind === 'arena' ? '敗則下臺，行囊遺落一半' : '敗則步數白費';
+export const trialDefeatNote = (life: Life, { kind, dispute }: TrialDelve): string =>
+  dispute ? '敗則讓出，不受傷' : kind === 'arena' ? `敗則下臺，行囊遺落${lostShare(life)}` : '敗則步數白費';
 
 const RULES: Record<TrialKind, string> = {
   arena: `連戰${chineseNumber(templates.arena.steps + 1)}場，氣血不回滿。每場從三名對手中挑一位，愈強的給得愈多。`,

@@ -47,8 +47,8 @@ export function sectTrialFile(save: LivingSave, lifeKeys: string[] = [], sectKey
   return JSON.stringify(old);
 }
 
-/** 第 27、28 版才有的跨世欄位 */
-export const LEGACY_KEYS = ['highestStageReached', 'unlockedWildArts', 'unlockedWildSkills', 'tribulationSeen', 'heirArt', 'collection'];
+/** 第 27 版以後才有的跨世欄位 */
+export const LEGACY_KEYS = ['highestStageReached', 'unlockedWildArts', 'unlockedWildSkills', 'tribulationSeen', 'heirArt', 'collection', 'route', 'lineage', 'lastRecipes'];
 
 /** 改寫成第 13 版以前的內容：沒有新輪迴樹、飾品選帶與功法熟練度 */
 export function outdated(save: Save, version: number): any {

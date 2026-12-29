@@ -1,6 +1,7 @@
 import { byId, origins, relics, type BoonEffects, type Passive } from './data';
 import { STAT_NAMES } from './gear';
 import { treeEffects } from './perks';
+import { describeWay } from './way-rules';
 import type { AttributeId, CombatId, Life } from './types';
 
 type NumberKey = { [K in keyof BoonEffects]-?: BoonEffects[K] extends number | undefined ? K : never }[keyof BoonEffects];
@@ -47,6 +48,11 @@ export function boonCombat(boons: Boons, base: Partial<Record<CombatId, number>>
   return factors;
 }
 
+/** 在秘境失手時，行囊原本遺落的比例 */
+export const LOSS = 0.5;
+/** 這個人失手時會遺落多少 */
+export const lossRate = (boons: Boons): number => LOSS - boonBest(boons, 'haulKept');
+
 /** 給玩家看的效果，例如「壽元 +10 年」 */
 export function describeBoons(effects: BoonEffects): string {
   const { attributes = {}, combat = {} } = effects;
@@ -91,6 +97,22 @@ export function describeBoons(effects: BoonEffects): string {
   if (effects.passive?.clashSense) parts.push(`領域對撞神識 +${share(effects.passive.clashSense)}`);
   if (effects.passive?.lawWard) parts.push(`殘界法則的傷害 -${share(effects.passive.lawWard)}`);
   if (effects.rhymePower) parts.push(`每道道韻的加成 +${share(effects.rhymePower)}`);
+  const gains: [string, string | number | undefined][] = [
+    ['入門貢獻', effects.joinMerit], ['三人的初始情誼', effects.circleBond], ['煉丹成功率', share(effects.brewBonus)], ['極品機率', beyond(effects.superbFactor)],
+    ['裝備掉落機率', beyond(effects.gearFactor)], ['陣盤與陣法效果', beyond(effects.formationFactor)], ['氣力、水與燈火', effects.realmSupply], ['秘境交手傷害', share(effects.realmDamage)],
+    ['佩劍時暴擊機率', share(effects.swordCritical)], ['血鬥、守位與魔令的傷害', share(effects.duelDamage)], ['惡名帶來的加成', beyond(effects.infamyFactor)],
+    ['惡名滿時的攻擊', share(effects.infamyAttack)], ['勝過仇家、追兵與挑戰者的修為', beyond(effects.feudFactor)],
+  ];
+  parts.push(...gains.flatMap(([name, value]) => (value ? [`${name} +${value}`] : [])));
+  if (effects.abodeCostFactor) parts.push(`洞府升級花費 -${share(1 - effects.abodeCostFactor)}`);
+  if (effects.haulKept) parts.push(`失手時遺落 ${share(LOSS - effects.haulKept)} 行囊`);
+  if (effects.mishapFactor) parts.push(`魔令節外生枝的機率 -${share(1 - effects.mishapFactor)}`);
+  if (effects.writSteal) parts.push(`魔令得手時 ${share(effects.writSteal)} 機率另學一門技法`);
+  const { passive = {} } = effects;
+  parts.push(...describeWay(passive));
+  if (passive.defenseAttack) parts.push(`防禦的 ${share(passive.defenseAttack)} 化為攻擊`);
+  if (passive.alternate) parts.push(`連續施放不同屬性的技法時傷害 +${share(passive.alternate)}`);
+  if (passive.minionPower) parts.push(`召喚物傷害 +${share(passive.minionPower)}`);
   if (effects.rhymeKept) parts.push('突破失敗保留道韻');
   return parts.join('，');
 }

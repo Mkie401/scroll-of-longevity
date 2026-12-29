@@ -1,3 +1,4 @@
+import { boonSum } from './boons';
 import { byId, expeditions, type Heading } from './data';
 import { meetEnemy } from './foes';
 import { leaveWith, lootFavor, pack } from './haul';
@@ -34,12 +35,15 @@ const chart = (rng: Rng): string[] => {
 
 export const oilPrice = (life: Life): number => priceOf(life, rules.oil.price);
 
+/** 不另外帶油時的燈火 */
+export const fullLamp = (life: Life): number => rules.lamp + boonSum(life, 'realmSupply');
+
 export function embark(life: Life, rng: Rng, oil: number): VoyageDelve {
   const price = oilPrice(life) * oil;
   if (!Number.isInteger(oil) || oil < 0 || oil > rules.oil.max) throw new Error('帶不了這麼多燈油');
   if (price > life.stones) throw new Error('靈石不足');
   life.stones -= price;
-  return { kind: 'voyage', leagues: 0, lamp: rules.lamp + oil * rules.oil.lamp, kindled: 0, options: chart(rng), fight: null, haul: [] };
+  return { kind: 'voyage', leagues: 0, lamp: fullLamp(life) + oil * rules.oil.lamp, kindled: 0, options: chart(rng), fight: null, haul: [] };
 }
 
 function burn(delve: VoyageDelve, change: number): string {

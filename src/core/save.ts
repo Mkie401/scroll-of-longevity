@@ -1,6 +1,6 @@
 import { sectlessStart, startingKit, wanderingStart } from './birth';
 import {
-  abodeRules, adventures, arts, balance, bosses, byId, clueEntries, consequences, domains, elements, elixirs, endings, enemies, expeditions, factionRules, gearItems, gearRules, heirlooms, laws, legacyPerks, legacyPhysiques, locations, map, origins, pages, perks, physiques, pills, plates, ranks, realms, relicRules, relics, renamedPhysiques, scenarios, sectRules, sects, sectTrials, skillConditions, skills, spoils, tribulation, type BoonEffects, type LegacyPerk,
+  abodeRules, adventures, arts, balance, bosses, byId, clueEntries, consequences, domains, elements, elixirs, endings, enemies, expeditions, factionRules, gearItems, gearRules, heirlooms, laws, legacyPerks, legacyPhysiques, locations, map, origins, pages, perks, physiques, pills, plates, ranks, realms, relicRules, relics, renamedPhysiques, routes, scenarios, sectRules, sects, sectTrials, skillConditions, skills, spoils, tribulation, type BoonEffects, type LegacyPerk,
 } from './data';
 import { bareHands } from './gear';
 import { newSave } from './game';
@@ -519,7 +519,18 @@ function upgradeFromV27(save: Json): void {
   save.version = 28;
 }
 
+/** 第 30 版：輪迴樹加入百業、本命與魔途。第 29 版保留給秘境特別獎，兩者互不相干 */
+function upgradeFromV29(save: Json): void {
+  const meta = requireObject(save.meta, 'meta');
+  Object.assign(meta, { route: null, lineage: null, lastRecipes: [] });
+  save.version = 30;
+}
+
 function checkLegacy(meta: Json): void {
+  if (meta.route !== null) byId(routes, String(meta.route));
+  if (meta.lineage !== null) byId(sects, String(meta.lineage));
+  requireArrays(meta, ['lastRecipes']);
+  (meta.lastRecipes as string[]).forEach((id) => byId(abodeRules.recipes, id));
   requireNumbers(meta, ['highestStageReached']);
   checkStage(meta.highestStageReached);
   requireArrays(meta, ['unlockedWildArts', 'unlockedWildSkills']);
@@ -780,7 +791,8 @@ export function parseSave(text: string): Save {
   if (save.version === 25) upgradeFromV25(save);
   if (save.version === 26) upgradeFromV26(save);
   if (save.version === 27) upgradeFromV27(save);
-  if (save.version !== 28) throw new Error('不支援這個存檔版本');
+  if (save.version === 28) upgradeFromV29(save);
+  if (save.version !== 30) throw new Error('不支援這個存檔版本');
   requireNumbers(save, ['rng', 'worldMonths']);
 
   const meta = requireObject(save.meta, 'meta');

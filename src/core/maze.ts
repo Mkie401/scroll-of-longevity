@@ -1,3 +1,4 @@
+import { boonSum } from './boons';
 import { expeditions, type MazeContent } from './data';
 import { meetEnemy } from './foes';
 import { leaveWith, lootFavor, pack } from './haul';
@@ -74,6 +75,8 @@ function lookAround(life: Life, rng: Rng, { cells, links, at }: Pick<MazeDelve, 
   }
 }
 
+export const fullWater = (life: Life): number => rules.water + boonSum(life, 'realmSupply');
+
 export function enterMaze(life: Life, rng: Rng): MazeDelve {
   const start = SIZE - Math.ceil(rules.columns / 2);
   const links = carve(start, rng);
@@ -88,7 +91,7 @@ export function enterMaze(life: Life, rng: Rng): MazeDelve {
   const free = cells.flatMap((_, cell) => (cell === start || palaces.includes(cell) ? [] : [cell]));
   rng.sample(free, contents.length).forEach((cell, i) => place(cell, contents[i]!.kind, contents[i]!.real));
   cells[start]!.visited = true;
-  const delve: MazeDelve = { kind: 'maze', cells, links, at: start, water: rules.water, fight: null, haul: [] };
+  const delve: MazeDelve = { kind: 'maze', cells, links, at: start, water: fullWater(life), fight: null, haul: [] };
   lookAround(life, rng, delve);
   return delve;
 }

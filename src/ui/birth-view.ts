@@ -2,6 +2,7 @@ import { abodeRules, byId, origins } from '../core/data';
 import { NAME_MAX } from '../core/game';
 import { rootName } from '../core/life';
 import type { Life, Meta, Save } from '../core/types';
+import { openRoutes } from '../core/perks';
 import { heirArts } from '../core/wild';
 import { abodeSummary } from './abode-view';
 import type { AppContext } from './app';
@@ -29,6 +30,7 @@ export function birthView(save: Save, context: AppContext): HTMLElement {
     (!firstLife || meta.points > 0) && perkSummary(meta, context),
     (!firstLife || meta.points > 0) && originSummary(meta, context),
     relicSummary(meta, context),
+    routePicker(meta, context),
     heirPicker(meta, context),
     meta.abode && h('p', { class: 'note' }, `${abodeRules.name}還留著一盞燈：${abodeSummary(meta.abode)}。`),
     h(
@@ -42,12 +44,24 @@ export function birthView(save: Save, context: AppContext): HTMLElement {
   );
 }
 
+/** 本命道途：每一世走一條，點亮過的才能選 */
+function routePicker(meta: Meta, { dispatch }: AppContext): HTMLElement | null {
+  const options = openRoutes(meta);
+  if (options.length === 0) return null;
+  const picker = h('select', { id: 'route', class: 'plain-select', 'data-focus': 'route', onChange: () => dispatch({ type: 'chooseRoute', id: picker.value }) },
+    ...options.map(({ id, name }) => h('option', { value: id, selected: id === meta.route }, name)));
+  return h('section', { class: 'perk-summary' },
+    h('h2', {}, '本命道途'),
+    h('p', { class: 'row' }, h('label', { for: 'route' }, '下一世走的道途'), picker),
+    h('p', { class: 'summary' }, '只有選定的這一條，點亮的節點才會生效。'));
+}
+
 /** 偏門承緒：從歷世得過的野外功法裡挑一門帶上 */
 function heirPicker(meta: Meta, { dispatch }: AppContext): HTMLElement | null {
   const options = heirArts(meta);
   if (options.length === 0) return null;
   const chosen = options.find(({ id }) => id === meta.heirArt);
-  const picker = h('select', { id: 'heir-art', 'data-focus': 'heir-art', onChange: () => dispatch({ type: 'chooseHeirArt', id: picker.value }) },
+  const picker = h('select', { id: 'heir-art', class: 'plain-select', 'data-focus': 'heir-art', onChange: () => dispatch({ type: 'chooseHeirArt', id: picker.value }) },
     h('option', { value: '', selected: !chosen }, '不帶'),
     ...options.map(({ id, name }) => h('option', { value: id, selected: id === meta.heirArt }, name)));
   return h('section', { class: 'perk-summary' },

@@ -1,4 +1,4 @@
-import { byId, perks, scenarios, type BoonEffects, type Perk, type PerkEffect, type Scenario } from './data';
+import { byId, perkBranches, perks, routes, scenarios, type BoonEffects, type Perk, type PerkEffect, type Scenario } from './data';
 import type { Life, Meta } from './types';
 
 type Levels = Record<string, number>;
@@ -68,6 +68,43 @@ const TRANSLATE: Record<string, (value: number) => BoonEffects> = {
   special_origin_chance_pct: (v) => ({ specialOriginFactor: 1 + v }),
   special_origin_buy_discount_pct: (v) => ({ originPriceFactor: 1 - v }),
   init_righteous_reputation: () => ({}),
+  sect_join_merit: (v) => ({ joinMerit: v }),
+  circle_bond_flat: (v) => ({ circleBond: v }),
+  first_trial_free: (v) => ({ freeTrial: v }),
+  lineage_merit_pct: (v) => ({ lineageMerit: v }),
+  abode_discount_pct: (v) => ({ abodeCostFactor: 1 - v }),
+  brew_rate_flat: (v) => ({ brewBonus: v }),
+  superb_rate_pct: (v) => ({ superbFactor: 1 + v }),
+  inherit_recipe: (v) => ({ heirRecipe: v }),
+  gear_chance_pct: (v) => ({ gearFactor: 1 + v }),
+  gear_fit: (v) => ({ gearFit: v }),
+  starting_gear_tier: (v) => ({ startingGearTier: v }),
+  formation_power_pct: (v) => ({ formationFactor: 1 + v }),
+  realm_supply_flat: (v) => ({ realmSupply: v }),
+  haul_kept_flat: (v) => ({ haulKept: v }),
+  realm_damage_pct: (v) => ({ realmDamage: v }),
+  sword_critical_flat: (v) => ({ swordCritical: v }),
+  free_sword_casts: (v) => ({ passive: { freeSwords: v } }),
+  opening_pierce: (v) => ({ passive: { openingPierce: v } }),
+  defense_to_attack: (v) => ({ passive: { defenseAttack: v } }),
+  wounded_guard: (v) => ({ passive: { grit: v } }),
+  opening_shield: (v) => ({ passive: { openingShield: v } }),
+  base_qi_pct: (v) => ({ combat: { qi: v } }),
+  alternate_damage_pct: (v) => ({ passive: { alternate: v } }),
+  qi_wellspring: (v) => ({ passive: { wellspring: v } }),
+  ailment_damage_pct: (v) => ({ passive: { ailmentDamage: v } }),
+  minion_damage_pct: (v) => ({ passive: { minionPower: v } }),
+  exploit_ailments: (v) => ({ passive: { exploit: v } }),
+  demonic_duel_damage_pct: (v) => ({ duelDamage: v }),
+  demonic_rank_damage_pct: (v) => ({ rankDamage: v }),
+  writ_mishap_pct: (v) => ({ mishapFactor: 1 - v }),
+  writ_waiver: (v) => ({ writWaiver: v }),
+  infamy_reward_pct: (v) => ({ infamyFactor: 1 + v }),
+  infamy_attack_pct: (v) => ({ infamyAttack: v }),
+  feud_gain_pct: (v) => ({ feudFactor: 1 + v }),
+  exposure_reduction_pct: (v) => ({ exposureFactor: 1 - v }),
+  fewer_hunters: (v) => ({ fewerHunters: v }),
+  writ_steal_chance: (v) => ({ writSteal: v }),
 };
 
 /** 值不是數字的效果，以「類型:值」對照 */
@@ -112,6 +149,21 @@ export const treeEffects = ({ upgrades = {}, scenarios: active = [] }: Partial<P
   ...Object.entries(upgrades).flatMap(([id, level]) => effectsAt(byId(perks, id), level)),
   ...active.flatMap((id) => scenarioEffects(byId(scenarios, id))),
 ];
+
+/** 節點屬於哪一條本命道途，其他節點為 undefined */
+export const routeOf = ({ branch }: Perk): string | undefined => byId(perkBranches, branch).route;
+/** 點亮過節點、可以選的本命道途 */
+export const openRoutes = ({ upgrades }: Pick<Meta, 'upgrades'>) => routes.filter(({ id }) => perks.some((perk) => routeOf(perk) === id && perkLevel(upgrades, perk.id) > 0));
+
+/** 決定下一世走哪一條道途 */
+export function chooseRoute(meta: Meta, id: string): void {
+  if (!openRoutes(meta).some((route) => route.id === id)) throw new Error('還沒點亮這條道途');
+  meta.route = id;
+}
+
+/** 投胎時鎖定的節點：沒選的那幾條道途不生效 */
+export const lockedUpgrades = ({ upgrades, route }: Pick<Meta, 'upgrades' | 'route'>): Levels =>
+  Object.fromEntries(Object.entries(upgrades).filter(([id]) => [undefined, route].includes(routeOf(byId(perks, id)))));
 
 /** 節點已經顯現；還沒走到那一步的人只看得見剪影 */
 export const isRevealed = ({ highestStageReached = 0, tribulationSeen = false }: Meta, { minStageReached = 0, requireTribulationSeen = false }: Perk): boolean =>
@@ -160,6 +212,8 @@ export function unlockPerk(meta: Meta, id: string): void {
   if (cost === null) throw new Error('這個節點已經滿級');
   pay(meta, cost);
   meta.upgrades[id] = perkLevel(meta.upgrades, id) + 1;
+  // 頭一次點亮的道途就是下一世要走的，之後可以改
+  meta.route ??= routeOf(perk) ?? null;
 }
 
 export function unlockScenario(meta: Meta, id: string): void {

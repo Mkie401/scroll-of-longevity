@@ -1,4 +1,6 @@
+import { lossRate } from '../core/boons';
 import type { Threat } from '../core/map';
+import type { Life } from '../core/types';
 
 export { percent, tally, whole } from '../core/numbers';
 
@@ -56,4 +58,12 @@ export function worldDate(months: number): string {
   const yearName = year === 1 ? '元' : chineseNumber(year);
   const monthName = month === 1 ? '正' : chineseNumber(month);
   return `天衍${yearName}年 ${monthName}月`;
+}
+
+/** 失手時行囊遺落幾成 */
+export function lostShare(life: Life): string {
+  const share = Math.round(lossRate(life) * 100);
+  if (share === 50) return '一半';
+  const tenths = Math.floor(share / 10);
+  return `${tenths === 2 ? '兩' : chineseNumber(tenths)}成${share % 10 ? chineseNumber(share % 10) : ''}`;
 }

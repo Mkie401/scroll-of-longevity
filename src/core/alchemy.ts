@@ -1,3 +1,4 @@
+import { boonFactor, boonSum } from './boons';
 import { addToCollection } from './collection';
 import { facilityLevel, facilityValue, inAbode } from './abode';
 import { activeArts } from './arts';
@@ -64,7 +65,7 @@ export function furnaceLevel(life: Life): number | null {
 
 export function brewRate(life: Life, { rate }: Recipe, ingredient = false): number {
   const art = activeArts(life).reduce((sum, { passive }) => sum + (passive.brewing ?? 0), 0);
-  const total = rate + facilityValue(life, 'furnace') + (life.attributes.insight - 5) * brewing.insightPerPoint + art
+  const total = rate + facilityValue(life, 'furnace') + (life.attributes.insight - 5) * brewing.insightPerPoint + art + boonSum(life, 'brewBonus')
     + (brewing.gifted.includes(life.physique ?? '') ? brewing.physique : 0) + (byId(origins, life.originId).brewing ?? 0)
     + (ingredient ? brewing.ingredient.rate : 0);
   return Math.min(brewing.maxRate, Math.max(brewing.minRate, total));
@@ -72,7 +73,7 @@ export function brewRate(life: Life, { rate }: Recipe, ingredient = false): numb
 
 /** 煉出極品的機率，包含在成功率之內 */
 export const superbRate = (life: Life, recipe: Recipe, ingredient = false): number =>
-  brewRate(life, recipe, ingredient) * brewing.superbShare * (ingredient ? brewing.ingredient.superbFactor : 1);
+  brewRate(life, recipe, ingredient) * brewing.superbShare * boonFactor(life, 'superbFactor') * (ingredient ? brewing.ingredient.superbFactor : 1);
 
 /** 開爐的花費，隨大境界放大 */
 export const brewCost = (life: Life, { stones }: Recipe): number => scaleStones(life, stones);

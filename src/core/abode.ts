@@ -1,6 +1,7 @@
+import { boonFactor } from './boons';
 import { abodeRules, balance, byId, locations } from './data';
 import { addChronicle, addLog } from './life';
-import type { Abode, AbodeFacilityId, Life, LivingSave } from './types';
+import type { AbodeFacilityId, Life, LivingSave } from './types';
 import { percent } from './numbers';
 
 const { facilities, openStage, openCost, site, name } = abodeRules;
@@ -16,7 +17,10 @@ export const facilityLevel = (life: Life, id: AbodeFacilityId): number => (inAbo
 export const facilityValue = (life: Life, id: AbodeFacilityId): number => byId(facilities, id).values[facilityLevel(life, id) - 1] ?? 0;
 
 /** 升到下一級的花費，已到頂為 null。洞府跨世保留，花費不隨境界變動 */
-export const improveCost = (abode: Abode, id: AbodeFacilityId): number | null => byId(facilities, id).costs[abode[id]] ?? null;
+export function improveCost(life: Life, id: AbodeFacilityId): number | null {
+  const cost = byId(facilities, id).costs[life.abode![id]];
+  return cost === undefined ? null : Math.round(cost * boonFactor(life, 'abodeCostFactor'));
+}
 
 /** 還不能開闢的原因，可以時為 null */
 export function whyCannotOpen(life: Life): string | null {
@@ -39,7 +43,7 @@ export function openAbode({ life, meta }: LivingSave): void {
 export function improveAbode({ life, meta }: LivingSave, id: AbodeFacilityId): void {
   if (!inAbode(life) || !meta.abode) throw new Error('須身在洞府');
   const facility = byId(facilities, id);
-  const cost = improveCost(meta.abode, id);
+  const cost = improveCost(life, id);
   if (cost === null) throw new Error(`${facility.name}已修至極致`);
   if (cost > life.stones) throw new Error('靈石不足');
   life.stones -= cost;

@@ -1,6 +1,6 @@
 /** 以固定策略自動玩大量輪迴，檢查數值平衡：npm run simulate */
 import { choiceCost, openChoices } from '../src/core/adventure';
-import { abodeRules, adventures, arts, balance, bosses, byId, commons, elixirs, endings, expeditions, factionRules, gearItems, heirlooms, locations, missions, origins, perks, physiqueGrades, physiques, rootGrades, routes, scenarios, sects, sectTrials, skills, type Location } from '../src/core/data';
+import { abodeRules, adventures, arts, balance, bosses, byId, commons, elixirs, endings, expeditions, factionRules, gearItems, heirlooms, locations, missions, origins, perkBranches, perks, physiqueGrades, physiques, rootGrades, routes, scenarios, sects, sectTrials, skills, type Location } from '../src/core/data';
 import { wornItem } from '../src/core/gear';
 import { simulateBattle } from '../src/core/battle';
 import { createLife } from '../src/core/birth';
@@ -376,8 +376,13 @@ function choose(save: LivingSave, wander: boolean): Action {
   return wander ? { type: 'travel' } : canSitThrough(life) ? { type: 'sitUntilFull' } : { type: 'sit', months: 12 };
 }
 
+/** 用 --without=trades,ways 拿掉幾頁，比較那幾頁的份量；--route=sword 固定走一條本命道途，沒寫就四條輪流 */
+const option = (name: string) => process.argv.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
+const dropped = option('without')?.split(',') ?? [];
+const wayOfLife = (index: number): string => option('route') ?? routes[index % routes.length]!.id;
+
 /** 輪迴樹升滿時的節點，不含情境與尚未開放的 */
-const fullTree = Object.fromEntries(perks.flatMap((perk) => (perk.unavailable ? [] : [[perk.id, perk.costs.length]])));
+const fullTree = Object.fromEntries(perks.flatMap((perk) => (perk.unavailable || dropped.includes(byId(perkBranches, perk.branch).page ?? '') ? [] : [[perk.id, perk.costs.length]])));
 const nothing: Record<string, number> = {};
 
 function simulate(wander: boolean, total: number, tree = nothing, active: string[] = [], abode: Abode | null = null, origin?: string): void {
@@ -396,6 +401,7 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
   for (let seed = 0; seed < total; seed++) {
     const start = newSave(seed * 7919);
     start.meta.upgrades = { ...tree };
+    start.meta.route = wayOfLife(seed);
     start.meta.scenariosOn = active;
     if (origin) start.meta.destined = { id: origin, paid: 0 };
     start.meta.scenarios = active;

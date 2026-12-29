@@ -131,6 +131,10 @@ export interface Unit extends Fighter {
   /** 尚能擋下幾次攻擊 */
   wards: number;
   freeCasts: number;
+  /** 還有幾次劍屬性技法不耗靈力 */
+  freeSwords: number;
+  /** 靈力見底時還能回復的比例，用過為 0 */
+  wellspring: number;
   /** 已經發動過的神通 */
   awakened: Set<string>;
   minions: Summoned[];
@@ -284,8 +288,9 @@ function createUnit(side: Side, fighter: Fighter, foe: Fighter, rng: Rng): Unit 
   stats.attack = Math.round(attack + stats.hp * bodyAttack + defense * share('defenseAttack'));
   stats.defense = Math.round(defense + spirit * share('spiritDefense'));
   const rule = fighter.passives.flatMap((passive) => passive.formation ?? [])[0];
+  const total = (key: 'freeSwords' | 'wellspring') => fighter.passives.reduce((sum, passive) => sum + (passive[key] ?? 0), 0);
   return {
-    ...fighter, side, stats, hp: Math.max(1, Math.round(stats.hp * (fighter.health ?? 1))), qi: Math.round(stats.qi * (fighter.energy ?? 1)),
+    ...fighter, side, stats, freeSwords: total('freeSwords'), wellspring: total('wellspring'), hp: Math.max(1, Math.round(stats.hp * (fighter.health ?? 1))), qi: Math.round(stats.qi * (fighter.energy ?? 1)),
     cooldowns: new Map(), seals: new Map(), modifiers: [], dots: [],
     poison: { stacks: 0, amount: 0 }, control: null, goesFirst: false,
     wards: fighter.passives.some((passive) => passive.ward) && !fighter.passives.some((passive) => passive.noShield) ? 1 : 0, freeCasts: 0, awakened: new Set(), lastElement: null,
@@ -309,7 +314,8 @@ type PassiveSum = 'damage' | 'heavySkill' | 'skillDamage' | 'alternate' | 'heali
   | 'senseGuard' | 'steadfast' | 'firstStrike' | 'onset' | 'poisonDamage' | 'hitPoison' | 'corrode' | 'fury' | 'leech' | 'pursuitLeech' | 'soulDrain' | 'sha' | 'openingPoison'
   | 'heavyPierce' | 'overflow' | 'healStrike' | 'healPoison' | 'swell' | 'qiOnHit' | 'selfBurn' | 'burnGuard' | 'harvest' | 'counter' | 'singleSword' | 'pursuitChain' | 'focus' | 'paralyze' | 'comboParalyze'
   | 'minionLeech' | 'soulLeech' | 'leechFury' | 'poisonLeech' | 'bulwark' | 'linger' | 'frostfire' | 'bloodForge' | 'openingBleed'
-  | 'qiRegen' | 'dodge' | 'swift' | 'rage' | 'minionPower' | 'alternateQiRestore' | 'selfBleedPerRound' | 'lawWard';
+  | 'qiRegen' | 'dodge' | 'swift' | 'rage' | 'minionPower' | 'alternateQiRestore' | 'selfBleedPerRound' | 'lawWard'
+  | 'freeSwords' | 'openingPierce' | 'grit' | 'openingShield' | 'wellspring' | 'ailmentDamage' | 'exploit';
 
 const passiveSum = (unit: Unit, key: PassiveSum): number =>
   unit.passives.reduce((sum, passive) => sum + (passive[key] ?? 0), 0);
@@ -347,7 +353,7 @@ const uphillBonus = (unit: Unit, key: 'damagePerStage' | 'guardPerStage'): numbe
   unit.uphill * unit.passives.reduce((sum, { reverseSuppression }) => sum + (reverseSuppression?.[key] ?? 0), 0);
 
 /** 開戰時就算定的效果，奪不走 */
-const SETTLED: (keyof Passive)[] = ['stats', 'bodyAttack', 'formation', 'realmGuard', 'undying', 'fated', 'nullify', 'companion', 'openingPoison', 'mindful', 'ward', 'minions', 'defenseAttack', 'spiritDefense', 'mirror', 'openingBleed'];
+const SETTLED: (keyof Passive)[] = ['stats', 'bodyAttack', 'formation', 'realmGuard', 'undying', 'fated', 'nullify', 'companion', 'openingPoison', 'mindful', 'ward', 'minions', 'defenseAttack', 'spiritDefense', 'mirror', 'openingBleed', 'freeSwords', 'openingShield', 'wellspring'];
 
 function baseStatOf(unit: Unit, stat: CombatId): number {
   const bonus = unit.modifiers.reduce((sum, m) => sum + (m.stat === stat ? m.value : 0), stat === 'spirit' ? defianceOf(unit, 'spirit') : stat === 'defense' ? ascendBonus(unit) : 0);
@@ -379,6 +385,12 @@ const isAttack = ({ type }: SkillEffect): boolean => ATTACKS.includes(type);
 const isOffensive = ({ effects }: Skill): boolean => effects.some(isAttack);
 const effectOf = <T extends SkillEffect['type']>({ effects }: Skill, type: T) =>
   effects.find((effect): effect is Extract<SkillEffect, { type: T }> => effect.type === type);
+
+/** 身上有幾種負面狀態 */
+const ailing = (unit: Unit): number => [
+  suffers(unit, 'burn'), suffers(unit, 'chill'), suffers(unit, 'poison'), suffers(unit, 'control'),
+  unit.modifiers.some(({ value }) => value < 0), unit.exposed.value > 0 || unit.confused > 0 || unit.seals.size > 0,
+].filter(Boolean).length;
 
 /** 現在是第幾回合 */
 const roundOf = ({ history }: Unit): number => history.length;
@@ -621,17 +633,17 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     const attack = (sense ? statOf(actor, 'spirit') : statOf(actor, 'attack') * (1 + passiveSum(actor, 'fury') * Math.floor(missing(actor) * 10))) +
       (braced ? statOf(actor, 'defense') * passiveSum(actor, 'bulwark') : 0);
     // 神識壓過對方時，防禦形同虛設
-    const pierced = sense && statOf(actor, 'spirit') > statOf(target, 'spirit') ? 1 : 1 - actor.passives.reduce((left, passive) => left * (1 - (passive.ignoreDefense ?? 0)), 1 - ignoreDefense);
+    const pierced = sense && statOf(actor, 'spirit') > statOf(target, 'spirit') ? 1 : 1 - actor.passives.reduce((left, passive) => left * (1 - (passive.ignoreDefense ?? 0)), 1 - ignoreDefense) * (rounds.length === 1 ? 1 - passiveSum(actor, 'openingPierce') : 1);
     const corroded = Math.min(balance.battle.maxCorrode, Math.floor(target.poison.stacks / 5) * passiveSum(actor, 'corrode'));
     const defense = statOf(target, 'defense') * (1 - pierced) * (1 - corroded);
-    const bonus = extra + passiveSum(actor, 'damage') + defianceOf(actor, 'damage') + advantageOver(actor, target) + (parched(actor)?.damage ?? 0) + (actor.leading ? passiveSum(actor, 'firstStrike') : 0) + (rounds.length === 1 ? passiveSum(actor, 'onset') : 0) + (element
+    const bonus = extra + passiveSum(actor, 'damage') + defianceOf(actor, 'damage') + advantageOver(actor, target) + Math.min(balance.battle.maxExploit, passiveSum(actor, 'exploit') * ailing(target)) + (parched(actor)?.damage ?? 0) + (actor.leading ? passiveSum(actor, 'firstStrike') : 0) + (rounds.length === 1 ? passiveSum(actor, 'onset') : 0) + (element
       ? actor.passives.reduce((sum, p) => sum + (p.elementDamage?.[element] ?? 0), 0)
       : 0);
     const frenzy = Math.min(passiveSum(actor, 'rage') * Math.floor(missing(actor) * 10), ...actor.passives.map(({ rageCap = Infinity }) => rageCap));
     // 攻防相等時減傷一半；攻防同比成長時，各境界的戰鬥長度維持一致
     const critical = rng.chance(balance.battle.criticalChance + passiveSum(actor, 'critical') + fortune(actor) + sharp + (actor.foreseen ? 1 : 0));
     const guard = Math.min(balance.battle.maxGuard, passiveSum(target, 'guard') + target.guarding.value + (sense ? passiveSum(target, 'senseGuard') : 0) + uphillBonus(target, 'guardPerStage') +
-      passiveSum(target, 'burnGuard') * burnsOn(actor) + (parched(target)?.guard ?? 0) + lastGuard(target));
+      passiveSum(target, 'burnGuard') * burnsOn(actor) + (parched(target)?.guard ?? 0) + lastGuard(target) + (target.hp < target.stats.hp * balance.battle.wounded ? passiveSum(target, 'grit') : 0));
     const force =
       attack * power * (attack / (attack + defense)) * (1 + bonus + frenzy + uphillBonus(actor, 'damagePerStage')) *
         relationOf(actor, element, target, isInverted()) * (1 + weaknessTo(target, element)) * (sense ? 1 + senseDamage : 1) * vary(actor) * actor.form * (1 - guard) * (1 + target.exposed.value) * (1 + (target.hexagram === 'ill' ? ruleOf(target, 'augury')?.harm ?? 0 : 0)) *
@@ -1214,7 +1226,9 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     if (chain && streak < balance.battle.maxPursuitChain && !over() && rng.chance(chain)) pursue(actor, target, true, streak + 1);
   }
 
-  const costOf = (actor: Unit, skill: Skill) => (actor.freeCasts > 0 || actor.hexagram === 'lucky' || (actor.momentum && isOffensive(skill) && !isInnate(actor, skill)) ? 0 : Math.round(actor.stats.qi * skill.qiCost * (1 - passiveSum(actor, 'thrift')) * (1 - actor.thrifty.value) * passiveFactor(actor, 'qiCostFactor') * (isInnate(actor, skill) ? 1 : costFactor)));
+  /** 這一劍不耗靈力 */
+  const onSword = (actor: Unit, skill: Skill): boolean => actor.freeSwords > 0 && skill.element === 'sword' && !isInnate(actor, skill);
+  const costOf = (actor: Unit, skill: Skill) => (actor.freeCasts > 0 || onSword(actor, skill) || actor.hexagram === 'lucky' || (actor.momentum && isOffensive(skill) && !isInnate(actor, skill)) ? 0 : Math.round(actor.stats.qi * skill.qiCost * (1 - passiveSum(actor, 'thrift')) * (1 - actor.thrifty.value) * passiveFactor(actor, 'qiCostFactor') * (isInnate(actor, skill) ? 1 : costFactor)));
 
   /** 靈力不足時要以多少氣血補上 */
   const bloodFor = (actor: Unit, skill: Skill): number => {
@@ -1249,6 +1263,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
       actor.qi -= paid;
       actor.hp = Math.max(1, actor.hp - blood);
       if (blood > 0) forge(actor);
+      if (actor.freeCasts === 0 && onSword(actor, skill)) actor.freeSwords -= 1;
       if (!isInnate(actor, skill)) actor.freeCasts = Math.max(0, actor.freeCasts - 1);
       const hastened = Math.max(0, skill.cooldown - Math.floor(passiveSum(actor, 'haste')));
       const cooldown = Math.max(Math.min(1, hastened), hastened - passiveSum(actor, 'swift') - actor.hasty.value);
@@ -1537,6 +1552,11 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
         const { amount, critical, absorbed } = strike(unit, target, unit.shield.reflect, 'sword');
         say(unit.side, { type: 'attack', critical }, `護盾碎成滿天劍氣，反向${target.name}激射${critical ? '，正中要害' : ''}，造成${amount}點傷害。${shieldText(absorbed)}`, { target: target.side, amount });
       }
+      if (unit.wellspring && unit.hp > 0 && unit.qi < unit.stats.qi * balance.battle.lowQi && !isParched()) {
+        const gained = restoreQi(unit, unit.wellspring);
+        unit.wellspring = 0;
+        say(null, { type: 'recover', side: unit.side }, `${unit.name}靈力見底，枯泉忽又湧出，回復${gained}點靈力。`);
+      }
       awaken(unit, 'desperate');
       awaken(unit, 'feast');
     }
@@ -1622,13 +1642,13 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     const clashing = suffers(unit, 'burn') && (suffers(unit, 'chill') || suffers(unit, 'slow')) ? 1 + passiveSum(foe, 'frostfire') : 1;
     for (const dot of unit.dots) {
       if (over()) return;
-      const amount = hurt(unit, dot.amount * clashing * (1 + ailmentBonus) * (1 + weaknessTo(unit, dot.status)));
+      const amount = hurt(unit, dot.amount * clashing * (1 + ailmentBonus) * (1 + passiveSum(foe, 'ailmentDamage')) * (1 + weaknessTo(unit, dot.status)));
       say(null, { type: 'ailment', status: dot.status }, `${unit.name}受${STATUS_NAMES[dot.status]}侵蝕，損失${amount}點氣血。`, { target: unit.side, amount });
       dot.roundsLeft -= 1;
     }
     if (over()) return;
     if (unit.poison.stacks > 0) {
-      const amount = hurt(unit, unit.poison.stacks * unit.poison.amount * (1 + ailmentBonus));
+      const amount = hurt(unit, unit.poison.stacks * unit.poison.amount * (1 + ailmentBonus) * (1 + passiveSum(foe, 'ailmentDamage')));
       const fed = mend(foe, amount * passiveSum(foe, 'poisonLeech'));
       say(null, { type: 'ailment', status: 'poison' }, `${unit.name}體內${unit.poison.stacks}層毒發作，損失${amount}點氣血。${fed ? `${foe.name}因此回復${fed}點氣血。` : ''}`, { target: unit.side, amount });
       if (over()) return;
@@ -1792,6 +1812,11 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
       divine(unit);
       resign(unit);
       if (rounds.length === 1) awaken(unit, 'opening');
+      const ready = rounds.length === 1 && !has(unit, 'noShield') ? Math.round(unit.stats.hp * passiveSum(unit, 'openingShield') * shieldFactor) : 0;
+      if (ready > 0) {
+        unit.shield.amount += ready;
+        say(null, { type: 'recover', side: unit.side }, `${unit.name}立定如山，一身氣勁化為護盾，可承受${ready}點傷害。`);
+      }
       awaken(unit, 'cycle');
     }
     react();

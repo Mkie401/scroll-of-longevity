@@ -12,7 +12,7 @@ import { auraOf, isFull, isRootless, monthlyGain } from '../core/life';
 import { conditionsOf, heirloomOf, trialEncounter, trialRate } from '../core/heirloom';
 import { describePill } from '../core/pills';
 import { scaleStones } from '../core/rewards';
-import { boutsWon, canPromote, nextRank, promotionNeeds, rankOf, rivalsOf, sectAt, sectOf, whyCannotJoin } from '../core/sect';
+import { boutsWon, canPromote, huntersFor, nextRank, promotionNeeds, rankOf, rivalsOf, sectAt, sectOf, whyCannotJoin } from '../core/sect';
 import { whyCannotTry } from '../core/sect-trial';
 import { missionMerit, offersFor, quotaSchedule, tournamentSchedule, whyCannotContend, type Offer } from '../core/sect-hall';
 import { realmIndex, stageName } from '../core/stages';
@@ -511,7 +511,7 @@ function confirmLeaving(sect: Sect, life: Life, dispatch: AppContext['dispatch']
       h('p', {}, righteous
         ? `依門規，離宗須勝過一名同門，或繳納 ${cost} 靈石。不告而別則視為叛門。`
         : '魔宗沒有離開的規矩，只有叛門一途。'),
-      h('p', { class: 'warning' }, `叛門後會有${sectRules.pursuit.hunters}批追兵找上門，每一戰都是死鬥。`),
+      h('p', { class: 'warning' }, `叛門後會有${huntersFor(life)}批追兵找上門，每一戰都是死鬥。`),
       h('p', { class: 'note' }, '學會的功法與技法都會留下，鎮派功法停在目前的層數。離開後，這一世不能再回來。'),
     ],
     choices: [

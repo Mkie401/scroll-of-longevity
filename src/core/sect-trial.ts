@@ -1,3 +1,4 @@
+import { boonSum } from './boons';
 import { addBond, addRenown, isAround, nameOf, RIVAL_GONE, TRUSTED } from './circle';
 import type { Story } from './adventure';
 import { ancestorPages, byId, names, ranks, sectTrials, type SectTrial, type TrialTier, type TrialWay } from './data';
@@ -20,7 +21,7 @@ export const isTrial = (delve: Delve | null): delve is TrialDelve => delve !== n
 export const trialSchedule = (worldMonths: number): TournamentSchedule => scheduleOf(sectTrials.schedule, worldMonths);
 
 /** 換一個名額所需的貢獻；大比前茅與贏得秘境名額的人免費 */
-export const trialPrice = (life: Life): number => (life.sect!.pass ? 0 : sectTrials.prices[life.sect!.rank]!);
+export const trialPrice = (life: Life): number => (life.sect!.pass || (life.sect!.lastTrial < 0 && boonSum(life, 'freeTrial')) ? 0 : sectTrials.prices[life.sect!.rank]!);
 
 export function whyCannotTry({ life, worldMonths }: LivingSave): string | null {
   const { open, edition } = trialSchedule(worldMonths);
@@ -76,6 +77,7 @@ export function enterTrial(save: LivingSave, rng: Rng): boolean {
   const { sect, kind, name, start } = trialOf(life)!;
   const paid = trialPrice(life);
   const standing = life.sect!;
+  const passed = standing.pass;
   standing.merit -= paid;
   standing.pass = false;
   standing.lastTrial = trialSchedule(save.worldMonths).edition;
@@ -85,7 +87,7 @@ export function enterTrial(save: LivingSave, rng: Rng): boolean {
   };
   delve.options = rollOptions(save.life, delve, rng);
   life.delve = delve;
-  addLog(life, `${name}十年一開。${paid ? `你以 ${paid} 貢獻換得名額。` : '你持著保送的木牌入內。'}${start}`);
+  addLog(life, `${name}十年一開。${paid ? `你以 ${paid} 貢獻換得名額。` : passed ? '你持著保送的木牌入內。' : '守門人認得你的眉眼，擺擺手，免了你的貢獻。'}${start}`);
   for (let i = 0; i < sectTrials.months; i++) {
     if (advanceMonth(save, rng, 'travel')) return true;
   }

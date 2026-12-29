@@ -64,7 +64,7 @@ export function fillNames(life: Life, text: string): string {
 }
 
 /** 進內門時定下三個人，直到離開宗門都不會變 */
-export function formCircle(life: Life, rng: Rng): void {
+export function formCircle(life: Life, rng: Rng, bond = 0): void {
   const taken = new Set([life.name]);
   const person = () => {
     let name: string;
@@ -74,7 +74,7 @@ export function formCircle(life: Life, rng: Rng): void {
   };
   life.sect!.circle = {
     names: { hermit: person(), magnate: person(), rival: person(), elder: person(), strict: person(), weary: person() },
-    bond: { mentor: 0, rival: 0, elder: 0 }, lastMet: life.ageMonths, visited: {}, guarded: [],
+    bond: { mentor: bond, rival: bond, elder: bond }, lastMet: life.ageMonths, visited: {}, guarded: [],
   };
   life.flags.push(`elder:${rng.pick(STANCES)}`);
   // 換了宗門，便是另外三個人的故事

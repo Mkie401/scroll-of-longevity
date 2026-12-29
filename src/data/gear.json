@@ -5,6 +5,7 @@
     "tierWeights": { "same": 6, "below": 3, "older": 1 },
     "betterChance": 0.35,
     "mismatchFactor": 0.25,
+    "fittedFactor": 0.04,
     "spareStones": 12,
     "find": { "calm": 0.05, "win": { "normal": 0.02, "deadly": 0.12 } },
     "mission": { "archive": 0.02, "patrol": 0.03, "trek": 0.05, "hunt": 0.05, "raid": 0.06, "prey": 0.1, "seizeVein": 0.2, "strike": 0.2 }

@@ -1,9 +1,9 @@
 import { activeArts, activeResonances, canUseSkill, describeArt, skillSlots } from './arts';
 import type { BattleReport, Fighter } from './battle';
-import { boonFactor, boonPassives } from './boons';
+import { boonFactor, boonPassives, boonSum } from './boons';
 import { crippledOf } from './crippled';
 import { domainOf } from './domains';
-import { byId, innateSkills, origins, skills, talents, type Innate, type Passive, type Talent } from './data';
+import { byId, factionRules, innateSkills, origins, sects, skills, talents, type Innate, type Passive, type Talent } from './data';
 import { describePassive, wornGear, wornItem } from './gear';
 import { activeHeirlooms } from './heirloom';
 import { combatStats, remainingMonths, rootGrade } from './life';
@@ -13,7 +13,7 @@ import { physiqueOf, physiquePassive, physiquePassives } from './physique';
 import { realmIndex } from './stages';
 import { toxicPassives } from './toxicity';
 import { trainingPassives } from './training';
-import type { DeathCause, Life } from './types';
+import type { DeathCause, Encounter, Life } from './types';
 
 export interface BattleResult {
   report: BattleReport;
@@ -74,13 +74,27 @@ const usableSkills = (life: Life): string[] =>
 export const readyInnate = ({ id, when, below, interval, stacks }: Innate): NonNullable<Fighter['innates']>[number] =>
   ({ skill: byId(innateSkills, id), when, below, interval, stacks });
 
+const DUELS: Encounter['kind'][] = ['blood', 'usurper', 'writ', 'writClaim'];
+const GREAT_REALMS = ['cave', 'tower', 'maze', 'voyage', 'palace'];
+
+/** 看處境才生效的輪迴樹加成：佩劍、身在秘境、魔道的爭鬥與惡名 */
+function situational(life: Life): Passive[] {
+  const { encounter, delve, sect } = life;
+  const damage = (encounter && delve && GREAT_REALMS.includes(delve.kind) ? boonSum(life, 'realmDamage') : 0)
+    + (DUELS.includes(encounter?.kind) ? boonSum(life, 'duelDamage') : 0)
+    + (sect && byId(sects, sect.id).faction === 'demonic' ? boonSum(life, 'rankDamage') * sect.rank : 0);
+  const critical = wornItem(life, 'sword') ? boonSum(life, 'swordCritical') : 0;
+  const attack = boonSum(life, 'infamyAttack') * life.infamy / factionRules.infamy.max;
+  return [...(damage ? [{ damage }] : []), ...(critical ? [{ critical }] : []), ...(attack ? [{ stats: { attack } }] : [])];
+}
+
 export function playerFighter(life: Life): Fighter {
   const passives = activeTalents(life).map((talent) => talent.passive);
   const innates = [physiqueOf(life)?.innate, byId(origins, life.originId).innate].filter((innate) => innate !== undefined);
   const { ownDamage } = rootGrade(life.roots);
   if (ownDamage) passives.push({ elementDamage: Object.fromEntries(life.roots.map((root) => [root, ownDamage])) });
   passives.push(...physiquePassives(life));
-  passives.push(...boonPassives(life));
+  passives.push(...boonPassives(life), ...situational(life));
   const crippled = crippledOf(life);
   if (crippled) passives.push(crippled.boon.passive);
   passives.push(...activeArts(life).map(({ passive }) => passive), ...activeResonances(life).flatMap(({ passive }) => passive ?? []), ...possessions(life), ...trainingPassives(life), ...toxicPassives(life));
