@@ -1,5 +1,5 @@
 import { simulateBattle, type Fighter } from './battle';
-import { begin, meetAdventure, meetFate, type Story } from './adventure';
+import { begin, meetAdventure, meetAftermath, meetFate, type Story } from './adventure';
 import { beatAt } from './characters';
 import { canStudy, canStudySecond, canUseSkill, skillSlots } from './arts';
 import { adventures, arts, balance, byId, domains, enemies, gearRules, goods, sects, skillConditions, skills, talents, texts, type Art, type Passive, type Skill } from './data';
@@ -127,7 +127,7 @@ export function travel(save: LivingSave, rng: Rng): TravelResult {
   const beat = beatAt(save);
   if (beat) return { died: false, story: begin(save, rng, beat) };
   if (meta.marked && life.stage >= keepsakeStage(meta.marked)) return { died: false, story: begin(save, rng, byId(adventures, KEEPSAKE)) };
-  if (meetFate(save, rng, balance.fate.perTravel)) return { died: false };
+  if (meetFate(save, rng, balance.fate.perTravel) || meetAftermath(save, rng)) return { died: false };
   expose(life, rng);
   const foe = rollSectEnemy(life, rng);
   if (foe) {

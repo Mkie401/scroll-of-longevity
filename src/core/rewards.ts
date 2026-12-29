@@ -104,9 +104,13 @@ export function whyUseless(life: Life, effects: Effect[]): string | null {
   return useless ? '目前用不上' : whyCannotDose(life, effects);
 }
 
-/** 把 @own、@rival 換成同門或敵宗弟子 */
+/** 把 @own、@rival 換成同門或敵宗弟子，@kindred 換成修你同一路魔功的人，離了宗也算 */
 function resolveEnemy(life: Life, rng: Rng, enemyId: string): string {
   if (!enemyId.startsWith('@')) return enemyId;
+  if (enemyId === '@kindred') {
+    const roots = [life.sect?.id, ...[...life.formerSects].reverse()].flatMap((id) => (id ? [byId(sects, id)] : []));
+    return roots.find(({ faction }) => faction === 'demonic')?.disciple ?? 'bandit';
+  }
   const sect = sectOf(life);
   if (!sect) throw new Error('沒有宗門可對應');
   return enemyId === '@own' ? sect.disciple : rng.pick(rivalsOf(sect)).disciple;
@@ -275,6 +279,9 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
       case 'flag':
         if (!life.flags.includes(effect.id)) life.flags.push(effect.id);
         break;
+      case 'deed':
+        life.deeds[effect.id] = life.ageMonths;
+        break;
       case 'clearFlag':
         life.flags = life.flags.filter((id) => id !== effect.id);
         break;
@@ -415,6 +422,7 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
           ...(effect.spoils && { spoils: effect.spoils }),
           ...(effect.kind && { kind: effect.kind }),
           ...(effect.who && { who: effect.who }),
+          ...(effect.name && { name: effect.name }),
           ...(effect.laws && { laws: effect.laws }),
         };
         break;

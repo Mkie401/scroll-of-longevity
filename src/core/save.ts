@@ -320,6 +320,8 @@ function upgradeFromV15(save: Json): void {
 function checkFaction(life: Json): void {
   requireNumbers(life, ['infamy']);
   checkNames(life.metNames);
+  const deeds = requireObject(life.deeds, 'deeds');
+  requireNumbers(deeds, Object.keys(deeds));
   requireArrays(life, ['feuds']);
   for (const entry of life.feuds as unknown[]) {
     const feud = requireObject(entry, 'feuds');
@@ -620,6 +622,12 @@ function upgradeFromV34(save: Json): void {
   save.version = 35;
 }
 
+/** 第 37 版：記住做下日後會有餘波的事時的年紀。第 36 版留給同時進行的仙體改版，結構上不影響這裡 */
+function upgradeFromV36(save: Json): void {
+  if (save.phase === 'life') requireObject(save.life, 'life').deeds ??= {};
+  save.version = 37;
+}
+
 function checkNames(value: unknown): void {
   if (!Array.isArray(value) || !value.every((name) => typeof name === 'string')) throw new Error('存檔欄位有誤：names');
 }
@@ -897,7 +905,9 @@ export function parseSave(text: string): Save {
   if (save.version === 32) upgradeFromV32(save);
   if (save.version === 33) upgradeFromV33(save);
   if (save.version === 34) upgradeFromV34(save);
-  if (save.version !== 35) throw new Error('不支援這個存檔版本');
+  if (save.version === 35) save.version = 36;
+  if (save.version === 36) upgradeFromV36(save);
+  if (save.version !== 37) throw new Error('不支援這個存檔版本');
   requireNumbers(save, ['rng', 'worldMonths']);
 
   const meta = requireObject(save.meta, 'meta');

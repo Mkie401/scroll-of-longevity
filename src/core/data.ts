@@ -1029,6 +1029,8 @@ export type Effect =
   | { type: 'clue'; id: string }
   | { type: 'flag'; id: string }
   | { type: 'clearFlag'; id: string }
+  /** 做下日後會有餘波的事，記住當時的年紀 */
+  | { type: 'deed'; id: string }
   | { type: 'wait'; months: number }
   | { type: 'merit'; value: number }
   /** 隨機一件合乎境界的裝備；better 較容易得到高一階的 */
@@ -1042,8 +1044,8 @@ export type Effect =
   | { type: 'retrieveKeptItem' }
   /** match 為靈根相合的宗門 */
   | { type: 'joinSect'; sect: string }
-  /** enemyId 可用 @own 或 @rival 指同門或敵宗弟子，@local 指所在地的敵人 */
-  | { type: 'fight'; enemyId: string; offset: number; strength: number; deadly: boolean; spoils?: string; kind?: EncounterKind; who?: CircleRole; laws?: LawId[] }
+  /** enemyId 可用 @own 或 @rival 指同門或敵宗弟子，@kindred 指修你同一路魔功的人，@local 指所在地的敵人；name 是對手的稱呼 */
+  | { type: 'fight'; enemyId: string; offset: number; strength: number; deadly: boolean; spoils?: string; kind?: EncounterKind; who?: CircleRole; name?: string; laws?: LawId[] }
   /** 與三人組某一位的情誼，負數為交惡 */
   | { type: 'bond'; who: CircleRole; value: number }
   /** 在門中的聲望 */
@@ -1116,10 +1118,10 @@ export interface Aside extends Condition {
   text: string;
 }
 
-/** kin 為妖獸放行時，delve 為踏入秘境時，fate 為躲不掉的宿命 */
+/** kin 為妖獸放行時，delve 為踏入秘境時，fate 為躲不掉的宿命，aftermath 為從前做下的事的餘波 */
 export type Occasion =
   | 'travel' | 'sit' | 'settle' | 'story' | 'crisis' | 'keepsake' | 'kin' | 'delve' | 'fate'
-  | 'circle' | 'court' | 'writ' | 'cliff';
+  | 'circle' | 'court' | 'writ' | 'cliff' | 'aftermath';
 
 /** 奇遇。日常小奇遇只有 outcomes，其餘由玩家在 choices 中選擇 */
 export interface Adventure {
@@ -1155,6 +1157,8 @@ export interface Adventure {
   /** 與三人組的情誼須落在範圍內 */
   bonds?: { who: CircleRole; min?: number; max?: number }[];
   minAge?: number;
+  /** 做下某件事之後過了幾年，maxYears 之後就來不及了 */
+  after?: { deed: string; years: number; maxYears?: number };
   /** 至少經歷過幾世 */
   minLives?: number;
   /** 連鎖條件：須全部具備、具備其一、不得具備 */

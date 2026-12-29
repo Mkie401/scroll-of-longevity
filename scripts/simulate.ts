@@ -425,6 +425,8 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
   const chosen = new Map<string, number>();
   const paths = Object.fromEntries((['righteous', 'demonic'] as const).map((id) => [id, { 世數: 0, 圓滿: 0, 死鬥身亡: 0, 內門: 0, 真傳: 0, 長老: 0, 惡名: 0, 血鬥勝: 0, 血鬥敗: 0, 魔令勝: 0, 魔令敗: 0, 尋仇: 0, 奪位: 0, 避禍: 0 }]));
   const blood = { 登臺: 0, 勝場: 0, 收手: 0, 落敗: 0, 棄戰: 0, 全勝: 0, 繳靈石: 0, 繳氣血: 0, 繳壽元: 0, 抓人勝: 0, 抓人敗: 0, 抗稅勝: 0, 抗稅敗: 0, 收帳: 0 };
+  /** 收割與餘波各遇到幾次，以及遇上時的年紀 */
+  const fallout = Object.fromEntries(adventures.filter(({ during, choices = [] }) => during === 'aftermath' || choices.some(({ outcomes }) => outcomes.some(({ effects }) => effects.some(({ type }) => type === 'deed')))).map(({ id }) => [id, { 次數: 0, 年紀: 0 }]));
   const bySect = new Map<string, { lives: number; cap: number; slain: number; heirloom: number }>();
   for (let seed = 0; seed < total; seed++) {
     const start = newSave(seed * 7919);
@@ -480,6 +482,11 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
       }
       core = life.goldenCore ?? core;
       const action = choose(save, wander);
+      const event = life.adventure && action.type === 'choose' ? fallout[life.adventure] : undefined;
+      if (event) {
+        event.次數 += 1;
+        event.年紀 += life.ageMonths / 12;
+      }
       const result = act(save, action);
       const met = life.encounter?.kind;
       if (faction && action.type === 'refuge') paths[faction]!.避禍 += 1;
@@ -599,6 +606,8 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
     console.table(Object.fromEntries(Object.entries(paths).map(([id, path]) => [id === 'righteous' ? '正派' : '魔道', { ...path, 惡名: path.世數 ? Math.round(path.惡名 / path.世數) : 0 }])));
     console.log('血擂與血稅');
     console.table([blood]);
+    console.log('收割與餘波');
+    console.table(Object.fromEntries(Object.entries(fallout).map(([id, { 次數, 年紀 }]) => [byId(adventures, id).name, { 次數, 平均年紀: 次數 ? Math.round(年紀 / 次數) : 0 }])));
     console.log('各宗門');
     console.table(sects.flatMap(({ name }) => {
       const entry = bySect.get(name);

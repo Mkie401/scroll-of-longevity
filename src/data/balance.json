@@ -50,6 +50,7 @@
   "specialOriginChance": 0.08,
   "tempering": [1.1, 1.3, 1.6, 1.8, 2, 2.2, 2.4, 2.6],
   "fate": { "perTravel": 0.25, "perMonth": 0.03, "reborn": { "enemy": "nemesis", "strength": [0.9, 1.0] } },
+  "aftermath": { "perTravel": 0.35 },
   "clues": { "breakthroughChance": 0.5 },
   "pace": [
     { "realm": 0, "sit": [{ "months": 1, "label": "打坐" }, { "months": 12, "label": "久坐" }], "settle": [1, 12], "travel": { "months": 3, "label": "遊歷" } },

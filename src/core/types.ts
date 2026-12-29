@@ -448,6 +448,8 @@ export interface Life {
   /** 魔道行事累積的惡名，離宗後仍在 */
   infamy: number;
   feuds: Feud[];
+  /** 做下日後會有餘波的事時的年紀，以月計 */
+  deeds: Record<string, number>;
   /** 用過的人名，由舊到新，含自己與前幾世見過的 */
   metNames: string[];
   training: Training;
@@ -605,7 +607,7 @@ export interface Meta {
 }
 
 interface SaveBase {
-  version: 35;
+  version: 37;
   /** 亂數狀態一併存檔，重新整理也無法改變結果 */
   rng: number;
   worldMonths: number;
