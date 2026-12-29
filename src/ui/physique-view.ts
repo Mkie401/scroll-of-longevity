@@ -1,6 +1,7 @@
-import { bodyConsequences, byId, consequences, physiqueGrades, physiqueRules, physiques, routes, type Passive, type Physique } from '../core/data';
+import { bodyConsequences, byId, consequences, immortal, physiqueRules, physiques, routes, type Passive, type Physique } from '../core/data';
 import { describePassive } from '../core/gear';
-import { freeRedrawsLeft, isMatched, physiqueOdds, physiqueOf, physiquePassive, redrawCost } from '../core/physique';
+import { freeRedrawsLeft, gradeName, isMatched, physiqueOdds, physiqueOf, physiquePassive, redrawCost } from '../core/physique';
+import { IMMORTAL, powersOf, sealsLeft } from '../core/immortal';
 import { devouredBonus } from '../core/life';
 import type { Life } from '../core/types';
 import type { AppContext } from './app';
@@ -8,8 +9,6 @@ import { h } from './dom';
 import { openDialog } from './dialog';
 import { percent } from './format';
 import { innateNote } from './origin-view';
-
-export const physiqueGrade = (physique: Physique): string => byId(physiqueGrades, physique.grade).name;
 
 const lifespanText = ({ lifespanFactor }: Physique): string =>
   (lifespanFactor === 1 ? '' : `壽元 ${lifespanFactor > 1 ? '+' : '-'}${percent(Math.abs(lifespanFactor - 1))}`);
@@ -20,7 +19,8 @@ const ATTRIBUTES = { insight: '悟性', mood: '心境', luck: '運氣' };
 const change = (value: number): string => `${value > 0 ? '+' : '-'}${percent(Math.abs(value))}`;
 
 /** 修行上的好處與代價，各成一句 */
-function traitTexts({ traits: t, fixed }: Physique): { gains: string; costs: string } {
+function traitTexts({ id, traits: t, fixed }: Physique): { gains: string; costs: string } {
+  const isSealed = id === IMMORTAL;
   const gains: (string | false)[] = [];
   const costs: (string | false)[] = [];
   /** 倍率高於一是好處，或相反 */
@@ -37,6 +37,7 @@ function traitTexts({ traits: t, fixed }: Physique): { gains: string; costs: str
   factor('走火入魔的機率', t.deviationFactor, false);
   factor('遊歷遇上死鬥的機率', t.deadlyFactor, false);
   gains.push(
+    !!t.lockRootMultiplier && isSealed && `修練不看靈根，倍率固定為 ${percent(t.lockRootMultiplier)}`,
     !!t.trespassStages && `可提早 ${t.trespassStages} 個小階段前往高境界的地點，秘境除外`,
     !!t.breakthroughBonus && `突破成功率 ${change(t.breakthroughBonus)}`,
     !!t.immuneInnerDemon && '突破大境界不必打心魔戰，也不會走火入魔',
@@ -50,8 +51,11 @@ function traitTexts({ traits: t, fixed }: Physique): { gains: string; costs: str
     !!t.winStealSkillChance && `取勝時 ${percent(t.winStealSkillChance)} 機率學走對方一門技法`,
   );
   costs.push(
+    !!t.rootsSealed && '天生的靈根封著，只能用不拘靈根的技法，也只能拜入不挑靈根的宗門',
+    !!t.talentsSealed && '靈根天賦與出身的神通都不生效',
+    !!t.tribulationFactor && `渡劫時的敵人全屬性 ${change(t.tribulationFactor - 1)}`,
     !!t.luckLock && `運氣鎖定為 ${t.luckLock}`,
-    !!t.lockRootMultiplier && `靈根的修練倍率固定為 ${percent(t.lockRootMultiplier!)}`,
+    !!t.lockRootMultiplier && !isSealed && `靈根的修練倍率固定為 ${percent(t.lockRootMultiplier)}`,
     !!t.ignoreAura && '聚不住靈氣，到哪裡打坐都一樣',
     !!t.majorBreakthroughBonus && `突破大境界成功率 ${change(t.majorBreakthroughBonus)}${t.overcomeClearsBreakthroughPenalty ? '，越階取勝後的下一次不受此限' : ''}`,
     !!t.majorBreakthroughNemesis && '每次突破大境界，前世仇家都會找上門',
@@ -87,9 +91,10 @@ export function physiqueFacts(life: Life): [string, string][] {
   const { hungerMonthsLimit } = physique.traits;
   const { hungry, devoured } = life.bodyState;
   return [
-    ['體質', `${physique.name}（${physiqueGrade(physique)}），${effects}；${physique.routes.length ? `適合${routeText(physique)}，${isMatched(life, physique) ? '目前相合' : '目前未相合'}` : '不拘路線'}`],
+    ['體質', `${physique.name}（${gradeName(physique)}），${effects}；${physique.routes.length ? `適合${routeText(physique)}，${isMatched(life, physique) ? '目前相合' : '目前未相合'}` : '不拘路線'}`],
     ['神通', innateText(physique)],
     ...(costs ? [['代價', costs] as [string, string]] : []),
+    ...(physique.id === IMMORTAL ? [['封印', `已解 ${life.bodyState.unsealed} 道，${sealsLeft(life).length ? `還有${sealsLeft(life).map(({ name, release }) => `${name}（解開後${release}）`).join('、')}。築基起每個大境界有一場天罰，勝則解開一道，敗則此世終結` : '身上再無封印'}`] as [string, string], ...powersOf(life).map(({ name, description }): [string, string] => [name, description])] : []),
     ...(hungerMonthsLimit ? [['饑渴', `${hungry > hungerMonthsLimit ? '正在反噬自身' : `還能忍 ${hungerMonthsLimit - hungry} 個月`}，已噬 ${devoured} 人，全屬性 ${change(devouredBonus(life))}`] as [string, string]] : []),
     ...(physique.pending ? [['未開放', physique.pending] as [string, string]] : []),
   ];
@@ -101,13 +106,14 @@ function card(life: Life, physique: Physique, selected: boolean, onSelect: () =>
   const { gains, costs } = traitTexts(physique);
   const row = (label: string, value: string, className = '') => h('span', { class: `physique-row ${className}` }, h('i', {}, label), h('span', {}, value));
   return h('button', { type: 'button', class: `physique ${physique.grade}`, 'data-id': physique.id, 'aria-pressed': String(selected), onClick: onSelect },
-    h('span', { class: 'physique-head' }, h('b', {}, physique.name), h('em', {}, physiqueGrade(physique))),
+    h('span', { class: 'physique-head' }, h('b', {}, physique.name), h('em', {}, gradeName(physique))),
     h('span', { class: 'physique-lore' }, physique.lore),
     row('加成', [describePassive(physique.passive), gains].filter(Boolean).join('，') || '無'),
     lifespan && row('壽元', lifespan.replace('壽元 ', ''), physique.lifespanFactor < 1 ? 'cost' : ''),
     row('適合', physique.routes.length ? `${routeText(physique)}${suited ? '，與你的靈根相合' : ''}` : '不拘路線'),
     row('神通', innateText(physique)),
     costs && row('代價', costs, 'cost'),
+    physique.id === IMMORTAL && row('封印', `七道。築基起每個大境界要勝過一場天罰才能解開一道，敗則此世終結；不勝就不能衝擊下一個大境界。每解一道，修練倍率 ${change(immortal.growth.cultivation.step)}，氣血、攻擊與防禦各 ${change(immortal.growth.stats.step)}，並從兩種仙人能力中取回一種`),
     physique.pending && row('未開', physique.pending));
 }
 

@@ -43,6 +43,12 @@ export interface PhysiqueTraits {
   noGear?: boolean;
   /** 遇敵不能避開或逃離 */
   cannotFlee?: boolean;
+  /** 天生的靈根封著，等同沒有靈根 */
+  rootsSealed?: boolean;
+  /** 靈根天賦與出身的神通都不生效 */
+  talentsSealed?: boolean;
+  /** 渡劫時敵人的強度倍率 */
+  tribulationFactor?: number;
   /** 遊歷遇上死鬥的機率倍率 */
   deadlyFactor?: number;
   /** 越階取勝時，修為與靈石的倍率 */
