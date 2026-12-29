@@ -52,7 +52,7 @@
     {"id": "adventures60", "group": "lore", "name": "行萬里路", "description": "歷世遇過 60 則不同的奇遇", "points": 15, "condition": {"type": "adventures", "count": 60}},
     {"id": "adventures150", "group": "lore", "name": "閱盡人間", "description": "歷世遇過 150 則不同的奇遇", "points": 30, "condition": {"type": "adventures", "count": 150}},
     {"id": "collection50", "group": "lore", "name": "略有收藏", "description": "圖鑑收藏達到 50 件", "points": 10, "condition": {"type": "collection", "count": 50}},
-    {"id": "collection120", "group": "lore", "name": "滿架珍藏", "description": "圖鑑收藏達到 120 件", "points": 25, "condition": {"type": "collection", "count": 120}},
+    {"id": "collection120", "group": "lore", "name": "滿架奇物", "description": "圖鑑收藏達到 120 件", "points": 25, "condition": {"type": "collection", "count": 120}},
     {"id": "abode", "group": "lore", "name": "有處可歸", "description": "結丹後在棲霞山開闢洞府", "points": 5, "condition": {"type": "abode"}},
     {"id": "abodeFull", "group": "lore", "name": "洞天福地", "description": "洞府三項設施都修到最高級", "points": 25, "condition": {"type": "abodeFull"}},
     {"id": "superb", "group": "lore", "name": "一爐極品", "description": "煉成一枚極品丹藥", "points": 15, "condition": {"type": "superb"}},
