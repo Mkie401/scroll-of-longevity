@@ -1514,6 +1514,8 @@ export interface Sect {
   mentorAbout?: Partial<Record<Mentor, string>>;
   /** 探望師父時取代共用的 circle.visit，沒寫的類型或效果沿用共用 */
   circleVisit?: Partial<Record<Mentor, Pick<VisitResult, 'text'> & Partial<VisitResult>>>;
+  /** 隱脈師父不能親自趕來時，替你擋災的說法：死鬥落敗的日誌與戰報、突破失敗（{consequence} 代後果） */
+  mentorGuard?: { duel: string; ending: string; seclusion: string };
   leader?: SectLeader;
 }
 

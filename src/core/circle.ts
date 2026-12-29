@@ -113,6 +113,9 @@ export const stanceOf = (life: Life): Stance => (life.flags.includes('elder:radi
 export const isGuarded = (life: Life): boolean =>
   mentorOf(life) === 'hermit' && !mentorBookOf(life) && isAround(life, 'mentor') && !circleOf(life)!.guarded.includes(realmIndex(life.stage));
 
+/** 師父擋災時的專屬說法，沒寫的宗門是親自趕來 */
+export const guardWords = (life: Life) => (life.sect ? byId(sects, life.sect.id).mentorGuard : undefined);
+
 /** 師父出手一次，回傳他的名字 */
 export function spendGuard(life: Life): string {
   circleOf(life)!.guarded.push(realmIndex(life.stage));

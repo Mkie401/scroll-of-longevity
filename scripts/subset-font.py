@@ -2,8 +2,9 @@
 
 新增文案後若有字顯示成系統楷體，重跑一次即可：
   pip install fonttools brotli
-  npm pack @fontsource/lxgw-wenkai-tc && tar xf fontsource-lxgw-wenkai-tc-*.tgz
+  npm pack @fontsource/lxgw-wenkai-tc@5 && tar xf fontsource-lxgw-wenkai-tc-*.tgz
   python scripts/subset-font.py package/files
+第 6 版的檔案少了全形標點，不要用；跑完「字型沒有的字」應為「無」。
 """
 import subprocess
 import sys

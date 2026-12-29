@@ -13,7 +13,7 @@ import { offerCost, offerLifespan, physiqueOf } from './physique';
 import { whyRefusesElixir } from './toxicity';
 import { locationOf, travelMonths } from './map';
 import { enemyMastery, masteryLevel, practise, refineSkill } from './mastery';
-import { escapeMentor, foeName, isGuarded, spendGuard } from './circle';
+import { escapeMentor, fillNames, foeName, guardWords, isGuarded, spendGuard } from './circle';
 import { COMPANION, hasCompanion, spendCompanion, spendScroll, unfoldScroll } from './companion';
 import { takeElixir } from './alchemy';
 import { boonFactor, boonSum } from './boons';
@@ -487,8 +487,9 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false, offe
   if (deadly && !inRealm && isGuarded(life)) {
     const rescuer = spendGuard(life);
     notes.push(...applyEffects(save, rng, [{ type: 'loseCultivation', ratio: balance.adventure.rescueCultivationLoss }]).notes);
-    Object.assign(result, { rescued: true, rescuer });
-    addLog(life, `${rescuer}不知何時擋在了你的身前。他沒有回頭，只說：回去吃飯。${notes.join('，')}。`, 'bad');
+    const words = guardWords(life);
+    Object.assign(result, { rescued: true, rescuer, ...(words && { rescue: fillNames(life, words.ending) }) });
+    addLog(life, `${words ? fillNames(life, words.duel) : `${rescuer}不知何時擋在了你的身前。他沒有回頭，只說：回去吃飯。`}${notes.join('，')}。`, 'bad');
     addChronicle(life, `死鬥中敗於${foe}，為師父所救。`, 'milestone');
     return result;
   }

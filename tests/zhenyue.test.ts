@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { isEligible } from '../src/core/adventure';
-import { circleOf, fillNames, formCircle, mentorOf, nameOf } from '../src/core/circle';
+import { describeAdventure, isEligible } from '../src/core/adventure';
+import { addBond, circleOf, fillNames, formCircle, mentorOf, nameOf } from '../src/core/circle';
 import { adventures, byId, ranks, sects, tribulation } from '../src/core/data';
 import { act, type Action } from '../src/core/game';
+import { requirementOf } from '../src/core/life';
 import { Rng } from '../src/core/rng';
 import { freshStanding } from '../src/core/sect';
 import { prepareGuard } from '../src/core/tribulation';
@@ -75,6 +76,40 @@ describe('孤燈換防', () => {
   });
 });
 
+describe('守門的師父', () => {
+  it('不會遇到各宗共用的隱脈劇情', () => {
+    const stories = ['masterGuidance', 'masterLegacy', 'hermitWound', 'hermitShield', 'hermitParting'];
+    const met = [0, 50].flatMap((bond) => {
+      const save = disciple(2, { stage: 9, maxStage: 9, flags: ['mentor:hermit'] });
+      addBond(save.life, 'mentor', bond);
+      return stories.filter((id) => meets(save, id));
+    });
+    expect(met).toEqual([]);
+  });
+
+  it('死鬥落敗時隔著群山相救，不離開石門，每個大境界一次', () => {
+    const encounter = { enemyId: 'bandit', stage: 4, strength: 20, deadly: true };
+    const { save, battle } = act(disciple(1, { stage: 4, maxStage: 4, flags: ['mentor:hermit'], encounter }), { type: 'fight' });
+    expect(battle).toMatchObject({ rescued: true, rescuer: KEEPER, rescue: `千鈞一髮之際，${KEEPER}隔著群山替你接下了這一擊。` });
+    const saved = living(save);
+    expect(texts(saved).join()).toContain('還等你回來換班。');
+    expect(texts(saved).join()).not.toMatch(/回去吃飯|\{/);
+    saved.life.encounter = { ...encounter };
+    expect(act(saved, { type: 'fight' }).save.phase).toBe('settlement');
+  });
+
+  it('突破失敗時也守在石門前替你擋下後果', () => {
+    const { outcome } = search((seed) => {
+      const save = { ...disciple(1, { stage: 5, maxStage: 5, flags: ['mentor:hermit'] }), rng: seed };
+      save.life.cultivation = requirementOf(save.life);
+      const result = act(save, { type: 'breakthrough' });
+      return result.outcome?.text.includes('雙掌貼石') ? result : undefined;
+    });
+    expect(outcome!.consequence).toBeUndefined();
+    expect(outcome!.text).toMatch(/你免去了[^{}]+，他掌下/);
+  });
+});
+
 describe('石門異響', () => {
   it('只在領到鐵燈後、築基中期到元嬰後期發生，可以重複', () => {
     const can = (stage: number, rank = 1, sect?: string) => isEligible(disciple(rank, { stage, maxStage: stage, adventures: [WHISPER] }, sect), byId(adventures, WHISPER), { during: 'sit' });
@@ -112,6 +147,20 @@ describe('嶽門主', () => {
     elder.life.sect!.merit = 9999;
     prepareGuard(elder.life, 'sect');
     expect(texts(elder).at(-1)!.endsWith(leader.guardLine)).toBe(true);
+  });
+
+  it('遇過第九道門的人，升長老時不再寫成初見；先升長老的人改看另一種開場', () => {
+    const promoted = (met: string[]) => texts(after(disciple(2, { stage: ranks[3]!.minStage, maxStage: ranks[3]!.minStage, adventures: met }), { type: 'promote' }));
+    const known = leader.acquainted!.promotionLines[3]!;
+    expect(promoted([NINTH])).toContain(known);
+    expect(promoted([NINTH])).not.toContain(leader.promotionLines[3]);
+    expect(promoted([])).toContain(leader.promotionLines[3]);
+    const story = byId(adventures, NINTH);
+    const opening = (rank: number) => describeAdventure(disciple(rank, { stage: 9, maxStage: 9, adventure: NINTH }), story);
+    expect(opening(2)).toEqual([story.text]);
+    expect(opening(3)).toEqual([story.retellings![0]!.text]);
+    const shared = story.text!.slice(story.text!.indexOf('嶽門主指了指黑碑'));
+    expect(opening(3)[0]!.endsWith(shared)).toBe(true);
   });
 
   it('第九道門只有元嬰的真傳遇得到，一世一次', () => {

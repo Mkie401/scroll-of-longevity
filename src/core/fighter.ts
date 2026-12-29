@@ -46,6 +46,8 @@ export interface BattleResult {
   rewound?: boolean;
   /** 出手相救的師父；省略為柳青禾 */
   rescuer?: string;
+  /** 相救的經過，省略為親自趕來 */
+  rescue?: string;
 }
 
 export function activeTalents(life: Life): Talent[] {
