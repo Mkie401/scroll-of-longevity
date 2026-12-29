@@ -37,6 +37,7 @@ function traitTexts({ traits: t, fixed }: Physique): { gains: string; costs: str
   factor('走火入魔的機率', t.deviationFactor, false);
   factor('遊歷遇上死鬥的機率', t.deadlyFactor, false);
   gains.push(
+    !!t.trespassStages && `可提早 ${t.trespassStages} 個小階段前往高境界的地點，秘境除外`,
     !!t.breakthroughBonus && `突破成功率 ${change(t.breakthroughBonus)}`,
     !!t.immuneInnerDemon && '突破大境界不必打心魔戰，也不會走火入魔',
     !!t.immuneBreakthroughBodyConsequence && `突破失敗不會${bodyConsequences.map((id) => byId(consequences, id).name).join('、')}`,

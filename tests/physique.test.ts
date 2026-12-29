@@ -3,10 +3,11 @@ import { previewBreakthrough } from '../src/core/breakthrough';
 import { whyCannotTake } from '../src/core/alchemy';
 import { canUseSkill, skillSlots } from '../src/core/arts';
 import { simulateBattle, type BattleLine, type Fighter } from '../src/core/battle';
-import { bodyConsequences, byId, gearItems, innateSkills, legacyPhysiques, origins, physiqueGrades, physiqueRules, physiques, renamedPhysiques, routes, sects, skills, talents, type Passive } from '../src/core/data';
+import { bodyConsequences, byId, locations, gearItems, innateSkills, legacyPhysiques, origins, physiqueGrades, physiqueRules, physiques, renamedPhysiques, routes, sects, skills, talents, type Passive } from '../src/core/data';
 import { act, newSave } from '../src/core/game';
 import { describePassive } from '../src/core/gear';
 import { auraOf, devouredBonus, requirementOf, rootMultiplier, stageStats } from '../src/core/life';
+import { foesMet, isOpenTo, travelMonths } from '../src/core/map';
 import { masteryLevel } from '../src/core/mastery';
 import { drawPhysiques, freshBody, isMatched, physiquePassive } from '../src/core/physique';
 import { applyEffects, inflict } from '../src/core/rewards';
@@ -128,6 +129,22 @@ describe('體質的效果', () => {
     expect(scorned.life.attributes.luck).toBe(1);
     applyEffects(scorned, new Rng(1), [{ type: 'attribute', id: 'luck', value: 3 }]);
     expect(scorned.life.attributes.luck).toBe(1);
+  });
+
+  it('天忌劫體可越境一個大境界，秘境仍照門檻', () => {
+    const at = (stage: number, physique: string | null = 'heavenScorned') => life(physique, { stage, location: stage < 3 ? 'village' : 'city', sect: null });
+    expect([travelMonths(at(2, null), 'city'), travelMonths(at(5, null), 'quicksand')]).toEqual([null, null]);
+    expect([travelMonths(at(0), 'city'), travelMonths(at(3), 'quicksand'), travelMonths(at(5), 'quicksand')]).not.toContain(null);
+    // 每次只跨一個大境界
+    expect([travelMonths(at(2), 'quicksand'), travelMonths(at(5), 'whiteSand')]).toEqual([null, null]);
+    for (const place of locations.filter(({ kind }) => kind === 'secretRealm')) {
+      expect(isOpenTo(at(place.minStage - 1), place), place.name).toBe(false);
+      expect(isOpenTo(at(place.minStage), place), place.name).toBe(true);
+    }
+    // 對手照當地的境界，不會遷就來者
+    expect(foesMet(at(5), byId(locations, 'quicksand'))![0]).toBe(6);
+    const moved = living(run(born(1, { physique: 'heavenScorned', stage: 5, location: 'city' }), { type: 'move', to: 'sandCity' }));
+    expect(moved.life.location).toBe('sandCity');
   });
 
   it('苦行不受丹藥，幽冥不受療傷藥，無器不能穿戴', () => {

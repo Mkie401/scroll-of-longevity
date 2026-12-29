@@ -1,5 +1,5 @@
 import { abodeRules, byId, enemies, goods, locations, map, tribulation, type Location } from '../core/data';
-import { ferryHome, foesMet, isOpenTo, locationOf, threatOf, travelMonths } from '../core/map';
+import { ferryHome, foesMet, isOpenTo, isTrespassing, locationOf, threatOf, travelMonths } from '../core/map';
 import { bossAt, describeRhyme, whyCannotChallenge } from '../core/bosses';
 import { canEnterRealm } from '../core/expedition';
 import { isRootless } from '../core/life';
@@ -67,7 +67,8 @@ export function openPlace(location: Location, save: LivingSave, { dispatch }: Ap
     body: [
       h('p', {}, location.description),
       h('dl', { class: 'facts' }, ...rows.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))),
-      ...(ferryHome(life)?.id === location.id ? [h('p', { class: 'note' }, `你的修為還走不到這裡。築基之前，由宗門飛舟往返${byId(locations, map.ferry.from).name}，單程${duration(map.ferry.months)}。`)] : []),
+      ...(ferryHome(life)?.id === location.id ? [h('p', { class: 'note' }, `${isTrespassing(life, location) ? '' : '你的修為還走不到這裡。'}築基之前，由宗門飛舟往返${byId(locations, map.ferry.from).name}，單程${duration(map.ferry.months)}。`)] : []),
+      ...(isTrespassing(life, location) ? [h('p', { class: 'note' }, `這裡原是${stageName(location.minStage)}才來的地方，你的體質容你越境前往。${location.foes ? '當地的對手不會因你修為低而留情，動手前先看勝算。' : ''}`)] : []),
       ...(boss ? [h('div', { class: 'landmark-foe' },
         h('p', {}, boss.text),
         h('p', { class: 'note' }, `這是死鬥，動手之前隨時能退。勝者${describeRhyme(boss, life)}。${refusal && here ? `${refusal}。` : ''}`))] : []),
