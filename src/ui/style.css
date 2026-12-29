@@ -1491,10 +1491,12 @@ button:disabled { cursor: not-allowed; }
 .relics.relics li { display: flex; align-items: center; justify-content: flex-start; gap: 10px; padding: 0; border: 0; }
 .relics .icon { flex: none; width: 36px; height: 36px; }
 .relics div { display: flex; flex-direction: column; }
-.choosing > button { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border: 1px solid var(--line); background: var(--paper-light); text-align: left; }
+.choosing > button { position: relative; display: flex; align-items: center; gap: 10px; padding: 6px 10px; border: 1px solid var(--line); background: var(--paper-light); text-align: left; }
 .choosing > button:hover:not(:disabled) { background: var(--paper-hover); }
 .choosing > button:disabled { opacity: 0.55; }
-.choosing > button[aria-pressed='true'] { border-color: var(--malachite); outline: 2px solid var(--malachite); outline-offset: -2px; }
+/* 選中的框畫在內側，才不會被鍵盤焦點的外框蓋掉；--malachite 在深色是底色，不能當框線 */
+.choosing > button[aria-pressed='true'] { border-color: var(--good); background: var(--paper-hover); box-shadow: inset 0 0 0 2px var(--good); }
+.choosing > button[aria-pressed='true']::after { content: '已選'; position: absolute; top: 0; right: 0; padding: 1px 8px; background: var(--good); color: var(--paper-light); font-size: 0.82rem; }
 .relics span { color: var(--ink-soft); font-size: 0.9rem; }
 .relic-fold > summary { display: grid; gap: 8px; cursor: pointer; list-style: none; }
 .relic-fold > summary::-webkit-details-marker { display: none; }
