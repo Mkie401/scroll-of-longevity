@@ -3,16 +3,14 @@ import { balance, byId, sects } from '../core/data';
 import { STAT_NAMES } from '../core/gear';
 import { isRootless, rootDrawback, rootGrade, rootMultiplier } from '../core/life';
 import type { CombatId, Life } from '../core/types';
-import { percent } from './format';
-
-const signed = (value: number): string => `${value > 0 ? '+' : '-'}${percent(Math.abs(value))}`;
+import { percent, signedPercent as signed } from '../core/numbers';
 
 /** 修練倍率；特殊靈根另寫主修相合功法時的倍率 */
 export function rootSpeed(life: Life): string {
-  if (isRootless(life)) return `淬體打磨，修練倍率 ${rootMultiplier(life)}（${balance.tempering.join('、')}，隨大境界提高）`;
+  if (isRootless(life)) return `淬體打磨，修練倍率 ${percent(rootMultiplier(life))}（${balance.tempering.map(percent).join('、')}，隨大境界提高）`;
   const { matchedMultiplier } = rootGrade(life.roots);
-  if (!matchedMultiplier) return `修練倍率 ${rootMultiplier(life)}`;
-  return isAttuned(life) ? `修練倍率 ${matchedMultiplier}，功法相合` : `修練倍率 ${rootMultiplier(life)}，主修相合的功法時為 ${matchedMultiplier}`;
+  if (!matchedMultiplier) return `修練倍率 ${percent(rootMultiplier(life))}`;
+  return isAttuned(life) ? `修練倍率 ${percent(matchedMultiplier)}，功法相合` : `修練倍率 ${percent(rootMultiplier(life))}，主修相合的功法時為 ${percent(matchedMultiplier)}`;
 }
 
 /** 單靈根的純度優勢，或特殊靈根的長處與代價；其他靈根沒有 */

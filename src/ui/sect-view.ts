@@ -24,7 +24,7 @@ import { alchemyPanel } from './alchemy-view';
 import type { AppContext } from './app';
 import { openDialog } from './dialog';
 import { h } from './dom';
-import { duration, percent } from './format';
+import { duration, percent, tally, whole } from './format';
 import { relicIcon } from './item-icon';
 import { trialSection } from './trial-view';
 import { describeSkill } from './skill-text';
@@ -240,7 +240,7 @@ export function openGround(context: AppContext, place: PlaceKind): void {
       const { life } = save;
       const full = isFull(life);
       return [
-        h('p', {}, `${isRootless(life) ? '無靈根吃不到此處的靈脈' : `此處打坐倍率 ${+auraOf(life).toFixed(2)}`}，每月約得 ${monthlyGain(life).toFixed(2)} 修為。`),
+        h('p', {}, `${isRootless(life) ? '無靈根吃不到此處的靈脈' : `此處打坐倍率 ${percent(auraOf(life))}`}，每月約得 ${whole(monthlyGain(life))} 修為。`),
         h('ul', {},
           row('打坐一年', full ? '修為已滿，沉澱與突破請用下方的行動' : '在自己的屋裡，不必提防誰', button('打坐', leaveWith({ type: 'sit', months: 12 }), full)),
           row('靜養半年', `回復心境、療傷${customOf(life)?.meridianRest ? '。宗風所致，經脈受損的恢復時間減半' : ''}`, button('靜養', stayWith({ type: 'rest' })))),
@@ -371,8 +371,8 @@ export function openGround(context: AppContext, place: PlaceKind): void {
     const away = dispatchLeft(life);
     return [
       h('h3', {}, own ? `執掌${own.name}` : '執掌堂口'),
-      ...(own ? [h('p', { class: 'balance' }, own.cap ? h('span', {}, `${own.unit} `, h('strong', {}, String(Math.floor(stock * 10) / 10)), ` / ${own.cap}，`) : '', `聲望 ${life.sect!.renown}，靈石 ${life.stones}`)] : []),
-      ...(influence(life) > 1 ? [h('p', { class: 'note' }, `你在門中說得上話，丹堂的份例與外務堂的靈石為 ${influence(life)} 倍。`)] : []),
+      ...(own ? [h('p', { class: 'balance' }, own.cap ? h('span', {}, `${own.unit} `, h('strong', {}, String(tally(stock))), ` / ${own.cap}，`) : '', `聲望 ${life.sect!.renown}，靈石 ${life.stones}`)] : []),
+      ...(influence(life) > 1 ? [h('p', { class: 'note' }, `你在門中說得上話，丹堂的份例與外務堂的靈石為平常的 ${percent(influence(life))}。`)] : []),
       h('ul', {},
         ...(own?.shares ?? []).map((share) => {
           const reason = whyCannotDraw(life, share);
@@ -431,17 +431,17 @@ function describeEffect(life: Life, option: FacilityOption, effect: FacilityEffe
   switch (effect.type) {
     case 'temper': {
       const item = wornItem(life, effect.slot);
-      return `裝備中的${effect.slot === 'sword' ? '劍' : '衣甲'}${item ? `「${item.name}」` : ''}所有加成變為 ${effect.factor} 倍，維持${duration(effect.months)}，重複開鋒會重新計時`;
+      return `裝備中的${effect.slot === 'sword' ? '劍' : '衣甲'}${item ? `「${item.name}」` : ''}所有加成變為 ${percent(effect.factor)}，維持${duration(effect.months)}，重複開鋒會重新計時`;
     }
     case 'herb': return `壽元 +${effect.years[realmIndex(life.stage)]} 年，貢獻 +${effect.merit}`;
     case 'antidote': return `得到一份清毒散，貢獻 +${effect.merit}。服下可化去 ${elixirRules.toxicity.antidote} 點丹毒，收在整備的物品欄（現有 ${life.training.antidotes} 份，最多 ${effect.max} 份）`;
     case 'mastery': return `裝備中的每門技法熟練度 +${Math.round(effect.points * boonFactor(life, 'masteryFactor'))}`;
-    case 'fire': return `修為約增 ${(monthlyGain(life) * effect.gainMonths * balance.travel.gainByRealm[realmIndex(life.stage)]!).toFixed(1)}。有 ${percent(effect.burnChance)} 機率經脈灼傷，等同經脈受損，須靜養一年`;
+    case 'fire': return `修為約增 ${whole(monthlyGain(life) * effect.gainMonths * balance.travel.gainByRealm[realmIndex(life.stage)]!)}。有 ${percent(effect.burnChance)} 機率經脈灼傷，等同經脈受損，須靜養一年`;
     case 'burden': return `修為為平常打坐的 ${percent(effect.sitFactor)}，這一世的氣血 +${percent(effect.hp)}、防禦 +${percent(effect.defense)}`;
     case 'swordInsight': return `有 ${percent(insightChance(life, option)!)} 機率有所悟，隨悟性提高：頓悟一種劍修天賦，或御劍追擊的機率 +${percent(effect.pursuit)}`;
-    case 'lecture': return `修為約增 ${(monthlyGain(life) * effect.gainMonths).toFixed(1)}，抵得上${duration(effect.gainMonths)}打坐`;
+    case 'lecture': return `修為約增 ${whole(monthlyGain(life) * effect.gainMonths)}，抵得上${duration(effect.gainMonths)}打坐`;
     case 'comprehend': return `有 ${percent(effect.chance)} 機率悟性 +1`;
-    case 'vein': return `修為為平常打坐的 ${effect.sitFactor} 倍，不算沉澱`;
+    case 'vein': return `修為為平常打坐的 ${percent(effect.sitFactor)}，不算沉澱`;
     case 'prison': return '與一名同階的正派俘虜死鬥，敗則此世終結。勝則奪走他一門與你靈根不同的技法，須主修本宗的無相心法才能施展。見到對手後仍可收手';
     case 'sacrifice': return `${effect.hp ? `這一世氣血上限永久 -${percent(effect.hp)}` : `壽元 -${effect.years} 年`}，貢獻 +${effect.merit}`;
   }

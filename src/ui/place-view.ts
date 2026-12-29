@@ -18,7 +18,7 @@ import { sectFacts } from './sect-view';
 import type { AppContext } from './app';
 import { openDialog } from './dialog';
 import { h } from './dom';
-import { duration, THREATS } from './format';
+import { duration, THREATS, percent } from './format';
 
 const level = (value: number, steps: [number, string][], top: string) =>
   steps.find(([limit]) => value < limit)?.[1] ?? top;
@@ -39,7 +39,7 @@ export function openPlace(location: Location, save: LivingSave, { dispatch }: Ap
   else if (location.kind === 'secretRealm') rows.push(['秘境', realmStatus(life, location)]);
   else {
     rows.push(
-      ['靈氣', isRootless(life) ? '無靈根，濃淡都一樣' : `打坐倍率 ${location.aura}`],
+      ['靈氣', isRootless(life) ? '無靈根，濃淡都一樣' : `打坐倍率 ${percent(location.aura)}`],
       ['遇敵', level(location.enemyChance, [[0.3, '少'], [0.5, '尋常']], '頻繁')],
       ['死鬥', location.dangerFactor === 0 ? '不會發生' : level(location.dangerFactor, [[0.8, '罕見'], [1.2, '偶有']], '須當心')],
     );

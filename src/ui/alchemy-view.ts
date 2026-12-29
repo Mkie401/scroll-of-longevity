@@ -31,12 +31,12 @@ export function alchemyPanel(life: Life, act: (action: Action) => () => void, re
       const locked = isBeyond(life, recipe);
       return h('li', { class: locked ? 'locked' : undefined }, pillIcon(product),
         h('div', {}, h('b', {}, `${product.name}${recipe.batch > 1 ? `，一爐 ${recipe.batch} 枚` : ''}`),
-          h('span', {}, `${product.description}，丹毒 +${toxicityFrom(life, product.toxicity)}`),
+          h('span', {}, `${product.description}，丹毒 +${Math.ceil(toxicityFrom(life, product.toxicity))}`),
           !locked && h('span', {}, `成丹 ${percent(brewRate(life, recipe, ingredient))}，其中極品 ${percent(superbRate(life, recipe, ingredient))}，費時${duration(recipe.months)}`)),
         h('span', {}, h('button', {
           type: 'button', class: 'button', 'data-mark': recipe.id, disabled: reason !== null, onClick: act({ type: 'brew', recipe: recipe.id, ...(ingredient && { ingredient }) }),
         }, locked ? reason! : `${brewCost(life, recipe)} 靈石${reason ? `，${reason}` : ''}`)));
     })),
-    h('p', { class: 'note' }, `極品藥效 ${elixirRules.superb} 倍且不留丹毒。炸爐會賠掉靈石，並染上 ${mishap.toxicity} 點丹毒，失手太重則經脈受損。煉成的丹藥收在整備的物品欄。`),
+    h('p', { class: 'note' }, `極品藥效為 ${percent(elixirRules.superb)} 且不留丹毒。炸爐會賠掉靈石，並染上 ${mishap.toxicity} 點丹毒，失手太重則經脈受損。煉成的丹藥收在整備的物品欄。`),
   ];
 }

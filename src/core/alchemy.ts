@@ -10,6 +10,7 @@ import { advanceMonth } from './time';
 import { addToxicity, efficacyOf, whyRefusesElixir } from './toxicity';
 import { isHome } from './training';
 import type { Life, LivingSave } from './types';
+import { percent } from './numbers';
 
 const { recipes, brewing, sectFurnace } = abodeRules;
 
@@ -120,7 +121,7 @@ export function brew(save: LivingSave, rng: Rng, id: string, ingredient = false)
   }
   const superb = roll < finest;
   const [gain] = Array.from({ length: recipe.batch }, () => collect(life, recipe, superb));
-  const notes = [`${superb ? '極品成丹！' : ''}${gain}`, recipe.batch > 1 && `共 ${recipe.batch} 枚`, superb && `藥效 ${elixirRules.superb} 倍，不留丹毒`];
+  const notes = [`${superb ? '極品成丹！' : ''}${gain}`, recipe.batch > 1 && `共 ${recipe.batch} 枚`, superb && `藥效 ${percent(elixirRules.superb)}，不留丹毒`];
   const { rare } = brewing;
   if (superb && recipe.level >= rare.fromLevel && isPillUseful(life, byId(pills, rare.id)) && rng.chance(rare.chance)) notes.push(`爐底另凝出一枚丹：${gainPill(life, byId(pills, rare.id))}`);
   addLog(life, `${rng.pick(superb ? texts.brewSuperb : texts.brewSuccess)}${notes.filter(Boolean).join('，')}。`, 'good');

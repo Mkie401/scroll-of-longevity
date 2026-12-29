@@ -21,7 +21,7 @@ import { canUnfold, defaultDomain, domainOf, openDomains } from '../core/domains
 import { formationOf } from '../core/heirloom';
 import { traitsOf } from '../core/life';
 import { h } from './dom';
-import { chineseNumber, percent } from './format';
+import { chineseNumber, percent, tally } from './format';
 import { artIcon, gearIcon, pillIcon, relicIcon, skillIcon } from './item-icon';
 import { ART_GRADES, GEAR_GRADES, RANK_GRADES, RELIC_GRADE, gradeOfArt, gradeOfElixir, gradeOfPill } from './item-grade';
 import { describeSkill, skillLabel } from './skill-text';
@@ -365,7 +365,7 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
     };
   }
 
-  const pillDetail = (life: Life, pill: Pill): Detail => ({ title: pill.name, lines: [`${describePill(pill)}，丹毒 +${toxicityFrom(life, pill.toxicity)}${superbNote(life, pill.id)}`, pill.lore], controls: [] });
+  const pillDetail = (life: Life, pill: Pill): Detail => ({ title: pill.name, lines: [`${describePill(pill)}，丹毒 +${Math.ceil(toxicityFrom(life, pill.toxicity))}${superbNote(life, pill.id)}`, pill.lore], controls: [] });
 
   /** 服用丹藥；眼前有事未了時不能服 */
   const dose = (life: Life, reason: string | null, action: Action): Node => {
@@ -380,7 +380,7 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
     return {
       title: elixir.name,
       lines: [
-        `${elixir.description}，丹毒 +${toxicityFrom(life, homemade(elixir).toxicity)}${superbNote(life, elixir.id)}`,
+        `${elixir.description}，丹毒 +${Math.ceil(toxicityFrom(life, homemade(elixir).toxicity))}${superbNote(life, elixir.id)}`,
         `目前丹毒 ${describeToxicity(life)}。`,
         elixir.lore,
       ],
@@ -417,7 +417,7 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
     const attaining = canAttain(life, id);
     const progress = need === null
       ? `熟練度${masteryName(level)}，${branch ? `化境「${branch.name}」：${branch.description}` : attaining ? `可參悟化境，以下二選一，${finality(life)}` : '已臻圓熟'}`
-      : `熟練度${masteryName(level)}（${masteryPoints(life, id)} / ${need}，戰鬥中施放可累積）。下一重：${describeSkill(refineSkill(skill, level + 1))}`;
+      : `熟練度${masteryName(level)}（${tally(masteryPoints(life, id))} / ${need}，戰鬥中施放可累積）。下一重：${describeSkill(refineSkill(skill, level + 1))}`;
     const controls = position >= 0
       ? [
         position > 0 && button('移到最前', () => change(life, { skills: [id, ...equipped.filter((s) => s !== id)] })),

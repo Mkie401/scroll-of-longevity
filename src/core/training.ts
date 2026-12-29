@@ -1,5 +1,6 @@
 import { byId, customs, facilities, sects, type FacilityEffect, type Passive, type SectCustom } from './data';
 import type { Life, Training } from './types';
+import { signedPercent as share } from './numbers';
 
 type EffectOf<T extends FacilityEffect['type']> = Extract<FacilityEffect, { type: T }>;
 
@@ -26,8 +27,6 @@ export const isHome = (life: Life): boolean => life.sect !== null && byId(sects,
 /** 開過鋒的裝備，效果的倍率 */
 export const temperFactor = (life: Life, gear: string): number =>
   (life.training.tempered.some(({ id }) => id === gear) ? temper.factor : 1);
-
-const share = (value: number): string => `${value > 0 ? '+' : '-'}${+(Math.abs(value) * 100).toFixed(1)}%`;
 
 /** 這一世的氣血與防禦提高一些，key 相同的來源共用次數上限 */
 export function growBody(life: Life, key: string, { hp, defense, max }: { hp: number; defense: number; max: number }): string[] {

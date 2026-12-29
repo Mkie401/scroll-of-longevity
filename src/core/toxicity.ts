@@ -4,6 +4,7 @@ import { elixirRules, type Effect, type Passive } from './data';
 import { addLog, traitsOf } from './life';
 import { physiquePassives } from './physique';
 import type { Life } from './types';
+import { percent } from './numbers';
 
 const { toxicity: rules, sha, venom, tolerant } = elixirRules;
 
@@ -84,7 +85,6 @@ export function toxicPassives(life: Life): Passive[] {
 /** 給玩家看的丹毒，例如「42，濁氣積鬱：丹藥藥效七折」 */
 export function describeToxicity(life: Life): string {
   const amount = Math.ceil(life.toxicity);
-  const percent = (value: number) => `${+(value * 100).toFixed(1)}%`;
   if (bearsSha(life)) {
     const share = life.toxicity / rules.max;
     return share ? `${amount}，化為藥煞：傷害 +${percent(sha.damage * share)}，每回合流失 ${percent(sha.bleed * share)} 氣血` : '0';

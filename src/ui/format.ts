@@ -1,5 +1,7 @@
 import type { Threat } from '../core/map';
 
+export { percent, tally, whole } from '../core/numbers';
+
 /** 各地敵人相對於自己的難易 */
 export const THREATS: Record<Threat, { mark: string; text: string }> = {
   trivial: { mark: '弱', text: '遠弱於你，所得有限' },
@@ -39,9 +41,6 @@ export function ageYears(months: number): string {
 }
 
 /** 剩餘時間，例如「十二年三個月」 */
-/** 六位數以上改以萬計，圓滿之前不進位 */
-export const bigNumber = (value: number): string => (value < 100_000 ? String(Math.floor(value)) : `${(Math.floor(value / 1000) / 10).toFixed(1)} 萬`);
-
 export function duration(months: number): string {
   const years = Math.floor(months / 12);
   // 上千年的光陰，不再計較幾個月
@@ -57,13 +56,4 @@ export function worldDate(months: number): string {
   const yearName = year === 1 ? '元' : chineseNumber(year);
   const monthName = month === 1 ? '正' : chineseNumber(month);
   return `天衍${yearName}年 ${monthName}月`;
-}
-
-export function percent(value: number): string {
-  return `${Math.round(value * 100)}%`;
-}
-
-/** 保留小數的比例，例如 0.25% */
-export function finePercent(value: number): string {
-  return `${Number((value * 100).toFixed(2))}%`;
 }

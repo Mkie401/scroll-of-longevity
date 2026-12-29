@@ -99,5 +99,6 @@
 - 亂數只用 `Rng`，不用 `Math.random`。亂數狀態跟著存檔，重新整理不能改變結果。
 - 修改存檔結構時提高 `version`，並在 `save.ts` 轉換舊存檔，同時更新驗證。
 - 不要在載入途中讀 `localStorage`：以 `file://` 開啟時 Chromium 可能讀到空的，`main.ts` 會等兩個畫面更新後才啟動。
+- 顯示的數字一律不寫小數（使用者決定）：用 `core/numbers.ts` 的 `whole`、`percent`、`signedPercent`，累積量用不進位的 `tally`；倍率寫成百分比，例如 1.3 倍寫 130%。只改顯示，規則裡的數值照舊。JSON 文案也不寫小數。
 - 畫面文字用 `h()` 以文字節點加入，不用 `innerHTML`。
 - 介面與文案用繁體中文，任何地方都不使用 emoji。

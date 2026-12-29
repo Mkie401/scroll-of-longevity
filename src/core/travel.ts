@@ -33,6 +33,7 @@ import { passTribulation } from './tribulation';
 import { canUnfold, openDomains } from './domains';
 import { seizeSkill } from './facility';
 import type { Encounter, Life, LivingSave, Loadout } from './types';
+import { whole } from './numbers';
 
 /** 救下柳青禾後得到的信符 */
 export const ALLY = 'ally';
@@ -141,7 +142,7 @@ export function travel(save: LivingSave, rng: Rng): TravelResult {
   }
   if (!rng.chance(location.enemyChance)) {
     const gained = gainCultivation(life, rules.calmGainMonths * (months / BASE_PACE.travel.months));
-    addLog(life, rng.pick(texts.travelCalm) + (gained >= 0.05 ? `修為增加${gained.toFixed(1)}。` : ''));
+    addLog(life, rng.pick(texts.travelCalm) + (whole(gained) ? `修為增加 ${whole(gained)}。` : ''));
     if (rng.chance(find.calm * luckFactor(life))) addLog(life, `${rng.pick(texts.gearFound)}${applyEffects(save, rng, [{ type: 'gear' }]).notes.join('，')}。`, 'good');
     return { died: false };
   }
@@ -401,7 +402,7 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false, offe
     const { overcomeRewardFactor = 1, winExtraCultivationFactor = 0 } = traitsOf(life);
     const daring = encounter.stage > life.stage ? overcomeRewardFactor : 1;
     const gained = gainCultivation(life, reward.gainMonths * worth * boonFactor(life, 'winGainFactor') * daring * (1 + winExtraCultivationFactor));
-    if (gained >= 0.05) notes.push(`修為增加 ${gained.toFixed(1)}`);
+    if (whole(gained)) notes.push(`修為增加 ${whole(gained)}`);
     const [fewest, most] = balance.stones.win[tier];
     notes.push(...applyEffects(save, rng, [{ type: 'stones', value: rng.int(fewest!, most!) * worth * infamyReward(life) * daring }]).notes);
     if (prison) notes.push(...seizeSkill(life, rng, encounter));
@@ -524,7 +525,7 @@ export function fightEncounter(save: LivingSave, rng: Rng, burning = false, offe
   const { cultivationLoss, injuryChance } = balance.travel.defeat;
   const lost = life.cultivation * cultivationLoss;
   life.cultivation -= lost;
-  if (lost >= 0.05) notes.push(`修為損失 ${lost.toFixed(1)}`);
+  if (whole(lost)) notes.push(`修為損失 ${whole(lost)}`);
   if (rng.chance(injuryChance)) {
     const injury = inflict(save, rng, 'meridian');
     if (injury) notes.push(injury);

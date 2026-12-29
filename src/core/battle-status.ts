@@ -1,6 +1,7 @@
 import type { Unit } from './battle';
 import { STAT_NAMES } from './gear';
 import type { CombatId } from './types';
+import { percent, signedPercent as signed } from './numbers';
 
 /** 顯示在靈力條下方的一個狀態 */
 export interface BattleStatus {
@@ -23,8 +24,6 @@ export const STATUS_NAMES = {
 const controlId = (name?: string): string =>
   Object.entries(STATUS_NAMES).find(([, label]) => label === name)?.[0] ?? 'stun';
 
-const percent = (value: number): string => `${+(Math.abs(value) * 100).toFixed(1)}%`;
-const signed = (value: number): string => `${value > 0 ? '+' : '-'}${percent(value)}`;
 /** 一次影響這麼多項屬性時合併顯示 */
 const ALL_STATS = 4;
 
