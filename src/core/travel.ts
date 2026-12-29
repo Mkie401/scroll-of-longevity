@@ -283,7 +283,7 @@ function leaveMentor(life: Life, encounter: Encounter): string[] {
 }
 
 /** 收手或讓出就能了結的場合，不必真的跑得掉；道標強敵動手前也隨時能退；同門比試不算，不能逃的體質得打完 */
-const CONCEDABLE: Encounter['kind'][] = ['prison', 'usurper', 'writClaim', 'boss', 'enforcer', 'scourge', 'assembly', 'elder', 'hunt', 'remnant'];
+const CONCEDABLE: Encounter['kind'][] = ['prison', 'usurper', 'writClaim', 'boss', 'enforcer', 'scourge', 'assembly', 'breakout', 'elder', 'hunt', 'remnant'];
 /** 守在原處、動手前隨時能退的強敵 */
 const WAITING: Encounter['kind'][] = ['boss', 'elder', 'hunt', 'remnant'];
 export const isWaiting = ({ kind }: Encounter): boolean => WAITING.includes(kind);

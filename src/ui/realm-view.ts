@@ -16,6 +16,7 @@ import { h, svg } from './dom';
 import { chineseNumber, duration, percent, lostShare } from './format';
 import { realmArt, realmEmblem } from './realm-art';
 import { ATTRIBUTES, haulList, wayCard, type Exploring, type Fact, type RealmButton, type Run, type Way } from './realm-parts';
+import { disguiseScene, disguiseSupply } from './disguise-view';
 import { assemblyScene, assemblySupply } from './assembly-view';
 import { tribulationScene, tribulationSupply } from './tribulation-view';
 import { trialButtons, trialDefeatNote, trialFleeNote, trialLow, trialScene, trialSupply } from './trial-view';
@@ -323,6 +324,9 @@ export function realmScene(save: LivingSave, delve: Delve, run: Run): Node[] {
   const { life, meta } = save;
   if (delve.kind === 'tribulation') {
     return [realmArt(delve.kind), h('div', { class: 'realm-side' }, ...tribulationSupply(life, delve)), h('div', { class: 'realm-main' }, ...tribulationScene(life, meta, run))];
+  }
+  if (delve.kind === 'disguise') {
+    return [realmArt('assembly'), h('div', { class: 'realm-side' }, ...disguiseSupply(delve)), h('div', { class: 'realm-main' }, ...(life.encounter || life.adventure ? [] : disguiseScene(save, delve, run)))];
   }
   if (delve.kind === 'assembly') {
     return [realmArt(delve.kind), h('div', { class: 'realm-side' }, ...assemblySupply(delve)), h('div', { class: 'realm-main' }, ...(life.encounter || life.adventure ? [] : assemblyScene(save, delve, run)))];

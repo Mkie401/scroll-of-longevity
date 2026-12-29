@@ -127,7 +127,7 @@ export function playerFighter(life: Life): Fighter {
     name: life.name,
     // 演武時帶著上一場的傷
     ...(life.delve?.kind === 'arena' && { health: life.delve.vigor }),
-    ...(life.delve?.kind === 'assembly' && { health: life.delve.health }),
+    ...((life.delve?.kind === 'assembly' || life.delve?.kind === 'disguise') && { health: life.delve.health }),
     // 渡劫時帶著上一劫剩下的氣血與靈力
     ...(life.delve?.kind === 'tribulation' && { health: life.delve.health, energy: life.delve.qi }),
     stats: combatStats(life),

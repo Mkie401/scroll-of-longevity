@@ -36,7 +36,7 @@ export interface Sequel {
 
 /** 遊歷遇上、尚未決定迎戰或避開的敵人 */
 /** 宗門帶來的戰鬥：戰爭、大比、離宗比試與追殺 */
-export type EncounterKind = 'war' | 'tournament' | 'leaving' | 'pursuit' | 'heirloom' | 'prison' | 'quota' | 'blood' | 'usurper' | 'writ' | 'writClaim' | 'feud' | 'boss' | 'tribulation' | 'arena' | 'tithe' | 'enforcer' | 'scourge' | 'assembly'
+export type EncounterKind = 'war' | 'tournament' | 'leaving' | 'pursuit' | 'heirloom' | 'prison' | 'quota' | 'blood' | 'usurper' | 'writ' | 'writClaim' | 'feud' | 'boss' | 'tribulation' | 'arena' | 'tithe' | 'enforcer' | 'scourge' | 'assembly' | 'breakout'
   /** 後期強敵：隱世老祖、上古兇獸、渡劫殘魂 */
   | 'elder' | 'hunt' | 'remnant';
 
@@ -397,6 +397,28 @@ export interface Entrant {
 }
 
 /** 天衍論道會：五天的賽程，白天上臺、夜裡見人 */
+/** 魔修易容潛入論道會 */
+export interface DisguiseDelve {
+  kind: 'disguise';
+  group: number;
+  day: number;
+  /** 今晚還能做幾件事 */
+  acts: number;
+  /** 旁人的疑心，0 到 100 */
+  suspicion: number;
+  /** 各樁勾當多出來的把握 */
+  prep: Record<string, number>;
+  seen: string[];
+  health: number;
+  prize: string;
+  /** 已經得手的那一樁 */
+  job: string | null;
+  /** 被識破之後，眼前是第幾道關卡 */
+  gate: number | null;
+  /** 事情已經了結，只剩離開 */
+  over: boolean;
+}
+
 export interface AssemblyDelve {
   kind: 'assembly';
   /** 0 為築基組，1 為金丹組 */
@@ -425,7 +447,7 @@ export interface AssemblyDelve {
   prize: string;
 }
 
-export type Delve = CaveDelve | TowerDelve | MazeDelve | VoyageDelve | PalaceDelve | TrialDelve | TribulationDelve | AssemblyDelve;
+export type Delve = CaveDelve | TowerDelve | MazeDelve | VoyageDelve | PalaceDelve | TrialDelve | TribulationDelve | AssemblyDelve | DisguiseDelve;
 
 export interface Loadout {
   art: string | null;

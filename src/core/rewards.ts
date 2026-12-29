@@ -5,7 +5,8 @@ import { isNameless } from './heaven-rules';
 import { canStudy, canUseSkill, needsRoot, skillSlots } from './arts';
 import { addBond, addRenown } from './circle';
 import { gainClue } from './clues';
-import { closeWrit, stealSkill } from './demonic';
+import { addInfamy, closeWrit, stealSkill } from './demonic';
+import { addPrep, addSuspicion, inDisguise } from './disguise';
 import { atone } from './discipline';
 import { describeTraining, untrained } from './training';
 import { bodyAllowsSkill } from './crippled';
@@ -252,6 +253,20 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
         life.delve.health = Math.min(1, life.delve.health + effect.value);
         notes.push(`氣血回復至 ${percent(life.delve.health)}`);
         break;
+      case 'suspicion':
+        if (inDisguise(life.delve)) notes.push(addSuspicion(life.delve, effect.value));
+        break;
+      case 'prep':
+        if (inDisguise(life.delve)) notes.push(addPrep(life.delve, effect.value, effect.job));
+        break;
+      case 'prize':
+        if (inDisguise(life.delve)) notes.push(...applyEffects(save, rng, [{ type: 'gear', id: life.delve.prize }]).notes);
+        break;
+      case 'infamy': {
+        const note = addInfamy(life, effect.value);
+        if (note) notes.push(note);
+        break;
+      }
       case 'antidote':
         life.training.antidotes += 1;
         notes.push('得到清毒散一份');

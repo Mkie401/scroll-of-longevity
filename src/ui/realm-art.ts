@@ -2,7 +2,7 @@ import type { Delve } from '../core/types';
 import { Rng } from '../core/rng';
 import { h, svg } from './dom';
 
-export type RealmKind = Delve['kind'];
+export type RealmKind = Exclude<Delve['kind'], 'disguise'>;
 
 const WIDTH = 1348;
 const HEIGHT = 565;

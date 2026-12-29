@@ -1,6 +1,6 @@
 import { pastCause, sectlessStart, startingKit, wanderingStart } from './birth';
 import {
-  abodeRules, adventures, arts, assembly, balance, bosses, byId, clueEntries, consequences, domains, elements, elixirs, endings, enemies, expeditions, factionRules, gearItems, gearRules, heaven, heirlooms, immortal, immortalForms, laws, legacyPerks, legacyPhysiques, legends, locations, map, origins, pages, perks, physiques, pills, plates, ranks, realms, relicRules, relics, renamedPhysiques, routes, scenarios, sectRules, sects, sectTrials, skillConditions, skills, spoils, treasures, tribulation, type BoonEffects, type LegacyPerk,
+  abodeRules, adventures, arts, assembly, balance, bosses, byId, clueEntries, consequences, disguise, domains, elements, elixirs, endings, enemies, expeditions, factionRules, gearItems, gearRules, heaven, heirlooms, immortal, immortalForms, laws, legacyPerks, legacyPhysiques, legends, locations, map, origins, pages, perks, physiques, pills, plates, ranks, realms, relicRules, relics, renamedPhysiques, routes, scenarios, sectRules, sects, sectTrials, skillConditions, skills, spoils, treasures, tribulation, type BoonEffects, type LegacyPerk,
 } from './data';
 import { freshHeaven, freshLegends } from './heaven-rules';
 import { bareHands } from './gear';
@@ -21,7 +21,7 @@ import { championFlag, freshStanding } from './sect';
 import { canLay } from './heirloom';
 import { wayOf } from './sect-trial';
 import { isWildArt, isWildSkill } from './wild';
-import type { AssemblyDelve, Entry, Life, Meta, Save, TrialDelve } from './types';
+import type { AssemblyDelve, DisguiseDelve, Entry, Life, Meta, Save, TrialDelve } from './types';
 
 export const SAVE_KEY = 'scroll-of-longevity.save';
 
@@ -813,6 +813,17 @@ function checkDelve(delve: Json, life: Json): void {
     byId(gearItems, prize);
     byId(assembly.rules, rule);
     seen.forEach((id) => byId(assembly.scenes, id));
+    return;
+  }
+  if (delve.kind === 'disguise') {
+    requireNumbers(delve, ['group', 'day', 'acts', 'suspicion', 'health']);
+    requireArrays(delve, ['seen']);
+    const { group, prep, seen, prize, job, gate, over } = delve as unknown as DisguiseDelve;
+    requireNumbers(requireObject(prep, 'delve'), Object.keys(prep));
+    if (!assembly.groups[group] || (gate !== null && !over && !disguise.gates[gate]) || typeof over !== 'boolean') throw wrong();
+    byId(gearItems, prize);
+    if (job !== null) byId(disguise.jobs, job);
+    seen.forEach((id) => byId(disguise.scenes, id));
     return;
   }
   if (delve.kind === 'tribulation') {

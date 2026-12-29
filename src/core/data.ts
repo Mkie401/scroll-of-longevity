@@ -32,6 +32,7 @@ import relicsJson from '../data/relics.json';
 import treasuresJson from '../data/treasures.json';
 import rootsJson from '../data/roots.json';
 import assemblyJson from '../data/assembly.json';
+import disguiseJson from '../data/disguise.json';
 import trialsJson from '../data/sect-trials.json';
 import groundsJson from '../data/sect-grounds.json';
 import sectsJson from '../data/sects.json';
@@ -1078,6 +1079,12 @@ export type Effect =
   | { type: 'atone' }
   /** 論道會上回復氣血的比例 */
   | { type: 'mend'; value: number }
+  /** 易容潛入時旁人的疑心，與某一樁勾當的把握（沒寫 job 就三樁都算） */
+  | { type: 'suspicion'; value: number }
+  | { type: 'prep'; value: number; job?: string }
+  /** 從論道會偷出來的那件獎品 */
+  | { type: 'prize' }
+  | { type: 'infamy'; value: number }
   /** 叛出宗門 */
   | { type: 'leaveSect' }
   /** 天痕加深或變淡 */
@@ -2237,6 +2244,21 @@ export interface AssemblyScene extends Adventure {
   /** 夜裡選擇時看到的一句話 */
   teaser: string;
 }
+/** 魔修易容潛入論道會時遇到的事；prowl 是夜裡走動，spoils 是帶著東西出城之後 */
+export interface DisguiseScene extends Adventure {
+  when: ('prowl' | 'spoils')[];
+  /** 每晚都能再做一次 */
+  nightly?: boolean;
+  group?: number;
+  job?: string;
+  teaser: string;
+}
+
+export const disguise = {
+  ...disguiseJson,
+  scenes: disguiseJson.scenes.map((scene) => ({ ...scene, category: 'assembly', during: 'assembly', sect: 'demonic', weight: 1 })),
+} as unknown as Omit<typeof disguiseJson, 'scenes'> & { scenes: DisguiseScene[] };
+
 export const assembly = {
   ...assemblyJson,
   scenes: assemblyJson.scenes.map((scene) => ({ ...scene, category: 'assembly', during: 'assembly', weight: 1 })),
@@ -2292,7 +2314,7 @@ const legendStories: Adventure[] = legends.flatMap(({ id, story, page }) => {
   return [{ id: `legend_${id}`, name, category, weight: 1, during: 'legend' as const, speaker, text, choices }];
 });
 /** 人物劇情也是奇遇，共用選項、存檔與圖鑑的規則 */
-export const adventures = [...adventuresJson.adventures as Adventure[], ...characters.flatMap(({ beats, sequels = [] }) => [...beats, ...sequels]), ...assembly.scenes, ...legendStories, ...heaven.stories.map((story): Adventure => ({ ...story, weight: 1, during: 'thunder' }))];
+export const adventures = [...adventuresJson.adventures as Adventure[], ...characters.flatMap(({ beats, sequels = [] }) => [...beats, ...sequels]), ...assembly.scenes, ...disguise.scenes, ...legendStories, ...heaven.stories.map((story): Adventure => ({ ...story, weight: 1, during: 'thunder' }))];
 export const adventureCategories: { id: string; name: string }[] = adventuresJson.categories;
 export const spoils = adventuresJson.spoils as { id: string; effects: Effect[] }[];
 /** 見聞書架：線索、人物與祖師遺刻三冊的說明，以及奇遇文案裡人名的通用稱呼 */
