@@ -6,7 +6,7 @@ import { infamyName } from '../core/demonic';
 import { canSeekRefuge, refugeCost } from '../core/discipline';
 import { fillNames, foeName, isGuarded, nameOf } from '../core/circle';
 import { choiceCost, describeAdventure, openChoices } from '../core/adventure';
-import { abodeRules, adventures, balance, byId, consequences, domains, elements, elixirs, endings, enemies, laws, map, pills, ranks, relics, sects, texts, type Domain } from '../core/data';
+import { abodeRules, adventures, balance, byId, consequences, domains, elements, elixirs, endings, enemies, laws, map, pills, ranks, relics, sects, texts, type Asking, type Domain } from '../core/data';
 import { inAbode, whyCannotOpen } from '../core/abode';
 import { COMPANION, hasCompanion, isDaoMate, hasScroll, unfoldScroll } from '../core/companion';
 import { describePassive, slotName, STAT_NAMES, wornGear } from '../core/gear';
@@ -496,6 +496,7 @@ function encounterCard(life: Life, encounter: Encounter): Node[] {
       ? [h('p', { class: 'warning' }, '這是一場死鬥，戰敗這一世會直接結束。')]
       : []),
     ...fieldNotice(life, encounter),
+    ...(enemy.asking ? [askingNotice(enemy.asking)] : []),
     ...(boonSum(life, 'foresight') ? [foresight(life, encounter)] : []),
     ...(realmIndex(life.stage) >= balance.divineSense.realm ? [divineSense(life, encounter)] : []),
     ...(delve && !encounter.deadly && isFatal(delve) ? [h('p', { class: 'warning' }, '燈火所剩無幾，戰敗會使燈火耗盡，這一世會直接結束。')] : []),
@@ -520,6 +521,14 @@ function fieldNotice(life: Life, encounter: Encounter): Node[] {
     ...(scroll ? [h('p', { class: 'note' }, texts.chengyun.scrollReady.replace('{}', `「${scroll.erased}」`))] : []),
     ...(own ? [h('p', { class: 'note' }, clashNote(life, scroll ? { ...encounter, domain: scroll.field.domain } : encounter, own))] : []))];
 }
+
+/** 問天人的打法同樣擺在明處，才來得及整備 */
+const askingNotice = ({ every, below, haste, answer }: Asking): HTMLElement => h('div', { class: 'foresight field-notice' },
+  h('b', {}, '他的路數'),
+  h('ul', {},
+    h('li', {}, h('b', {}, '問天'), `每${chineseNumber(every)}回合停手一次，下一次出手便是「${answer.name}」：${describeEffects(answer)}`),
+    h('li', {}, h('b', {}, '死心'), `氣血低於 ${percent(below)} 後不再問天，技法冷卻與速度一回合快過一回合，至多${chineseNumber(haste.max)}層`)),
+  h('p', { class: 'note' }, '施放條件「敵方起勢」會把問天那一刻算在內。'));
 
 /** 自己的領域開場時會怎樣 */
 function clashNote(life: Life, encounter: Encounter, own: Domain): string {

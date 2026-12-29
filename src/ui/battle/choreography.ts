@@ -99,6 +99,16 @@ async function act(stage: Stage, line: BattleLine, index: number, onProgress: On
     return;
   }
 
+  if (action.type === 'ask') {
+    // 收手仰頭，久久沒有回音
+    stage.callout(actor, '問天');
+    await stage.pose(actor, 'invoke', 420, 'gather');
+    onProgress(1);
+    await stage.wait(620);
+    await stage.pose(actor, 'idle', 260);
+    return;
+  }
+
   if (action.type === 'minion' || action.type === 'formation') {
     if (action.type === 'minion') await minionAttack(stage, line, action.minion, target);
     else await formationAttack(stage, actor, target, action.blades);

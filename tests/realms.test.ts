@@ -47,7 +47,7 @@ describe('秘境', () => {
   it('行囊與飾品引用存在的資料，每張海圖線索都說得出最壞的情形', () => {
     const { tower, maze, voyage, loot } = expeditions;
     const ids = [
-      ...[...tower.rooms, ...tower.guardians].flatMap((room) => room.loot), ...[...maze.steleLoot, ...maze.chestLoot, ...maze.campLoot].map(({ id }) => id),
+      ...[...tower.rooms, ...tower.answers].flatMap((room) => room.loot), ...[...maze.steleLoot, ...maze.chestLoot, ...maze.campLoot].map(({ id }) => id),
       ...maze.boss.loot, ...voyage.boss.loot, ...voyage.headings.flatMap(({ events }) => events.flatMap((event) => event.loot ?? [])),
     ];
     ids.forEach((id) => byId(loot, id));
@@ -83,6 +83,24 @@ describe('問天塔', () => {
     expect(fallen.life.delve).toBeNull();
     expect(fallen.life.log.at(-1)?.text).toContain('2 樣東西遺落');
     expect(fallen.life.afflictions.map(({ id }) => id)).toContain('meridian');
+  });
+
+  it('頂層不論怎麼答都是問天人，第八層的三位守關者也各是本人', () => {
+    for (const [index, { id, fight }] of expeditions.tower.answers.entries()) {
+      const save = enter('tower', 3);
+      Object.assign(tower(save), { floor: 8, options: expeditions.tower.answers.map((room) => room.id) });
+      const met = living(explore(save, index)).life;
+      expect(tower(living(explore(save, index))).chosen).toBe(id);
+      expect(met.encounter!.enemyId).toBe(fight!.enemyId);
+      expect(byId(enemies, met.encounter!.enemyId).name).toBe('問天人');
+      const facing = living(explore(save, index));
+      expect(parseSave(JSON.stringify(facing))).toEqual(facing);
+    }
+    for (const id of ['strongest', 'eldest', 'quietest']) {
+      const save = enter('tower', 3);
+      Object.assign(tower(save), { floor: 7, options: [id] });
+      expect(byId(enemies, living(explore(save, 0)).life.encounter!.enemyId).name).toBe(towerRoom(id).name);
+    }
   });
 
   it('只有在平臺上離開才保得住整個行囊', () => {

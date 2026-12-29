@@ -64,6 +64,7 @@ export function enemyFighter({ enemyId, stage, strength, foeHealth, domain, laws
     ...(laws && { laws }),
     ...(lawCycle && { lawCycle }),
     ...(prologue && { prologue }),
+    ...(enemy.asking && { asking: enemy.asking }),
   };
 }
 

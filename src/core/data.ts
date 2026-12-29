@@ -894,6 +894,18 @@ export interface Enemy {
   look: Look;
   /** 宗門弟子：技法與功法依宗門與境界決定 */
   sect?: string;
+  asking?: Asking;
+}
+
+/** 問天人的打法：每隔幾回合停手問天，下一次出手便是重擊；氣血跌破門檻後不再問，愈打愈快 */
+export interface Asking {
+  every: number;
+  below: number;
+  /** 不再問之後，每回合多一層：技法冷卻少一回合、速度提高，至多幾層 */
+  haste: { max: number; speed: number };
+  question: string;
+  resign: string;
+  answer: Pick<Skill, 'id' | 'name' | 'element' | 'effects'>;
 }
 
 export type Effect =
@@ -1200,6 +1212,8 @@ export interface Foe {
   /** 比玩家高或低幾個小階段 */
   offset: number;
   strength: number;
+  /** 固定由誰守著，省略則從當地的敵人裡挑 */
+  enemyId?: string;
 }
 
 /** 高塔每層的一條路：交戰、考驗，或沒有風險的所得 */
@@ -1260,7 +1274,8 @@ export interface Expeditions {
     /** 每高一層，考驗通過的機率減少多少 */
     trialHarder: number;
     rooms: TowerRoom[];
-    guardians: TowerRoom[];
+    /** 塔頂的三種回答，守在那裡的都是問天人 */
+    answers: TowerRoom[];
   };
   maze: {
     columns: number; rows: number;
@@ -1940,9 +1955,13 @@ export const { bodyConsequences } = physiquesJson;
 export const physiqueGrades: { id: string; name: string; weight: number }[] = physiquesJson.grades;
 export const routes = physiquesJson.routes as Route[];
 export const physiqueRules = physiquesJson.rules;
+/** 補成技法的形式：不佔冷卻，也不耗靈力 */
+export const asInnate = ({ id, name, element, effects }: Asking['answer']): Skill => ({ id, name, element, effects, rank: 'wander', cooldown: 0, qiCost: 0 });
 /** 體質的神通與出身的異變，以技法的形式進入戰鬥 */
 export const innateSkills: Skill[] = [...physiques.flatMap(({ innate, vow }) => innate ?? vow?.innate ?? []), ...origins.flatMap(({ innate }) => innate ?? [])].map((innate) =>
-  ({ id: innate.id, name: innate.name, element: innate.element ?? 'none', effects: innate.effects, rank: 'wander', cooldown: 0, qiCost: 0 }));
+  asInnate({ ...innate, element: innate.element ?? 'none' }));
+/** 特定敵人獨有的招式，玩家學不到 */
+const signatureSkills: Skill[] = enemies.flatMap(({ asking }) => (asking ? [asInnate(asking.answer)] : []));
 export const elixirRules = elixirsJson as unknown as {
   toxicity: {
     max: number;
@@ -2013,4 +2032,4 @@ export function byId<T extends { id: string }>(items: readonly T[], id: string):
 export const elementName = (id: string): string => byId([...elements, ...schools], id).name;
 
 /** 包含體質神通在內的技法 */
-export const anySkill = (id: string): Skill => byId([...skills, ...innateSkills], id);
+export const anySkill = (id: string): Skill => byId([...skills, ...innateSkills, ...signatureSkills], id);
