@@ -132,7 +132,7 @@ function describeEffect(effect: SkillEffect): string {
   }
 }
 
-export const describeEffects = (skill: Skill): string => skill.effects.map(describeEffect).join('，');
+export const describeEffects = (skill: Pick<Skill, 'effects'>): string => skill.effects.map(describeEffect).join('，');
 
 export function describeSkill(skill: Skill): string {
   return `${describeEffects(skill)}。冷卻${skill.cooldown}回合，耗靈力 ${percent(skill.qiCost)}`;

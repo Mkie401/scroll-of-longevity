@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { applyConsequence, previewBreakthrough } from '../src/core/breakthrough';
 import { activeArts, artLayer, canStudy, canUseSkill } from '../src/core/arts';
 import { boostedStats, elementMultiplier, simulateBattle } from '../src/core/battle';
-import { arts, balance, byId, consequences, elements, enemies, realms, sects, skills, talents } from '../src/core/data';
+import { arts, balance, byId, consequences, elements, enemies, expeditions, realms, sects, skills, talents } from '../src/core/data';
 import { act } from '../src/core/game';
 import { combatStats, monthlyGain, rootMultiplier, stageStats } from '../src/core/life';
 import { masteryLevel } from '../src/core/mastery';
@@ -187,7 +187,9 @@ describe('癱瘓與筋脈俱損', () => {
   });
 
   it('換了路仍有一戰之力，四條路的勝算都有原本的一半左右', () => {
-    const foes = enemies.filter(({ sect, minRealm }) => !sect && minRealm <= 2);
+    // 問天塔的守關者與問天人強度另外調過，不算尋常敵人
+    const wardens = [...expeditions.tower.rooms, ...expeditions.tower.answers].flatMap(({ fight }) => fight?.enemyId ?? []);
+    const foes = enemies.filter(({ id, sect, minRealm }) => !sect && minRealm <= 2 && !wardens.includes(id));
     const strength = (life: Life) => foes.reduce((sum, { id }) => sum + estimateWinRate(life, { enemyId: id, stage: 6, strength: 0.95, deadly: false }, 40), 0) / foes.length;
     const before = strength({ ...cripple('severed', -1).life, afflictions: [] });
     // 劍靈根的本屬性加成也隨舊技法一起失去，留一點餘地

@@ -221,6 +221,38 @@ it('資料互相引用的 id 都存在，每種靈根都有入門技法', () => 
   expect(arts.length).toBeGreaterThan(0);
 });
 
+describe('問天人', () => {
+  const asker = (id = 'skyAsker') => fighter({ asking: byId(enemies, id).asking, skills: [skill('palmThunder')] });
+  const wall = fighter({ stats: { ...stageStats(0), hp: 100000 }, attackName: '拳掌' });
+  const foeLines = (a: Fighter, b: Fighter, seed = 1) => linesOf(a, b, seed).map((lines) => lines.filter(({ side }) => side === 'enemy').map(({ action }) => action));
+
+  it('每三回合停手問天，下一回合才重擊，期間看得到蓄勢', () => {
+    const acts = foeLines(wall, { ...asker(), stats: { ...stageStats(0), hp: 100000 } });
+    expect(acts[2]).toEqual([{ type: 'ask' }]);
+    expect(acts[3]![0]).toMatchObject({ type: 'skill', skillId: 'skyAskerAnswer' });
+    expect(acts[5]).toEqual([{ type: 'ask' }]);
+    const asked = linesOf(wall, asker())[2]!.find(({ action }) => action.type === 'ask')!;
+    expect(asked.statuses.enemy.map(({ id }) => id)).toContain('asked');
+    expect(foeLines(wall, { ...asker('skyAskerHopeful'), stats: { ...stageStats(0), hp: 100000 } })[1]).toEqual([{ type: 'ask' }]);
+  });
+
+  it('氣血跌破門檻後不再問天，冷卻一回合比一回合短', () => {
+    const tired = { ...asker(), stats: { ...stageStats(0), hp: 100000 }, health: 0.4 };
+    const rounds = linesOf(wall, tired);
+    expect(rounds.flat().some(({ action }) => action.type === 'ask')).toBe(false);
+    expect(rounds[0]![0]!.text).toContain('不問了');
+    expect(rounds[3]!.at(-1)!.statuses.enemy.map(({ id }) => id)).toContain('hasty');
+    const casts = (foe: Fighter) => foeLines(wall, foe).slice(0, 10).flat().filter(({ type }) => type === 'skill').length;
+    expect(casts(tired)).toBeGreaterThan(casts({ ...tired, asking: undefined }));
+  });
+
+  it('「敵方起勢」把問天那一刻算在內', () => {
+    const waiting = fighter({ stats: { ...stageStats(0), hp: 100000, speed: 1 }, skills: [{ ...skill('ironWall'), condition: 'enemyBuffed' }] });
+    const casts = linesOf(waiting, { ...asker(), stats: { ...stageStats(0), hp: 100000 } }).findIndex((lines) => lines.some(({ side, action }) => side === 'player' && action.type === 'skill'));
+    expect(casts).toBe(2);
+  });
+});
+
 describe('流派機制', () => {
   // 不受運氣波動影響的比較，都取多場平均
   const all = (a: Fighter, b: Fighter, total = 40) => Array.from({ length: total }, (_, seed) => linesOf(a, b, seed)).flat(2);
