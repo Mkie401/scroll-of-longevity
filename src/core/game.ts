@@ -20,6 +20,7 @@ import { addChronicle, addLog, clampAttribute, isAtCap, isFull, isRootless } fro
 import { keepName, meetThunder, openVein, setStance } from './heaven';
 import { mark } from './keepsake';
 import { challengeLegend, embedCore } from './legends';
+import { swapSoul } from './urn';
 import { paceOf, streakFactor } from './pace';
 import { applyEffects } from './rewards';
 import { chooseArtBranch } from './arts';
@@ -33,7 +34,7 @@ import { enterRealm, explore, kindleLamp, leaveRealm } from './expedition';
 import { Rng } from './rng';
 import { applyFacility } from './facility';
 import { joinSect, promote } from './sect';
-import { collectDispatch, drawShare, judge, sendDisciples, takeHall } from './duty';
+import { collectDispatch, collectDues, drawShare, judge, sendDisciples, takeHall } from './duty';
 import { contendQuota, doMission, donate, enterTournament, exchange, leaveSect, type LeavingWay } from './sect-hall';
 import { attendAssembly, heraldAssembly } from './assembly';
 import { enterTrial } from './sect-trial';
@@ -51,6 +52,8 @@ import { claimTreasure } from './treasure-offer';
 import { advanceMonth } from './time';
 import { chooseFinal, faceTribulation, inTribulation, prepareGuard, startTribulation, useBreach, withdrawTribulation } from './tribulation';
 import type { AbodeFacilityId, Acquaintance, BreachWay, CircleRole, DeathCause, FinalChoice, GearSlot, GuardWay, HallId, Keepsake, Life, LivingSave, Loadout, Save, Stake, Stance } from './types';
+import { bequeath, bequeathGear, claimSignature, reclaimBequest, redeem, reshuffle, stockVault } from './vault';
+import { borrowRegalia } from './regalia';
 import { takeAntidote } from './toxicity';
 import { chooseHeirArt } from './wild';
 import { chooseRoute } from './perks';
@@ -97,6 +100,16 @@ export type Action =
   | { type: 'donate' }
   | { type: 'exchange'; id: string }
   | { type: 'promote' }
+  /** 宗門寶庫：兌換架上第幾件（鑄器帖另選部位）、請執事換一批、換獨特寶物、取回前世刻下的裝備 */
+  | { type: 'redeem'; index: number; slot?: GearSlot }
+  | { type: 'reshuffle' }
+  | { type: 'claimSignature' }
+  | { type: 'reclaimBequest' }
+  /** 長老：領堂口的貢獻、請出鎮宗之寶、把功勞與一件裝備刻進祖師堂 */
+  | { type: 'collectDues' }
+  | { type: 'borrowRegalia'; id: string }
+  | { type: 'bequeath' }
+  | { type: 'bequeathGear'; id: string }
   | { type: 'tournament' }
   /** 求取自家宗門的秘傳 */
   | { type: 'seekHeirloom' }
@@ -150,6 +163,7 @@ export type Action =
   /** 找上隱世老祖、兇獸或殘魂；老祖要押注，女冠還要借走一門技法 */
   | { type: 'challengeLegend'; id: string; stake?: Stake; lent?: string }
   /** 把獸核嵌進裝備，嵌下就取不出來 */
+  | { type: 'swapSoul' }
   | { type: 'embedCore'; core: string; gear: string }
   /** 斂息、張揚，或回到平常；替舊識留名；在洞府多養一道靈脈 */
   | { type: 'setStance'; stance: Stance | null }
@@ -196,7 +210,7 @@ export interface ActionResult {
 }
 
 /** 遇敵、奇遇與秘境中也能做的事 */
-const ANYTIME: Action['type'][] = ['equip', 'chooseMasteryBranch', 'chooseArtBranch', 'recast', 'wear', 'embedCore', 'setCompass', 'copySkill', 'rename', 'choosePhysique', 'redrawPhysique', 'choosePower', 'chooseSecondDomain'];
+const ANYTIME: Action['type'][] = ['equip', 'chooseMasteryBranch', 'chooseArtBranch', 'recast', 'wear', 'embedCore', 'swapSoul', 'setCompass', 'copySkill', 'rename', 'choosePhysique', 'redrawPhysique', 'choosePower', 'chooseSecondDomain'];
 
 export const NAME_MAX = 8;
 
@@ -246,6 +260,7 @@ export function newSave(seed: number): Save {
       immortalMisses: 0,
       collection: emptyCollection(),
       past: null,
+      bequest: null,
     },
   };
 }
@@ -259,6 +274,7 @@ export function act(current: Save, action: Action): ActionResult {
   // 每次行動後都記一遍，之後用掉、賣掉或失去的也留在圖鑑裡
   if (result.save.phase === 'life') {
     heraldAssembly(result.save);
+    stockVault(result.save);
     recordCollection(result.save.meta, result.save.life);
     noteAchievements(result.save.meta, result.save.life);
   }
@@ -359,6 +375,9 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
     case 'challengeLegend':
       challengeLegend(save, action.id, action);
       return { save };
+    case 'swapSoul':
+      swapSoul(life);
+      return { save };
     case 'embedCore':
       embedCore(life, action.core, action.gear);
       return { save };
@@ -439,6 +458,30 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
       if (!wasFull) announceFull(life);
       return { save };
     }
+    case 'redeem':
+      redeem(save, rng, action.index, action.slot);
+      return { save };
+    case 'reshuffle':
+      reshuffle(save, rng);
+      return { save };
+    case 'claimSignature':
+      claimSignature(life);
+      return { save };
+    case 'reclaimBequest':
+      reclaimBequest(life);
+      return { save };
+    case 'collectDues':
+      collectDues(life);
+      return { save };
+    case 'borrowRegalia':
+      borrowRegalia(life, action.id);
+      return { save };
+    case 'bequeath':
+      bequeath(life);
+      return { save };
+    case 'bequeathGear':
+      bequeathGear(life, action.id);
+      return { save };
     case 'promote':
       promote(life, rng);
       return { save, story: stirCircle(save, rng, 0) };

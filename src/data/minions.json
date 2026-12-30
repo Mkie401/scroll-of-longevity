@@ -3,5 +3,7 @@
   {"id": "corpse", "name": "屍傀", "unit": "具", "cap": 3, "inherit": 0.15, "rounds": 4, "attackText": "一擁而上"},
   {"id": "wraith", "name": "怨魂", "unit": "縷", "cap": 1, "inherit": 0.6, "rounds": 3, "ethereal": true, "sense": true, "dread": 0.1, "attackText": "哀號著穿身而過"},
   {"id": "ninefoldSpirit", "name": "九轉丹靈", "unit": "個", "cap": 1, "inherit": 0.3, "mend": 0.015, "reform": 4, "attackText": "噴出一口丹火"},
-  {"id": "lampSpirit", "name": "燈靈", "unit": "盞", "cap": 1, "inherit": 0.15, "reform": 6, "attackText": "吐出一星冷焰"}
+  {"id": "lampSpirit", "name": "燈靈", "unit": "盞", "cap": 1, "inherit": 0.15, "reform": 6, "attackText": "吐出一星冷焰"},
+  {"id": "guWorm", "name": "蠱蟲", "unit": "隻", "cap": 3, "inherit": 0.12, "ethereal": true, "attackText": "振翅撲上去咬了一口"},
+  {"id": "urnSoul", "name": "甕中之魂", "unit": "縷", "cap": 1, "inherit": 0.3, "ethereal": true, "sense": true, "attackText": "低低喊著自己的名字，穿身而過"}
 ]

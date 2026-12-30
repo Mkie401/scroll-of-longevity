@@ -170,6 +170,44 @@ export function drawTreasure(ctx: CanvasRenderingContext2D, shape: TreasureShape
         ctx.restore();
       }
       break;
+    case 'cauldron':
+      polygon([-7, 6], [-4, 6], [-6, 16], [-9, 16]);
+      polygon([7, 6], [4, 6], [6, 16], [9, 16]);
+      draw(() => {
+        ctx.moveTo(-12, -5);
+        ctx.quadraticCurveTo(-13, 10, 0, 10);
+        ctx.quadraticCurveTo(13, 10, 12, -5);
+        ctx.closePath();
+      });
+      polygon([-14, -8], [14, -8], [14, -4], [-14, -4]);
+      draw(() => {
+        ctx.moveTo(-10, -8);
+        ctx.lineTo(-10, -14);
+        ctx.lineTo(-5, -14);
+        ctx.lineTo(-5, -8);
+        ctx.moveTo(10, -8);
+        ctx.lineTo(10, -14);
+        ctx.lineTo(5, -14);
+        ctx.lineTo(5, -8);
+      }, null);
+      break;
+    case 'gate':
+      polygon([-13, -11], [13, -11], [16, -15], [-16, -15]);
+      polygon([-11, -11], [0, -11], [0, 14], [-11, 14]);
+      polygon([0, -11], [11, -11], [11, 14], [0, 14]);
+      circle(-3.5, 2, 1.8, '#c9a24a');
+      circle(3.5, 2, 1.8, '#c9a24a');
+      break;
+    case 'bowl':
+      polygon([-5, 9], [5, 9], [6, 13], [-6, 13]);
+      draw(() => {
+        ctx.moveTo(-14, -5);
+        ctx.quadraticCurveTo(-11, 10, 0, 10);
+        ctx.quadraticCurveTo(11, 10, 14, -5);
+        ctx.closePath();
+      });
+      draw(() => ctx.ellipse(0, -5, 14, 3.5, 0, 0, Math.PI * 2), '#f4f1e4');
+      break;
     case 'pouch':
       draw(() => {
         ctx.moveTo(-5, -5);

@@ -12,7 +12,7 @@
 - `npm test`：測試；單檔用 `npx vitest run tests/game.test.ts`
 - `npm run typecheck`：型別檢查
 - `npm run build`：產生單一檔案 `dist/index.html`，雙擊即可玩
-- `npm run simulate`：自動玩數千世，改數值後用它檢查平衡；加 `-- --origins` 只跑無靈根與六個特殊出身，加 `-- --physiques` 比較各體質的戰力，加 `-- --relics` 比較飾品，加 `-- --without=trades,ways,demonic` 從滿級輪迴樹拿掉幾頁來比較
+- `npm run simulate`：自動玩數千世，改數值後用它檢查平衡；加 `-- --origins` 只跑無靈根與六個特殊出身，加 `-- --physiques` 比較各體質的戰力，加 `-- --relics` 比較飾品，加 `-- --signatures` 比較各宗獨特寶物，加 `-- --vault=off` 不用寶庫來比較，加 `-- --without=trades,ways,demonic` 從滿級輪迴樹拿掉幾頁來比較
 
 ## 結構
 
@@ -32,9 +32,12 @@
 - 魔宗長老的獵名榜與血洗山門（`raids.json`、`raids.ts`、`raid-rules.ts`）：玩法經使用者同意，數值與文案是 Claude 先定。進度在 `life.raids`，`raid-rules.ts` 供投胎與奇遇效果使用，不能引用其他規則模組。獵名榜（action `postList`、`pursueMark`）一批三人，身上的裝備揭榜時就定下，都是死鬥，得手必定結仇，失手或逃離那人就作廢。血洗山門（action `siege`）連打三場不致死，傷勢記在 `siege.health`；每勝一場接 `siege1` 到 `siege3` 的奇遇，選項沒有 `siege` 效果就是帶著東西離開。打贏第一場後那一宗十年內更常找上門（`grudge`，由 `rollSectEnemy` 讀）
 - 宗主（`sects.json` 的 `leader`）：目前只有六個魔宗、太白劍宮、烈陽谷、凌霜閣、金剛寺、庚金宗、太清神宮、丹鼎閣與鎮嶽門有，文案由使用者寫定，不要改字，也不要自行替其他正派補。大殿依階級漸進揭露（`sect-view.ts` 的 `leaderLine`）：外門與內門只見傳聞，真傳知其名，長老才見理念與語錄。晉升、離宗與立護道大陣時各有一句寫進日誌（`acquainted` 讓經歷過某則奇遇的人晉升時改看另一句）；護道那句與花費同一則，因為大殿只顯示最後一則。各宗一則元嬰奇遇，id 為 `leader宗門`
 - 陣盤（`plates.json`）：通用陣法系統完成前的暫行做法，只留這一世（`life.plates`），與陣法類秘傳共用 `loadout.formation`，能不能佈下一律用 `canLay`
+- 宗門寶庫（`vault.json`、`vault.ts`，畫面在 `sect-view.ts`）：貢獻的主要用途，內容經使用者同意，價格是 Claude 先定。正派叫宗門寶庫，魔道叫贓庫（八折，換裝備可能結仇）。每十年換一批六件，由 `act` 之後的 `stockVault` 在人回到自家山門時擺出，另起亂數，不影響這一世的走向；存在 `life.sect.vault`，離宗就沒了。一世一次的用 `once`，記在 `life.training.uses`
+- 各宗獨特寶物（`gear.json` 寫了 `signature` 的十八件、`signature-rules.ts`）：名稱與機制由使用者定案，一件一個改變打法的機制，不要做成加屬性，也不要改名；數值以 `npm run simulate -- --signatures` 校準，要高過同部位的地階裝備。規則是 `Passive.signature`，由 `battle.ts` 用 `signatureRule` 讀，進展在 `Unit.trove`，不隨開鋒與出身縮放，說明寫在 `description`，改數值要一起改（測試會比對）。直接傷害走 `bear`、回復走 `mend`、行動後的檢查在 `stirSignature`、回合初在 `openSignature`、回合末在 `closeSignature`。收魂甕的魂在 `life.urn`（`urn.ts`）。要開戰時就知道對方主修功法的，讀 `Fighter.mainArt`
+- 長老的貢獻用途（`vault.json` 的 `elder`）：堂口每年積貢獻（`duty.ts` 的 `duesOf`）；鎮宗之寶（`regalia.ts`）只在道標強敵、後期強敵與心魔戰用得上，打完歸還，渡劫與天罰不行；祖地閉關是 `sect-grounds.json` 的 `ancestralRetreat`，每個大境界一次，花費用 `costOf` 讀；留功後世記在 `meta.bequest`，再拜入同一宗才取回。親傳弟子還沒做，劇情要先給使用者看
 - 流派（`roots.json` 的 `schools`：體、丹、神識、魂、血、魅、屍、無相）：借用技法的 `element` 欄位但不是靈根，不參與相剋；流派技法學會就能用，只由宗門傳授。`anyRoot` 的技法不看靈根
 - 召喚物（`minions.json`）：丹靈、屍傀、怨魂，跟在主人之後出手；沒有 `ethereal` 的會替主人擋招。回復氣血一律經過 `battle.ts` 的 `mend` 或 `absorb`，新的負面狀態要讓承受者的 `afflictions` 加一。新增戰鬥效果要同時改 `battle.ts`、`mastery.ts` 的 `strengthen`、`skill-text.ts` 與 `choreography.ts`；會持續的效果還要在 `battle-status.ts` 的 `statusesOf` 加一項，並在 `status-icon.ts` 畫圖示，血條下方的狀態框才看得到
-- 裝備（`gear.json`、`gear.ts`）：劍、衣服、靈寶各一格，效果沿用 `Passive`，說明由 `describePassive` 產生。來源只有奇遇的 `gear` 效果（可用 `id` 指定某一件）、遊歷與宗門差事；寫了 `sect` 的是宗門專屬，不會隨機得到；戰鬥是否掉落看 `encounter.gearChance`。不跨世保留
+- 裝備（`gear.json`、`gear.ts`）：劍、衣服、靈寶各一格，效果沿用 `Passive`，說明由 `describePassive` 產生。來源只有奇遇的 `gear` 效果（可用 `id` 指定某一件）、遊歷、宗門差事與宗門寶庫；寫了 `sect` 的是宗門專屬，不會隨機得到；戰鬥是否掉落看 `encounter.gearChance`。不跨世保留
 - 熟練度（`balance.mastery`、`mastery.ts`）：技法分五重，記在 `life.mastery`，依實戰施放次數累積，不跨世保留。戰鬥一律使用 `ownSkill`／`refineSkill` 算出的技法；敵人的重數隨大境界提高
 - 宗門出身（`bornInSect`）從練氣期就住在山門；修為還到不了自家山門的弟子由 `map.ferry` 的宗門飛舟接送，見 `map.ts` 的 `ferryHome`
 - 破境丹藥（`pills.json`、`pills.ts`）：收在 `life.pills`，突破時選一枚服用，每次限一枚。來源只有奇遇、秘境、宗門與煉丹，坊市不賣；`target` 為 `major` 的任何大境界都能用，只由極品成丹附帶得到。成功率上限在 `balance.breakthrough.maxRate`

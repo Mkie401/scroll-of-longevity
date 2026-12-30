@@ -37,6 +37,10 @@ const captives = (life: Life) => {
   return own ? rivalsOf(own).filter(({ id }) => seizable(life, id).length > 0) : [];
 };
 
+/** 這個大境界要花的月數與貢獻 */
+export const costOf = (life: Life, { months, merit = 0, byRealm }: FacilityOption): { months: number; merit: number } =>
+  (byRealm ? { months: byRealm.months[realmIndex(life.stage)]!, merit: byRealm.merit[realmIndex(life.stage)]! } : { months, merit });
+
 /** 現在不能這麼做的原因，可以時為 null */
 export function whyCannotUse(life: Life, option: FacilityOption): string | null {
   const facility = facilityOf(life);
@@ -45,7 +49,7 @@ export function whyCannotUse(life: Life, option: FacilityOption): string | null 
   if (life.sect!.rank < (option.minRank ?? 0)) return `須為${ranks[option.minRank!]!.name}`;
   if (usesLeft(life, option) === 0) return option.limit!.per === 'realm' ? '此境界已不能再用' : '已至極限';
   if (scaleStones(life, option.stones) > life.stones) return '靈石不足';
-  if ((option.merit ?? 0) > life.sect!.merit) return '貢獻不足';
+  if (costOf(life, option).merit > life.sect!.merit) return '貢獻不足';
   const { effect } = option;
   const { training } = life;
   switch (effect.type) {
@@ -66,7 +70,8 @@ export function whyCannotUse(life: Life, option: FacilityOption): string | null 
     case 'prison': return captives(life).length ? null : '牢中已無可奪之技';
     case 'sacrifice':
       return effect.years && remainingMonths(life) <= (effect.years + 1) * 12 ? '壽元已不足以獻祭' : null;
-    case 'herb': return null;
+    case 'herb':
+    case 'retreat': return null;
   }
 }
 
@@ -84,14 +89,17 @@ export function applyFacility(save: LivingSave, rng: Rng, id: string): boolean {
   if (!option) throw new Error('宗門裡沒有這件事');
   const reason = whyCannotUse(life, option);
   if (reason) throw new Error(reason);
-  const { effect, text, failText = '', months } = option;
+  const { effect, text, failText = '' } = option;
+  const { months, merit } = costOf(life, option);
   const { training } = life;
   const key = usesKey(life, option);
   life.stones -= scaleStones(life, option.stones);
-  life.sect!.merit -= option.merit ?? 0;
+  life.sect!.merit -= merit;
   const before = life.cultivation;
   for (let i = 0; i < months; i++) {
-    if (effect.type === 'burden' || effect.type === 'vein' ? advanceMonth(save, rng, 'burden', effect.sitFactor) : advanceMonth(save, rng, 'travel')) return true;
+    // 祖地閉關只求修為，坐滿便出關
+    if (effect.type === 'retreat' && isFull(life)) break;
+    if (effect.type === 'burden' || effect.type === 'retreat' || effect.type === 'vein' ? advanceMonth(save, rng, 'burden', effect.sitFactor) : advanceMonth(save, rng, 'travel')) return true;
   }
 
   const notes: (string | undefined)[] = [];
@@ -128,6 +136,9 @@ export function applyFacility(save: LivingSave, rng: Rng, id: string): boolean {
       break;
     case 'vein':
       notes.push(`修為增加 ${whole(life.cultivation - before)}`, `貢獻 -${option.merit}`);
+      break;
+    case 'retreat':
+      notes.push(whole(life.cultivation - before) > 0 ? `修為增加 ${whole(life.cultivation - before)}` : undefined, `此大境界的沉澱上限 +${percent(effect.settle)}`, `貢獻 -${merit}`);
       break;
     case 'lecture':
       // 講的是基礎，不像遊歷所得那樣隨大境界放大

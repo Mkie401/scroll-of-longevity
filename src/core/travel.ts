@@ -47,6 +47,8 @@ import { canUnfold, openDomains } from './domains';
 import { seizeSkill } from './facility';
 import { canShed, fallToScourge, powerOf, reapYears, unseal } from './immortal';
 import type { Encounter, Life, LivingSave, Loadout } from './types';
+import { catchSoul } from './urn';
+import { allowsRegalia, regaliaPassive, spendRegalia } from './regalia';
 import { whole } from './numbers';
 
 /** 救下柳青禾後得到的信符 */
@@ -58,6 +60,7 @@ export function enemyFighter({ enemyId, stage, strength, foeHealth, domain, laws
   const enemy = byId(enemies, enemyId);
   const passives = talents.filter((t) => t.root === enemy.element).map((t) => t.passive);
   let known = enemy.skills;
+  let mainArt: Fighter['mainArt'];
   if (enemy.sect) {
     // 宗門弟子每高一個大境界，多會一門技法，功法也多一層
     const sect = byId(sects, enemy.sect);
@@ -65,8 +68,10 @@ export function enemyFighter({ enemyId, stage, strength, foeHealth, domain, laws
     known = sect.skills.slice(0, Math.max(1, realm)).reverse();
     const layer = byId(arts, sect.art).layers?.[Math.min(realm, 3) - 1];
     if (layer) passives.push(layer.passive);
+    if (layer) mainArt = { name: byId(arts, sect.art).name, passive: layer.passive };
   }
   return underRule({
+    ...(mainArt && { mainArt }),
     name: enemy.name,
     stats: stageStats(stage, enemy.stats, strength * balance.travel.strengthByRealm[realmIndex(stage)]!),
     elements: [enemy.element],
@@ -116,6 +121,7 @@ export function estimateWinRate(life: Life, encounter: Encounter, trials = 200, 
   const player = encounter.deadly ? playerFighter(life) : spareFate(playerFighter(life));
   const vow = physiqueOf(life)?.vow;
   if (offer && vow) player.innates!.push(readyInnate(vow.innate));
+  if (allowsRegalia(encounter)) player.passives.push(...regaliaPassive(life));
   const { enemy } = faceEnemy(life, encounter, player);
   carryOver(player, encounter);
   let wins = 0;
@@ -465,6 +471,7 @@ function resolveFight(save: LivingSave, rng: Rng, burning: boolean, offering: bo
   carryOver(player, encounter);
   const { enemy: foeUnit, unfolded } = faceEnemy(life, encounter, player);
   if (unfolded) spendScroll(life);
+  if (allowsRegalia(encounter)) player.passives.push(...regaliaPassive(life));
   const report = simulateBattle(player, foeUnit, rng);
   const result: BattleResult = {
     report, deadly, enemyId: enemy.id, enemyStage: encounter.stage,
@@ -482,6 +489,7 @@ function resolveFight(save: LivingSave, rng: Rng, burning: boolean, offering: bo
   if (burning) notes.push('燃去兩成餘壽');
   if (offered) notes.push(`獻去壽元 ${Math.round(offered / 12)} 年`);
   notes.push(...practise(life, report));
+  if (allowsRegalia(encounter)) notes.push(...spendRegalia(life));
   notes.push(...payFate(life, report), ...payStones(life, report));
   if (encounter.kind === 'tribulation') {
     // 劫雷之下沒有戰利品，也沒有人攔得住
@@ -532,7 +540,7 @@ function resolveFight(save: LivingSave, rng: Rng, burning: boolean, offering: bo
     if (earned) notes.push(earned);
     if (encounter.kind === 'elder' || encounter.kind === 'hunt' || encounter.kind === 'remnant') notes.push(...winLegend(save, rng, encounter));
     if (encounter.kind === 'boss') notes.push(...defeatBoss(save, rng, encounter.enemyId));
-    if (deadly) notes.push(...reapYears(life, encounter.stage));
+    if (deadly) notes.push(...reapYears(life, encounter.stage), ...catchSoul(life, foeUnit, enemyName, encounter.stage));
     if (encounter.kind === 'scourge') notes.push(...unseal(save));
     if (encounter.kind === 'leaving') departSect(life, false);
     if (encounter.kind === 'pursuit' && life.pursuit) {

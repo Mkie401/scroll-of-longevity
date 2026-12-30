@@ -1,4 +1,4 @@
-import { arts, byId, gearItems, map, ranks, sectRules, sects, skills, tribulation, type Adventure, type Rank, type Sect } from './data';
+import { arts, byId, gearItems, map, ranks, sectRules, sects, skills, tribulation, vaultRules, type Adventure, type Rank, type Sect } from './data';
 import { addChronicle, addLog, isRootless, rootDrawback, traitsOf } from './life';
 import { artLayer, canUseSkill } from './arts';
 import { boonFactor, boonSum } from './boons';
@@ -72,15 +72,23 @@ export function fitsSect(life: Life, { id, sect: need, minRank = 0, maxRank = In
 }
 
 /** 剛入門的弟子還沒有的東西 */
-export const freshStanding = (): Pick<Membership, 'circle' | 'renown' | 'duty' | 'quota' | 'lastQuota' | 'pass' | 'lastTrial' | 'marks' | 'writ' | 'lastDuel' | 'lastUsurped' | 'lastStipend' | 'arena' | 'lastTithe' | 'titheNoted'> =>
-  ({ circle: null, renown: 0, duty: null, quota: null, lastQuota: -1, pass: false, lastTrial: -1, marks: 0, writ: null, lastDuel: -1, lastUsurped: -1, lastStipend: -1, arena: null, lastTithe: -1, titheNoted: -1 });
+export const freshStanding = (): Pick<Membership, 'circle' | 'renown' | 'duty' | 'quota' | 'lastQuota' | 'pass' | 'lastTrial' | 'marks' | 'writ' | 'lastDuel' | 'lastUsurped' | 'lastStipend' | 'arena' | 'lastTithe' | 'titheNoted' | 'vault' | 'regalia' | 'bequest' | 'inherited'> =>
+  ({ circle: null, renown: 0, duty: null, quota: null, lastQuota: -1, pass: false, lastTrial: -1, marks: 0, writ: null, lastDuel: -1, lastUsurped: -1, lastStipend: -1, arena: null, lastTithe: -1, titheNoted: -1, vault: null, regalia: null, bequest: null, inherited: null });
 
 /** 入門：傳授鎮派功法之外的外門技法，功法須以貢獻兌換 */
 export function enterSect(life: Life, meta: Meta, sect: Sect, rng: Rng): string[] {
   const notes = [`拜入${sect.name}`];
-  const merit = (life.flags.includes(NOTICED) ? sectRules.noticedMerit : 0) + boonSum(life, 'joinMerit');
+  // 前世在這裡刻下的功勞，這一世取回，只認一次
+  const past = meta.bequest?.sect === sect.id ? meta.bequest : null;
+  const left = past ? Math.round(past.merit * vaultRules.elder.bequest.share) : 0;
+  const merit = (life.flags.includes(NOTICED) ? sectRules.noticedMerit : 0) + boonSum(life, 'joinMerit') + left;
   life.flags = life.flags.filter((flag) => flag !== NOTICED);
   life.sect = { id: sect.id, rank: 0, merit, totalMerit: merit, joinedAge: life.ageMonths, ...freshStanding() };
+  if (past) {
+    meta.bequest = null;
+    life.sect.inherited = past.gear;
+    addLog(life, vaultRules.elder.bequest.heirText, 'good');
+  }
   if (meta.lineage === sect.id && boonSum(life, 'lineageMerit')) {
     life.flags.push(lineageFlag(sect.id));
     notes.push('門中還有人記得你的名號');

@@ -102,3 +102,19 @@ export const artIcon = ({ name }: Art): Element =>
     svg('path', { class: 'rim', d: 'M16 6v41M10 13h6M10 22h6M10 31h6M10 40h6' }),
     svg('path', { class: 'label', d: 'M20 11h19v28H20z' }),
     svg('text', { x: 29.5, y: 32.5, 'text-anchor': 'middle', 'font-size': 18 }, name.slice(0, 1)));
+
+/** 寶庫的消耗品與珍品，借用現有的器物造型 */
+const WARES: Record<string, () => Element> = {
+  herb: () => canvasIcon(treasure('gourd', '#7f9a6a')),
+  rareHerb: () => canvasIcon(treasure('gourd', '#b08d57')),
+  essence: () => pillIcon({ color: '#6f93b5' }),
+  splendor: () => pillIcon({ color: '#a98bb8' }),
+  antidote: () => canvasIcon(treasure('paper', '#8fa38a')),
+  practice: () => canvasIcon(treasure('slip', '#8b7a5e')),
+  forge: () => canvasIcon(treasure('paper', '#a8573c')),
+  pass: () => canvasIcon(treasure('seal', '#6f9a86')),
+  peach: () => pillIcon({ color: '#c98a7a' }),
+  notes: () => canvasIcon(treasure('slip', '#b89a5a')),
+  pillBox: () => canvasIcon(treasure('pouch', '#b08d3f')),
+};
+export const wareIcon = (id: string): Element => WARES[id]!();

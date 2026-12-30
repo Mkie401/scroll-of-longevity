@@ -114,6 +114,24 @@ export function statusesOf(unit: Unit): BattleStatus[] {
   add(undo && unit.undone < undo.times, () => ({ id: 'undo', good: true, name: `悔棋 x${undo!.times - unit.undone}`, detail: `回合結束時氣血低於 ${percent(undo!.under)}，雙方退回${undo!.rounds}回合前`, count: undo!.times - unit.undone }));
   add(unit.standing === 'risen', () => ({ id: 'risen', good: true, name: '半步', detail: '只剩一口氣，出完最後一招才會倒下' }));
   add(asked, () => ({ id: 'asked', good: true, name: '問天未答', detail: `下一次出手是重擊「${asking!.answer.name}」，不耗靈力` }));
+  const { trove } = unit;
+  const treasure = passives.find(({ signature }) => signature)?.signature;
+  const holds = (type: NonNullable<typeof treasure>['type']) => treasure?.type === type;
+  add(holds('anvil') && trove.blows, () => ({ id: 'anvil', good: true, name: `鍛印 x${trove.blows}`, detail: '挨滿次數後，鐵印砸向對方並打碎他的護持', count: trove.blows }));
+  add(holds('twig') && trove.growth, () => ({ id: 'twig', good: true, name: `枯枝 x${trove.growth}`, detail: '每回復一次氣血長一節，長滿便結果', count: trove.growth }));
+  if (treasure?.type === 'tide') {
+    const high = Math.floor((Math.max(1, history.length) - 1) / treasure.every) % 2 === 0;
+    list.push({ id: 'tide', good: true, name: high ? '漲潮' : '退潮', detail: high ? '攻擊技法多打一段' : '對方的技法冷卻停住不走' });
+  }
+  add(trove.embers >= 1, () => ({ id: 'embers', good: true, name: '鼎中火', detail: `對方剩餘氣血不高於 ${Math.round(trove.embers)} 點時，當場燒盡`, count: Math.round(trove.embers) }));
+  add(trove.gate !== null && history.length <= trove.gate, () => ({ id: 'gate', good: true, name: '閉門', detail: '石門關著，誰也傷不到誰', rounds: trove.gate! - history.length + 1 }));
+  add(trove.keen, () => ({ id: 'keen', good: true, name: '藏鋒', detail: '下一擊無視防禦與護盾，威力大增' }));
+  add(trove.dues.some((due) => due >= 1), () => ({ id: 'dues', good: false, name: '缽中傷', detail: `接下來每回合扣 ${trove.dues.map((due) => Math.round(due)).join('、')} 點氣血，回復氣血可以抵去` }));
+  add(holds('brush') && trove.rewrite === 0, () => ({ id: 'brush', good: true, name: '落筆', detail: '對方下一門技法若神識不如你，會被改寫成普通攻擊' }));
+  add(trove.doom !== null && history.length <= trove.doom, () => ({ id: 'doom', good: false, name: '最後一步', detail: '期滿之前殺不了對方就會倒下，在那之前傷不了你', rounds: trove.doom! - history.length + 1 }));
+  add(trove.blood >= 1, () => ({ id: 'blood', good: true, name: '碗中血', detail: `氣血見底時一口飲盡，可回復約 ${Math.round(trove.blood)} 點`, count: Math.round(trove.blood) }));
+  add(holds('knot'), () => ({ id: 'knot', good: true, name: '相思', detail: '自己中的控制與負面狀態，對方同受一份；對方回復氣血時，自己也跟著回復' }));
+  add(trove.rising.length, () => ({ id: 'rising', good: true, name: `棺釘 x${trove.rising.length}`, detail: '倒下的屍傀正要爬起', count: trove.rising.length }));
   const passiveOf = <K extends 'augury' | 'simplicity' | 'drought'>(key: K) => passives.find((passive) => passive[key])?.[key];
   add(mirrored, () => ({ id: 'mirror', good: true, name: '鑑心', detail: `照見對方的${STAT_NAMES[mirrored!]}補足自身，負面狀態有機率映回` }));
   const plain = passiveOf('simplicity');
