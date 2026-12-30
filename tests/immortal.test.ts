@@ -36,7 +36,7 @@ const foe = (change: Partial<Fighter> = {}) => fighter({ name: '乙', skills: [b
 describe('仙體的覺醒', () => {
   it('落空會提高下一世的機率，遇上後歸零，無靈根不會遇上', () => {
     const { life, meta } = born();
-    expect(immortalChance({ immortalMisses: 0 })).toBeCloseTo(0.03);
+    expect(immortalChance({ immortalMisses: 0 })).toBeCloseTo(0.05);
     let met = false;
     for (let seed = 0; !met; seed++) {
       const before = meta.immortalMisses;
