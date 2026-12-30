@@ -63,7 +63,7 @@ describe('時間尺度', () => {
     const grown = search((seed) => {
       const before = at(12, { cultivation: 0 }, seed + 1);
       const { life } = living(run(before, { type: 'travel' }));
-      return life.log.some(({ text }) => texts.travelCalm.some((line) => text.startsWith(line))) ? { before, life } : undefined;
+      return life.log.some(({ text }) => texts.travelCalmLate.some((line) => text.startsWith(line))) ? { before, life } : undefined;
     });
     // 十二個月裡另有自動增長的修為，先扣掉
     const passive = living(run(grown.before, { type: 'rest' })).life.cultivation * 2;

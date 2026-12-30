@@ -1,7 +1,8 @@
 import { inAbode } from './abode';
 import { fillNames, isAround, mentorBookOf } from './circle';
 import { begin } from './adventure';
-import { adventures, byId, heaven } from './data';
+import { adventures, balance, byId, heaven } from './data';
+import { spendIncense } from './late-rules';
 import { drawsThunder, isFlaunting, isVeiled, levelsOf, traceLevel } from './heaven-rules';
 import { addChronicle, addLog, remainingMonths } from './life';
 import { isImmortal } from './immortal';
@@ -56,6 +57,11 @@ export function passMonth(life: Life, rng: Rng, sitting: boolean): void {
   if (!levelsOf(life).some(({ id }) => id === 'forgotten') || life.ageMonths - state.lastForgot < forget.every) return;
   const left = acquaintances(life).filter((who) => !state.forgotten.includes(who) && !state.kept.includes(who));
   if (!left.length) return;
+  if (spendIncense(life)) {
+    state.lastForgot = life.ageMonths;
+    addLog(life, balance.late.texts.incense, 'good');
+    return;
+  }
   const who = rng.pick(left);
   state.lastForgot = life.ageMonths;
   // 先寫下經過，名字才填得進去

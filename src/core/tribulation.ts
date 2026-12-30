@@ -71,22 +71,27 @@ export function startTribulation(life: Life, meta: Meta): void {
 
 export const stepOf = ({ step }: TribulationDelve): TribulationStep => steps[step - 1]!;
 
-/** 這一劫會替你出手的人或陣；同一劫只有第一個發動 */
-export const wardFor = (life: Life, { wards }: TribulationStep): Ward | undefined => wards.find(({ flag }) => life.flags.includes(flag));
+/** 這一劫會替你出手的人或陣；護道只有第一個發動，欠你人情的另外算，但沒有東西可化去時不會出手 */
+export function wardsFor(life: Life, { wards, laws }: TribulationStep): Ward[] {
+  const ready = wards.filter(({ flag }) => life.flags.includes(flag));
+  const guard = ready.filter(({ extra }) => !extra).slice(0, 1);
+  const friends = ready.filter((ward) => ward.extra && ward.laws.some((id) => laws.includes(id) && !guard[0]?.laws.includes(id)));
+  return [...guard, ...friends];
+}
 
 /** 眼前這一劫：扣掉護道化去的部分 */
 export function tribulationEncounter(life: Life & { delve: TribulationDelve }, step = stepOf(life.delve)): Encounter {
-  const ward = wardFor(life, step);
-  const left = step.laws.filter((id) => !ward?.laws.includes(id));
+  const wards = wardsFor(life, step);
+  const left = step.laws.filter((id) => !wards.some(({ laws }) => laws.includes(id)));
   const breach = step === stepOf(life.delve) ? life.delve.breach : undefined;
   // 撥動輪次：從選定的那一條開始，其餘照原來的順序接下去
   const start = breach?.first ? Math.max(0, left.indexOf(breach.first)) : 0;
   return {
     enemyId: step.enemy, stage: tribulation.stage, strength: step.strength * tribulationStrength(life), deadly: true, kind: 'tribulation',
     laws: [...left.slice(start), ...left.slice(0, start)],
-    ...(step.domain && !ward?.domain && { domain: step.domain }),
+    ...(step.domain && !wards.some(({ domain }) => domain) && { domain: step.domain }),
     ...(step.lawCycle && { lawCycle: step.lawCycle }),
-    ...(ward && { prologue: ward.text }),
+    ...(wards.length && { prologue: wards.map(({ text }) => text).join('') }),
   };
 }
 
@@ -121,9 +126,9 @@ export function useBreach(life: Life, way: BreachWay, first?: LawId): void {
 export function faceTribulation(life: Life): void {
   requireTribulation(life);
   if (life.delve.deciding) throw new Error('三劫已過');
-  const ward = wardFor(life, stepOf(life.delve));
+  const used = wardsFor(life, stepOf(life.delve)).flatMap(({ spent, flag }) => (spent ? [flag] : []));
   life.encounter = tribulationEncounter(life);
-  if (ward?.spent) life.flags = life.flags.filter((flag) => flag !== ward.flag);
+  life.flags = life.flags.filter((flag) => !used.includes(flag));
 }
 
 const fill = (text: string, { step }: TribulationDelve): string =>

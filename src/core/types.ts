@@ -41,7 +41,9 @@ export type EncounterKind = 'war' | 'tournament' | 'leaving' | 'pursuit' | 'heir
   /** 後期強敵：隱世老祖、上古兇獸、渡劫殘魂 */
   | 'elder' | 'hunt' | 'remnant'
   /** 懸賞榜上的妖獸、逃犯，與盯上貨箱的劫修 */
-  | 'bounty';
+  | 'bounty'
+  /** 壓低境界與後輩比試 */
+  | 'lesson';
 
 /** 師門三人組：師父、同期的同門、掌權長老 */
 export type CircleRole = 'mentor' | 'rival' | 'elder';

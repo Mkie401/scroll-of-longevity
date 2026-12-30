@@ -6,7 +6,7 @@ import { hasScroll, unfoldScroll } from '../core/companion';
 import { isAtCap } from '../core/life';
 import { offerCost } from '../core/physique';
 import { estimateWinRate } from '../core/travel';
-import { canWithdraw, guardsOf, inTribulation, recoveryAfter, tribulationEncounter, wardFor, whyCannotChoose } from '../core/tribulation';
+import { canWithdraw, guardsOf, inTribulation, recoveryAfter, tribulationEncounter, wardsFor, whyCannotChoose } from '../core/tribulation';
 import type { Life, LivingSave, Meta, TribulationDelve } from '../core/types';
 import type { AppContext } from './app';
 import { openDialog } from './dialog';
@@ -20,11 +20,11 @@ const ordinal = (index: number): string => `第${chineseNumber(index)}劫`;
 
 /** 一劫的法則與領域；已被護道化去的另外標明，眼前這一劫也標出殘圖會抹去的 */
 function rulesOf(life: Life & { delve: TribulationDelve }, step: TribulationStep): Node[] {
-  const ward = wardFor(life, step);
+  const wards = wardsFor(life, step);
   const erased = step === steps[life.delve.step - 1] ? unfoldScroll(life, tribulationEncounter(life))?.erased : undefined;
   const rules = [
-    ...(step.domain ? [{ ...byId(domains, step.domain), kind: '領域', gone: ward?.domain }] : []),
-    ...step.laws.map((id) => ({ ...byId(laws, id), kind: '法則', gone: ward?.laws.includes(id) })),
+    ...(step.domain ? [{ ...byId(domains, step.domain), kind: '領域', gone: wards.some(({ domain }) => domain) }] : []),
+    ...step.laws.map((id) => ({ ...byId(laws, id), kind: '法則', gone: wards.some((ward) => ward.laws.includes(id)) })),
   ];
   return rules.map(({ name, kind, brief, description, gone }) =>
     h('li', { title: description, class: gone || name === erased ? 'warded' : undefined }, h('b', {}, `${kind}．${name}`), gone ? '護道化去' : name === erased ? '殘圖抹去' : brief));
@@ -89,6 +89,8 @@ export function tribulationSupply(life: Life, { step, health, qi }: TribulationD
   const ready = [
     ...guardsOf(life).map(({ name }) => name),
     ...(life.flags.includes('cyFinalCompanion') ? ['澄雲同行'] : []),
+    ...(life.flags.includes('lateDebt') ? ['勸下山的故人'] : []),
+    ...(life.flags.includes('lateWitness') ? ['觀禮的同輩'] : []),
     ...(hasScroll(life) ? ['定界殘圖'] : []),
     ...(life.heaven.breaches ? [`破綻 ${life.heaven.breaches} 處`] : []),
   ];

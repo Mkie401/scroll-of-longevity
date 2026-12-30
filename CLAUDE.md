@@ -105,6 +105,7 @@
 - 改版前的輪迴樹（`perks-v13.json`）：只用來替舊存檔退還點數，以及讓當時進行中的一世保有加成（`life.carried`），不要刪
 - 前塵遺物（`keepsake.ts`）：結算時刻印一件裝備或非宗門技法，記在 `meta.marked`，下一世以 `during: "keepsake"` 的奇遇取回
 - 奇遇（`adventures.json`）：連鎖以 `flags` 串接，宗門專屬的用 `only` 限定，不適合某些宗門的用 `except` 排除，`paused` 是暫時停用（不會遇到、不列入圖鑑，停在其中的存檔由 `save.ts` 的 `leavePaused` 放行），每個有選項的奇遇至少要有一個不花靈石的選項。主線真相未定，主線類只埋懸念
+- 後期奇遇（`adventures.json`、`balance.late`、`late.ts`、`late-rules.ts`）：使用者要後期（化神起）不再遇到燒香、求藥這類事，改遇後期限定的，方案由使用者同意，數值與全部文字是 Claude 先定。低階的 56 則寫了 `maxStage: 11`，新增不分境界的奇遇時要先想化神之後遇到是否合理；`late` 開頭的六則日常可重複，天外古域也遇得到，文字不要寫到特定地形。留下的後果記在 `life.flags`（`lateDecoy`、`lateBeast`、`lateIncense`、`lateJunior`、`lateVein`、`lateDebt`、`lateWitness`、`lateGrateful:城`、`lateTame:州`）與 `life.deeds`（`ruined:城`、`lateGift`、`latePupil`），不必改存檔；一律用 `late-rules.ts` 讀（`life.ts` 會用到，不能引用其他規則模組）。`met` 要先遇過某一則，`during: "return"` 是幫過的人多年後找來（`meetReturn`），`next` 效果接著開下一段，`rift` 只推進 `worldMonths`。`kind: "lesson"` 是壓低境界的比試，由 `late.ts` 的 `humble` 折算，預估與實戰共用。天劫的 `wards` 寫 `extra` 的是欠你人情的人，不佔護道的位置。`Condition` 另有 `minStage`、`sect`、`spirit`、`abode`、`gear`
 - 打坐事件：也放在 `adventures.json`，以 `during`（`sit` 打坐、`settle` 沉澱）與遊歷的奇遇分開，條件可用 `kinds`、`regions`、`minSitMonths`；機率在 `balance.sitting`，由 `game.ts` 的 `sit` 逐月判定。有選項的會打斷打坐，沒有選項的在坐完後合成一則。敵人寫 `@local` 會取當地的敵人。場景在自家山門的宗門奇遇（有 `only` 的專屬奇遇，與藏經閣的燈、山門烽火等各宗共用的）寫 `during: "sit"`、`kinds: ["sect"]`，只在自家山門打坐時遇到；山門內不能遊歷，不要寫成遊歷的奇遇；會重複的權重要壓低，免得打坐一直被打斷
 - `src/ui/`：畫面，只讀取狀態並送出 action
 - 整備畫面（`loadout-view.ts`）：左邊人物與欄位，右邊格狀物品欄，裝備、丹藥、技法與功法共用同一種格子；圖示在 `item-icon.ts`，品階顏色用 `--grade-*`

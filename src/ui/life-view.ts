@@ -6,6 +6,8 @@ import { boonSum } from '../core/boons';
 import { infamyName } from '../core/demonic';
 import { canSeekRefuge, refugeCost } from '../core/discipline';
 import { fillNames, foeName, isGuarded, nameOf } from '../core/circle';
+import { spiritRatio } from '../core/late';
+import { ruinedMonths } from '../core/late-rules';
 import { choiceCost, describeAdventure, openChoices, whyCannotAfford } from '../core/adventure';
 import { disguise, abodeRules, adventures, balance, byId, consequences, domains, elements, elixirs, endings, enemies, factionRules, laws, map, pills, ranks, relics, sects, texts, treasureRules, treasures, type Asking, type Domain, type Power, type Treasure } from '../core/data';
 import { inAbode, whyCannotOpen } from '../core/abode';
@@ -280,7 +282,7 @@ export class LifeView {
         const price = [cost && `${cost} 靈石`, describePrice(choice.price ?? {}), obstacle === '靈石不足' ? '不足' : obstacle].filter(Boolean).join('，');
         return {
           id: `choice${index}`, label: fillNames(life, choice.label), disabled: obstacle !== null,
-          note: [price, choice.hint].filter(Boolean).join('，'), onClick: run({ type: 'choose', index }),
+          note: [price, choice.hint, choice.outcomes.some(({ spirit }) => spirit) && `如今是同階的 ${percent(spiritRatio(life))}`].filter(Boolean).join('，'), onClick: run({ type: 'choose', index }),
         };
       });
     }
@@ -295,7 +297,7 @@ export class LifeView {
       const cowed = canIntimidate(life, life.encounter);
       return [
         ...(cowed ? [{ id: 'intimidate', label: '釋放威壓', note: '不戰而退敵，不費時日', primary: true, onClick: run({ type: 'intimidate' }) }] : []),
-        { id: 'fight', label: '迎戰', note: deadly ? '敗則此世終結' : delve ? defeatNote(life, delve) : bout ? '點到為止，敗亦無傷' : kind === 'arena' ? '敗則失去彩頭，經脈受損' : kind === 'enforcer' ? '敗則受傷，血稅加倍' : kind === 'siege' ? '敗則受傷，空手而回' : kind === 'elder' ? '點到為止，敗則失去押注' : '敗則受傷損修為', primary: !cowed, onClick: run({ type: 'fight' }) },
+        { id: 'fight', label: '迎戰', note: deadly ? '敗則此世終結' : delve ? defeatNote(life, delve) : bout || kind === 'lesson' ? '點到為止，敗亦無傷' : kind === 'arena' ? '敗則失去彩頭，經脈受損' : kind === 'enforcer' ? '敗則受傷，血稅加倍' : kind === 'siege' ? '敗則受傷，空手而回' : kind === 'elder' ? '點到為止，敗則失去押注' : '敗則受傷損修為', primary: !cowed, onClick: run({ type: 'fight' }) },
         ...(deadly && boonSum(life, 'burnLifespan') ? [{ id: 'burn', label: '燃壽迎戰', note: `耗壽元${duration(burnCost(life))}，全屬性 +${percent(balance.burnLifespan.stats)}`, onClick: run({ type: 'fight', burn: true }) }] : []),
         ...(offerCost(life) === null ? [] : [{ id: 'offer', label: '燃命決戰', note: `獻壽元${duration(offerCost(life)!)}，勝算約 ${percent(estimateWinRate(life, life.encounter, undefined, true))}`, onClick: run({ type: 'fight', offer: true }) }]),
         prepare,
@@ -360,7 +362,7 @@ export class LifeView {
       ...(inAbode(life) ? [{ id: 'furnace', label: '丹房', note: life.abode!.furnace ? '煉丹' : '尚未修建', onClick: () => openFacility(this.context, 'furnace') }]
         : location.id === abodeRules.site && life.stage >= abodeRules.openStage ? [{ id: 'abode', label: '開闢洞府', note: whyCannotOpen(life) ?? '跨世保留', onClick: () => openAbodeGate(this.context) }] : []),
       ...assemblyAction(save, this.context),
-      ...(location.kind === 'market' ? [{ id: 'shop', label: '坊市', note: payableAt(life).length ? '有賞可領' : '消息與懸賞', onClick: () => openTown(this.context) }] : []),
+      ...(location.kind === 'market' ? [{ id: 'shop', label: '坊市', note: ruinedMonths(life, location.id) ? `${duration(ruinedMonths(life, location.id))}後重開` : payableAt(life).length ? '有賞可領' : '消息與懸賞', disabled: ruinedMonths(life, location.id) > 0, onClick: () => openTown(this.context) }] : []),
       ...bountiesAt(life).slice(0, 1).map(({ bounty, index }): ActionButton => ({
         id: 'bounty', label: bountyRule(bounty.kind).act, primary: true, onClick: run({ type: 'pursueBounty', index }),
         note: bounty.kind === 'escort' ? '把箱子交給收貨的人' : bounty.enemyId ? `${byId(enemies, bounty.enemyId).name}，${stageName(bounty.stage)}` : `打聽${bounty.name}的下落`,
@@ -558,7 +560,7 @@ function standing(life: Life): string {
   return life.pursuit ? '叛門之人' : '散修';
 }
 
-const ENCOUNTER_TITLES = { war: '宗門戰爭', tournament: '宗門大比', leaving: '離宗比試', pursuit: '宗門追兵', heirloom: '秘傳試煉', prison: '萬法牢獄', quota: '秘境名額', blood: '血鬥奪位', usurper: '有人奪位', writ: '魔令', writClaim: '同門搶功', feud: '仇家尋仇', boss: '道標強敵', tribulation: '天劫', arena: '血擂', tithe: '抓人抵稅', enforcer: '抗稅', scourge: '天罰', assembly: '天衍論道會', breakout: '殺出城去', elder: '隱世老祖', hunt: '上古兇獸', remnant: '渡劫殘魂', crime: '作惡', quarry: '獵名榜', siege: '血洗山門', bounty: '懸賞' } as const;
+const ENCOUNTER_TITLES = { war: '宗門戰爭', tournament: '宗門大比', leaving: '離宗比試', pursuit: '宗門追兵', heirloom: '秘傳試煉', prison: '萬法牢獄', quota: '秘境名額', blood: '血鬥奪位', usurper: '有人奪位', writ: '魔令', writClaim: '同門搶功', feud: '仇家尋仇', boss: '道標強敵', tribulation: '天劫', arena: '血擂', tithe: '抓人抵稅', enforcer: '抗稅', scourge: '天罰', assembly: '天衍論道會', breakout: '殺出城去', elder: '隱世老祖', hunt: '上古兇獸', remnant: '渡劫殘魂', crime: '作惡', quarry: '獵名榜', siege: '血洗山門', bounty: '懸賞', lesson: '壓低境界比試' } as const;
 
 /** 血擂上勝了一場：碗裡有什麼，再打下去有幾分把握 */
 function arenaCard(life: Life, pause: ArenaRun): Node[] {

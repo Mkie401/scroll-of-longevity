@@ -1,7 +1,10 @@
 import { applyConsequence, settledBonus, settlingMonthsLeft } from './breakthrough';
-import { abodeRules, arts, balance, byId, consequences, elements, elixirs, gearItems, gearRules, heaven, heirlooms, legends, origins, pills, plates, relicRules, sects, sectTrials, skills, spoils, type Art, type Effect, type Elixir, type Skill } from './data';
+import { abodeRules, adventures, arts, balance, byId, consequences, elements, elixirs, gearItems, gearRules, heaven, heirlooms, legends, origins, pills, plates, relicRules, sects, sectTrials, skills, spoils, type Art, type Effect, type Elixir, type Skill } from './data';
 import { addTrace, gainBreach } from './heaven';
 import { isNameless } from './heaven-rules';
+import { begin } from './adventure';
+import { crossRift, swapGear } from './late';
+import { gratefulFactor, leaveMark, spendJunior } from './late-rules';
 import { canStudy, canUseSkill, needsRoot, skillSlots } from './arts';
 import { addBond, addRenown } from './circle';
 import { gainClue } from './clues';
@@ -38,7 +41,7 @@ export function scaleStones(life: Life, value: number): number {
 
 /** 坊市價格，商賈出身另有折扣 */
 export const priceOf = (life: Life, value: number): number =>
-  Math.round(scaleStones(life, value) * (isNameless(life) ? heaven.stranger.price : 1) * (byId(origins, life.originId).discount ?? 1) * boonFactor(life, 'priceFactor'));
+  Math.round(scaleStones(life, value) * (isNameless(life) ? heaven.stranger.price : 1) * (byId(origins, life.originId).discount ?? 1) * gratefulFactor(life) * boonFactor(life, 'priceFactor'));
 
 /** 遊歷、差事與奇遇的修為以打坐月數計；境界愈高，一次際遇抵得上愈久的苦修 */
 export function gainCultivation(life: Life, sittingMonths: number): number {
@@ -221,7 +224,8 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
         break;
       }
       case 'art': {
-        const pool = effect.id ? arts.filter((a) => a.id === effect.id && !life.knownArts.includes(a.id)) : learnableArts(life);
+        const pool = effect.id ? arts.filter((a) => a.id === effect.id && !life.knownArts.includes(a.id))
+          : effect.lost ? arts.filter((a) => a.lost && !life.knownArts.includes(a.id) && canStudy(life, a)) : learnableArts(life);
         if (pool.length) notes.push(learnArt(life, rng.pick(pool)));
         else cultivate(balance.adventure.fallbackMonths);
         break;
@@ -279,11 +283,25 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
         pressOn(life);
         break;
       case 'feud': {
-        const { captive } = life;
-        const note = captive && rng.chance(effect.chance) && addFeud(life, rng, captive.sect, captive.name);
+        // 眼前沒有俘虜，記仇的便是與你作對的宗門裡的人
+        const own = sectOf(life);
+        const foe = life.captive ?? { sect: rng.pick(own ? rivalsOf(own) : sects).id, name: undefined };
+        const note = rng.chance(effect.chance) && addFeud(life, rng, foe.sect, foe.name);
         if (note) notes.push(note);
         break;
       }
+      case 'place':
+        notes.push(leaveMark(life, effect.mark));
+        break;
+      case 'swapGear':
+        notes.push(...swapGear(life, rng));
+        break;
+      case 'rift':
+        notes.push(...crossRift(save, rng, effect.years));
+        break;
+      case 'next':
+        begin(save, rng, byId(adventures, effect.id));
+        break;
       case 'antidote':
         life.training.antidotes += 1;
         notes.push('得到清毒散一份');
@@ -474,7 +492,7 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
         }
         life.encounter = {
           enemyId: resolveEnemy(life, rng, effect.enemyId),
-          stage: Math.min(LAST_STAGE, Math.max(0, life.stage + effect.offset)),
+          stage: effect.stage ?? Math.min(LAST_STAGE, Math.max(0, life.stage + effect.offset)),
           strength: effect.strength,
           deadly: effect.deadly,
           ...(effect.spoils && { spoils: effect.spoils }),
@@ -484,6 +502,10 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
           ...(effect.sequel && { sequel: effect.sequel }),
           ...(effect.laws && { laws: effect.laws }),
         };
+        if (effect.kind === 'war' && spendJunior(life)) {
+          life.encounter.strength *= balance.late.juniorFactor;
+          notes.push(balance.late.texts.junior.replace(/。$/, ''));
+        }
         break;
     }
   }
