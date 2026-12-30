@@ -33,7 +33,7 @@ export function chooseHeirArt(meta: Meta, id: string): void {
 export function inheritWild(life: Life, { heirArt, unlockedWildSkills = [] }: Meta, rng: Rng): void {
   if (heirArt && boonSum(life, 'heirArt') && !life.knownArts.includes(heirArt) && canStudy(life, byId(arts, heirArt))) life.knownArts.push(heirArt);
   if (!boonSum(life, 'heirSkill')) return;
-  const pool = unlockedWildSkills.filter((id) => !life.knownSkills.includes(id) && bodyAllowsSkill(life, byId(skills, id)));
+  const pool = unlockedWildSkills.filter((id) => !life.knownSkills.includes(id) && (byId(skills, id).minStage ?? 0) <= life.stage && bodyAllowsSkill(life, byId(skills, id)));
   if (pool.length === 0) return;
   const id = rng.pick(pool);
   life.knownSkills.push(id);

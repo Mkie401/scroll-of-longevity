@@ -172,5 +172,19 @@
     {"description": "神識提高到 +12%，丹靈繼承的屬性 +5%", "passive": {"stats": {"spirit": 0.12}, "minions": {"pillSpirit": {"inherit": 0.05}}}},
     {"description": "神識提高到 +18%，神識技法傷害 +10%，丹靈繼承的屬性提高到 +10%", "passive": {"stats": {"spirit": 0.18}, "elementDamage": {"mind": 0.1}, "minions": {"pillSpirit": {"inherit": 0.1}}}},
     {"description": "神識提高到 +25%，丹靈繼承的屬性提高到 +15%", "passive": {"stats": {"spirit": 0.25}, "elementDamage": {"mind": 0.1}, "minions": {"pillSpirit": {"inherit": 0.15}}}}
+  ]},
+  {"id": "boilingBlood", "name": "沸血訣", "school": "body", "secret": true, "from": 2, "tags": ["body"], "layers": [
+    {"description": "氣血 +10%，攻擊加上最大氣血的 3%。每回合開始燒去 6% 氣血換一層沸血，每層攻擊 +8%，最多4層；氣血會低於 15% 時停燒。沸血滿層便沸騰，普通攻擊多打一下，威力 40%", "passive": {"stats": {"hp": 0.1}, "bodyAttack": 0.03, "boil": {"burn": 0.06, "attack": 0.08, "max": 4, "floor": 0.15, "again": 0.4}}},
+    {"description": "氣血提高到 +16%，攻擊加上的氣血提高到 5%，每層沸血的攻擊提高到 +9%", "passive": {"stats": {"hp": 0.16}, "bodyAttack": 0.05, "boil": {"burn": 0.06, "attack": 0.09, "max": 4, "floor": 0.15, "again": 0.4}}},
+    {"description": "氣血提高到 +22%。沸騰之後，只有一段的體修技法拆成3段打出，每段威力均分，不易被因果鏡面照回", "passive": {"stats": {"hp": 0.22}, "bodyAttack": 0.05, "boil": {"burn": 0.06, "attack": 0.09, "max": 4, "floor": 0.15, "again": 0.4, "split": 3}}},
+    {"description": "氣血提高到 +28%。為功法與技法燒掉的氣血，有 60% 化為護身的血焰，護盾最多到最大氣血的 25%", "passive": {"stats": {"hp": 0.28}, "bodyAttack": 0.05, "boil": {"burn": 0.06, "attack": 0.09, "max": 4, "floor": 0.15, "again": 0.4, "split": 3, "flame": 0.6, "cap": 0.25}}},
+    {"description": "氣血提高到 +34%，每層沸血的攻擊提高到 +10%，沸騰後多打的一下提高到 50% 威力", "passive": {"stats": {"hp": 0.34}, "bodyAttack": 0.05, "boil": {"burn": 0.06, "attack": 0.1, "max": 4, "floor": 0.15, "again": 0.5, "split": 3, "flame": 0.6, "cap": 0.25}}},
+    {"description": "氣血提高到 +40%。燃盡此身的期間，殘界法則落不到你身上", "passive": {"stats": {"hp": 0.4}, "bodyAttack": 0.05, "boil": {"burn": 0.06, "attack": 0.1, "max": 4, "floor": 0.15, "again": 0.5, "split": 3, "flame": 0.6, "cap": 0.25, "unbound": true}}}
+  ]},
+  {"id": "colossusArt", "name": "巨靈真身", "school": "body", "secret": true, "from": 4, "tags": ["body", "earth"], "layers": [
+    {"description": "氣血 +15%，防禦 +10%，攻擊加上最大氣血的 2%。每次出手命中或挨打都積一分，每滿3分身形長高一重，最多兩重，每重攻擊 +6%、減傷 5%。身形長起來就不能閃避。第一重起，普通攻擊與體修技法以 60% 的傷害掃中對方所有召喚物，誰也擋不下；第二重起不受控制", "passive": {"stats": {"hp": 0.15, "defense": 0.1}, "bodyAttack": 0.02, "colossus": {"grown": 3, "tiers": 2, "attack": 0.06, "guard": 0.05, "sweep": 0.6}}},
+    {"description": "氣血提高到 +20%。身形可長到第三重，長成時撐破對方的領域", "passive": {"stats": {"hp": 0.2, "defense": 0.1}, "bodyAttack": 0.02, "colossus": {"grown": 3, "tiers": 3, "attack": 0.06, "guard": 0.05, "sweep": 0.6, "tear": true}}},
+    {"description": "氣血提高到 +26%，防禦提高到 +15%，每重攻擊提高到 +8%。第三重時每次出手先震碎對方的護盾、護身與防禦增益", "passive": {"stats": {"hp": 0.26, "defense": 0.15}, "bodyAttack": 0.02, "colossus": {"grown": 3, "tiers": 3, "attack": 0.08, "guard": 0.05, "sweep": 0.6, "tear": true, "crush": true}}},
+    {"description": "氣血提高到 +32%，防禦提高到 +20%。開戰時已有一重身形", "passive": {"stats": {"hp": 0.32, "defense": 0.2}, "bodyAttack": 0.02, "colossus": {"grown": 3, "tiers": 3, "attack": 0.08, "guard": 0.05, "sweep": 0.6, "tear": true, "crush": true, "start": 1}}}
   ]}
 ]

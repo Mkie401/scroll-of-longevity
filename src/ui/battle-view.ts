@@ -241,6 +241,7 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
       roundNumber.textContent = chineseNumber(round);
       showLaws(round);
     }
+    if (line.action.type === 'grow') for (const id of line.action.torn) ruleItems.get(id)?.classList.add('torn');
     reportBox.append(h('p', { class: line.side ?? undefined }, line.text));
   }
   const scrollToEnd = () => {

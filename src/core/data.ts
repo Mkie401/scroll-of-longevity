@@ -50,6 +50,7 @@ import texts from '../data/texts.json';
 import hearsayJson from '../data/hearsay.json';
 import tribulationJson from '../data/tribulation.json';
 import type { ArtPassive } from './art-rules';
+import type { BodyEffect, BodyPassive } from './body-rules';
 import type { LegendPassive } from './legend-rules';
 import type { Warden } from './warden-rules';
 import type { SignaturePassive } from './signature-rules';
@@ -505,6 +506,8 @@ export type SkillEffect =
     sense?: boolean;
     /** 外加最大氣血的比例作為威力 */
     bodyPower?: number;
+    /** 巨靈真身每長高一重增加的威力 */
+    perTier?: number;
     /** 外加自身防禦的倍數作為威力 */
     defensePower?: number;
     /** 造成傷害後回復的比例 */
@@ -566,7 +569,8 @@ export type SkillEffect =
   | { type: 'freeCast'; count: number }
   | InnateEffect
   | BranchEffect
-  | WanderEffect;
+  | WanderEffect
+  | BodyEffect;
 
 /** 對方的處境，供技法判斷有沒有破綻可乘；low 為殘血 */
 export type Plight = 'burn' | 'chill' | 'poison' | 'control' | 'slow' | 'low';
@@ -648,6 +652,8 @@ export interface Skill {
   rank: 'outer' | 'inner' | 'true' | 'wander' | 'secret';
   /** 另有來歷，不會隨機得到 */
   unique?: boolean;
+  /** 修為到這個小階段才學得到，投胎時帶不走 */
+  minStage?: number;
   /** 投胎時可能自帶的入門技法 */
   starter?: boolean;
   cooldown: number;
@@ -671,7 +677,7 @@ export interface Formation {
   power: number;
 }
 
-export interface Passive extends PhysiquePassive, ArtPassive, RelicPassive, WayPassive, LegendPassive, ImmortalPassive, SignaturePassive, ArrayPassive {
+export interface Passive extends PhysiquePassive, ArtPassive, RelicPassive, WayPassive, LegendPassive, ImmortalPassive, SignaturePassive, ArrayPassive, BodyPassive {
   stats?: Partial<Record<CombatId, number>>;
   /** 每回合回復的最大氣血比例 */
   regen?: number;
@@ -977,6 +983,8 @@ export interface Art {
   school?: string;
   /** 練氣期就能修第一層，只由破局奇遇傳授 */
   basic?: boolean;
+  /** 從第幾個大境界起每境一層；省略時基礎功法為練氣，其餘為築基 */
+  from?: number;
   /** 鎮派功法築基、金丹、元嬰各一層，每層列出當時的完整效果 */
   layers?: ArtLayer[];
 }
@@ -1246,6 +1254,11 @@ export interface Adventure {
   anyFlags?: string[];
   /** 這一世須先遇過那一則奇遇 */
   met?: string;
+  /** 已經學會、還沒學會的功法或技法 */
+  knows?: string;
+  unlearned?: string;
+  /** 主修功法帶著這個標籤的人比較容易遇上 */
+  leans?: ArtTag;
   without?: string[];
   demonic?: boolean;
   /** 帶來的線索，得到過就不再出現 */
