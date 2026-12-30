@@ -123,7 +123,7 @@
     ]
   },
   {
-    "id": "pawnbroker", "name": "無名當主", "hint": "落霞坊市的暗巷裡，有一盞燈照著一間沒有招牌的當鋪。他不收靈石。", "work": "當票", "echoes": ["pawnYears", "pawnLuck", "pawnFame", "pawnAsked", "pawnBroken", "pawnWar"],
+    "id": "pawnbroker", "name": "無名當主", "hint": "天衍城的暗巷裡，有一盞燈照著一間沒有招牌的當鋪。他不收靈石。", "work": "當票", "echoes": ["pawnYears", "pawnLuck", "pawnFame", "pawnAsked", "pawnBroken", "pawnWar"],
     "pages": [
       {"id": "pawnTicketYears", "title": "當票．十年", "preface": "一張巴掌大的黃紙，墨是乾的，摸上去卻有一點溫。", "text": "「當：壽元十年。得：《借光經》一部。\n光陰既借，不記利息，不問用途。\n立票人姓名：」後面是你的名字。墨色比前頭的字舊得多，不像剛剛寫上去的。"},
       {"id": "pawnTicketDoll", "title": "當票．替死木偶", "preface": "紙邊用紅線縫過一道，線頭纏著一小截木屑。", "text": "「當：緣法若干。得：替死木偶一具，限死一次。\n木偶無名，亦無生辰。替誰死了，便算作誰。\n用後不必歸還。」"},
@@ -132,7 +132,7 @@
       {"id": "pawnTicketLast", "title": "最後一張當票", "preface": "紙是空白的，要對著鬼市的燈才看得見字。", "text": "「當：客人自己知道。得：客人自己選的。\n此票之後，小店與客人兩不相欠。\n若有人問起客人是誰，小店只答：老主顧。」"}
     ],
     "beats": [
-      {"id": "pawnMeet", "name": "沒有招牌的當鋪", "locations": ["market"], "maxStage": 2, "speaker": "無名當主", "reminder": "練氣時到落霞坊市的暗巷走走，有一間沒有招牌的當鋪。", "text": "坊市的暗巷走到底，有一間沒有招牌的當鋪，櫃上只點一盞燈。掌櫃不看你的錢袋，只湊近了些，像在聞一壺舊酒：怪了，客人身上有股重複的味道。小店不收靈石。十年壽元，換你一部高階功法，當不當？", "asides": [
+      {"id": "pawnMeet", "name": "沒有招牌的當鋪", "locations": ["city"], "minStage": 3, "maxStage": 5, "speaker": "無名當主", "reminder": "築基期間到中洲的天衍城走走，暗巷裡有一間沒有招牌的當鋪。", "text": "天衍城的暗巷走到底，有一間沒有招牌的當鋪，櫃上只點一盞燈。掌櫃不看你的錢袋，只湊近了些，像在聞一壺舊酒：怪了，客人身上有股重複的味道。小店不收靈石。十年壽元，換你一部高階功法，當不當？", "asides": [
         {"echoes": ["pawnWar"], "text": "櫃角缺了一塊，斷口很新。他順著你的目光看過去，把燈挪開了些：上回有位客人掀了桌子。不妨事，桌子還是那張桌子，客人也還是那位客人。"},
         {"echoes": ["pawnBroken"], "text": "他說話時，手一直按在帳本上，沒有鬆開過：小店記性好，客人的脾氣，小店也記得。"},
         {"echoes": ["pawnYears"], "withoutEchoes": ["pawnWar", "pawnBroken"], "text": "他在算盤上撥了十顆珠子，又一顆一顆撥回去：這個數，客人從前是答應過的。"},

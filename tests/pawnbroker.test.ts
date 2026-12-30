@@ -27,8 +27,8 @@ const pick = (save: LivingSave, label: string) => living(act(save, { type: 'choo
 const read = (save: LivingSave) => describeAdventure(save, byId(adventures, save.life.adventure!)).join('');
 
 describe('無名當主', () => {
-  it('練氣：典當十年換得借光經，拒絕也會再見；壽元不夠的人當不了', () => {
-    const before = meet('market', 1);
+  it('初遇：典當十年換得借光經，拒絕也會再見；壽元不夠的人當不了', () => {
+    const before = meet('city', 3);
     expect(before.life.adventure).toBe('pawnMeet');
     const pawned = pick(before, '典當十年');
     expect(pawned.life.lifespanMonths).toBe(before.life.lifespanMonths - 120);
@@ -44,6 +44,18 @@ describe('無名當主', () => {
     const { choice, index } = option(before, '典當十年');
     expect(whyCannotAfford(before, choice)).toBe('壽元不足');
     expect(() => act(before, { type: 'choose', index })).toThrow('壽元不足');
+  });
+
+  it('初遇只在築基的天衍城；先前在練氣見過他的存檔不再重來，直接接瘴市', () => {
+    const at = (location: string, stage: number, change: Partial<Life> = {}) =>
+      beatAt(born(1, { location, stage, adventures: [...others], ...change }))?.id;
+    expect(at('market', 1)).toBeUndefined();
+    expect(at('city', 3)).toBe('pawnMeet');
+    expect(at('city', 6)).toBeUndefined();
+    expect(at('miasma', 3)).toBeUndefined();
+    const old = { flags: ['pawnMet'], adventures: [...others, 'pawnMeet'] };
+    expect(at('city', 3, old)).toBeUndefined();
+    expect(at('miasma', 3, old)).toBe('pawnDollDeal');
   });
 
   it('築基：一點運氣或一半靈石換木偶，此後奇遇變少；身無分文與氣數鎖死的人換不到', () => {
@@ -148,22 +160,22 @@ describe('無名當主', () => {
 
   it('跨世帳本：點亮塵緣未盡才翻得開，只能贖上一世當過的；掀過桌就沒得贖', () => {
     const karma = { upgrades: { upg_unfinished_karma: 1 } };
-    const redeemable = (change: Partial<Life>, echoes: string[]) => labels(meet('market', 1, [], change, echoes)).filter((label) => label.includes('前世的帳'));
+    const redeemable = (change: Partial<Life>, echoes: string[]) => labels(meet('city', 3, [], change, echoes)).filter((label) => label.includes('前世的帳'));
     expect(redeemable({}, ['pawnYears'])).toEqual([]);
     expect(redeemable(karma, [])).toEqual([]);
     expect(redeemable(karma, ['pawnYears', 'pawnLuck', 'pawnFame'])).toHaveLength(3);
     expect(redeemable(karma, ['pawnYears', 'pawnWar'])).toEqual([]);
     expect(redeemable(karma, ['pawnYears', 'pawnBroken'])).toEqual([]);
 
-    const save = meet('market', 1, [], karma, ['pawnYears']);
+    const save = meet('city', 3, [], karma, ['pawnYears']);
     expect(pick(save, '贖回十年').life.lifespanMonths).toBe(save.life.lifespanMonths + 120);
     expect(pick(save, '贖回十年').life.flags).not.toContain('pawnYears');
   });
 
   it('他察覺得到前世：上一世的買賣會寫進下一世的開場', () => {
-    const next = run(pick(meet('market', 1), '典當十年'), { type: 'retire' }, { type: 'nextLife' }, { type: 'reincarnate' });
+    const next = run(pick(meet('city', 3), '典當十年'), { type: 'retire' }, { type: 'nextLife' }, { type: 'reincarnate' });
     expect(next.meta.echoes).toEqual(['pawnYears']);
-    expect(read(meet('market', 1, [], {}, next.meta.echoes))).toContain('從前是答應過的');
-    expect(read(meet('market', 1))).toContain('重複的味道');
+    expect(read(meet('city', 3, [], {}, next.meta.echoes))).toContain('從前是答應過的');
+    expect(read(meet('city', 3))).toContain('重複的味道');
   });
 });

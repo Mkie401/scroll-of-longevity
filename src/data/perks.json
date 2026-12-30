@@ -171,7 +171,7 @@
     {
       "id": "upg_unfinished_karma", "name": "塵緣未盡", "branch": "destiny", "tier": 4, "prerequisites": ["upg_broad_destiny"], "prereqMode": "all", "maxLevel": 2, "costs": [40, 60],
       "description": "1 級：解鎖無名當主跨世帳本；2 級：每世可挑一座秘境二次進入。",
-      "note": "上一世在無名當主那裡典當過的東西，這一世練氣時可以贖回一樣；上一世與他翻臉則無帳可查。",
+      "note": "上一世在無名當主那裡典當過的東西，這一世在天衍城初遇他時可以贖回一樣；上一世與他翻臉則無帳可查。",
       "effects": [
         { "type": "unlock_feature", "feature": "pawnbroker_cross_life_ledger", "minLevel": 1 },
         { "type": "secret_realm_extra_entries_per_life", "valuesByLevel": [0, 1] }
