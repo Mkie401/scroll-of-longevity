@@ -680,6 +680,8 @@ export interface Life {
   heirlooms: string[];
   /** 這一世得到的陣盤，佈下一個才生效 */
   plates: string[];
+  /** 各宗專屬陣法集到幾片殘陣，三片為完整 */
+  formations: Record<string, number>;
   /** 還沒湊齊的功法殘頁 */
   fragments: number;
   /** 這一世新得到的主線線索，結算時計點 */
@@ -758,6 +760,8 @@ export interface Collection {
   gear: string[];
   heirlooms: string[];
   plates: string[];
+  /** 集齊過三片的宗門陣法 */
+  formations: string[];
   /** 破境丹藥與其他丹藥 */
   pills: string[];
   /** 秘境異寶 */
@@ -836,7 +840,7 @@ export interface Meta {
 }
 
 interface SaveBase {
-  version: 40;
+  version: 42;
   /** 亂數狀態一併存檔，重新整理也無法改變結果 */
   rng: number;
   worldMonths: number;

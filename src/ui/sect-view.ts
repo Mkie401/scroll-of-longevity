@@ -33,6 +33,7 @@ import { openDialog } from './dialog';
 import { h } from './dom';
 import { chineseNumber, duration, percent, tally, whole } from './format';
 import { gearIcon, pillIcon, relicIcon, wareIcon } from './item-icon';
+import { sectFormationOf } from '../core/formation';
 import { trialSection } from './trial-view';
 import { describeSkill } from './skill-text';
 
@@ -41,6 +42,7 @@ export const sectFacts = (sect: Sect): [string, string][] => [
   ['收徒', sect.element ? `須有${byId(elements, sect.element).name}靈根` : '不拘靈根'],
   ['所長', sect.style],
   ['技法', sect.skills.map((id) => byId(skills, id).name).join('、')],
+  ['陣法', sectFormationOf(sect.id)!.name],
   ...heirlooms.filter((item) => item.sect === sect.id).map(({ name }): [string, string] => ['秘傳', name]),
 ];
 

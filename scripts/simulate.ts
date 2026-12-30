@@ -1,6 +1,6 @@
 /** 以固定策略自動玩大量輪迴，檢查數值平衡：npm run simulate */
 import { openChoices, whyCannotAfford } from '../src/core/adventure';
-import { abodeRules, adventures, arts, assembly, balance, bosses, byId, commons, legends, elixirs, endings, expeditions, factionRules, raidRules, gearItems, heirlooms, locations, missions, origins, perkBranches, perks, gradedPhysiques, physiqueGrades, physiques, rootGrades, routes, scenarios, sects, sectTrials, skills, treasures, ranks, vaultRules, type Location, type GearItem } from '../src/core/data';
+import { abodeRules, adventures, arts, assembly, balance, bosses, byId, commons, legends, elixirs, endings, expeditions, factionRules, raidRules, formations, gearItems, heirlooms, plates, locations, missions, origins, perkBranches, perks, gradedPhysiques, physiqueGrades, physiques, rootGrades, routes, scenarios, sects, sectTrials, skills, treasures, ranks, vaultRules, type Location, type GearItem, type Passive } from '../src/core/data';
 import { wornItem } from '../src/core/gear';
 import { simulateBattle } from '../src/core/battle';
 import { createLife } from '../src/core/birth';
@@ -61,7 +61,7 @@ const forced = process.argv.find((arg) => arg.startsWith('--physique='))?.slice(
 const wearing = process.argv.find((arg) => arg.startsWith('--wear='))?.slice(7).split(',').filter(Boolean);
 
 interface Row {
-  lives: number; foundation: number; golden: number; nascent: number; soulFormation: number; voidRefining: number; bodyIntegration: number; mahayana: number; intimidated: number; cap: number; actions: number; rank: number; daoDeath: number; slain: number;
+  lives: number; foundation: number; golden: number; nascent: number; soulFormation: number; voidRefining: number; bodyIntegration: number; mahayana: number; intimidated: number; cap: number; actions: number; rank: number; pieces: number; wholes: number; daoDeath: number; slain: number;
   ageAtFoundation: number; points: number; adventures: number; fights: number; wins: number; skills: number; gear: number; crippled: number; unbroken: number;
 }
 
@@ -537,7 +537,7 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
     if (forced === '') save.life.physiqueDraw = null;
     const grade = rootGrade(save.life.roots).id;
     const row = rows.get(grade) ?? {
-      lives: 0, foundation: 0, golden: 0, nascent: 0, soulFormation: 0, voidRefining: 0, bodyIntegration: 0, mahayana: 0, intimidated: 0, cap: 0, actions: 0, rank: 0, daoDeath: 0, slain: 0,
+      lives: 0, foundation: 0, golden: 0, nascent: 0, soulFormation: 0, voidRefining: 0, bodyIntegration: 0, mahayana: 0, intimidated: 0, cap: 0, actions: 0, rank: 0, pieces: 0, wholes: 0, daoDeath: 0, slain: 0,
       ageAtFoundation: 0, points: 0, adventures: 0, fights: 0, wins: 0, skills: 0, gear: 0, crippled: 0, unbroken: 0,
     };
     rows.set(grade, row);
@@ -546,6 +546,7 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
     let rank = -1;
     let capped = false;
     let known = 0;
+    let pieces = 0;
     let gear = 0;
     let sect = '';
     let faction = '';
@@ -557,6 +558,7 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
     while (save.phase === 'life') {
       const { life }: LivingSave = save;
       known = life.knownSkills.length + life.knownArts.length;
+      pieces = Math.max(0, ...Object.values(life.formations));
       gear = life.gear.owned.length;
       sect = sectOf(life)?.name ?? sect;
       faction = sectOf(life)?.faction ?? faction;
@@ -680,6 +682,8 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
     if (crippled && capped) row.unbroken += 1;
     row.gear += gear;
     row.rank += rank + 1;
+    row.pieces += pieces;
+    if (pieces >= 3) row.wholes += 1;
     if (faction) {
       const path = paths[faction]!;
       path.世數 += 1;
@@ -728,7 +732,7 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
       身死道消: percent(r.daoDeath, r.lives), 死鬥身亡: percent(r.slain, r.lives), 殘軀: r.crippled, 殘軀圓滿: r.unbroken,
       築基年齡: (r.ageAtFoundation / r.foundation).toFixed(0), 平均點數: (r.points / r.lives).toFixed(0),
       每世奇遇: (r.adventures / r.lives).toFixed(0), 每世戰鬥: (r.fights / r.lives).toFixed(0), 勝率: percent(r.wins, r.fights), 每世威壓: (r.intimidated / r.lives).toFixed(1), 所學: (r.skills / r.lives).toFixed(1), 裝備: (r.gear / r.lives).toFixed(1),
-      宗門階級: (r.rank / r.lives).toFixed(1), 每世行動: (r.actions / r.lives).toFixed(0),
+      宗門階級: (r.rank / r.lives).toFixed(1), 殘陣: (r.pieces / r.lives).toFixed(1), 陣法合成: percent(r.wholes, r.lives), 每世行動: (r.actions / r.lives).toFixed(0),
     }] : [];
   }));
   console.log(`心魔戰 勝 ${demons.player} 敗 ${demons.enemy}。金丹 ${balance.goldenCore.grades.map(({ id, name }) => `${name} ${cores.get(id) ?? 0}`).join('，')}`);
@@ -972,6 +976,52 @@ function duelSignatures(): void {
 // 宗門獨特寶物的對戰：npm run simulate -- --signatures，可加 =gengjin,taibai 只看幾宗、--each= 每個對手打幾場、--foes=1.15 讓對手強一些
 if (process.argv.some((arg) => arg.startsWith('--signatures'))) {
   duelSignatures();
+  process.exit();
+}
+
+/** 各宗專屬陣法：同階對打的勝率，與不佈陣、四種舊陣盤的平均、周天劍陣相比 */
+function duelFormations(): void {
+  const chosen = option('formations')?.split(',');
+  const each = Number(option('each') ?? 4);
+  const make = (sect: (typeof sects)[number], stage: number): Life => {
+    const life = createLife(new Rng(stage * 31 + 7), newSave(1).meta);
+    const known = sect.skills.slice(0, 1 + Math.min(3, Math.floor(stage / 3)));
+    Object.assign(life, {
+      originId: 'orphan', roots: sect.element ? [sect.element] : ['fire'], stage, maxStage: stage, physiqueDraw: null, attributes: { insight: 5, mood: 5, luck: 5 },
+      knownArts: [sect.art], knownSkills: known, mastery: Object.fromEntries(known.map((skill) => [skill, 200])), lifespanMonths: 6000,
+      loadout: { ...life.loadout, art: sect.art, second: null, formation: null, skills: [...known].reverse() },
+    });
+    return life;
+  };
+  const tough = Number(option('foes') ?? 1);
+  const foes = (sect: (typeof sects)[number], stage: number) => {
+    const foe = playerFighter(make(sect, stage));
+    for (const key of Object.keys(foe.stats) as (keyof typeof foe.stats)[]) foe.stats[key] *= tough;
+    return foe;
+  };
+  const rate = (sect: (typeof sects)[number], stage: number, passive?: Passive) => {
+    const base = playerFighter(make(sect, stage));
+    const own = passive ? { ...base, passives: [...base.passives, passive] } : base;
+    const rng = new Rng(77);
+    let wins = 0;
+    for (const other of sects) for (let i = 0; i < each; i++) if (simulateBattle(own, foes(other, stage), rng).winner === 'player') wins += 1;
+    return wins / sects.length / each;
+  };
+  const share = (value: number) => Math.round(value * 100);
+  console.table(sects.filter(({ id }) => !chosen || chosen.includes(id)).map((sect) => {
+    const { name, levels } = formations.find((item) => item.sect === sect.id)!;
+    return { 宗門: sect.name, 陣法: name, ...Object.fromEntries([5, 7, 10, 16].flatMap((stage) => [
+      [`${stage}無`, share(rate(sect, stage))],
+      [`${stage}舊盤`, share(plates.filter(({ unique }) => !unique).reduce((sum, { passive }) => sum + rate(sect, stage, passive), 0) / 4)],
+      ...(stage === 10 ? [[`${stage}周天`, share(rate(sect, stage, heirlooms.find(({ id }) => id === 'swordArray')!.passive))]] : []),
+      ...levels.map((array, i) => [`${stage}殘${i + 1}`, share(rate(sect, stage, { array }))]).slice(0, stage < 6 ? 1 : stage < 9 ? 2 : 3),
+    ])) };
+  }));
+}
+
+// 各宗專屬陣法的對戰：npm run simulate -- --formations，可加 =gengjin,taibai 只看幾宗、--each= 每個對手打幾場、--foes=1.15 讓對手強一些
+if (process.argv.some((arg) => arg.startsWith('--formations'))) {
+  duelFormations();
   process.exit();
 }
 

@@ -1220,6 +1220,7 @@ button:disabled { cursor: not-allowed; }
 .dressing.wide .slots:last-child { display: grid; grid-template-columns: 76px 76px; place-content: space-evenly; }
 .slot { position: relative; width: 76px; text-align: center; line-height: 1.4; }
 .slot .tile { height: 76px; }
+.slot .tile b.long { font-size: 0.68rem; }
 @media (max-height: 720px) { .slot { line-height: 1.25; } .slot .tile { height: 64px; } }
 .slot > span { font-size: 0.8rem; color: var(--ink-soft); }
 /* 補充寫在格子旁邊，不佔高度 */

@@ -1,13 +1,14 @@
-import { arts, byId, elixirs, gearItems, heirlooms, pills, plates, skills, treasures } from './data';
+import { arts, byId, elixirs, formations, gearItems, heirlooms, pills, plates, skills, treasures } from './data';
+import { isComplete } from './formation';
 import type { Collection, Life, Meta } from './types';
 
 /** 飾品本來就跨世保留，記在 meta.relics，不重複收 */
 const shelves: Record<keyof Collection, readonly { id: string }[]> = {
-  arts, skills, gear: gearItems, heirlooms, plates, pills: [...pills, ...elixirs], treasures,
+  arts, skills, gear: gearItems, heirlooms, plates, formations, pills: [...pills, ...elixirs], treasures,
 };
 export const collectionKinds = Object.keys(shelves) as (keyof Collection)[];
 
-export const emptyCollection = (): Collection => ({ arts: [], skills: [], gear: [], heirlooms: [], plates: [], pills: [], treasures: [] });
+export const emptyCollection = (): Collection => ({ arts: [], skills: [], gear: [], heirlooms: [], plates: [], formations: [], pills: [], treasures: [] });
 
 /** 收進圖鑑，已經有的不重複 */
 export function addToCollection({ collection }: Pick<Meta, 'collection'>, kind: keyof Collection, ids: readonly string[]): void {
@@ -15,12 +16,13 @@ export function addToCollection({ collection }: Pick<Meta, 'collection'>, kind: 
 }
 
 /** 把這一世手上的東西都記進圖鑑 */
-export function recordCollection(meta: Pick<Meta, 'collection'>, life: Pick<Life, 'knownArts' | 'knownSkills' | 'gear' | 'heirlooms' | 'plates' | 'pills' | 'medicines' | 'treasures'>): void {
+export function recordCollection(meta: Pick<Meta, 'collection'>, life: Pick<Life, 'knownArts' | 'knownSkills' | 'gear' | 'heirlooms' | 'plates' | 'formations' | 'pills' | 'medicines' | 'treasures'>): void {
   addToCollection(meta, 'arts', life.knownArts);
   addToCollection(meta, 'skills', life.knownSkills);
   addToCollection(meta, 'gear', life.gear.owned);
   addToCollection(meta, 'heirlooms', life.heirlooms);
   addToCollection(meta, 'plates', life.plates);
+  addToCollection(meta, 'formations', Object.keys(life.formations).filter((id) => isComplete(life, id)));
   addToCollection(meta, 'pills', life.pills);
   addToCollection(meta, 'pills', life.medicines);
   addToCollection(meta, 'treasures', life.treasures);

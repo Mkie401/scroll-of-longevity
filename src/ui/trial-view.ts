@@ -1,4 +1,5 @@
-import { sectTrials, type SectTrial } from '../core/data';
+import { ranks, sectTrials, type SectTrial } from '../core/data';
+import { PIECES, pieceLimit, piecesOf, sectFormationOf } from '../core/formation';
 import { lootName } from '../core/haul';
 import type { LivingSave, Life, TrialDelve, TrialKind } from '../core/types';
 import { boutsWon, sectOf } from '../core/sect';
@@ -111,8 +112,19 @@ const RULES: Record<TrialKind, string> = {
 const GAINS: Record<TrialKind, string> = {
   arena: `技法熟練度、高階的劍，第${chineseNumber(templates.arena.markFrom!)}勝起每勝另得祖師印記`,
   vein: '靈材、丹方、丹藥與大境界的破境丹藥',
-  stele: '陣盤、功法殘頁，還可能讀到祖師留下的話',
+  stele: '破境丹藥、功法殘頁，還可能讀到祖師留下的話',
 };
+
+/** 走完全程另有一片殘陣：手上幾片、這一趟拿不拿得到 */
+function formationNote(life: Life): string {
+  const item = sectFormationOf(life.sect!.id)!;
+  const held = piecesOf(life, item.id);
+  const limit = pieceLimit(life.sect!.rank);
+  const base = `走完全程，可得本宗「${item.name}」的一片殘陣，現有 ${held} 片，集滿 ${PIECES} 片合成完整的陣法。`;
+  if (held >= PIECES) return `「${item.name}」已經合成，再走完全程改得貢獻 ${sectTrials.sparePiece}。`;
+  if (held < limit) return `${base}你這一趟能得到殘陣之${chineseNumber(held + 1)}。`;
+  return `${base}殘陣之${chineseNumber(held + 1)}要${ranks[held + 1]!.name}才拿得到，現在走完全程改得貢獻 ${sectTrials.sparePiece}。`;
+}
 
 /** 演武場上的宗門秘境：本宗的試煉、開放時間與名額 */
 export function trialSection(save: LivingSave, enter: (action: Action) => () => void): Node[] {
@@ -134,7 +146,8 @@ export function trialSection(save: LivingSave, enter: (action: Action) => () => 
         h('p', {}, `可得${GAINS[trial.kind]}。`),
         ...(pending ? [h('p', { class: 'warning' }, pending)] : []),
         ...(trial.kind === 'arena' ? [h('p', { class: 'note' }, `祖師印記現有 ${marks} 枚。求取本宗秘傳時，每 ${sectTrials.marksNeeded} 枚可抵一項未達成的條件，階級除外；沒有秘傳可求時改給貢獻 ${sectTrials.spareMark}。`)] : []),
-        ...(trial.kind === 'stele' ? [h('p', { class: 'note' }, `功法殘頁現有 ${life.fragments} 張，湊滿 ${sectTrials.fragmentsNeeded} 張可拼成一部功法。陣盤佔整備的陣法欄，一次佈下一個。`)] : []),
+        ...(trial.kind === 'stele' ? [h('p', { class: 'note' }, `功法殘頁現有 ${life.fragments} 張，湊滿 ${sectTrials.fragmentsNeeded} 張可拼成一部功法。`)] : []),
+        h('p', {}, formationNote(life)),
         h('p', { class: 'note' }, `每十年開放一次，${duration(months)}後${open ? '關閉' : '開啟'}，每次開放只能進去一趟，費時${duration(sectTrials.months)}。${pass
           ? '你已得到保送，不必花費貢獻。' : `內門以上以貢獻換取名額；單屆${sectOf(life)!.faction === 'demonic' ? '血擂' : '大比'}勝${sectTrials.passBouts === 2 ? '兩' : chineseNumber(sectTrials.passBouts)}場，或奪得秘境名額，可免費保送（單屆最多曾勝 ${boutsWon(life)} 場）。`}`)),
       h('button', { type: 'button', class: 'button', disabled: barred !== null, onClick: enter({ type: 'trial' }) }, barred ?? (price ? `${price} 貢獻` : '保送入內'))),

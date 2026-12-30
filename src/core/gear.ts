@@ -93,6 +93,7 @@ export function describePassive(passive: Passive): string {
   if (passive.steadfast) parts.push(`${signed(passive.steadfast).slice(1)} 機率抵抗控制與迷亂`);
   if (passive.ward) parts.push('開戰時抵擋對方第一次攻擊');
   if (passive.signature) parts.push(passive.signature.description);
+  if (passive.array) parts.push(passive.array.description);
   parts.push(...describeBody(passive), ...describeWay(passive));
   return parts.join('，');
 }
