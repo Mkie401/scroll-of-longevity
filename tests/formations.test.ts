@@ -4,7 +4,7 @@ import { underRule } from '../src/core/assembly-rules';
 import { PIECES, awardPiece, isComplete, pieceLimit, sectFormationOf } from '../src/core/formation';
 import type { ArrayRule } from '../src/core/formation-rules';
 import { simulateBattle } from '../src/core/battle';
-import { byId, expeditions, formations, plates, ranks, sectTrials, sects, type Passive } from '../src/core/data';
+import { byId, enemies, expeditions, formations, plates, ranks, sectTrials, sects, type Passive } from '../src/core/data';
 import type { Fighter } from '../src/core/battle';
 import { playerFighter } from '../src/core/fighter';
 import { act } from '../src/core/game';
@@ -104,11 +104,18 @@ describe('殘陣的取得', () => {
     expect(plates.every(({ id }) => canLay(life, id))).toBe(true);
   });
 
+  it('試玩檔的第 42 版沒有坊市，讀取時補上', () => {
+    const old = JSON.parse(JSON.stringify(disciple('taibai')));
+    delete old.life.town;
+    expect(living(parseSave(JSON.stringify(old))).life.town).toBeTruthy();
+  });
+
   it('第 40 與 41 版的存檔補上空白紀錄，壞掉的片數會被拒絕', () => {
     for (const version of [40, 41]) {
       const old = JSON.parse(JSON.stringify(disciple('taibai')));
       old.version = version;
       delete old.life.formations;
+      if (version === 40) delete old.life.town;
       delete old.meta.collection.formations;
       expect(parseSave(JSON.stringify(old))).toMatchObject({ version: 42, life: { formations: {} }, meta: { collection: { formations: [] } } });
     }
@@ -158,6 +165,18 @@ describe('陣法的機制', () => {
           return JSON.stringify(own!.rounds.map(({ lines }) => lines)) !== JSON.stringify(bare!.rounds.map(({ lines }) => lines));
         };
         expect(Array.from({ length: 12 }, (_, seed) => seed).some(fires), `${name} ${array.description}`).toBe(true);
+      }
+    }
+  });
+
+  it('每一套完整陣法對上三座秘境的 BOSS 都打得完', () => {
+    const bosses = enemies.filter(({ warden }) => warden);
+    expect(bosses).toHaveLength(3);
+    for (const { sect, name, levels } of formations) {
+      for (const { warden } of bosses) {
+        const { winner, rounds } = simulateBattle({ ...fighter(sect, levels[2]), light: 0.5 }, { ...fighter('gengjin'), warden }, new Rng(5));
+        expect(['player', 'enemy', 'draw'], name).toContain(winner);
+        expect(JSON.stringify(rounds)).not.toContain('NaN');
       }
     }
   });

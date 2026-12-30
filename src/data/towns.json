@@ -1,0 +1,158 @@
+{
+  "edition": {"years": 5},
+  "gossip": {
+    "price": 10,
+    "most": 3,
+    "skip": ["peril", "daily"],
+    "weights": {"story": 8, "placed": 2, "open": 1, "nearRealm": 3},
+    "open": "說書人收了扇子，隔壁桌的人才壓低聲音。",
+    "none": "茶客說來說去都是舊事，眼下沒有你還沒聽過的。",
+    "full": "打聽來的事還沒去看，先走一趟再說。",
+    "stale": "你打聽來的事過了時候，那裡已經沒有人等著了。",
+    "lines": {
+      "legacy": "聽說有人在{place}見過前人留下的東西，伸手去拿，又縮了回來。",
+      "treasure": "有個跑商的說，{place}近來夜裡會透出一點光。他沒敢過去看。",
+      "people": "聽說{place}來了個生面孔，像是在等人，又說不出等的是誰。",
+      "mentor": "有人在{place}遇見一位前輩，被問了一句話，答不上來，回來睡了三天。",
+      "mainline": "{place}有樣東西，老一輩的都說看不懂。看不懂的人裡，有幾位是飽學之士。",
+      "story": "{place}那裡，有人提起了你的名字。",
+      "sect": "聽說宗門的人近日常往{place}去，問他們去做什麼，都不肯講。",
+      "other": "{place}近來不太尋常。說的人講不清楚，只勸你自己去看。"
+    },
+    "stories": {
+      "sealedGuest": "有人從{place}回來，說那裡坐著一位封山多年的客人，連影子都不動。",
+      "healerMeet": "{place}巷尾有間醫館，大夫不問修為，只問哪裡疼。",
+      "healerFarewell": "{place}那間醫館還開著，只是大夫抓藥的手已經不大穩了。",
+      "healerDisciple": "{place}有個郎中，自己都兩鬢斑白了，還說是別人的徒弟。",
+      "healerHeir": "{place}有戶人家三代行醫，留著一份誰也不肯賣的手稿。",
+      "healerLetter": "{place}的驛站壓著一封信，收信人的名字聽著像你。",
+      "healerGrave": "{place}巷尾那間醫館早就關了，門前的石階倒是常有人掃。",
+      "cyMeet": "{place}來了個畫畫的，對著蘆花坐了三天，紙上還是白的。",
+      "cyDesert": "{place}有人在找一張圖，圖上的山河據說比從前小了一圈。",
+      "cyHarbor": "{place}有兩幅畫，隔了幾百年，筆鋒卻像同一個人。",
+      "cyVoid": "{place}的牆邊有人攤開一卷燒焦了邊的地圖，看了很久。",
+      "cyMarginBeat": "有人在{place}見到一行墨跡，寫字的人從前是不留字的。",
+      "cyFinalBlank": "{place}有人留了一寸空白的畫，說是要等一個人來。",
+      "pawnMeet": "{place}來了個收舊物的當主，鋪子沒有招牌，收的也不只是舊物。",
+      "pawnDollDeal": "{place}起霧時會多出一間當鋪，櫃上擺著一只木偶，眉眼看著像活人。",
+      "pawnTrouble": "{place}有個人瘋了似的要贖東西，當鋪的門卻一直關著。",
+      "pawnFinal": "{place}的鬼市今夜開張，有間鋪子說要做最後一筆生意。",
+      "prPoster": "{place}的牌樓下貼了張皇榜，圍著看的人很多，伸手去揭的一個也沒有。",
+      "prEscort": "{place}有人出高價請人護送，問要送的是什麼，只說是一輛車。",
+      "prDesert": "有商隊在{place}看見燈火，說地宮裡有人在上香。",
+      "prAmbush": "{place}的沙丘上插了一圈旗，沒有風，旗卻在動。"
+    }
+  },
+  "board": {
+    "posts": 3,
+    "held": 3,
+    "deadlineYears": [10, 10, 10, 15, 30, 40, 80, 80],
+    "reach": 8,
+    "vary": 0.15,
+    "kinds": [
+      {"id": "hunt", "name": "獵妖", "weight": 4, "stones": 14, "act": "獵妖", "strength": 1, "offset": 0, "text": "{place}有{foe}傷了人，除去後憑爪牙領賞。"},
+      {"id": "capture", "name": "追捕", "weight": 2, "stones": 22, "act": "追捕", "strength": 1.05, "offset": 1, "text": "{name}捲了幾家的錢財，最後有人看見他往{place}去了。死活不論，只要人不再作亂。"},
+      {"id": "escort", "name": "護送", "weight": 2, "stones": 11, "act": "交貨", "strength": 0.95, "offset": 0, "ambush": 0.5, "text": "一箱封好的貨送到{place}，到了自有人付錢。箱子別打開，也別倒著放。"},
+      {
+        "id": "search",
+        "name": "尋人",
+        "weight": 2,
+        "stones": 15,
+        "act": "尋人",
+        "offset": 0,
+        "found": 0.5,
+        "perLuck": 0.05,
+        "alive": 0.6,
+        "token": 0.5,
+        "text": "{name}去了{place}，說好三個月回來，如今已經三年。家裡人想知道他還在不在。"
+      }
+    ],
+    "fugitives": ["rogue", "bandit", "swordsman", "iceCultivator", "poisonElder"],
+    "robber": "bandit",
+    "extraChance": 0.45,
+    "extras": [
+      {"id": "herbs", "name": "靈材兩份", "weight": 4, "effects": [{"type": "ingredient", "value": 2}]},
+      {"id": "essence", "name": "培元丹一枚", "weight": 3, "effects": [{"type": "elixir", "id": "essence"}]},
+      {"id": "antidote", "name": "清毒散一份", "weight": 2, "effects": [{"type": "antidote"}]},
+      {"id": "practice", "name": "一份演武心得", "weight": 2, "effects": [{"type": "mastery", "points": 10}]}
+    ],
+    "texts": {
+      "take": "你揭下榜文，折好收進袖裡。",
+      "won": "事情辦成了，回{town}領賞。",
+      "ambush": "離{place}只剩最後一里路，道旁的草忽然不響了。有人盯上了你護著的箱子。",
+      "robbed": "箱子被劫走了，這張榜也就作廢。",
+      "delivered": "收貨的人把箱子翻過來看了看封條，點點頭，數了錢給你。",
+      "alive": "你在{place}找到了{name}。他聽完來意，低頭收拾了很久，說這就回去。",
+      "token": "你在{place}找到一只舊鞋，鞋底繡著{name}的名字。你把它包好，沒有再往前找。",
+      "missing": "你在{place}找了許久，問過的人都搖頭，沒有找到{name}。",
+      "paid": "榜前的老吏核過榜文，把酬勞推了過來。",
+      "expired": "你揭下的一張榜文過了期限，懸賞的人不再等了。"
+    }
+  },
+  "sale": {"byTier": [16, 40, 96, 240, 560, 1280], "rate": 1, "text": "掌櫃把{name}翻過來看了兩遍，報了個數。"},
+  "towns": [
+    {"id": "market", "feature": "stall"},
+    {"id": "city", "notice": "城心的拍賣行還在上梁。門口的夥計說，等開張那天，全中洲都會知道。"},
+    {"id": "coldPass", "favors": {"kind": "hunt", "weight": 4, "pay": 2}, "notice": "寒關城的獵妖行會多貼獵妖榜，酬勞是別處的兩倍。"},
+    {"id": "miasma", "saleRate": 1.75, "fence": true, "notice": "霧裡的收貨人不問來歷，出價比別處高，宗門制式的裝備也敢收。"},
+    {"id": "harbor"},
+    {"id": "sandCity", "feature": "intel"},
+    {"id": "voidPost", "feature": "barter"}
+  ],
+  "stall": {
+    "name": "舊貨攤",
+    "items": 3,
+    "price": 24,
+    "depth": [4, 11],
+    "spiritCap": 3,
+    "spiritStep": 0.1,
+    "text": "攤主把東西擺開，自己也說不清哪件值錢。悟性高、神識強的人，看得出幾分真假。",
+    "looks": [
+      {"id": "box", "name": "生鏽的鐵匣", "text": "搖起來有聲音，鎖孔卻是實心的。"},
+      {"id": "bundle", "name": "油布包著的東西", "text": "繩結打得很仔細，打結的人像是還想再解開它。"},
+      {"id": "jar", "name": "封口的陶罐", "text": "泥封上按著一枚小小的指印。"},
+      {"id": "scroll", "name": "黏成一團的紙卷", "text": "泡過水，又曬乾，字都疊在一起。"},
+      {"id": "stone", "name": "有紋路的石頭", "text": "紋路太齊整了，不像是自己長出來的。"},
+      {"id": "pouch", "name": "褪色的布囊", "text": "裡面裝著什麼，攤主說他不敢看。"},
+      {"id": "tube", "name": "裂了縫的竹筒", "text": "對著光看，裡面像是還有一層。"},
+      {"id": "mirror", "name": "照不出人的銅鏡", "text": "擦了又擦，只照得出身後的東西。"}
+    ],
+    "wares": [
+      {"id": "junk", "name": "不值錢的舊物", "weight": 50, "effects": []},
+      {"id": "skill", "name": "技法殘卷", "weight": 9, "effects": [{"type": "skill"}]},
+      {"id": "art", "name": "功法抄本", "weight": 8, "effects": [{"type": "art"}]},
+      {"id": "herbs", "name": "靈材三份", "weight": 15, "effects": [{"type": "ingredient", "value": 3}]},
+      {"id": "recipe", "name": "一張丹方", "weight": 5, "effects": [{"type": "recipe"}]},
+      {"id": "plate", "name": "一塊陣盤", "weight": 0, "effects": [{"type": "plate"}]},
+      {"id": "essence", "name": "一枚培元丹", "weight": 8, "effects": [{"type": "elixir", "id": "essence"}]},
+      {"id": "gear", "name": "一件裝備", "weight": 5, "effects": [{"type": "gear"}]}
+    ],
+    "junkText": "你回去擦了半天，舊物還是舊物。"
+  },
+  "intel": {
+    "name": "消息行",
+    "price": 40,
+    "text": "櫃檯後的人只賣一種東西：從秘境裡活著出來的人說過的話。每座秘境賣你一次。",
+    "realms": {
+      "tower": {"text": "塔上的考驗有跡可循，每一次考驗的把握 +10%", "trial": 0.1},
+      "maze": {"text": "踏入迷城時，已知道其中一座宮殿是假的"},
+      "voyage": {"text": "一條近路，出海時已走過兩段航程", "leagues": 2},
+      "palace": {"text": "殿側有一道背風的臺階，第一層不必燃壽"}
+    }
+  },
+  "barter": {
+    "name": "以物易物",
+    "offers": 3,
+    "text": "這裡不收靈石。走到這麼遠的人，都有幾樣用不上的東西，也都缺幾樣拿不到的。",
+    "asks": [{"id": "gear", "name": "一件裝備", "weight": 3, "tiersBelow": 1}, {"id": "medicine", "name": "一枚收著的丹藥", "weight": 2}],
+    "gives": [
+      {"id": "herbs", "name": "靈材六份", "for": ["gear", "medicine"], "weight": 3, "effects": [{"type": "ingredient", "value": 6}]},
+      {"id": "splendor", "name": "凝華丹兩枚", "for": ["gear"], "weight": 3, "effects": [{"type": "elixir", "id": "splendor"}, {"type": "elixir", "id": "splendor"}]},
+      {"id": "recipe", "name": "一張丹方", "for": ["gear"], "weight": 4, "effects": [{"type": "recipe"}]},
+      {"id": "plate", "name": "一塊陣盤", "for": ["gear"], "weight": 0, "effects": [{"type": "plate"}]},
+      {"id": "practice", "name": "一份演武心得", "for": ["gear", "medicine"], "weight": 3, "effects": [{"type": "mastery", "points": 25}]},
+      {"id": "rare", "name": "一門罕見技法", "for": ["gear"], "weight": 1, "effects": [{"type": "skill", "rank": "inner"}]}
+    ],
+    "done": "對方收下{name}，把東西推過來，沒有多說一句。"
+  }
+}

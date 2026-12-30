@@ -2,7 +2,7 @@ import { endBout, exploreAssembly, inAssembly, leaveAssembly } from './assembly'
 import { dropLoot, exploreDisguise, inDisguise, leaveDisguise, passGate } from './disguise';
 import { begin, isEligible, type Story } from './adventure';
 import { boonSum } from './boons';
-import { adventures, byId, expeditions, locations, map, texts } from './data';
+import { adventures, byId, expeditions, locations, map, texts, townRules } from './data';
 import { meetEnemy } from './foes';
 import { leaveWith } from './haul';
 import { addChronicle, addLog, conqueredFlag } from './life';
@@ -13,7 +13,7 @@ import { applyEffects, enrich } from './rewards';
 import type { Rng } from './rng';
 import { advanceMonth } from './time';
 import { climbTower, enterTower, isLanding, retreatInTower, winInTower } from './tower';
-import type { CaveDelve, Life, LivingSave } from './types';
+import type { CaveDelve, Delve, Life, LivingSave } from './types';
 import { mappedRealms } from './pawn';
 import { offerTreasure } from './treasure-offer';
 import { isTrial, leaveTrial, retreatInTrial, tryWay, winInTrial } from './sect-trial';
@@ -23,8 +23,8 @@ const caveFloor = ({ floor }: CaveDelve) => map.secretRealm.floors[floor]!;
 
 function meetWarden({ life }: LivingSave, rng: Rng, delve: CaveDelve): void {
   const floor = caveFloor(delve);
-  const enemy = meetEnemy(life, rng, floor.offset, floor.strength, floor.deadly);
-  addLog(life, `${locationOf(life).name}，${floor.name}。${enemy.name}守在路中央。`, floor.deadly ? 'bad' : 'normal');
+  const enemy = meetEnemy(life, rng, floor.offset, floor.strength, floor.deadly, floor.enemyId);
+  addLog(life, `${locationOf(life).name}，${floor.name}。${floor.text ?? `${enemy.name}守在路中央。`}`, floor.deadly ? 'bad' : 'normal');
 }
 
 /** 每個秘境一世只能去一次；塵緣未盡能挑一座再去 */
@@ -41,6 +41,16 @@ function glimpse(save: LivingSave, rng: Rng): Story | undefined {
   return vision && begin(save, rng, vision);
 }
 
+/** 事先問到的情報，踏進去就派上用場 */
+function applyIntel(delve: Delve, rng: Rng): void {
+  if (delve.kind === 'tower' || delve.kind === 'palace') delve.informed = true;
+  if (delve.kind === 'voyage') delve.leagues += townRules.intel.realms.voyage!.leagues!;
+  if (delve.kind === 'maze') {
+    const [mirage] = rng.sample(delve.cells.filter(({ kind, real, exposed }) => kind === 'palace' && !real && !exposed), 1);
+    if (mirage) mirage.exposed = true;
+  }
+}
+
 /** 進入所在地的秘境，每個秘境一世只能進去一次，中途離開也算。帶著異寶的人另會看見旁人看不見的東西 */
 export function enterRealm(save: LivingSave, rng: Rng, oil = 0): { died: boolean; story?: Story } {
   const { life } = save;
@@ -54,6 +64,7 @@ export function enterRealm(save: LivingSave, rng: Rng, oil = 0): { died: boolean
   else if (realm === 'maze') life.delve = enterMaze(life, rng);
   else if (realm === 'palace') life.delve = enterPalace();
   else life.delve = embark(life, rng, oil);
+  if (life.town.intel.includes(id)) applyIntel(life.delve, rng);
   life.realmsVisited.push(id);
   if (life.delve.kind === 'cave') {
     const story = glimpse(save, rng);

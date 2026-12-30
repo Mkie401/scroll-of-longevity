@@ -253,6 +253,57 @@ describe('問天人', () => {
   });
 });
 
+describe('秘境的守關者', () => {
+  const huge = { ...stageStats(0), hp: 100000 };
+  const warden = (id: string, extra: Partial<Fighter> = {}) => fighter({ stats: huge, warden: byId(enemies, id).warden, ...extra });
+  const wall = fighter({ stats: huge });
+  /** 指定回合裡玩家出手的行 */
+  const blows = (a: Fighter, b: Fighter, when: (round: number) => boolean) =>
+    Array.from({ length: 30 }, (_, seed) => linesOf(a, b, seed).filter((__, i) => when(i + 1))).flat(2).filter(({ side, action }) => side === 'player' && action.type !== 'still');
+  const missed = (lines: ReturnType<typeof blows>) => lines.filter(({ hit }) => !hit?.amount).length / lines.length;
+
+  it('無影城主是幻影時多半打空，現出真身時打得中也打得重', () => {
+    const { every, elude } = byId(enemies, 'shadowlessLord').warden!.phantom!;
+    const foe = warden('shadowlessLord');
+    const [ghost, real] = [blows(wall, foe, (n) => n % every !== 0), blows(wall, foe, (n) => n % every === 0)];
+    expect(missed(ghost)).toBeGreaterThan(elude - 0.12);
+    expect(missed(real)).toBeLessThan(0.05);
+    const average = (lines: typeof real) => { const hits = lines.flatMap(({ hit }) => hit?.amount || []); return hits.reduce((sum, n) => sum + n, 0) / hits.length; };
+    expect(average(real)).toBeGreaterThan(average(ghost) * 1.7);
+    expect(real[0]!.statuses.enemy.map(({ id }) => id)).toContain('bared');
+  });
+
+  it('「敵方起勢」會等到真身現形才出手', () => {
+    const waiting = fighter({ stats: huge, skills: [{ ...skill('earthSpike'), condition: 'enemyBuffed' }] });
+    const casts = linesOf(waiting, warden('shadowlessLord')).flatMap((lines, i) => (lines.some(({ side, action }) => side === 'player' && action.type === 'skill') ? [i + 1] : []));
+    expect(casts.length).toBeGreaterThan(2);
+    expect(casts.every((n) => n % byId(enemies, 'shadowlessLord').warden!.phantom!.every === 0)).toBe(true);
+  });
+
+  it('夢主睡著時不出手也不太會受傷，醒來先出重擊；受了重傷會提早醒', () => {
+    const { rounds, guard, blow } = byId(enemies, 'dreamLord').warden!.slumber!;
+    const acts = linesOf(wall, warden('dreamLord')).map((lines) => lines.filter(({ side }) => side === 'enemy').map(({ action }) => action));
+    for (let i = 0; i < rounds; i++) expect(acts[i]).toEqual([{ type: 'still' }]);
+    expect(acts[rounds]![0]).toMatchObject({ type: 'skill', skillId: blow.id });
+    const dealt = (when: (n: number) => boolean) => { const lines = blows(wall, warden('dreamLord'), when); return lines.reduce((sum, { hit }) => sum + (hit?.amount ?? 0), 0) / lines.length; };
+    expect(dealt((n) => n <= rounds) / dealt((n) => n > rounds + 1)).toBeCloseTo(1 - guard, 1);
+    const frail = linesOf({ ...wall, stats: { ...huge, attack: huge.attack * 4 } }, warden('dreamLord', { stats: stageStats(0) }));
+    expect(frail.findIndex((lines) => lines.some(({ action }) => action.type === 'guise'))).toBeLessThan(rounds);
+  });
+
+  it('滅燈人每隔幾回合吹滅燈火，燈火愈多愈不容易打空，神識不受影響', () => {
+    const { every, miss } = byId(enemies, 'lampQuencher').warden!.snuff!;
+    const dark = (n: number) => n % every === 0;
+    const foe = warden('lampQuencher');
+    const [empty, full] = [0, 1].map((light) => missed(blows({ ...wall, light }, foe, dark)));
+    expect(empty).toBeGreaterThan(miss[1] - 0.12);
+    expect(full).toBeLessThan(miss[0] + 0.12);
+    expect(missed(blows({ ...wall, light: 0 }, foe, (n) => !dark(n)))).toBeLessThan(0.05);
+    const seer = fighter({ stats: huge, light: 0, passives: [{ mindful: 1 }] });
+    expect(missed(blows(seer, foe, dark))).toBeLessThan(0.05);
+  });
+});
+
 describe('流派機制', () => {
   // 不受運氣波動影響的比較，都取多場平均
   const all = (a: Fighter, b: Fighter, total = 40) => Array.from({ length: total }, (_, seed) => linesOf(a, b, seed)).flat(2);

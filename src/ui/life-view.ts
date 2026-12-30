@@ -37,6 +37,7 @@ import { activeTalents, playerFighter } from '../core/fighter';
 import { probe } from '../core/divine-sense';
 import { allied, enemyFighter, escapeLoss, escapeUnsettles, estimateWinRate, canIntimidate, hearsBell, isCornered, isWaiting } from '../core/travel';
 import { rankOf, sectAt, sectOf } from '../core/sect';
+import { bountiesAt, bountyRule, payableAt } from '../core/town';
 import { guardsOf, inTribulation, offersGuard, whyCannotGuard } from '../core/tribulation';
 import { describeToxicity, efficacyOf, isTurbid, toxicityFrom } from '../core/toxicity';
 import { abodeSummary, createAbode, openAbodeGate, openFacility } from './abode-view';
@@ -57,12 +58,16 @@ import { createMap } from './map-view';
 import { originFacts } from './origin-view';
 import { treeFacts, openPerkTree } from './perk-tree-view';
 import { openCodex } from './codex-view';
-import { openPlace, openShop, realmStatus } from './place-view';
+import { openPlace, realmStatus } from './place-view';
+import { openTown } from './town-view';
 import { openPhysique, physiqueFacts } from './physique-view';
 import { rootSpeed, rootTraits } from './root-text';
 import type { Exploring } from './realm-parts';
 import { defeatNote, fleeNote, isFatal, openRealmEntry, realmButtons, realmDanger, realmScene } from './realm-view';
 import { describeEffects, skillLabel } from './skill-text';
+import { lamplight } from '../core/voyage';
+import { dimness, type Warden } from '../core/warden-rules';
+import { signedPercent } from '../core/numbers';
 import { disguiseButtons, gateName } from './disguise-view';
 import { assemblyAction, assemblyButtons, boutTitle, isScouted } from './assembly-view';
 import { openTribulation, retreatName, tribulationButtons } from './tribulation-view';
@@ -353,7 +358,11 @@ export class LifeView {
       ...(inAbode(life) ? [{ id: 'furnace', label: '丹房', note: life.abode!.furnace ? '煉丹' : '尚未修建', onClick: () => openFacility(this.context, 'furnace') }]
         : location.id === abodeRules.site && life.stage >= abodeRules.openStage ? [{ id: 'abode', label: '開闢洞府', note: whyCannotOpen(life) ?? '跨世保留', onClick: () => openAbodeGate(this.context) }] : []),
       ...assemblyAction(save, this.context),
-      ...(location.kind === 'market' ? [{ id: 'shop', label: '坊市', note: '買丹藥殘卷', onClick: () => openShop(this.context) }] : []),
+      ...(location.kind === 'market' ? [{ id: 'shop', label: '坊市', note: payableAt(life).length ? '有賞可領' : '消息與懸賞', onClick: () => openTown(this.context) }] : []),
+      ...bountiesAt(life).slice(0, 1).map(({ bounty, index }): ActionButton => ({
+        id: 'bounty', label: bountyRule(bounty.kind).act, primary: true, onClick: run({ type: 'pursueBounty', index }),
+        note: bounty.kind === 'escort' ? '把箱子交給收貨的人' : bounty.enemyId ? `${byId(enemies, bounty.enemyId).name}，${stageName(bounty.stage)}` : `打聽${bounty.name}的下落`,
+      })),
       ...(offersGuard(life, 'array') ? [{ id: 'guard', label: '避雷陣盤', note: whyCannotGuard(life, 'array') ?? '籌備護道', onClick: () => openPlace(location, save, this.context) }] : []),
       ...(legendsHere(life).length ? [{ id: 'legend', label: '強敵', note: legendsHere(life).map((legend) => legendName(legend, save.meta)).join('、'), onClick: () => openPlace(location, save, this.context) }] : []),
       ...(seal ? [{ id: 'scourge', label: '引下天罰', note: `勝則解開${seal.name}`, primary: isFull(life), onClick: run({ type: 'summonScourge' }) }] : []),
@@ -547,7 +556,7 @@ function standing(life: Life): string {
   return life.pursuit ? '叛門之人' : '散修';
 }
 
-const ENCOUNTER_TITLES = { war: '宗門戰爭', tournament: '宗門大比', leaving: '離宗比試', pursuit: '宗門追兵', heirloom: '秘傳試煉', prison: '萬法牢獄', quota: '秘境名額', blood: '血鬥奪位', usurper: '有人奪位', writ: '魔令', writClaim: '同門搶功', feud: '仇家尋仇', boss: '道標強敵', tribulation: '天劫', arena: '血擂', tithe: '抓人抵稅', enforcer: '抗稅', scourge: '天罰', assembly: '天衍論道會', breakout: '殺出城去', elder: '隱世老祖', hunt: '上古兇獸', remnant: '渡劫殘魂', crime: '作惡', quarry: '獵名榜', siege: '血洗山門' } as const;
+const ENCOUNTER_TITLES = { war: '宗門戰爭', tournament: '宗門大比', leaving: '離宗比試', pursuit: '宗門追兵', heirloom: '秘傳試煉', prison: '萬法牢獄', quota: '秘境名額', blood: '血鬥奪位', usurper: '有人奪位', writ: '魔令', writClaim: '同門搶功', feud: '仇家尋仇', boss: '道標強敵', tribulation: '天劫', arena: '血擂', tithe: '抓人抵稅', enforcer: '抗稅', scourge: '天罰', assembly: '天衍論道會', breakout: '殺出城去', elder: '隱世老祖', hunt: '上古兇獸', remnant: '渡劫殘魂', crime: '作惡', quarry: '獵名榜', siege: '血洗山門', bounty: '懸賞' } as const;
 
 /** 血擂上勝了一場：碗裡有什麼，再打下去有幾分把握 */
 function arenaCard(life: Life, pause: ArenaRun): Node[] {
@@ -594,6 +603,7 @@ function encounterCard(life: Life, encounter: Encounter): Node[] {
     ...legendNotice(life, encounter),
     ...fieldNotice(life, encounter),
     ...(enemy.asking ? [askingNotice(enemy.asking)] : []),
+    ...(enemy.warden ? [wardenNotice(life, enemy.warden)] : []),
     ...(boonSum(life, 'foresight') ? [foresight(life, encounter)] : isScouted(life.delve) ? [foresight(life, encounter, '摸底')] : []),
     ...(realmIndex(life.stage) >= balance.divineSense.realm ? [divineSense(life, encounter)] : []),
     ...(delve && !encounter.deadly && isFatal(delve) ? [h('p', { class: 'warning' }, '燈火所剩無幾，戰敗會使燈火耗盡，這一世會直接結束。')] : []),
@@ -630,6 +640,28 @@ const askingNotice = ({ every, below, haste, answer }: Asking): HTMLElement => h
     h('li', {}, h('b', {}, '問天'), `每${chineseNumber(every)}回合停手一次，下一次出手便是「${answer.name}」：${describeEffects(answer)}`),
     h('li', {}, h('b', {}, '死心'), `氣血低於 ${percent(below)} 後不再問天，技法冷卻與速度一回合快過一回合，至多${chineseNumber(haste.max)}層`)),
   h('p', { class: 'note' }, '施放條件「敵方起勢」會把問天那一刻算在內。'));
+
+/** 秘境最深處三位守關者的打法，與可以怎麼應付 */
+function wardenNotice(life: Life, { phantom, slumber, snuff }: Warden): HTMLElement {
+  const rules: [name: string, text: string][] = [];
+  const tips: string[] = [];
+  if (phantom) {
+    rules.push(['幻影', `打在幻影上的攻擊有 ${percent(phantom.elude)} 會落空`], ['真身', `每${phantom.every === 2 ? '兩' : chineseNumber(phantom.every)}回合現形一次，這時受到的攻擊傷害 ${signedPercent(phantom.bare)}`]);
+    tips.push('把最重的技法設成「敵方起勢」，就會留到真身現形才出手。已經落在他身上的燃燒與中毒不分虛實，照樣見效。');
+  }
+  if (slumber) {
+    rules.push(['沉睡', `前${chineseNumber(slumber.rounds)}回合不會出手，受到的攻擊傷害 -${percent(slumber.guard)}`], ['驚醒', `睡著時失去 ${percent(slumber.stir)} 氣血就會提早醒來`], ['夢醒', `醒來先出一招「${slumber.blow.name}」：${describeEffects(slumber.blow)}`]);
+    tips.push(`趁他沒醒先佈好護身、召喚物與增益，把「${slumber.blow.name}」擋下來。燃燒與中毒不受減傷影響，但也會驚醒他。`);
+  }
+  if (snuff) {
+    rules.push(['滅燈', `每${chineseNumber(snuff.every)}回合吹滅你的燈，那一回合你的攻擊有 ${percent(dimness(snuff, lamplight(life)))} 會落空`]);
+    tips.push(`剩下的燈火愈多，落空的機會愈小，滿燈時只有 ${percent(dimness(snuff, 1))}。以神識施展的攻擊不靠眼睛，不受影響。`);
+  }
+  return h('div', { class: 'foresight field-notice' },
+    h('b', {}, '他的路數'),
+    h('ul', {}, ...rules.map(([name, text]) => h('li', {}, h('b', {}, name), text))),
+    ...tips.map((tip) => h('p', { class: 'note' }, tip)));
+}
 
 /** 自己的領域開場時會怎樣 */
 function clashNote(life: Life, encounter: Encounter, own: Domain): string {

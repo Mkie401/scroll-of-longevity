@@ -2,6 +2,7 @@ import { begin } from './adventure';
 import { simulateBattle, boostedStats, type BattleReport, type Fighter } from './battle';
 import { adventures, arts, byId, gearItems, legendRules, legends, type Legend, type Passive } from './data';
 import { playerFighter } from './fighter';
+import { dropGear } from './gear';
 import { addChronicle, addLog, remainingMonths, stageStats } from './life';
 import { activeBranch, masteredSkill, masteryLevel, ownSkill } from './mastery';
 import { applyEffects, scaleStones } from './rewards';
@@ -180,11 +181,7 @@ export function loseStake(life: Life, { stake }: Encounter): string[] {
     return [`靈石 -${paid}`];
   }
   const { id } = stake;
-  const { gear } = life;
-  gear.owned = gear.owned.filter((held) => held !== id);
-  for (const slot of Object.keys(gear.worn) as (keyof typeof gear.worn)[]) if (gear.worn[slot] === id) gear.worn[slot] = null;
-  // 嵌在上頭的獸核一併輸掉
-  delete life.legends.cores[id];
+  dropGear(life, id);
   return [`失去${byId(gearItems, id).name}`];
 }
 

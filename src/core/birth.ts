@@ -19,7 +19,7 @@ import { isWorldly } from './keepsake';
 import { freshRelicState, relicSum } from './relic-effects';
 import { relicSlots } from './relics';
 import { relearn } from './rewards';
-import type { AttributeId, Life, Meta } from './types';
+import type { AttributeId, Life, Meta, TownState } from './types';
 import { inheritWild } from './wild';
 
 function rollRoots(rng: Rng, origin: Origin, boons: Boons): string[] {
@@ -38,6 +38,9 @@ function rollRoots(rng: Rng, origin: Origin, boons: Boons): string[] {
 
 /** 體修的基礎功法與技法，無靈根的人從這裡起步 */
 const BODY = { art: 'piledriving', skill: 'crushingFist' };
+
+/** 還沒去過任何城鎮 */
+export const freshTown = (): TownState => ({ stocks: {}, bounties: [], rumors: [], intel: [] });
 
 export function startingKit(
   skillId: string,
@@ -59,9 +62,9 @@ export function startingKit(
 /** 地圖、奇遇與秘境的起始狀態 */
 export function wanderingStart(
   location: string,
-): Pick<Life, 'location' | 'stones' | 'adventure' | 'adventures' | 'flags' | 'pills' | 'medicines' | 'toxicity' | 'antidoteAge' | 'superb' | 'recipes' | 'ingredients' | 'abode' | 'delve' | 'realmsVisited' | 'defeatedBosses' | 'rhymes' | 'legends' | 'heaven'> {
+): Pick<Life, 'location' | 'stones' | 'town' | 'adventure' | 'adventures' | 'flags' | 'pills' | 'medicines' | 'toxicity' | 'antidoteAge' | 'superb' | 'recipes' | 'ingredients' | 'abode' | 'delve' | 'realmsVisited' | 'defeatedBosses' | 'rhymes' | 'legends' | 'heaven'> {
   return {
-    location, stones: 0, adventure: null, adventures: [], flags: [], pills: [], medicines: [], toxicity: 0, antidoteAge: 0, superb: [], recipes: [], ingredients: 0, abode: null, delve: null, realmsVisited: [], defeatedBosses: [], rhymes: [],
+    location, stones: 0, town: freshTown(), adventure: null, adventures: [], flags: [], pills: [], medicines: [], toxicity: 0, antidoteAge: 0, superb: [], recipes: [], ingredients: 0, abode: null, delve: null, realmsVisited: [], defeatedBosses: [], rhymes: [],
     legends: freshLegends(), heaven: freshHeaven(),
   };
 }
