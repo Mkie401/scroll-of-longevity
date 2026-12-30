@@ -172,6 +172,7 @@ describe('奇遇', () => {
           before.meta.echoes.push(...choice.echoes ?? []);
           if (choice.boon) before.life.upgrades.upg_unfinished_karma = 1;
           if (choice.sect === 'demonic') before.life.sect = { id: 'wuxiang', rank: 0, merit: 0, totalMerit: 0, joinedAge: 0, ...freshStanding() };
+          if (choice.origins) before.life.originId = choice.origins[0]!;
           if (choice.abode) before.life.abode = { chamber: 1, array: 1, furnace: 1, garden: 1 } as unknown as Life['abode'];
           if (choice.gear) before.life.gear = { owned: ['frostRiver'], worn: { sword: 'frostRiver', robe: null, treasure: null } };
           const { years = 0, renown } = choice.price ?? {};

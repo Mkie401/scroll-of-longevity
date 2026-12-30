@@ -37,7 +37,7 @@ import { realmIndex, stageName } from '../core/stages';
 import type { Affliction, ArenaRun, Encounter, Life, LivingSave } from '../core/types';
 import { activeTalents, playerFighter } from '../core/fighter';
 import { probe } from '../core/divine-sense';
-import { allied, enemyFighter, escapeLoss, escapeUnsettles, estimateWinRate, canIntimidate, hearsBell, isCornered, isWaiting } from '../core/travel';
+import { allied, enemyFighter, escapeLoss, escapeUnsettles, estimateWinRate, canIntimidate, hasWhitetail, hearsBell, isCornered, isWaiting } from '../core/travel';
 import { rankOf, sectAt, sectOf } from '../core/sect';
 import { bountiesAt, bountyRule, payableAt } from '../core/town';
 import { guardsOf, inTribulation, offersGuard, whyCannotGuard } from '../core/tribulation';
@@ -620,6 +620,7 @@ function encounterCard(life: Life, encounter: Encounter): Node[] {
       ? [h('p', { class: 'note' }, '柳青禾的信符還在懷中，落敗時可保住性命一次。')]
       : encounter.deadly && !life.delve && isGuarded(life) ? [h('p', { class: 'note' }, `落敗時，師父${nameOf(life, 'mentor')}會出手保住你的性命。`)]
       : encounter.deadly && !life.delve && hasCompanion(life) ? [h('p', { class: 'note' }, `落敗時，${COMPANION}會展開素絹保住你的性命一次。`)]
+      : encounter.deadly && !life.delve && hasWhitetail(life) ? [h('p', { class: 'note' }, texts.whitetail.guardReady)]
       : encounter.deadly && encounter.kind !== 'tribulation' && lifesaverOf(life) ? [h('p', { class: 'note' }, '黃粱枕還在懷中，落敗時可保住性命一次。')] : []),
   ];
 }

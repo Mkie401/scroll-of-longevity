@@ -58,6 +58,9 @@ import { whole } from './numbers';
 
 /** 救下柳青禾後得到的信符 */
 export const ALLY = 'ally';
+/** 洗去妖血的白尾還欠你一次，被天道抹去記憶就不會來 */
+export const WHITETAIL_GUARD = 'wtGuard';
+export const hasWhitetail = (life: Life): boolean => life.flags.includes(WHITETAIL_GUARD) && !hasForgotten(life, 'whitetail');
 /** 信符還在，她也還記得你 */
 export const allied = (life: Life): boolean => life.flags.includes(ALLY) && !hasForgotten(life, 'ally');
 
@@ -614,7 +617,7 @@ function resolveFight(save: LivingSave, rng: Rng, burning: boolean, offering: bo
   }
   const inRealm = life.delve !== null;
   const lifesaver = lifesaverOf(life);
-  const helped = lifesaver || hasDoll(life) || (!inRealm && (allied(life) || isGuarded(life) || hasCompanion(life) || hasBeast(life)));
+  const helped = lifesaver || hasDoll(life) || (!inRealm && (allied(life) || isGuarded(life) || hasCompanion(life) || hasWhitetail(life) || hasBeast(life)));
   if (deadly && !helped && canRewind(life)) {
     notes.push(...rewindDeath(life));
     life.encounter = encounter;
@@ -693,6 +696,15 @@ function resolveFight(save: LivingSave, rng: Rng, burning: boolean, offering: bo
     Object.assign(result, { rescued: true, rescuer: COMPANION });
     addLog(life, `${texts.chengyun.guardDuel}${notes.length ? `${notes.join('，')}。` : ''}`, 'bad');
     addChronicle(life, `死鬥中敗於${foe}，為${COMPANION}所救。`, 'milestone');
+    notes.push(...leaveMentor(life, encounter));
+    return result;
+  }
+  if (deadly && !inRealm && hasWhitetail(life)) {
+    notes.push(...applyEffects(save, rng, [{ type: 'clearFlag', id: WHITETAIL_GUARD }, { type: 'loseCultivation', ratio: balance.adventure.rescueCultivationLoss }]).notes);
+    const { guardDuel } = texts.whitetail;
+    Object.assign(result, { rescued: true, rescue: guardDuel });
+    addLog(life, `${guardDuel}${notes.length ? `${notes.join('，')}。` : ''}`, 'bad');
+    addChronicle(life, `死鬥中敗於${foe}，為白尾所救。`, 'milestone');
     notes.push(...leaveMentor(life, encounter));
     return result;
   }
