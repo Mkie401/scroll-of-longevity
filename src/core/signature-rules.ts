@@ -48,6 +48,12 @@ export type SignatureRule = { description: string } & (
   | { type: 'free' }
   /** 碧落不歸盞：雙方每回合出手兩次、冷卻快一倍，由自己先動 */
   | { type: 'twice' }
+  /** 生鏽船釘：對方施放的第一門技法被釘住 rounds 回合 */
+  | { type: 'rivet'; rounds: number }
+  /** 無聲之喉：對方的護盾或增益被吞下，變成自己的；每 every 回合至多一次 */
+  | { type: 'throat'; every: number }
+  /** 七釘鎖：對方每施放一門技法就釘上一枚，共 nails 枚；每一枚讓那門技法的冷卻多 slow 回合 */
+  | { type: 'shackle'; nails: number; slow: number }
 );
 
 export interface SignaturePassive {
@@ -91,8 +97,14 @@ export interface SignatureState {
   rising: number[];
   /** 萬象絕劍斬出幾道 */
   slashes: number;
+  /** 船釘釘出去了 */
+  riveted: boolean;
+  /** 無聲之喉下一次能吞的回合 */
+  gulp: number;
+  /** 七釘鎖：對方各門技法身上釘了幾枚 */
+  nailed: Map<string, number>;
 }
 
 export const freshSignature = (): SignatureState => ({
-  blows: 0, growth: 0, embers: 0, gate: null, keen: false, whetted: false, ice: null, dues: [], rewrite: 0, hatched: 0, doom: null, blood: 0, counted: 0, drunk: 0, corpses: 0, rising: [], slashes: 0,
+  blows: 0, growth: 0, embers: 0, gate: null, keen: false, whetted: false, ice: null, dues: [], rewrite: 0, hatched: 0, doom: null, blood: 0, counted: 0, drunk: 0, corpses: 0, rising: [], slashes: 0, riveted: false, gulp: 0, nailed: new Map(),
 });

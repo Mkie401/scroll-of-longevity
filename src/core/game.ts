@@ -59,6 +59,7 @@ import { borrowRegalia } from './regalia';
 import { takeAntidote } from './toxicity';
 import { chooseHeirArt } from './wild';
 import { chooseRoute } from './perks';
+import { wearMood } from './wisp-rules';
 
 export type Action =
   | { type: 'reincarnate' }
@@ -289,6 +290,7 @@ export function act(current: Save, action: Action): ActionResult {
     heraldAssembly(result.save);
     stockVault(result.save);
     tendTown(result.save);
+    wearMood(result.save.life);
     recordCollection(result.save.meta, result.save.life);
     noteAchievements(result.save.meta, result.save.life);
   }

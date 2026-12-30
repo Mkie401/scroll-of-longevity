@@ -1,3 +1,4 @@
+import { wispWhisper } from './wisp-rules';
 import { balance, bodyConsequences, byId, consequences, elements, elixirRules, enemies, map, origins, pills, rootGrades, talents, texts, type Consequence, type Pill } from './data';
 import { advanceTrace } from './heaven';
 import { abodeSite, facilityValue } from './abode';
@@ -372,7 +373,8 @@ export function attemptBreakthrough(save: LivingSave, rng: Rng, pill?: string, b
     const stolen = gifted && !uplift ? stealTalent(life, rng) : null;
     const core = report?.grade ?? '';
     const text = rng.pick(texts.breakthroughSuccess) + (preview.major && breakthroughOmenText ? breakthroughOmenText : '');
-    addLog(life, `${text}你已是${target}。${core && `結成${core}，評分 ${report!.score}。`}${stolen ? `從心魔手中竊得天賦${stolen}。` : ''}${stored ? `納元珠放還修為 ${stored}。` : ''}`, 'good');
+    const whisper = wispWhisper(life);
+    addLog(life, `${text}${whisper}你已是${target}。${core && `結成${core}，評分 ${report!.score}。`}${stolen ? `從心魔手中竊得天賦${stolen}。` : ''}${stored ? `納元珠放還修為 ${stored}。` : ''}`, 'good');
     addChronicle(life, `突破至${target}${core && `，結成${core}`}。`, preview.major ? 'milestone' : 'good');
     if (forming && !life.abode) addLog(life, `丹成之後，你想有個自己的地方。聽說${abodeSite().name}的地脈適合開闢洞府。`);
     const clue = clueFromBreakthrough(life, meta, rng);

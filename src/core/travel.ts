@@ -4,7 +4,7 @@ import { begin, meetAdventure, meetAftermath, meetFate, meetReturn, type Story }
 import { beatAt } from './characters';
 import { canStudy, canStudySecond, canUseSkill, skillSlots } from './arts';
 import { adventures, arts, assembly, balance, byId, domains, enemies, factionRules, gearRules, goods, heaven, immortal, legendRules, raidRules, sects, skillConditions, skills, talents, texts, type Art, type Good, type Passive, type Skill } from './data';
-import { payFate, payStones, playerFighter, profileOf, readyInnate, spareFate, type BattleResult } from './fighter';
+import { payBattle, playerFighter, profileOf, readyInnate, spareFate, type BattleResult } from './fighter';
 import { addTrace, meetThunder } from './heaven';
 import { hasForgotten } from './heaven-rules';
 import { humble, misled } from './late';
@@ -517,7 +517,7 @@ function resolveFight(save: LivingSave, rng: Rng, burning: boolean, offering: bo
   if (offered) notes.push(`獻去壽元 ${Math.round(offered / 12)} 年`);
   notes.push(...practise(life, report));
   if (allowsRegalia(encounter)) notes.push(...spendRegalia(life));
-  notes.push(...payFate(life, report), ...payStones(life, report));
+  notes.push(...payBattle(life, report));
   if (encounter.kind === 'tribulation') {
     // 劫雷之下沒有戰利品，也沒有人攔得住
     if (!passTribulation(life, report)) result.slainBy = 'tribulation';

@@ -167,9 +167,9 @@ export function begin(save: LivingSave, rng: Rng, adventure: Adventure): Story |
 }
 
 /** 這一世的線頭與上一世的重大選擇是否都相符 */
-const fits = ({ life, meta }: LivingSave, { flags = [], without = [], echoes = [], withoutEchoes = [], minRank = -1, maxRank = Infinity, minStage = 0, maxStage = Infinity, sect, spirit, abode, gear, boon, withoutClues = [] }: Condition): boolean =>
+const fits = ({ life, meta }: LivingSave, { flags = [], without = [], echoes = [], withoutEchoes = [], minRank = -1, maxRank = Infinity, minStage = 0, maxStage = Infinity, sect, holds, spirit, abode, gear, boon, withoutClues = [] }: Condition): boolean =>
   (life.sect?.rank ?? -1) >= minRank && (life.sect?.rank ?? -1) <= maxRank && life.stage >= minStage && life.stage <= maxStage &&
-  (!sect || sectOf(life)?.faction === sect) && (!abode || life.abode !== null) && (!gear || swappable(life) !== null) &&
+  (!sect || (sect === 'other' ? sectOf(life)?.faction !== 'demonic' : sectOf(life)?.faction === sect)) && (!holds || life.gear.owned.includes(holds)) && (!abode || life.abode !== null) && (!gear || swappable(life) !== null) &&
   (!spirit || overawes(life) === (spirit === 'over')) &&
   (!boon || boonSum(life, boon) > 0) && !withoutClues.some((id) => meta.clues.includes(id)) &&
   flags.every((id) => life.flags.includes(id)) && !without.some((id) => life.flags.includes(id)) &&

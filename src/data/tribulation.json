@@ -19,7 +19,8 @@
       "text": "清道的雷先到。它要掃的，是這片天底下所有借過靈氣的東西。",
       "wards": [
         { "flag": "sectGuard", "spent": true, "laws": ["qiDrought"], "text": "千里之外鐘聲齊鳴，護道大陣一層層亮起，把整座宗門的靈脈接到你腳下。斷流被大陣擋在外頭，陣光隨即暗去。" },
-        { "flag": "arrayGuard", "spent": true, "laws": ["qiDrought"], "text": "懷中的避雷陣盤自行浮起，迎著雷光轉了一圈，應聲碎裂。它替你擋下斷流，碎片落了一地，還是溫的。" }
+        { "flag": "arrayGuard", "spent": true, "laws": ["qiDrought"], "text": "懷中的避雷陣盤自行浮起，迎著雷光轉了一圈，應聲碎裂。它替你擋下斷流，碎片落了一地，還是溫的。" },
+        { "flag": "wmFreed", "extra": true, "spent": true, "laws": ["thunderCountdown"], "text": "雲海裡划來一條舊船。船上的人胸口有七個孔，他站起來，把槳橫在你頭上，叫了一聲你的名字。那道數著拍子的雷落在槳上，槳斷了，拍子也斷了。" }
       ] },
     { "name": "斷靈", "enemy": "tribulationSevering", "strength": 0.8, "domain": "silenceDomain", "laws": ["karmaMirror", "decayingLife"],
       "text": "斷靈的雷沒有聲音。它一落下，便把這一方天地從九州裁了出去。",

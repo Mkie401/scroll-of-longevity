@@ -164,6 +164,13 @@ export function statusesOf(unit: Unit): BattleStatus[] {
   add(trove.blood >= 1, () => ({ id: 'blood', good: true, name: '碗中血', detail: `氣血見底時一口飲盡，可回復約 ${Math.round(trove.blood)} 點`, count: Math.round(trove.blood) }));
   add(holds('knot'), () => ({ id: 'knot', good: true, name: '相思', detail: '自己中的控制與負面狀態，對方同受一份；對方回復氣血時，自己也跟著回復' }));
   add(trove.rising.length, () => ({ id: 'rising', good: true, name: `棺釘 x${trove.rising.length}`, detail: '倒下的屍傀正要爬起', count: trove.rising.length }));
+  add(holds('rivet') && !trove.riveted, () => ({ id: 'rivet', good: true, name: '船釘', detail: `對方施放的第一門技法會被釘住 ${holds('rivet')!.rounds} 回合` }));
+  add(holds('throat'), () => (trove.gulp > now ? { id: 'throat', good: true, name: '吞嚥中', detail: '嚥下之後才能再吞', rounds: trove.gulp - Math.max(1, now) } : { id: 'throat', good: true, name: '無聲之喉', detail: '對方下一道護盾或增益會被吞下，變成你的' }));
+  const shackle = holds('shackle');
+  const nailsLeft = shackle ? shackle.nails - [...trove.nailed.values()].reduce((sum, nails) => sum + nails, 0) : 0;
+  add(nailsLeft > 0, () => ({ id: 'shackle', good: true, name: `鎖釘 x${nailsLeft}`, detail: `對方每施放一門技法就釘上一枚，那門技法的冷卻多 ${shackle!.slow} 回合`, count: nailsLeft }));
+  add(unit.possessed !== null && now <= unit.possessed, () => ({ id: 'wisp', good: true, name: '半縷', detail: '它替你出手，技法不必等冷卻，但不能回復氣血', rounds: Math.min(unit.possessed! - Math.max(1, now) + 1, passives.find(({ wisp }) => wisp)!.wisp!.rounds) }));
+  add(unit.eaten.length, () => ({ id: 'eaten', good: false, name: `餵魔 x${unit.eaten.length}`, detail: `${unit.eaten.join('、')}被吃掉了，這一場不能再用`, count: unit.eaten.length }));
   const own = passives.find(({ array }) => array)?.array;
   add(own, () => ({ id: 'array', good: true, name: arrayLabel(own!, unit.array), detail: own!.description, ...(countOfArray(own!, unit.array) > 0 && { count: countOfArray(own!, unit.array) }) }));
   const passiveOf = <K extends 'augury' | 'simplicity' | 'drought'>(key: K) => passives.find((passive) => passive[key])?.[key];

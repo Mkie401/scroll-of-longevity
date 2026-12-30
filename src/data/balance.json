@@ -135,6 +135,11 @@
     "specialRootMultiplier": 1.5
   },
   "pawn": { "adventureFactor": 0.85 },
+  "wounded": {
+    "moodCap": 4,
+    "wisp": { "below": 0.3, "rounds": 3, "toll": 0.15, "description": "每場一次，氣血低於 30% 時由它接手 3 回合：技法不必等冷卻，但不能回復氣血。打完它會吃掉 15% 的修為" },
+    "texts": { "breakthrough": "耳朵裡有個聲音跟著你一起鬆了口氣：好高。" }
+  },
   "late": {
     "minStage": 12, "spiritEdge": 0.15, "gratefulPrice": 0.8, "ruinedYears": 10, "veinAura": 0.3,
     "juniorFactor": 0.85, "lessonSkills": 2, "returnChance": 0.35,
