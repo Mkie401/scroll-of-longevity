@@ -28,6 +28,10 @@ const PLACES: Record<Exclude<PlaceKind, 'room' | 'facility'>, () => Art> = {
     ...block('roof', 'M4 16Q14 13 18 7H46Q50 13 60 16L56 19H8Z', 'M38 7H46Q50 13 60 16L56 19H41Z'),
   ],
   library: () => [...steps(32, 14), ...pagoda(32, 48, 15, 3), stroke('M21 38h22', 1, 'line', 0.4), ...block('lit', 'M47 48V41Q51 39 54 41T61 41V48Q57 46 54 48T47 48Z'), stroke('M54 41V48', 1)],
+  vault: () => [
+    ...hall(32, 48, 19, 20, 8), ...block('iron', 'M22 48V31H42V48Z', 'M34 31H42V48H34Z'), stroke('M32 31V48M22 36.5H42M22 42.5H42', 1.2), disc(32, 39.5, 3, 'gold'),
+    ...block('wood', 'M46 51V43H60V51Z', 'M55 43H60V51H55Z'), ...block('gold', 'M46 43Q53 37 60 43Z'), ...block('lit', 'M4 51V45H14V51Z'), stroke('M9 45V51M4 48H14', 1.1),
+  ],
   pills: () => [
     ...hall(20, 46, 13, 11, 8), stroke('M46 20q-4 -4 0 -8t0 -8', 2.6, 'mist'), ...flame(46, 52, 0.5), stroke('M38 42L35 51M54 42L57 51', 3.4),
     ...block('bronze', 'M34 29H58Q61 45 46 45T34 29Z', 'M52 29H58Q61 45 46 45Q54 40 52 29Z'), ...block('bronze', 'M36 29Q38 22 46 22T56 29Z'), disc(46, 21, 2, 'gold'), stroke('M39 36Q46 40 53 36', 1.4, 'gold'),

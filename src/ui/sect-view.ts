@@ -1,15 +1,15 @@
 import { boonFactor } from '../core/boons';
-import { arts, balance, byId, clueEntries, commons, elements, elixirRules, elixirs, factionRules, gearItems, goods, grounds, heirlooms, missions, pills, ranks, sectPlaces, sectRules, skills, tribulation, type FacilityEffect, type FacilityOption, type Heirloom, type PlaceKind, type Sect } from '../core/data';
+import { arts, balance, byId, clueEntries, commons, elements, elixirRules, elixirs, factionRules, gearItems, gearRules, goods, grounds, heirlooms, missions, pills, plates, ranks, sectPlaces, sectRules, skills, tribulation, vaultRules, type FacilityEffect, type FacilityOption, type GearItem, type Heirloom, type PlaceKind, type Sect } from '../core/data';
 import type { Action } from '../core/game';
 import { TRUSTED, USURPED, circleOf, hallOf, isAround, isGuarded, mentorBookOf, mentorOf, nameOf, stanceOf, visitWait } from '../core/circle';
-import { ELDER, dispatchLeft, dispatchOf, stockOf, termLeft, whyCannotDraw, influence } from '../core/duty';
+import { ELDER, duesOf, dispatchLeft, dispatchOf, stockOf, termLeft, whyCannotDraw, influence } from '../core/duty';
 import { approachCost, canAscend, duelWait, holderOf, infamyName, preyOf, whyNoWrit, writTask, writTasks } from '../core/demonic';
 import { arenaPause, whyNoArena } from '../core/blood-arena';
 import { billOf, captiveOf, collects, cutOf, enforcerOf, owesTithe, titheWait, whyCannotPay, type TitheWay } from '../core/tithe';
 import { offenseOf, refugeCost, stipendOf } from '../core/discipline';
 import { describeArt } from '../core/arts';
-import { facilityOf, insightChance, usesLeft, whyCannotUse } from '../core/facility';
-import { describePassive, wornItem } from '../core/gear';
+import { costOf, facilityOf, insightChance, usesLeft, whyCannotUse } from '../core/facility';
+import { describePassive, slotName, tierName, wornItem } from '../core/gear';
 import { auraOf, isFull, isRootless, monthlyGain } from '../core/life';
 import { hasForgotten } from '../core/heaven-rules';
 import { conditionsOf, heirloomOf, trialEncounter, trialRate } from '../core/heirloom';
@@ -22,13 +22,15 @@ import { realmIndex, stageName } from '../core/stages';
 import { estimateWinRate } from '../core/travel';
 import { offersGuard, whyCannotGuard } from '../core/tribulation';
 import { customOf, describeTraining, isHome, swordInsights } from '../core/training';
-import type { CircleRole, Entry, Life, LivingSave } from '../core/types';
+import { heldRegalia, regaliaLeft, regaliaPrice, whyNoRegalia } from '../core/regalia';
+import { bequestStep, bequestWorth, canForge, forgeTier, signatureOf, vaultName, vaultOffer, vaultWait, whyCannotBequeath, whyCannotReclaim, whyNoReshuffle, whyNoSignature } from '../core/vault';
+import type { CircleRole, Entry, Life, LivingSave, VaultItem } from '../core/types';
 import { alchemyPanel } from './alchemy-view';
 import type { AppContext } from './app';
 import { openDialog } from './dialog';
 import { h } from './dom';
 import { chineseNumber, duration, percent, tally, whole } from './format';
-import { relicIcon } from './item-icon';
+import { gearIcon, pillIcon, relicIcon, wareIcon } from './item-icon';
 import { trialSection } from './trial-view';
 import { describeSkill } from './skill-text';
 
@@ -79,6 +81,11 @@ export function placeNote(save: LivingSave, place: PlaceKind): { text: string; u
       const { minRank } = facilityOf(life)!;
       return { text: life.sect!.rank < minRank ? `須為${ranks[minRank]!.name}` : '本宗獨有' };
     }
+    case 'vault': {
+      const { vault, regalia } = life.sect!;
+      if (regalia) return { text: `已請出${heldRegalia(life)!.name}` };
+      return { text: vault?.items.some((item) => vaultOffer(life, item).blocked === null) ? '有貨可換' : '' };
+    }
     default: return { text: '' };
   }
 }
@@ -121,6 +128,7 @@ export function openGround(context: AppContext, place: PlaceKind): void {
   const { room } = grounds.find((ground) => ground.sect === sect.id)!;
   const { name, text } = place === 'room' ? room
     : place === 'facility' ? { name: facility!.name, text: facility!.description }
+    : place === 'vault' ? vaultName(start.life)
     : byId(sectPlaces, place);
   const body = h('div', { class: 'slip-body' });
   /** 剛做完的事，寫在最上面 */
@@ -215,6 +223,7 @@ export function openGround(context: AppContext, place: PlaceKind): void {
       ...(customOf(save.life)?.libraryDiscount ? [h('p', { class: 'note' }, `宗風所致，劍訣只收${percent(customOf(save.life)!.libraryDiscount!)}的貢獻，下列為折後的數目。`)] : []),
       offers(save, ['art', 'skill']),
     ],
+    vault: vaultSection,
     pills: (save) => [purse(save), offers(save, ['pill', 'breakPill']), ...alchemyPanel(save.life, stayWith, render)],
     arena: (save) => {
       const { life, worldMonths } = save;
@@ -305,6 +314,89 @@ export function openGround(context: AppContext, place: PlaceKind): void {
         person('rival', '同門', '與你同期入門，想要的東西也一樣'),
         person('elder', '長老', `${life.flags.includes(USURPED) ? '已被你架空' : life.flags.includes(TRUSTED) ? '視你為左右手' : '執掌門中大權'}，${stanceOf(life) === 'radical' ? '主張進取，傾向出兵' : '主張守成，傾向求和'}`)),
       h('p', { class: 'note' }, `探望${book ? '與研讀' : ''}費時${duration(visit.months)}，情誼${book ? '或領會' : ''} +${visit.bond}，每人每年一次。留在山門的日子裡，他們也會自己找上門來。`),
+    ];
+  }
+
+  /** 寶庫：架上這一批、獨特寶物，與長老的用度 */
+  function vaultSection(save: LivingSave): Node[] {
+    const { life, worldMonths } = save;
+    const { vault, rank, inherited } = life.sect!;
+    const { reshuffle, demonic, signature } = vaultRules;
+    const noShuffle = whyNoReshuffle(life);
+    const unique = signatureOf(life);
+    const noUnique = whyNoSignature(life);
+    const noClaim = whyCannotReclaim(life);
+    return [
+      purse(save),
+      ...(unique ? [h('h3', {}, '本宗獨有'), h('ul', { class: 'wares' }, wareLine(gearIcon(unique), unique.name, `${noUnique && !life.gear.owned.includes(unique.id) ? `${signature.merit} 貢獻。` : ''}${tierName(unique)}${slotName(unique.slot)}。${describePassive(unique.passive)}`, unique.lore,
+        button(noUnique ?? `${signature.merit} 貢獻`, stayWith({ type: 'claimSignature' }), noUnique !== null))), h('h3', {}, '這一批')] : []),
+      h('p', { class: 'note' }, `每十年換一批，${duration(vaultWait(worldMonths))}後換新貨，每件只能換一次。${sect.faction === 'demonic' ? `貨價打八折，但都是搶來的：每換一件裝備，有 ${percent(demonic.feudChance)} 機率被原主認出，多一名仇家。` : ''}`),
+      h('ul', { class: 'wares' }, ...(vault?.items ?? []).map((item, index) => wareRow(life, item, index))),
+      h('ul', {}, row('請執事換一批', `${reshuffle.merit} 貢獻，每批限一次。還沒換的東西會一併收走`, button(noShuffle ?? '換一批', stayWith({ type: 'reshuffle' }), noShuffle !== null))),
+      ...(inherited ? [h('h3', {}, '前世所留'), h('ul', { class: 'wares' }, gearLine(byId(gearItems, inherited), button(noClaim ?? '取回', stayWith({ type: 'reclaimBequest' }), noClaim !== null)))] : []),
+      ...(rank >= ELDER ? [...regaliaSection(life), ...bequestSection(save)] : [h('p', { class: 'note' }, '當上長老之後，可在此請出鎮宗之寶，並把功勞留給後世。')]),
+    ];
+  }
+
+  const wareLine = (icon: Element, title: string, note: string, lore: string | false, ...controls: Node[]) =>
+    h('li', {}, icon, h('div', {}, h('b', {}, title), h('span', {}, note), lore && h('span', { class: 'lore' }, lore)), h('span', {}, ...controls));
+  const gearLine = (item: GearItem, ...controls: Node[]) =>
+    wareLine(gearIcon(item), item.name, `${tierName(item)}${slotName(item.slot)}。${describePassive(item.passive)}`, item.lore, ...controls);
+
+  function wareRow(life: Life, item: VaultItem, index: number): Node {
+    const { name: title, merit, blocked } = vaultOffer(life, item);
+    const take = button(blocked ?? `${merit} 貢獻`, stayWith({ type: 'redeem', index }), blocked !== null);
+    const price = blocked && !item.sold ? `${merit} 貢獻。` : '';
+    switch (item.kind) {
+      case 'gear': {
+        const gear = byId(gearItems, item.id);
+        return wareLine(gearIcon(gear), title, `${price}${tierName(gear)}${slotName(gear.slot)}。${describePassive(gear.passive)}`, gear.lore, take);
+      }
+      case 'plate': {
+        const plate = byId(plates, item.id);
+        return wareLine(relicIcon(plate), title, `${price}陣盤，佔陣法欄位。${describePassive(plate.passive!)}`, plate.lore, take);
+      }
+      case 'recipe': return wareLine(pillIcon(byId<{ id: string; color: string }>([...pills, ...elixirs], item.id)), title, `${price}丹爐等級不夠時，照著它也能煉`, false, take);
+      case 'ware': return wareLine(wareIcon(item.id), title, `${price}${byId(vaultRules.wares, item.id).description}`, false, take);
+      case 'rare': {
+        const rare = byId(vaultRules.rares, item.id);
+        const forge = rare.forge && blocked === null;
+        const note = `${price || (forge ? `${merit} 貢獻。` : '')}${rare.description}${rare.forge ? `，現為${gearRules.tiers[forgeTier(life)]}` : ''}`;
+        return wareLine(wareIcon(item.id), `珍品．${title}`, note, false,
+          ...(forge ? gearRules.slots.map(({ id, name: slot }) => button(slot, stayWith({ type: 'redeem', index, slot: id }), !canForge(life, id))) : [take]));
+      }
+    }
+  }
+
+  function regaliaSection(life: Life): Node[] {
+    const { regalia } = vaultRules.elder;
+    const held = heldRegalia(life);
+    return [
+      h('h3', {}, '鎮宗之寶'),
+      h('p', { class: 'note' }, held ? `「${held.name}」已隨你下山，下一場大戰便會用上。`
+        : `請出一件，只管一場大戰：道標強敵、隱世老祖、上古兇獸、渡劫殘魂或心魔戰。不論勝敗都會歸還，渡劫時不能用。此大境界還可請 ${regaliaLeft(life)} 次。`),
+      h('ul', {}, ...regalia.items.map((item) => {
+        const reason = whyNoRegalia(life, item);
+        return row(item.name, `${regaliaPrice(life)} 貢獻。${item.description}`, button(held?.id === item.id ? '已請出' : reason ?? '請出', stayWith({ type: 'borrowRegalia', id: item.id }), reason !== null));
+      })),
+    ];
+  }
+
+  function bequestSection({ life, meta }: LivingSave): Node[] {
+    const { bequest } = life.sect!;
+    const step = bequestStep(life);
+    const reason = whyCannotBequeath(life);
+    const most = bequestWorth(vaultRules.elder.bequest.steps.at(-1)!);
+    return [
+      h('h3', {}, '留功後世'),
+      h('p', { class: 'note' }, `把功勞刻進祖師堂，日後哪一世再拜入${sect.name}，便帶著其中兩成入門，最多 ${most} 貢獻，並可取回一件刻下的裝備。叛門或離宗則一筆勾銷。${meta.bequest && !bequest ? `石壁上還留著前世在${sectName(meta.bequest.sect)}刻下的一份，另刻新的會取代它。` : ''}`),
+      h('ul', {},
+        row(bequest ? `已刻下 ${bequest.merit} 貢獻` : '刻下名字', `${bequest ? `來世可得 ${bequestWorth(bequest.merit)} 貢獻` : ''}${bequest && step ? '。' : ''}${step ? `再刻 ${step}，來世可得 ${bequestWorth((bequest?.merit ?? 0) + step)} 貢獻` : ''}`,
+          button(reason ?? '刻下', stayWith({ type: 'bequeath' }), reason !== null))),
+      ...(bequest ? [
+        h('p', { class: 'note' }, bequest.gear ? `留給來世的裝備：${byId(gearItems, bequest.gear).name}。東西仍歸你用，隨時可以改換。` : '再選一件裝備一併留下，東西仍歸你用。'),
+        h('div', { class: 'row' }, ...life.gear.owned.map((id) => button(byId(gearItems, id).name, stayWith({ type: 'bequeathGear', id }), bequest.gear === id))),
+      ] : []),
     ];
   }
 
@@ -411,6 +503,7 @@ export function openGround(context: AppContext, place: PlaceKind): void {
       ...(own ? [h('p', { class: 'balance' }, own.cap ? h('span', {}, `${own.unit} `, h('strong', {}, String(tally(stock))), ` / ${own.cap}，`) : '', `聲望 ${life.sect!.renown}，靈石 ${life.stones}`)] : []),
       ...(influence(life) > 1 ? [h('p', { class: 'note' }, `你在門中說得上話，丹堂的份例與外務堂的靈石為平常的 ${percent(influence(life))}。`)] : []),
       h('ul', {},
+        ...(own ? [row('論功折獻', `執掌堂口每年得 ${vaultRules.elder.dues.perYear} 貢獻，最多積${duration(vaultRules.elder.dues.capMonths)}。已積 ${duesOf(life).merit}`, button('領取', stayWith({ type: 'collectDues' }), !duesOf(life).merit))] : []),
         ...(own?.shares ?? []).map((share) => {
           const reason = whyCannotDraw(life, share);
           return row(share.label, describeShare(life, share.id), button(reason ?? `${share.cost} 份`, stayWith({ type: 'drawShare', id: share.id }), reason !== null));
@@ -457,8 +550,9 @@ export function openGround(context: AppContext, place: PlaceKind): void {
 
 /** 設施的一項用途：花費、效果與限制 */
 function describeOption(life: Life, option: FacilityOption): string {
-  const { months, effect } = option;
-  const cost = [months && `費時${duration(months)}`, option.stones && `${scaleStones(life, option.stones)} 靈石`, option.merit && `${option.merit} 貢獻`].filter(Boolean).join('、');
+  const { effect } = option;
+  const { months, merit } = costOf(life, option);
+  const cost = [months && `費時${duration(months)}`, option.stones && `${scaleStones(life, option.stones)} 靈石`, merit && `${merit} 貢獻`].filter(Boolean).join('、');
   const left = usesLeft(life, option);
   const limit = left === null ? '' : `。${option.limit!.per === 'realm' ? '此大境界' : '這一世'}還可 ${left} 次`;
   return `${cost && `${cost}。`}${describeEffect(life, option, effect)}${limit}`;
@@ -479,6 +573,7 @@ function describeEffect(life: Life, option: FacilityOption, effect: FacilityEffe
     case 'lecture': return `修為約增 ${whole(monthlyGain(life) * effect.gainMonths)}，抵得上${duration(effect.gainMonths)}打坐`;
     case 'comprehend': return `有 ${percent(effect.chance)} 機率悟性 +1`;
     case 'vein': return `修為為平常打坐的 ${percent(effect.sitFactor)}，不算沉澱`;
+    case 'retreat': return `修為為平常打坐的 ${percent(effect.sitFactor)}，坐滿即出關；此大境界的沉澱上限另加 ${percent(effect.settle)}`;
     case 'prison': return '與一名同階的正派俘虜死鬥，敗則此世終結。勝則奪走他一門與你靈根不同的技法，須主修本宗的無相心法才能施展。見到對手後仍可收手';
     case 'sacrifice': return `${effect.hp ? `這一世氣血上限永久 -${percent(effect.hp)}` : `壽元 -${effect.years} 年`}，貢獻 +${effect.merit}`;
   }

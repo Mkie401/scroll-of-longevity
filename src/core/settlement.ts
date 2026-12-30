@@ -73,6 +73,8 @@ export function settle(life: Life, meta: Meta, cause: DeathCause): Settlement {
   meta.echoes = characters.flatMap(({ echoes }) => echoes).filter((id) => life.flags.includes(id));
   meta.lastCause = ending.flag ?? cause;
   meta.lineage = life.sect && life.sect.rank >= TRUE_DISCIPLE ? life.sect.id : null;
+  // 沒有新刻的，前世那一份還留在石壁上
+  if (life.sect?.bequest) meta.bequest = { ...life.sect.bequest, sect: life.sect.id };
   meta.lastRecipes = [...life.recipes];
   meta.pastNames = [...life.metNames];
   if (cause === 'beast' || cause === 'human' || cause === 'secretRealm' || cause === 'sectWar' || cause === 'tribulation') meta.timesSlain += 1;

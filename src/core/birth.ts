@@ -180,6 +180,7 @@ export function createLife(rng: Rng, meta: Meta): Life {
     ...sectlessStart(),
     abode: meta.abode && { ...meta.abode },
     gear: bareHands(),
+    urn: { held: null, found: null },
     physique: null,
     physiqueDraw: null,
     bodyState: freshBody(),

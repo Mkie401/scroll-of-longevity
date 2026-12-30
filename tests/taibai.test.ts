@@ -52,7 +52,7 @@ describe('外門贈劍', () => {
 
   it('四柄劍不會隨機掉落', () => {
     const { life } = disciple(1, { gear: worn(null) });
-    const own = gearItems.filter(({ sect }) => sect === 'taibai').map(({ id }) => id);
+    const own = gearItems.filter(({ sect, signature }) => sect === 'taibai' && !signature).map(({ id }) => id);
     expect(own).toHaveLength(4);
     for (let seed = 0; seed < 300; seed++) for (const tier of [undefined, 0, 2]) expect(own).not.toContain(rollGear(life, new Rng(seed), 'sword', false, tier)!.id);
   });

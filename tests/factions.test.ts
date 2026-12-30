@@ -101,7 +101,7 @@ describe('魔道奪位', () => {
 
   it('真傳以上每隔數年會有人奪位：守住得聲望，落敗或讓位都降一階', () => {
     const save = member('xuesha', 3, { stage: 10 });
-    save.life.sect!.duty = { hall: 'elixir', since: 0, countedAt: 0, stock: 1, dispatch: null };
+    save.life.sect!.duty = { hall: 'elixir', since: 0, paidAt: 0, countedAt: 0, stock: 1, dispatch: null };
     expect(stirUsurper(structuredClone(save.life), new Rng(1), 1000)).toBe(true);
     save.life.sect!.lastUsurped = save.life.ageMonths - 1;
     expect(stirUsurper(save.life, new Rng(1), 1000)).toBe(false);

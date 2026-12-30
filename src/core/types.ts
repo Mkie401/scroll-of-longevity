@@ -1,3 +1,4 @@
+import type { Soul } from './signature-rules';
 import type { BoonEffects, DomainId, LawId, MazeContent, SkillConditionId } from './data';
 
 export type AttributeId = 'insight' | 'mood' | 'luck';
@@ -189,6 +190,30 @@ export interface Duty {
   /** 丹堂的份例，或執法堂積下的案子 */
   stock: number;
   dispatch: { id: string; sentAt: number } | null;
+  /** 上次把功勞折成貢獻時的年齡（月） */
+  paidAt: number;
+}
+
+/** 寶庫架上的一件東西；兌換後留著空位 */
+export interface VaultItem {
+  kind: 'gear' | 'ware' | 'plate' | 'recipe' | 'rare';
+  id: string;
+  sold: boolean;
+}
+
+/** 寶庫目前擺出的一批，還沒看過為 null */
+export interface Vault {
+  /** 第幾批 */
+  edition: number;
+  items: VaultItem[];
+  /** 這一批已請執事換過 */
+  reshuffled: boolean;
+}
+
+/** 刻在祖師堂、留給下一世的貢獻與裝備 */
+export interface Bequest {
+  merit: number;
+  gear: string | null;
 }
 
 export interface Membership {
@@ -224,6 +249,12 @@ export interface Membership {
   /** 魔道：最近一次繳清血稅（長老為收帳）與收到帳紙時的年齡（月，沒有過為 -1） */
   lastTithe: number;
   titheNoted: number;
+  vault: Vault | null;
+  /** 長老：請出來、還沒用掉的鎮宗之寶，與這一世刻下的功勞 */
+  regalia: string | null;
+  bequest: Bequest | null;
+  /** 前世刻下、還沒取回的裝備 */
+  inherited: string | null;
 }
 
 /** 一趟血擂：碗裡的彩頭在收手時才到手，落敗則歸對手 */
@@ -535,6 +566,8 @@ export interface Life {
   stolenTalents: string[];
   loadout: Loadout;
   gear: Gear;
+  /** 收魂甕裡的魂，與在甕口等著換進去的 */
+  urn: { held: Soul | null; found: Soul | null };
   /** 體質，尚未覺醒為 null */
   physique: string | null;
   bodyState: BodyState;
@@ -747,10 +780,12 @@ export interface Meta {
   collection: Collection;
   /** 最近一次敗在天劫下的那一世，沒有過為 null */
   past: Fallen | null;
+  /** 刻在某一宗祖師堂的功勞，再拜入同一宗時取回 */
+  bequest: (Bequest & { sect: string }) | null;
 }
 
 interface SaveBase {
-  version: 38;
+  version: 39;
   /** 亂數狀態一併存檔，重新整理也無法改變結果 */
   rng: number;
   worldMonths: number;
