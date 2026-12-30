@@ -136,8 +136,8 @@ export function begin(save: LivingSave, rng: Rng, adventure: Adventure): Story |
 }
 
 /** 這一世的線頭與上一世的重大選擇是否都相符 */
-const fits = ({ life, meta }: LivingSave, { flags = [], without = [], echoes = [], withoutEchoes = [], minRank = -1, maxRank = Infinity, boon, withoutClues = [] }: Condition): boolean =>
-  (life.sect?.rank ?? -1) >= minRank && (life.sect?.rank ?? -1) <= maxRank &&
+const fits = ({ life, meta }: LivingSave, { flags = [], without = [], echoes = [], withoutEchoes = [], minRank = -1, maxRank = Infinity, maxStage = Infinity, boon, withoutClues = [] }: Condition): boolean =>
+  (life.sect?.rank ?? -1) >= minRank && (life.sect?.rank ?? -1) <= maxRank && life.stage <= maxStage &&
   (!boon || boonSum(life, boon) > 0) && !withoutClues.some((id) => meta.clues.includes(id)) &&
   flags.every((id) => life.flags.includes(id)) && !without.some((id) => life.flags.includes(id)) &&
   echoes.every((id) => meta.echoes.includes(id)) && !withoutEchoes.some((id) => meta.echoes.includes(id));

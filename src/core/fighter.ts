@@ -127,6 +127,8 @@ export function playerFighter(life: Life): Fighter {
   return underRule({
     ...(main && !main.second && { mainArt: { name: main.art.name, passive: main.passive } }),
     ...(life.urn.held && { soul: life.urn.held }),
+    ...(life.beatenSects && { houses: life.beatenSects.length }),
+    ...(life.loadout.vow !== undefined && { vow: life.loadout.vow }),
     name: life.name,
     // 演武時帶著上一場的傷
     ...(life.delve?.kind === 'arena' && { health: life.delve.vigor }),

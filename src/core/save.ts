@@ -826,6 +826,8 @@ function checkWandering(life: Json): void {
   if (new Set(defeated).size !== defeated.length) throw new Error('存檔欄位有誤：defeatedBosses');
   if (!(life.rhymes as string[]).every((id) => defeated.includes(id))) throw new Error('存檔欄位有誤：rhymes');
   const { domain } = requireObject(life.loadout, 'loadout');
+  const { vow } = requireObject(life.loadout, 'loadout');
+  if (vow !== undefined && ![0, 1, 2].includes(vow as number)) throw new Error('存檔欄位有誤：loadout');
   if (domain !== null && !domains.some(({ id }) => id === domain)) throw new Error('存檔欄位有誤：loadout');
   if (life.delve !== null) checkDelve(requireObject(life.delve, 'delve'), life);
 }
@@ -845,6 +847,7 @@ function checkDelve(delve: Json, life: Json): void {
     entrants.forEach((entrant) => byId(enemies, entrant.enemyId));
     if (!rounds.length || !rounds.every((alive) => Array.isArray(alive) && alive.every((index) => entrants[index]))) throw wrong();
     byId(gearItems, prize);
+    if (delve.stake !== undefined) byId(skills, delve.stake as string);
     byId(assembly.rules, rule);
     seen.forEach((id) => byId(assembly.scenes, id));
     return;

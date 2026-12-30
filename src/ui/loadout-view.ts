@@ -6,7 +6,8 @@ import { bodyAllowsSkill } from '../core/crippled';
 import {
   arts, balance, byId, domains, elements, elixirRules, elixirs, gearItems, legends, gearRules, heirlooms, pills, plates, realms, relics, skillConditions, skills, treasures, type Art, type Elixir, type GearItem, type Heirloom, type Pill, type Plate, type Relic, type Skill, type SkillConditionId, type Treasure,
 } from '../core/data';
-import { STAT_NAMES, describePassive, slotName } from '../core/gear';
+import { STAT_NAMES, describePassive, slotName, wornItem } from '../core/gear';
+import { signedPercent } from '../core/numbers';
 import type { Action } from '../core/game';
 import { activeBranch, artLevel, canAttain, canRecast, masteredSkill, masteryLevel, masteryName, masteryPoints, nextNeed, ownSkill, refineSkill } from '../core/mastery';
 import { describePill, pillCount } from '../core/pills';
@@ -295,6 +296,17 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
     return h('div', { class: 'domain-row' }, h('label', {}, h('b', {}, '領域'), picker), h('span', {}, `${current.description}。`));
   }
 
+  /** 三刻斬天劍：上陣前先立誓 */
+  function oathPicker(life: Life): HTMLElement | false {
+    const rule = wornItem(life, 'sword')?.passive.signature;
+    if (rule?.type !== 'oath') return false;
+    const picker = h('select', { 'data-oath': '', 'aria-label': '三刻斬天劍立下的誓', onChange: () => {
+      dispatch({ type: 'equip', loadout: { ...life.loadout, vow: Number(picker.value) } });
+      refresh('[data-oath]');
+    } }, ...rule.vows.map(({ name, rounds, attack }, index) => h('option', { value: String(index), selected: index === (life.loadout.vow ?? 1) }, `${name}，${rounds} 回合，攻擊 ${signedPercent(attack)}`)));
+    return h('div', { class: 'domain-row' }, h('label', {}, h('b', {}, '立誓'), picker), h('span', {}, `過了時限還沒分出勝負，攻擊改為 ${signedPercent(rule.after)}。`));
+  }
+
   /** 仙體的雙域：第二座不受主修功法限制 */
   function secondPicker(life: Life): HTMLElement {
     const current = secondDomainOf(life)!;
@@ -312,6 +324,7 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
     const resonances = tab === 'arts' ? activeResonances(life) : [];
     return h('section', { class: 'wardrobe', 'aria-label': '已裝備' },
       h('div', { class: slots.filter(({ side }) => side === 'right').length > 3 ? 'dressing wide' : 'dressing' }, column('left'), figure(life), column('right')),
+      tab === 'gear' && oathPicker(life),
       tab === 'arts' && canUnfold(life) && domainPicker(life),
       tab === 'arts' && secondDomainOf(life) && secondPicker(life),
       resonances.length > 0 && h('ul', { class: 'resonances', 'aria-label': '主輔共鳴' }, ...resonances.map(({ name, description, whole }) => {

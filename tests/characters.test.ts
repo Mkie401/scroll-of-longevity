@@ -133,10 +133,10 @@ describe('醫者一脈', () => {
 });
 
 describe('主線線索', () => {
-  it('八條主線與兩條旁證，碎片湊齊才顯示全文', () => {
-    expect(clues.map(({ name }) => name)).toEqual(['斷代史籍', '殘缺碑文', '正派秘辛', '魔道殘卷', '問壽錄終頁', '凡軀之證', '高空餘響', '墜落者遺骨', '斷橋之證', '魁首碑']);
+  it('八條主線與三條旁證，碎片湊齊才顯示全文', () => {
+    expect(clues.map(({ name }) => name)).toEqual(['斷代史籍', '殘缺碑文', '正派秘辛', '魔道殘卷', '問壽錄終頁', '凡軀之證', '高空餘響', '墜落者遺骨', '斷橋之證', '魁首碑', '九聲鐘']);
     expect(mainClues).toHaveLength(8);
-    expect(clues.filter(({ side }) => side).map(({ id }) => id)).toEqual(['mortal', 'championStele']);
+    expect(clues.filter(({ side }) => side).map(({ id }) => id)).toEqual(['mortal', 'championStele', 'nineBells']);
     const letter = byId(clues, 'righteous');
     expect(letter.text).toContain(letter.fragments!.map(({ text }) => text).join(''));
     const { meta } = at('village');

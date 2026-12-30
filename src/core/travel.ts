@@ -542,6 +542,7 @@ function resolveFight(save: LivingSave, rng: Rng, burning: boolean, offering: bo
     if (encounter.kind === 'boss') notes.push(...defeatBoss(save, rng, encounter.enemyId));
     if (deadly) notes.push(...reapYears(life, encounter.stage), ...catchSoul(life, foeUnit, enemyName, encounter.stage));
     if (encounter.kind === 'scourge') notes.push(...unseal(save));
+    if (enemy.sect && !life.beatenSects?.includes(enemy.sect)) life.beatenSects = [...life.beatenSects ?? [], enemy.sect];
     if (encounter.kind === 'leaving') departSect(life, false);
     if (encounter.kind === 'pursuit' && life.pursuit) {
       life.pursuit.huntersLeft -= 1;
@@ -727,6 +728,7 @@ export function equip(life: Life, loadout: Loadout): void {
   }
   if ([loadout.art, loadout.second].some((id) => id !== null && !canStudy(life, byId(arts, id)))) throw new Error('殘軀修不了這門功法');
   if (loadout.skills.some((id) => !canUseSkill(life, byId(skills, id), loadout))) throw new Error('靈根不合，無法施展這門技法');
+  if (loadout.vow !== undefined && ![0, 1, 2].includes(loadout.vow)) throw new Error('沒有這種誓言');
   if (loadout.formation !== null && !canLay(life, loadout.formation)) throw new Error('不能佈下這個陣法');
   if (loadout.domain !== life.loadout.domain && !canUnfold(life)) throw new Error('煉虛之後才能展開領域');
   if (loadout.domain !== null) byId(domains, loadout.domain);
@@ -734,7 +736,7 @@ export function equip(life: Life, loadout: Loadout): void {
   const conditions = Object.entries(loadout.conditions);
   if (conditions.some(([id, condition]) => !life.knownSkills.includes(id) || !skillConditions.some((c) => c.id === condition))) throw new Error('施放條件不合法');
   life.loadout = {
-    art: loadout.art, second: loadout.second, formation: loadout.formation, domain: loadout.domain, skills: [...loadout.skills],
+    art: loadout.art, second: loadout.second, formation: loadout.formation, domain: loadout.domain, skills: [...loadout.skills], ...(loadout.vow !== undefined && { vow: loadout.vow }),
     conditions: Object.fromEntries(conditions.filter(([, condition]) => condition !== 'always')),
   };
 }

@@ -90,6 +90,19 @@ export function evolveSkill(skill: Skill, { cooldown = skill.cooldown, qiCost = 
   return { ...skill, cooldown, qiCost, effects: [...skill.effects.map((effect) => ({ ...effect, ...change[effect.type] }) as SkillEffect), ...add] };
 }
 
+/** 還沒圓滿、可以押出去的技法，由熟到生 */
+export const stakeable = (life: Life): string[] =>
+  life.loadout.skills.filter((id) => masteryPoints(life, id) > 0 && masteryPoints(life, id) < levels.at(-1)!.need).sort((a, b) => masteryPoints(life, b) - masteryPoints(life, a));
+
+/** 直接增減熟練度，不受倍率影響 */
+export function shiftMastery(life: Life, id: string, change: number): string[] {
+  const before = masteryLevel(life, id);
+  life.mastery[id] = Math.min(levels.at(-1)!.need, Math.max(0, Math.round((life.mastery[id] ?? 0) + change)));
+  const after = masteryLevel(life, id);
+  const { name } = byId(skills, id);
+  return [`${name}熟練度 ${change < 0 ? '-' : '+'}${Math.round(Math.abs(change))}`, ...(after === before ? [] : [`${name}${after > before ? '練至' : '退回'}${masteryName(after)}`])];
+}
+
 /** 練到這一重、選了這個化境的技法；化境要五重才生效 */
 export function masteredSkill(id: string, level: number, branchId?: string): Skill {
   const skill = byId(skills, id);

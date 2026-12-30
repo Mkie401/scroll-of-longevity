@@ -2,7 +2,7 @@ import type { BattleReport } from './battle';
 import { boonSum } from './boons';
 import { dueSeal, powerOf, tribulationStrength } from './immortal';
 import { isComplete } from './clues';
-import { byId, heaven, immortal, laws as allLaws, mainClues, tribulation, type Guard, type LawId, type TribulationStep, type Ward } from './data';
+import { assembly, byId, heaven, immortal, laws as allLaws, mainClues, tribulation, type Guard, type LawId, type TribulationStep, type Ward } from './data';
 import { addChronicle, addLog, isAtCap } from './life';
 import { scaleStones } from './rewards';
 import { addMerit, sectOf } from './sect';
@@ -64,7 +64,8 @@ export function startTribulation(life: Life, meta: Meta): void {
   const skipped = powerOf(life, 'treadHeaven') !== undefined;
   life.delve = { kind: 'tribulation', step: skipped ? 2 : 1, health: 1, qi: 1 };
   meta.tribulationSeen = true;
-  addLog(life, `${texts.start}${skipped ? `${immortal.texts.tread}${steps[1]!.text}` : steps[0]!.text}`, 'bad');
+  const cup = life.flags.includes('asmCupDrunk') ? assembly.texts.cupDrunk : life.flags.includes('asmCupLeft') ? assembly.texts.cupLeft : '';
+  addLog(life, `${texts.start}${cup}${skipped ? `${immortal.texts.tread}${steps[1]!.text}` : steps[0]!.text}`, 'bad');
   addChronicle(life, texts.startChronicle, 'milestone');
 }
 

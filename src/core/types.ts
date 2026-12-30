@@ -449,7 +449,14 @@ export interface Entrant {
   edge: number;
   /** 喬裝成散修的皇族之女，與她對你的態度 */
   heir?: 'stranger' | 'friend' | 'foe';
+  /** 煉虛以上的對手會展開的領域 */
+  domain?: DomainId;
+  /** 這一世在低階組交過手的人，與上回是贏過他還是輸給他 */
+  past?: 'won' | 'lost';
 }
+
+/** 低階組最後交手的那個人，到了元嬰組會再遇一次 */
+export type OldFoe = Pick<Entrant, 'sect' | 'name' | 'enemyId'> & { past: 'won' | 'lost' };
 
 /** 天衍論道會：五天的賽程，白天上臺、夜裡見人 */
 /** 魔修易容潛入論道會 */
@@ -476,19 +483,20 @@ export interface DisguiseDelve {
 
 export interface AssemblyDelve {
   kind: 'assembly';
-  /** 0 為築基組，1 為金丹組 */
+  /** assembly.json 的第幾組；元嬰以上的高階組白天辦事、夜裡上臺 */
   group: number;
   /** 第幾天，1 起算 */
   day: number;
+  /** 自由活動的時段：低階組是夜裡，高階組是白天 */
   night: boolean;
-  /** 今晚還能做幾件事 */
+  /** 這段時間還能做幾件事 */
   acts: number;
   /** 還沒爭到名額、在籤表上、比完了，或名額給了別人 */
   seat: 'open' | 'held' | 'done' | 'out';
   entrants: Entrant[];
   /** 自己在籤表上的位置 */
   self: number;
-  /** 每一輪還在臺上的人，第一項是全部十六席 */
+  /** 每一輪還在臺上的人，第一項是全部席次 */
   rounds: number[][];
   /** 剩餘氣血的比例 */
   health: number;
@@ -500,6 +508,8 @@ export interface AssemblyDelve {
   seen: string[];
   rule: string;
   prize: string;
+  /** 押給當主的技法 */
+  stake?: string;
 }
 
 export type Delve = CaveDelve | TowerDelve | MazeDelve | VoyageDelve | PalaceDelve | TrialDelve | TribulationDelve | AssemblyDelve | DisguiseDelve;
@@ -516,6 +526,8 @@ export interface Loadout {
   skills: string[];
   /** 各門技法的施放條件，沒有記下的為就緒即放 */
   conditions: Record<string, SkillConditionId>;
+  /** 三刻斬天劍立下的誓：第幾種時限，沒選就是中間那一種 */
+  vow?: number;
 }
 
 export type GearSlot = 'sword' | 'robe' | 'treasure';
@@ -649,6 +661,10 @@ export interface Life {
   lastAssembly?: number;
   /** 聽說過哪一屆論道會開鑼 */
   assemblyNoted?: number;
+  /** 低階組最後交手的人 */
+  oldFoe?: OldFoe;
+  /** 這一世勝過哪些宗門的人 */
+  beatenSects?: string[];
   /** 這一世進去過的秘境（地點 id），每個只能去一次 */
   realmsVisited: string[];
   /** 這一世擊敗過的道標強敵 */

@@ -1092,6 +1092,8 @@ export type Effect =
   /** 易容潛入時旁人的疑心，與某一樁勾當的把握（沒寫 job 就三樁都算） */
   | { type: 'suspicion'; value: number }
   | { type: 'prep'; value: number; job?: string }
+  /** 在論道會把一門還沒圓滿的技法押給當主：最熟或最生疏的 */
+  | { type: 'stakeSkill'; pick: 'best' | 'worst' }
   /** 從論道會偷出來的那件獎品 */
   | { type: 'prize' }
   /** 叛出宗門 */
@@ -1112,6 +1114,8 @@ export interface Condition {
   /** 在宗門裡的階級；無門無派的人不符合 minRank */
   minRank?: number;
   maxRank?: number;
+  /** 修為不超過這個小階段 */
+  maxStage?: number;
   /** 這一世須有的跨世加成 */
   boon?: 'pawnLedger';
   /** 這幾條主線線索都還沒得到過 */
@@ -2369,6 +2373,12 @@ export interface AssemblyScene extends Adventure {
   nights?: number[];
   group?: number;
   competing?: boolean;
+  /** 只在高階組出現；沒寫的只在低階組出現 */
+  high?: boolean;
+  /** 昔日對手也在籤表上，與上回的勝負 */
+  past?: 'won' | 'lost';
+  /** 手上要有還沒圓滿的技法可押 */
+  stakes?: boolean;
   /** 夜裡選擇時看到的一句話 */
   teaser: string;
 }
@@ -2397,13 +2407,16 @@ export const assembly = {
   months: number;
   /** 開鑼的消息只告訴修為在這以下的人 */
   heraldUntil: number;
-  groups: { id: string; name: string; stages: [number, number]; /** 哪一天上臺 */ day: number; /** 魁首讀到的線索碎片 */ clue: string; prizes: string[] }[];
+  groups: { id: string; name: string; stages: [number, number]; /** 哪一天上臺 */ day: number; /** 各輪的名稱，席次是 2 的幾次方也由此而來 */ rounds: string[]; strengths: number[]; /** 夜裡關上城門才比的高階組 */ high?: boolean; /** 高階組的散修席 */ rogues?: number; /** 魁首讀到的線索碎片 */ clue: string; prizes: string[] }[];
   days: string[];
-  rounds: string[];
+  /** 高階組看到的五天 */
+  highDays: string[];
   /** 以貢獻換本宗名額的價錢 */
   seatPrice: number;
+  /** 高階組到了這個階級直接有席位 */
+  seatRank: number;
+  highMeditation: number;
   qualifier: { sect: number; rogue: number };
-  strengths: number[];
   spread: number;
   /** 兩場之間自然回復，與特地療傷再回復的比例 */
   recover: number;
@@ -2415,14 +2428,17 @@ export const assembly = {
   /** 皇族之女在第幾輪遇上，與她各種態度的強弱偏差 */
   heir: { round: number; stranger: number; friend: number; foe: number };
   rogues: string[];
-  rules: { id: string; name: string; text: string; energy?: number }[];
+  rules: { id: string; name: string; text: string; energy?: number; /** 只有高階組會抽到，與至少要有的修為 */ high?: boolean; minStage?: number; bout?: number; handicap?: number }[];
   /** 依勝場數 */
   rewards: { merit: number[]; stones: number[]; renown: number };
   wagers: { flag: string; win: Effect[]; text: string }[];
   wagerWins: number;
+  /** 押給當主的技法，奪魁與沒奪魁時熟練度各乘多少 */
+  skillStake: { win: number; lose: number };
   /** 散會時清掉的旗標 */
   passing: string[];
-  texts: Record<'herald' | 'opening' | 'drawer' | 'ruleText' | 'champion' | 'beaten' | 'yielded' | 'seatWon' | 'seatLost' | 'seatBought' | 'seatFree' | 'watch' | 'scout' | 'treat' | 'meditate' | 'dawn' | 'leave' | 'award' | 'awardSeat' | 'stele' | 'steleAgain' | 'steleQuiet' | 'closing' | 'closingChampion' | 'closingRest', string>;
+  texts: Record<'herald' | 'opening' | 'drawer' | 'ruleText' | 'champion' | 'beaten' | 'yielded' | 'seatWon' | 'seatLost' | 'seatBought' | 'seatFree' | 'watch' | 'scout' | 'treat' | 'meditate' | 'dawn' | 'leave' | 'award' | 'awardSeat' | 'stele' | 'steleAgain' | 'steleQuiet' | 'closing' | 'closingChampion' | 'closingRest'
+    | 'openingHigh' | 'seatFreeHigh' | 'seatWonHigh' | 'dusk' | 'dawnHigh' | 'meditateHigh' | 'awardHigh' | 'championHigh' | 'bell' | 'bellAgain' | 'bellQuiet' | 'closingHigh' | 'taught' | 'stakeWon' | 'stakeLost' | 'cupDrunk' | 'cupLeft', string>;
   pages: Page[];
   scenes: AssemblyScene[];
 };

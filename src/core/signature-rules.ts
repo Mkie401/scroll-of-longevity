@@ -36,6 +36,18 @@ export type SignatureRule = { description: string } & (
   | { type: 'knot'; share: number }
   /** 鎮棺釘：開戰就有一具屍傀，倒下 rounds 回合後重新爬起 */
   | { type: 'nail'; rounds: number }
+  /** 萬象絕劍：這一世勝過幾宗的人就有幾道劍勢，至多 max 道，每回合斬出一道，威力 power */
+  | { type: 'myriad'; max: number; power: number }
+  /** 千戰不侵袍：這回合打出的傷害高過所受的，就把所受的還回 share */
+  | { type: 'tally'; share: number }
+  /** 震嶽定勝鑼：第 round 回合開始時，氣血比例低於對方便對調 */
+  | { type: 'gong'; round: number }
+  /** 三刻斬天劍：立誓在 vows 其中一種時限內取勝，期間攻擊提高 attack，過了時限改為 after */
+  | { type: 'oath'; vows: { name: string; rounds: number; attack: number }[]; after: number }
+  /** 天外無拘袍：對方的領域不利於自己的規則落不到身上；對方沒有領域時，他的陣法不轉 */
+  | { type: 'free' }
+  /** 碧落不歸盞：雙方每回合出手兩次、冷卻快一倍，由自己先動 */
+  | { type: 'twice' }
 );
 
 export interface SignaturePassive {
@@ -60,6 +72,7 @@ export interface SignatureState {
   gate: number | null;
   /** 藏鋒石：磨好了、還沒出的那一擊 */
   keen: boolean;
+  whetted: boolean;
   /** 冰封開始時對方累計承受的傷害 */
   ice: number | null;
   /** 金缽裡之後各回合要扣的傷 */
@@ -76,8 +89,10 @@ export interface SignatureState {
   /** 棺釘：上次見到幾具屍傀，與各要在第幾回合爬起 */
   corpses: number;
   rising: number[];
+  /** 萬象絕劍斬出幾道 */
+  slashes: number;
 }
 
 export const freshSignature = (): SignatureState => ({
-  blows: 0, growth: 0, embers: 0, gate: null, keen: false, ice: null, dues: [], rewrite: 0, hatched: 0, doom: null, blood: 0, counted: 0, drunk: 0, corpses: 0, rising: [],
+  blows: 0, growth: 0, embers: 0, gate: null, keen: false, whetted: false, ice: null, dues: [], rewrite: 0, hatched: 0, doom: null, blood: 0, counted: 0, drunk: 0, corpses: 0, rising: [], slashes: 0,
 });

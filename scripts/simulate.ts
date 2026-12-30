@@ -46,7 +46,7 @@ import { canSeekRefuge, refugeCost, stipendOf } from '../src/core/discipline';
 import { arenaFoe, arenaPause, whyNoArena } from '../src/core/blood-arena';
 import { captiveOf, collects, cutOf, owesTithe, whyCannotPay, type TitheWay } from '../src/core/tithe';
 import { disguiseOptions, strikeChance } from '../src/core/disguise';
-import { assemblyOptions, assemblySchedule, groupOf, whyNoAssembly, winsOf } from '../src/core/assembly';
+import { assemblyOptions, assemblySchedule, groupOf, isChampion, roundsOf, whyNoAssembly, winsOf } from '../src/core/assembly';
 import { checkChance, disputeWays, isTrial, trialOf, wayOf, whyCannotTry } from '../src/core/sect-trial';
 import type { Abode, CircleRole, Delve, GearSlot, Life, LivingSave, Save, TrialDelve } from '../src/core/types';
 import { heirArts } from '../src/core/wild';
@@ -131,7 +131,7 @@ function roaming(save: LivingSave): Action | undefined {
     life.stage >= minStage && !life.defeatedBosses.includes(id) && travelMonths(life, location) !== null &&
     estimateWinRate(life, { enemyId: enemy.id, stage, strength, laws, domain, deadly: true, kind: 'boss' }, 12) >= 0.75);
   if (target) return go(target.location) ?? (bossAt(life, life.location) && !whyCannotChallenge(life, target) ? { type: 'challengeBoss', id: target.id } : undefined);
-  if (groupOf(life.stage) >= 0 && assemblySchedule(save.worldMonths).open && whyNoAssembly(save) === null && !life.afflictions.some((a) => a.id === 'meridian')) {
+  if (groupOf(life.stage) >= 0 && !life.flags.includes(`asmCrown:${assembly.groups[groupOf(life.stage)]!.id}`) && assemblySchedule(save.worldMonths).open && whyNoAssembly(save) === null && !life.afflictions.some((a) => a.id === 'meridian')) {
     if (life.location === assembly.location) return { type: 'assembly' };
     if (travelMonths(life, assembly.location) !== null) return { type: 'move', to: assembly.location };
   }
@@ -641,8 +641,8 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
         record.赴會 += 1;
         record.勝場 += wins;
         if (life.delve.seat === 'done') record.上籤表 += 1;
-        if (wins >= assembly.wagerWins) record.進決賽 += 1;
-        if (wins === assembly.rounds.length) record.奪魁 += 1;
+        if (wins >= roundsOf(life.delve.group).length - 1) record.進決賽 += 1;
+        if (isChampion(result.save.life.delve)) record.奪魁 += 1;
       }
       if (action.type === 'startTribulation' && guardsOf(life).length) guarded += 1;
       if (action.type === 'advanceTribulation' && inTribulation(life)) {
@@ -944,6 +944,8 @@ function duelSignatures(): void {
   };
   const rate = (sect: (typeof sects)[number], stage: number, worn?: GearItem) => {
     const own = playerFighter(make(sect, stage, worn));
+    if (worn?.passive.signature?.type === 'myriad') own.houses = Number(option('houses') ?? 8);
+    if (worn?.passive.signature?.type === 'oath') own.vow = Number(option('vow') ?? 1);
     // 甕裡裝著同階的對手
     if (worn?.passive.signature?.type === 'urn') own.soul = { name: '舊敵', stage, might: Math.max(own.stats.attack, own.stats.spirit) };
     const rng = new Rng(77);
@@ -956,6 +958,21 @@ function duelSignatures(): void {
     return wins / sects.length / each;
   };
   const share = (value: number) => `${Math.round(value * 100)}%`;
+  // 論道會高階組的六件：各宗輪流帶上，對照同部位的地階、天階與古寶
+  if (process.argv.includes('--prizes')) {
+    const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
+    const some = sects.filter((_, index) => index % 3 === 0);
+    console.table(assembly.groups.filter(({ high }) => high).flatMap(({ prizes }) => prizes).map((id) => {
+      const item = byId(gearItems, id);
+      const peers = (tier: number) => gearItems.filter((other) => other.slot === item.slot && other.tier === tier && !other.sect && !other.unique);
+      return { 獎品: item.name, ...Object.fromEntries([10, 13, 16].flatMap((stage) => [
+        [`${stage}空`, share(mean(some.map((sect) => rate(sect, stage))))],
+        ...[4, 5].map((tier): [string, string] => [`${stage}${tier === 4 ? '天階' : '古寶'}`, share(mean(some.flatMap((sect) => peers(tier).map((other) => rate(sect, stage, other)))))]),
+        [`${stage}獎品`, share(mean(some.map((sect) => rate(sect, stage, item))))],
+      ])) };
+    }));
+    return;
+  }
   console.table(sects.filter(({ id }) => !chosen || chosen.includes(id)).flatMap((sect) => {
     const item = gearItems.find(({ sect: home, signature }) => signature && home === sect.id);
     if (!item) return [];
@@ -969,7 +986,7 @@ function duelSignatures(): void {
   }));
 }
 
-// 宗門獨特寶物的對戰：npm run simulate -- --signatures，可加 =gengjin,taibai 只看幾宗、--each= 每個對手打幾場、--foes=1.15 讓對手強一些
+// 宗門獨特寶物的對戰：npm run simulate -- --signatures，可加 =gengjin,taibai 只看幾宗、--each= 每個對手打幾場、--prizes 改看論道會高階組的六件獎品、--foes=1.15 讓對手強一些
 if (process.argv.some((arg) => arg.startsWith('--signatures'))) {
   duelSignatures();
   process.exit();

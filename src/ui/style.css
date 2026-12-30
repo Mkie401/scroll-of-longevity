@@ -825,7 +825,7 @@ button:disabled { cursor: not-allowed; }
 .way-facts:empty { display: none; }
 /* 論道會籤表 */
 .slip.bracket-card { width: min(1080px, 100% - 32px); max-width: none; max-height: calc(100vh - 32px); padding: 18px 28px; }
-.bracket { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.bracket { display: grid; grid-template-columns: repeat(var(--rounds, 5), minmax(0, 1fr)); gap: 10px; }
 .bracket section { display: flex; flex-direction: column; }
 .bracket h3 { margin: 0 0 4px; font-size: 1rem; font-weight: normal; text-align: center; }
 .bracket ol { flex: 1; display: flex; flex-direction: column; justify-content: space-around; margin: 0; padding: 0; list-style: none; gap: 3px; }
