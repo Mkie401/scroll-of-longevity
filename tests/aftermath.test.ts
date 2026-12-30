@@ -83,7 +83,7 @@ describe('收割與餘波', () => {
       const old = JSON.parse(JSON.stringify(demon()));
       old.version = version;
       delete old.life.deeds;
-      expect(living(parseSave(JSON.stringify(old)))).toMatchObject({ version: 38, life: { deeds: {} } });
+      expect(living(parseSave(JSON.stringify(old)))).toMatchObject({ version: 39, life: { deeds: {} } });
     }
     // 試玩檔的第 37 版只有餘波，還沒有後期強敵與天痕，做下的事要留著
     const trial = JSON.parse(JSON.stringify(save));

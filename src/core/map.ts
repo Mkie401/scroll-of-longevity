@@ -21,8 +21,8 @@ export const isTrespassing = (life: Life, location: Location): boolean =>
 export const isOpenTo = (life: Life, location: Location): boolean =>
   life.stage >= location.minStage || isTrespassing(life, location) || ferryHome(life)?.id === location.id;
 
-/** 只走境界允許的地點；身在修為不足之處（例如地圖改版前就在那裡）時可以一路退出來。回傳到達目的地最少要花的月數；走不到則為 null。 */
-export function travelMonths(life: Life, to: string): number | null {
+/** 只走境界允許的地點；身在修為不足之處（例如地圖改版前就在那裡）時可以一路退出來。回傳到得了的每個地方與最少要花的月數。 */
+export function reachable(life: Life): Map<string, number> {
   const distance = new Map([[life.location, 0]]);
   const queue = [life.location];
   const home = ferryHome(life);
@@ -39,8 +39,12 @@ export function travelMonths(life: Life, to: string): number | null {
       queue.push(next);
     }
   }
-  return isOpenTo(life, byId(locations, to)) ? distance.get(to) ?? null : null;
+  for (const id of distance.keys()) if (!isOpenTo(life, byId(locations, id))) distance.delete(id);
+  return distance;
 }
+
+/** 到一個地方最少要花的月數；走不到則為 null */
+export const travelMonths = (life: Life, to: string): number | null => reachable(life).get(to) ?? null;
 
 /** 帶著歸舟燈時，一步就能回去的地方 */
 export const isHaven = (life: Life, to: string): boolean =>

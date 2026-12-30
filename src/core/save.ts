@@ -1,6 +1,6 @@
-import { pastCause, sectlessStart, startingKit, wanderingStart } from './birth';
+import { freshTown, pastCause, sectlessStart, startingKit, wanderingStart } from './birth';
 import {
-  abodeRules, adventures, arts, assembly, balance, bosses, byId, clueEntries, consequences, domains, elements, elixirs, endings, enemies, expeditions, factionRules, gearItems, gearRules, heaven, heirlooms, immortal, immortalForms, laws, legacyPerks, legacyPhysiques, legends, locations, map, origins, pages, perks, physiques, pills, plates, ranks, realms, relicRules, relics, renamedPhysiques, routes, scenarios, sectRules, sects, sectTrials, skillConditions, skills, spoils, treasures, tribulation, type BoonEffects, type LegacyPerk,
+  abodeRules, adventures, arts, assembly, balance, bosses, byId, clueEntries, consequences, domains, elements, elixirs, endings, enemies, expeditions, factionRules, gearItems, gearRules, heaven, heirlooms, immortal, immortalForms, laws, legacyPerks, legacyPhysiques, legends, locations, map, origins, pages, perks, physiques, pills, plates, ranks, realms, relicRules, relics, renamedPhysiques, routes, scenarios, sectRules, sects, sectTrials, skillConditions, skills, spoils, townRules, treasures, tribulation, type BoonEffects, type LegacyPerk,
 } from './data';
 import { freshHeaven, freshLegends } from './heaven-rules';
 import { bareHands } from './gear';
@@ -901,6 +901,57 @@ function upgradeFromV37(save: Json): void {
   save.version = 38;
 }
 
+/** 第 39 版：城鎮的榜文、消息與存貨 */
+function upgradeFromV38(save: Json): void {
+  if (save.phase === 'life') requireObject(save.life, 'life').town ??= freshTown();
+  save.version = 39;
+}
+
+function checkBounty(value: unknown): void {
+  const bounty = requireObject(value, 'bounty');
+  byId(townRules.board.kinds, String(bounty.kind));
+  byId(townRules.towns, String(bounty.town));
+  byId(locations, String(bounty.target));
+  checkStage(bounty.stage);
+  requireNumbers(bounty, ['stones']);
+  if (bounty.extra !== null) byId(townRules.board.extras, String(bounty.extra));
+  if (bounty.enemyId !== undefined) byId(enemies, String(bounty.enemyId));
+  if (!['string', 'undefined'].includes(typeof bounty.name)) throw new Error('存檔欄位有誤：bounty');
+}
+
+function checkTown(life: Json): void {
+  const town = requireObject(life.town, 'town');
+  requireArrays(town, ['bounties', 'rumors', 'intel']);
+  for (const bounty of town.bounties as unknown[]) {
+    checkBounty(bounty);
+    requireNumbers(bounty as Json, ['deadline']);
+  }
+  for (const entry of town.rumors as unknown[]) {
+    const rumor = requireObject(entry, 'rumor');
+    byId(adventures, String(rumor.adventure));
+    byId(locations, String(rumor.location));
+  }
+  (town.intel as string[]).forEach((id) => byId(locations, id));
+  for (const [id, value] of Object.entries(requireObject(town.stocks, 'stocks'))) {
+    byId(townRules.towns, id);
+    const stock = requireObject(value, 'stocks');
+    requireNumbers(stock, ['edition']);
+    requireArrays(stock, ['board', 'stall', 'barter', 'bought']);
+    (stock.board as unknown[]).forEach(checkBounty);
+    for (const entry of stock.stall as unknown[]) {
+      const item = requireObject(entry, 'stall');
+      byId(townRules.stall.looks, String(item.look));
+      byId(townRules.stall.wares, String(item.ware));
+      requireNumbers(item, ['depth']);
+    }
+    for (const entry of stock.barter as unknown[]) {
+      const offer = requireObject(entry, 'barter');
+      byId(townRules.barter.asks, String(offer.ask));
+      byId(townRules.barter.gives, String(offer.give));
+    }
+  }
+}
+
 function checkFallen(value: unknown): void {
   const past = requireObject(value, 'past');
   requireArrays(past, ['roots', 'skills']);
@@ -997,7 +1048,8 @@ export function parseSave(text: string): Save {
   if (save.version === 35) upgradeFromV35(save);
   if (save.version === 36) upgradeFromV36(save);
   if (save.version === 37) upgradeFromV37(save);
-  if (save.version !== 38) throw new Error('不支援這個存檔版本');
+  if (save.version === 38) upgradeFromV38(save);
+  if (save.version !== 39) throw new Error('不支援這個存檔版本');
   requireNumbers(save, ['rng', 'worldMonths']);
 
   const meta = requireObject(save.meta, 'meta');
@@ -1048,6 +1100,7 @@ export function parseSave(text: string): Save {
     checkTreasures(life);
     checkClues(life);
     checkLegends(life);
+    checkTown(life);
     checkHeirlooms(life);
     checkAbode(life);
     leavePaused(life);

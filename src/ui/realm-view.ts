@@ -1,8 +1,8 @@
-import { byId, domains, expeditions, laws, map, type TowerRoom } from '../core/data';
+import { byId, domains, expeditions, laws, map, townRules, type TowerRoom } from '../core/data';
 import { lootName } from '../core/haul';
 import { remainingMonths } from '../core/life';
 import { locationOf } from '../core/map';
-import { burnYears, canBurn, wardenStage } from '../core/palace';
+import { burnYears, canBurn, isSheltered, wardenStage } from '../core/palace';
 import { stageName } from '../core/stages';
 import { fullWater, reachable, seeThroughChance } from '../core/maze';
 import { fullVigor, isLanding, isSummit, towerRoom, trialChance } from '../core/tower';
@@ -271,20 +271,21 @@ function palaceScene(life: Life, delve: PalaceDelve): Node[] {
         h('p', {}, h('b', {}, floor.name), h('span', {}, state === 'climbed' ? '守關者已敗' : `${floor.title}，${stageName(wardenStage(life, floor))}`)),
         h('p', { class: 'step-text' }, floor.text),
         h('ul', {}, ...rules.map(({ name, kind, brief, description }) => h('li', { title: description }, h('b', {}, `${kind}．${name}`), brief)))),
-      h('em', {}, state === 'climbed' ? '已破' : `燃壽${chineseNumber(years)}年`));
+      h('em', {}, state === 'climbed' ? '已破' : isSheltered(delve, index) ? '不必燃壽' : `燃壽${chineseNumber(years)}年`));
   });
   return [h('div', { class: 'choices' },
     h('h2', {}, `倒懸古宮，${ordinal(delve.floor)} ${floors[delve.floor]!.name}`),
     h('p', { class: canBurn(life) ? 'note' : 'warning dire' }, canBurn(life)
-      ? `天在腳下，階梯朝上倒掛。每上一層須燃去${chineseNumber(years)}年壽元，抵住此地的倒懸之壓。`
+      ? `天在腳下，階梯朝上倒掛。每上一層須燃去${chineseNumber(years)}年壽元，抵住此地的倒懸之壓。${isSheltered(delve, delve.floor) ? '你問到的那道臺階背風，這一層不必燃壽。' : ''}`
       : `你的壽元已不足${chineseNumber(years)}年，抵不住再上一層的倒懸之壓。只能帶著行囊離開。`),
     h('ol', { class: 'inverted-steps' }, ...steps))];
 }
 
 /** 古宮以壽元為資糧 */
-function lifespanGauge(life: Life, { floor }: PalaceDelve): HTMLElement {
+function lifespanGauge(life: Life, delve: PalaceDelve): HTMLElement {
   const { floors } = expeditions.palace;
-  const cost = (floors.length - floor) * burnYears(life);
+  const { floor } = delve;
+  const cost = (floors.length - floor - (isSheltered(delve, floor) ? 1 : 0)) * burnYears(life);
   return h('div', { class: canBurn(life) ? 'supply palace' : 'supply palace low' },
     h('p', {}, h('b', {}, `壽元尚餘 ${duration(remainingMonths(life))}`)),
     h('span', {}, `走到盡頭還要燃去${chineseNumber(cost)}年`));
@@ -346,7 +347,7 @@ export function realmButtons(life: Life, delve: Exploring, run: Run): RealmButto
     const { floors } = expeditions.palace;
     const years = burnYears(life);
     return [
-      { id: 'delve', label: `燃壽深入${floors[delve.floor]!.name}`, note: canBurn(life) ? `耗壽元${chineseNumber(years)}年，隨即迎戰守關者` : `壽元不足${chineseNumber(years)}年`, primary: true, disabled: !canBurn(life), onClick: run({ type: 'explore', index: 0 }) },
+      { id: 'delve', label: `${isSheltered(delve, delve.floor) ? '' : '燃壽'}深入${floors[delve.floor]!.name}`, note: isSheltered(delve, delve.floor) ? '不耗壽元，隨即迎戰守關者' : canBurn(life) ? `耗壽元${chineseNumber(years)}年，隨即迎戰守關者` : `壽元不足${chineseNumber(years)}年`, primary: true, disabled: !canBurn(life), onClick: run({ type: 'explore', index: 0 }) },
       leave('離開古宮', '行囊全數保留'),
     ];
   }
@@ -433,6 +434,7 @@ export function openRealmEntry(save: LivingSave, { dispatch }: AppContext): void
         h('div', { class: 'entry-danger' }, h('b', {}, '死'), h('p', { class: 'warning' }, '燈火耗盡就會死，這一世直接結束。盡頭的守燈者也是死鬥。')),
         h('div', { class: 'entry-oil' }, h('b', {}, '添購燈油'), store),
       ] : []),
+      ...(life.town.intel.includes(location.id) ? [h('p', { class: 'note' }, `沙驛城問來的消息：${townRules.intel.realms[realm]!.text}。`)] : []),
       h('p', { class: 'note' }, `一世只能去一次，中途離開也算。探索耗時${duration(expeditions.months)}。走到最後可得${realm === 'palace' ? '一條主線線索與' : ''}一件從未得過的飾品，跨世保留，每一世可選幾件帶上。最深處另有 ${percent(treasureChance(save.meta))} 的機會遇上只留這一世的異寶，沒遇上的話下次機會更高。`),
     ],
     choices: [

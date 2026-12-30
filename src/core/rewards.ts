@@ -100,6 +100,7 @@ export function whyUseless(life: Life, effects: Effect[]): string | null {
       case 'heal': return !life.afflictions.some((a) => CURABLE.includes(a.id));
       case 'skill': return learnableSkills(life).length === 0;
       case 'art': return learnableArts(life).length === 0;
+      case 'recipe': return abodeRules.recipes.every(({ id }) => (effect.id !== undefined && effect.id !== id) || life.recipes.includes(id));
       default: return false;
     }
   });

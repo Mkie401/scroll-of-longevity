@@ -37,6 +37,7 @@ import { activeTalents, playerFighter } from '../core/fighter';
 import { probe } from '../core/divine-sense';
 import { allied, enemyFighter, escapeLoss, escapeUnsettles, estimateWinRate, canIntimidate, hearsBell, isCornered, isWaiting } from '../core/travel';
 import { rankOf, sectAt, sectOf } from '../core/sect';
+import { bountiesAt, bountyRule, payableAt } from '../core/town';
 import { guardsOf, inTribulation, offersGuard, whyCannotGuard } from '../core/tribulation';
 import { describeToxicity, efficacyOf, isTurbid, toxicityFrom } from '../core/toxicity';
 import { abodeSummary, createAbode, openAbodeGate, openFacility } from './abode-view';
@@ -57,7 +58,8 @@ import { createMap } from './map-view';
 import { originFacts } from './origin-view';
 import { treeFacts, openPerkTree } from './perk-tree-view';
 import { openCodex } from './codex-view';
-import { openPlace, openShop, realmStatus } from './place-view';
+import { openPlace, realmStatus } from './place-view';
+import { openTown } from './town-view';
 import { openPhysique, physiqueFacts } from './physique-view';
 import { rootSpeed, rootTraits } from './root-text';
 import type { Exploring } from './realm-parts';
@@ -348,7 +350,11 @@ export class LifeView {
       ...(inAbode(life) ? [{ id: 'furnace', label: '丹房', note: life.abode!.furnace ? '煉丹' : '尚未修建', onClick: () => openFacility(this.context, 'furnace') }]
         : location.id === abodeRules.site && life.stage >= abodeRules.openStage ? [{ id: 'abode', label: '開闢洞府', note: whyCannotOpen(life) ?? '跨世保留', onClick: () => openAbodeGate(this.context) }] : []),
       ...assemblyAction(save, this.context),
-      ...(location.kind === 'market' ? [{ id: 'shop', label: '坊市', note: '買丹藥殘卷', onClick: () => openShop(this.context) }] : []),
+      ...(location.kind === 'market' ? [{ id: 'shop', label: '坊市', note: payableAt(life).length ? '有賞可領' : '貨鋪、茶館、懸賞', onClick: () => openTown(this.context) }] : []),
+      ...bountiesAt(life).slice(0, 1).map(({ bounty, index }): ActionButton => ({
+        id: 'bounty', label: bountyRule(bounty.kind).act, primary: true, onClick: run({ type: 'pursueBounty', index }),
+        note: bounty.kind === 'escort' ? '把箱子交給收貨的人' : bounty.enemyId ? `${byId(enemies, bounty.enemyId).name}，${stageName(bounty.stage)}` : `打聽${bounty.name}的下落`,
+      })),
       ...(offersGuard(life, 'array') ? [{ id: 'guard', label: '避雷陣盤', note: whyCannotGuard(life, 'array') ?? '籌備護道', onClick: () => openPlace(location, save, this.context) }] : []),
       ...(legendsHere(life).length ? [{ id: 'legend', label: '強敵', note: legendsHere(life).map((legend) => legendName(legend, save.meta)).join('、'), onClick: () => openPlace(location, save, this.context) }] : []),
       ...(seal ? [{ id: 'scourge', label: '引下天罰', note: `勝則解開${seal.name}`, primary: isFull(life), onClick: run({ type: 'summonScourge' }) }] : []),
@@ -541,7 +547,7 @@ function standing(life: Life): string {
   return life.pursuit ? '叛門之人' : '散修';
 }
 
-const ENCOUNTER_TITLES = { war: '宗門戰爭', tournament: '宗門大比', leaving: '離宗比試', pursuit: '宗門追兵', heirloom: '秘傳試煉', prison: '萬法牢獄', quota: '秘境名額', blood: '血鬥奪位', usurper: '有人奪位', writ: '魔令', writClaim: '同門搶功', feud: '仇家尋仇', boss: '道標強敵', tribulation: '天劫', arena: '血擂', tithe: '抓人抵稅', enforcer: '抗稅', scourge: '天罰', assembly: '天衍論道會', elder: '隱世老祖', hunt: '上古兇獸', remnant: '渡劫殘魂' } as const;
+const ENCOUNTER_TITLES = { war: '宗門戰爭', tournament: '宗門大比', leaving: '離宗比試', pursuit: '宗門追兵', heirloom: '秘傳試煉', prison: '萬法牢獄', quota: '秘境名額', blood: '血鬥奪位', usurper: '有人奪位', writ: '魔令', writClaim: '同門搶功', feud: '仇家尋仇', boss: '道標強敵', tribulation: '天劫', arena: '血擂', tithe: '抓人抵稅', enforcer: '抗稅', scourge: '天罰', assembly: '天衍論道會', elder: '隱世老祖', hunt: '上古兇獸', remnant: '渡劫殘魂', bounty: '懸賞' } as const;
 
 /** 血擂上勝了一場：碗裡有什麼，再打下去有幾分把握 */
 function arenaCard(life: Life, pause: ArenaRun): Node[] {

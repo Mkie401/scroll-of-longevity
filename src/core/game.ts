@@ -45,6 +45,8 @@ import { settle } from './settlement';
 import { realmIndex, realmOf } from './stages';
 import type { BattleResult } from './fighter';
 import { avoidEncounter, buy, equip, fightEncounter, hearsBell, intimidateEncounter, learnSomething, luckFactor, moveTo, travel } from './travel';
+import { claimBounty, dropBounty, hearGossip, pursueBounty, takeBounty, tendTown } from './town';
+import { buyCurio, buyIntel, sellGear, tradeAway } from './town-trade';
 import { claimTreasure } from './treasure-offer';
 import { advanceMonth } from './time';
 import { chooseFinal, faceTribulation, inTribulation, prepareGuard, startTribulation, useBreach, withdrawTribulation } from './tribulation';
@@ -90,6 +92,17 @@ export type Action =
   /** 秘境最深處的異寶擇一收下；id 為 null 是都不取，option 是要洗去的靈根或刻入的法則 */
   | { type: 'claimTreasure'; id: string | null; option?: string }
   | { type: 'buy'; id: string }
+  /** 茶館打聽消息；揭榜、放棄、到當地辦事與回城領賞，index 是榜文的次序 */
+  | { type: 'gossip' }
+  | { type: 'takeBounty'; index: number }
+  | { type: 'dropBounty'; index: number }
+  | { type: 'pursueBounty'; index: number }
+  | { type: 'claimBounty'; index: number }
+  /** 賣裝備、買舊貨攤上的東西、買秘境的情報，與以物易物 */
+  | { type: 'sellGear'; id: string }
+  | { type: 'buyCurio'; index: number }
+  | { type: 'buyIntel'; id: string }
+  | { type: 'tradeAway'; index: number; id: string }
   | { type: 'joinSect'; id: string }
   | { type: 'mission'; id: string }
   | { type: 'donate' }
@@ -194,7 +207,7 @@ export const NAME_MAX = 8;
 
 export function newSave(seed: number): Save {
   return {
-    version: 38,
+    version: 39,
     rng: seed | 0,
     worldMonths: 0,
     phase: 'birth',
@@ -251,6 +264,7 @@ export function act(current: Save, action: Action): ActionResult {
   // 每次行動後都記一遍，之後用掉、賣掉或失去的也留在圖鑑裡
   if (result.save.phase === 'life') {
     heraldAssembly(result.save);
+    tendTown(result.save);
     recordCollection(result.save.meta, result.save.life);
     noteAchievements(result.save.meta, result.save.life);
   }
@@ -411,6 +425,34 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
       const story = buy(save, rng, action.id);
       if (!wasFull) announceFull(life);
       return { save, story };
+    }
+    case 'gossip':
+      hearGossip(save, rng);
+      return { save };
+    case 'takeBounty':
+      takeBounty(life, action.index);
+      return { save };
+    case 'dropBounty':
+      dropBounty(life, action.index);
+      return { save };
+    case 'sellGear':
+      sellGear(life, action.id);
+      return { save };
+    case 'buyIntel':
+      buyIntel(life, action.id);
+      return { save };
+    case 'pursueBounty':
+    case 'claimBounty':
+    case 'buyCurio':
+    case 'tradeAway': {
+      const wasFull = isFull(life);
+      if (action.type === 'pursueBounty') {
+        if (pursueBounty(save, rng, action.index)) return end(save, 'lifespan');
+      } else if (action.type === 'claimBounty') claimBounty(save, rng, action.index);
+      else if (action.type === 'buyCurio') buyCurio(save, rng, action.index);
+      else tradeAway(save, rng, action.index, action.id);
+      if (!wasFull) announceFull(life);
+      return { save };
     }
     case 'joinSect':
       joinSect(life, meta, action.id, rng);

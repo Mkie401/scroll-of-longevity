@@ -2,7 +2,7 @@ import { simulateBattle, type Fighter } from './battle';
 import { begin, meetAdventure, meetAftermath, meetFate, type Story } from './adventure';
 import { beatAt } from './characters';
 import { canStudy, canStudySecond, canUseSkill, skillSlots } from './arts';
-import { adventures, arts, assembly, balance, byId, domains, enemies, gearRules, goods, heaven, immortal, legendRules, sects, skillConditions, skills, talents, texts, type Art, type Passive, type Skill } from './data';
+import { adventures, arts, assembly, balance, byId, domains, enemies, gearRules, goods, heaven, immortal, legendRules, sects, skillConditions, skills, talents, texts, type Art, type Good, type Passive, type Skill } from './data';
 import { payFate, payStones, playerFighter, profileOf, readyInnate, spareFate, type BattleResult } from './fighter';
 import { addTrace, meetThunder } from './heaven';
 import { hasForgotten } from './heaven-rules';
@@ -36,6 +36,7 @@ import { finishBout, finishQuota, rollSectEnemy } from './sect-hall';
 import { arenaLoss, loseArena, winArena } from './blood-arena';
 import { seizeTithe, settleTithe } from './tithe';
 import { realmIndex, stageName } from './stages';
+import { meetRumor, requireStock, robBounty, stockHere, winBounty } from './town';
 import { lifesaverOf, spendTreasure } from './treasure';
 import { advanceMonth } from './time';
 import { customOf } from './training';
@@ -152,6 +153,8 @@ export function travel(save: LivingSave, rng: Rng): TravelResult {
   }
   const beat = beatAt(save);
   if (beat) return { died: false, story: begin(save, rng, beat) };
+  const rumor = meetRumor(save, rng);
+  if (rumor) return { died: false, ...rumor };
   if (meta.marked && life.stage >= keepsakeStage(meta.marked)) return { died: false, story: begin(save, rng, byId(adventures, KEEPSAKE)) };
   if (meetFate(save, rng, balance.fate.perTravel) || meetAftermath(save, rng) || meetThunder(save, rng, months)) return { died: false };
   expose(life, rng);
@@ -216,14 +219,19 @@ export function buy(save: LivingSave, rng: Rng, id: string): Story | undefined {
   const { life } = save;
   const good = byId(goods, id);
   if (locationOf(life).kind !== 'market') throw new Error('這裡沒有坊市');
+  if (!isSoldHere(life, good)) throw new Error('這座城不賣這樣東西');
   const reason = whyCannotBuy(life, id);
   if (reason) throw new Error(reason);
   life.stones -= priceOf(life, good.price);
   if (good.once) life.flags.push(boughtFlag(id));
+  if (good.perEdition) requireStock(life).bought.push(id);
   const notes = good.elixir ? takeElixir(save, rng, good.elixir) : applyEffects(save, rng, good.effects).notes;
   addLog(life, `你買下${good.name}。${notes.length ? `${notes.join('，')}。` : ''}`, 'good');
   return rng.chance(customOf(life)?.tradeChance ?? 0) ? meetAdventure(save, rng) : undefined;
 }
+
+/** 有些東西只在一座城賣 */
+export const isSoldHere = (life: Life, { town }: Good): boolean => !town || town === life.location;
 
 const boughtFlag = (id: string) => `bought:${id}`;
 
@@ -231,6 +239,7 @@ const boughtFlag = (id: string) => `bought:${id}`;
 export function whyCannotBuy(life: Life, id: string): string | null {
   const good = byId(goods, id);
   if (life.flags.includes(boughtFlag(id))) return '已經用過';
+  if (good.perEdition && stockHere(life)?.bought.includes(id)) return '等下一批貨';
   const useless = (good.elixir && whyRefusesElixir(life, good.elixir.effects)) || whyUseless(life, good.effects);
   if (useless) return useless;
   return priceOf(life, good.price) > life.stones ? '靈石不足' : null;
@@ -330,6 +339,11 @@ function withdraw(save: LivingSave, rng: Rng): boolean {
   }
   if (kind === 'scourge') {
     addLog(life, immortal.texts.retreat);
+    return false;
+  }
+  if (kind === 'bounty') {
+    const robbed = robBounty(life, encounter);
+    addLog(life, robbed ?? texts.travelAvoid, robbed ? 'bad' : 'normal');
     return false;
   }
   if (kind === 'tournament') {
@@ -538,6 +552,7 @@ function resolveFight(save: LivingSave, rng: Rng, burning: boolean, offering: bo
     if (encounter.kind === 'usurper') notes.push(...holdSeat(life));
     if (encounter.kind === 'writ') notes.push(...winWrit(save, rng));
     if (encounter.kind === 'writClaim') decideFate(save, rng);
+    if (encounter.kind === 'bounty') notes.push(...winBounty(save, rng, encounter));
     if (encounter.kind === 'heirloom') notes.push(...passTrial(save));
     if (encounter.kind === 'tournament') notes.push(...finishBout(save, rng, true));
     if (encounter.kind === 'quota') notes.push(...finishQuota(save, rng, true));
@@ -583,6 +598,8 @@ function resolveFight(save: LivingSave, rng: Rng, burning: boolean, offering: bo
   }
   life.delve = null;
   // 被人救下也好，僥倖走脫也好，位子與魔令都保不住
+  const robbed = encounter.kind === 'bounty' && robBounty(life, encounter);
+  if (robbed) notes.push(robbed.replace(/。$/, ''));
   if (encounter.kind === 'usurper') notes.push(loseSeat(life));
   if (encounter.kind === 'writ' || encounter.kind === 'writClaim') notes.push(...failWrit(life, rng, encounter.kind));
   if (deadly && canShed(life)) {

@@ -14,26 +14,30 @@ const rules = expeditions.palace;
 /** 每推進一層燃去幾年壽元 */
 export const burnYears = (life: Life): number => boonBest(life, 'palaceBurnYears') || rules.burnYears;
 
+/** 問到了背風的臺階，第一層不必燃壽 */
+export const isSheltered = ({ informed }: PalaceDelve, floor: number): boolean => Boolean(informed) && floor === 0;
+
 /** 正要闖的那一層 */
 export const palaceFloor = ({ floor }: PalaceDelve): PalaceFloor => rules.floors[floor]!;
 
 export const enterPalace = (): PalaceDelve => ({ kind: 'palace', floor: 0, haul: [] });
 
 /** 燃去之後至少還要活著，才上得了下一級臺階 */
-export const canBurn = (life: Life): boolean => remainingMonths(life) > burnYears(life) * 12;
+export const canBurn = (life: Life): boolean =>
+  (life.delve?.kind === 'palace' && isSheltered(life.delve, life.delve.floor)) || remainingMonths(life) > burnYears(life) * 12;
 
 /** 守關者跟著闖入的人走，境界不會超出盡頭 */
 export const wardenStage = (life: Life, { offset }: PalaceFloor): number => Math.min(LAST_STAGE, life.stage + offset);
 
 /** 燃壽破禁：付出壽元往上一層，守關的殘骸隨即現身 */
 export function ascend({ life }: LivingSave, delve: PalaceDelve): void {
-  const years = burnYears(life);
+  const years = isSheltered(delve, delve.floor) ? 0 : burnYears(life);
   if (!canBurn(life)) throw new Error(`壽元不足${years}年，抵不住倒懸之壓`);
   const floor = palaceFloor(delve);
   life.lifespanMonths -= years * 12;
   const { strength, enemyId, title, laws, domain } = floor;
   life.encounter = { enemyId, stage: wardenStage(life, floor), strength, deadly: false, name: title, laws, ...(domain && { domain }) };
-  addLog(life, `你燃去${years}年壽元，抵住倒懸之壓，踏入${floor.name}。${byId(enemies, enemyId).intro}`, 'bad');
+  addLog(life, `${years ? `你燃去${years}年壽元，抵住倒懸之壓，` : '你沿著背風的臺階，不費壽元便'}踏入${floor.name}。${byId(enemies, enemyId).intro}`, 'bad');
 }
 
 export function winInPalace(save: LivingSave, rng: Rng, delve: PalaceDelve): string[] {

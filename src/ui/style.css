@@ -306,6 +306,7 @@ button:disabled { cursor: not-allowed; }
 .place.mine .trim { stroke: var(--m-gold); }
 .place.mine .badge::before { content: ''; position: absolute; inset: -5px; border: 2px solid var(--m-jade); border-radius: 50%; outline: 1px solid var(--m-gold); outline-offset: 2px; }
 .place.mine .plaque { border-color: var(--m-gold); }
+.place.errand .tag { background: var(--m-seal); color: var(--m-seal-ink); }
 .place.mine .tag { background: var(--m-jade); color: var(--m-plate); }
 
 .place[data-kind='secretRealm'] .trim { stroke: var(--m-spirit); }
@@ -353,6 +354,7 @@ button:disabled { cursor: not-allowed; }
 .news { display: flex; justify-content: flex-end; gap: 4px; }
 .news i { width: 7px; height: 7px; border-radius: 50%; }
 .news .friend { background: var(--m-seal); box-shadow: 0 0 0 1px var(--m-seal-ink); }
+.news .errand { background: var(--m-jade); box-shadow: 0 0 0 1px var(--m-seal-ink); }
 .news .spirit { border-radius: 1px; background: var(--m-spirit); box-shadow: 0 0 0 1px var(--m-seal-ink); transform: rotate(45deg); }
 @media (max-height: 800px), (max-width: 1100px) {
   .map-tabs { grid-template-columns: 1fr 1fr; left: 16px; bottom: 16px; }
@@ -1180,6 +1182,9 @@ button:disabled { cursor: not-allowed; }
 .loadout li.equipped b { color: var(--azurite); }
 .loadout li > span { display: flex; flex-shrink: 0; gap: 8px; }
 .loadout .button { padding: 2px 14px; }
+.town .counter { display: flex; flex-direction: column; gap: 10px; }
+.town .offers { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 0; }
+.town .counter .dose .button { padding: 4px 18px; }
 .loadout li div .lore { font-size: 0.86rem; opacity: 0.8; }
 /* 宗門秘傳 */
 .heirloom { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 16px; align-items: start; padding: 8px 0; }

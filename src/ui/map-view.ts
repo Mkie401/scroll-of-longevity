@@ -4,6 +4,7 @@ import { byId, locations, map, realms, type Location } from '../core/data';
 import { sectOf } from '../core/sect';
 import { foesMet, isHaven, isOpenTo, isTrespassing, journeyMonths, threatOf, travelMonths } from '../core/map';
 import { stageName, stageRange } from '../core/stages';
+import { bountiesAt, hasFreshBoard, payableAt } from '../core/town';
 import type { Life, LivingSave } from '../core/types';
 import { h, svg } from './dom';
 import { THREATS, duration } from './format';
@@ -122,7 +123,8 @@ export function createMap(onSelect: (location: Location) => void): MapView {
       const awaited = reachable.some((l) => isAwaited(save, l.id));
       const unexplored = reachable.some((l) => isUnexplored(life, l));
       const realmName = realms[realm]!.name;
-      const news = [here && '所在地', awaited && '故人在此', unexplored && '秘境可探'].filter(Boolean).join('，');
+      const talked = reachable.some((l) => life.town.rumors.some((rumor) => rumor.location === l.id) || bountiesAt(life, l.id).length || payableAt(life, l.id).length);
+      const news = [here && '所在地', awaited && '故人在此', unexplored && '秘境可探', talked && '有事待辦'].filter(Boolean).join('，');
       return h('button', {
         type: 'button', class: 'region-tab', 'aria-pressed': String(id === shown), 'data-region': id,
         'aria-label': [name, realmName, news].filter(Boolean).join('，'), title: news || undefined,
@@ -133,7 +135,7 @@ export function createMap(onSelect: (location: Location) => void): MapView {
         },
       },
       h('i', { class: here ? 'locus here' : 'locus' }), h('b', {}, name), h('small', {}, realmName),
-      h('span', { class: 'news' }, awaited && h('i', { class: 'friend' }), unexplored && h('i', { class: 'spirit' })));
+      h('span', { class: 'news' }, awaited && h('i', { class: 'friend' }), unexplored && h('i', { class: 'spirit' }), talked && h('i', { class: 'errand' })));
     }));
 
     const home = sectOf(life)?.location;
@@ -143,10 +145,12 @@ export function createMap(onSelect: (location: Location) => void): MapView {
       const awake = isUnexplored(life, location);
       const mine = location.id === home;
       const awaited = open && isAwaited(save, location.id);
+      const whispered = open && life.town.rumors.some((rumor) => rumor.location === location.id);
+      const errand = open && bountiesAt(life, location.id).length ? '懸賞' : open && payableAt(life, location.id).length ? '可領賞' : open && location.kind === 'market' && hasFreshBoard(save, location.id) ? '新榜' : '';
       const trespassing = isTrespassing(life, location);
       const status = here ? '所在地' : trespassing ? '越境可往' : open ? '' : `${stageName(location.minStage)}可往`;
       // 標了敵人境界的地點，前往的門檻留給點開後的說明
-      const tag = !open ? (location.foes ? '' : status) : awake ? '秘境可探' : location.kind === 'secretRealm' ? '已去過' : mine ? '師門' : trespassing ? '越境' : '';
+      const tag = !open ? (location.foes ? '' : status) : awake ? '秘境可探' : location.kind === 'secretRealm' ? '已去過' : mine ? '師門' : errand || (trespassing ? '越境' : '');
       // 有固定範圍的標當地的境界，秘境隨來者而變，標現在會遇到的
       const range = location.foes ?? foesMet(life, location);
       const threat = threatOf(life, location);
@@ -154,8 +158,8 @@ export function createMap(onSelect: (location: Location) => void): MapView {
       const months = neighbours.has(location.id) || isHaven(life, location.id) ? journeyMonths(life, location.id) : null;
       const node = h('button', {
         type: 'button', 'data-location': location.id, 'data-kind': location.kind,
-        class: ['place', here && 'here', !open && 'sealed', open && awake && 'awake', location.kind === 'secretRealm' && !awake && 'spent', mine && 'mine', awaited && 'awaited'].filter(Boolean).join(' '),
-        'aria-label': [location.name, status, awake && '這一世還沒去過', mine && '師門', awaited && '故人在此', foes && `敵人${foes}`, threat && THREATS[threat].text].filter(Boolean).join('，'),
+        class: ['place', here && 'here', !open && 'sealed', open && awake && 'awake', location.kind === 'secretRealm' && !awake && 'spent', mine && 'mine', awaited && 'awaited', errand && errand !== '新榜' && 'errand'].filter(Boolean).join(' '),
+        'aria-label': [location.name, status, awake && '這一世還沒去過', mine && '師門', awaited && '故人在此', whispered && '有傳聞', errand, foes && `敵人${foes}`, threat && THREATS[threat].text].filter(Boolean).join('，'),
         onClick: () => onSelect(location),
         onPointerenter: () => light(location.id),
         onPointerleave: () => light(null),
@@ -168,6 +172,7 @@ export function createMap(onSelect: (location: Location) => void): MapView {
         badge(location),
         here && traveler(),
         awaited && h('em', { class: 'friend-seal' }, '故人'),
+        whispered && !awaited && h('em', { class: 'friend-seal' }, '傳聞'),
         months !== null && h('em', { class: 'months' }, `路程${duration(months)}`)),
       h('span', { class: 'plaque' },
         h('b', {}, location.name),
