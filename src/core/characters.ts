@@ -17,7 +17,8 @@ export const hasMet = ({ life }: LivingSave, { beats }: Character): boolean => b
 export function nextBeat({ life }: LivingSave, { beats }: Character): Beat | undefined {
   return beats.find(({ id, maxStage = Infinity, flags = [], anyFlags, without = [] }) =>
     !life.adventures.includes(id) && life.stage <= maxStage &&
-    flags.every((flag) => life.flags.includes(flag)) && (anyFlags?.some((flag) => life.flags.includes(flag)) ?? true) && !without.some((flag) => life.flags.includes(flag)));
+    flags.every((flag) => life.flags.includes(flag)) && !without.some((flag) => life.flags.includes(flag)) &&
+    (!anyFlags || anyFlags.some((flag) => life.flags.includes(flag))));
 }
 
 /** 相識的人在這裡等著；沒見過的不先透露 */

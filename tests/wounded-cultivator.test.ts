@@ -6,6 +6,9 @@ import { adventures, balance, byId, characters, gearItems, skills, tribulation, 
 import { playerFighter, payBattle, profileOf } from '../src/core/fighter';
 import { act } from '../src/core/game';
 import { describePassive, rollGear } from '../src/core/gear';
+import { stirAbyss, tiesOf } from '../src/core/oarsman';
+import { shelterOf } from '../src/core/comrade';
+import { enemyFighter } from '../src/core/travel';
 import { MASTERY_MAX, masteredSkill } from '../src/core/mastery';
 import { applyEffects } from '../src/core/rewards';
 import { Rng } from '../src/core/rng';
@@ -271,5 +274,96 @@ describe('負傷魔修的獎勵機制', () => {
     const calm = fight(fighter({ passives }), foe([]));
     expect(calm.possessed).toBeUndefined();
     expect(payBattle(save.life, calm)).toEqual([]);
+  });
+});
+
+describe('與皇族之女在東海交會', () => {
+  const previewFight = (life: Life, encounter: NonNullable<Life['encounter']>) => {
+    const player = playerFighter(life);
+    const enemy = enemyFighter(encounter);
+    player.shelter = shelterOf(life, encounter);
+    stirAbyss(life, encounter, player, enemy);
+    return { player, enemy };
+  };
+  const past = him.beats.map(({ id }) => id).filter((id) => !['wmFerry', 'wmLastNail', 'wmMimic', 'wmBoat'].includes(id));
+  // 只留下她的決戰，其餘人物都當作遇過了
+  const sea = (flags: string[], location = 'lamplessSea', change: Partial<Life> = {}) =>
+    at(location, 10, flags, { adventures: [...others.filter((id) => id !== 'prAbyss'), ...past], ...change });
+  const go = (flags: string[]) => living(act(sea(flags, 'harbor'), { type: 'move', to: 'lamplessSea' }).save);
+  const jiao = { enemyId: 'abyssJiao', stage: 10, deadly: true } as Life['encounter'] & object;
+
+  it('沒遇過他的人直接遇上決戰，看不到任何關於他的句子', () => {
+    const save = go(['prMet']);
+    expect(save.life.adventure).toBe('prAbyss');
+    expect(tiesOf(save.life, jiao)).toEqual([]);
+    const dive = pick(save, '一同下去');
+    const won = pick(settle(dive, true), byId(adventures, 'prSlayWon').choices![0]!.label);
+    expect(won.life.adventure).toBeNull();
+  });
+
+  it('讓他先下去：魔蛟開戰就少兩成氣血，斬了牠他也回不來', () => {
+    const save = pick(go(['prMet', 'wmMet']), '先下去');
+    expect(save.life.adventure).toBe('prAbyss');
+    const dive = pick(save, '一同下去');
+    expect(previewFight(dive.life, dive.life.encounter!).enemy.health).toBeCloseTo(0.8);
+    const won = pick(settle(dive, true), byId(adventures, 'prSlayWon').choices![0]!.label);
+    expect(won.life.adventure).toBe('wmSunk');
+    const done = pick(won, '槳');
+    for (const place of ['seaEye', 'lamplessSea']) expect(beatAt({ ...done, life: { ...done.life, location: place } })).toBeUndefined();
+  });
+
+  it('留他在船上：魔蛟照常，斬了牠他就活下來，成為摯友', () => {
+    const dive = pick(pick(go(['prMet', 'wmMet']), '留在船上'), '一同下去');
+    expect(previewFight(dive.life, dive.life.encounter!).enemy.health).toBeUndefined();
+    const won = pick(settle(dive, true), byId(adventures, 'prSlayWon').choices![0]!.label);
+    expect(won.life.adventure).toBe('wmFreedAshore');
+    const friend = pick(won, '上來再說');
+    expect(friend.life.flags).toContain('wmFreed');
+    expect(beatAt({ ...friend, life: { ...friend.life, location: 'seaEye' } })).toBeUndefined();
+  });
+
+  it('讓儀式做完，他也坐進陣裡，海眼不再有人等', () => {
+    for (const label of ['先下去', '留在船上']) {
+      const sealed = pick(pick(go(['prMet', 'wmMet']), label), '老祖那一邊');
+      expect(sealed.life.adventure).toBe('wmSeat');
+      expect(describeAdventure(sealed, byId(adventures, 'wmSeat')).join('')).toContain('兩個人說說話');
+      const done = pick(sealed, '海面合攏');
+      expect(beatAt({ ...done, life: { ...done.life, location: 'seaEye' } })).toBeUndefined();
+    }
+  });
+
+  it('奪走本源：還沒解決的他一律被吞，海眼等著的是學人的東西', () => {
+    for (const flags of [['wmMet'], ['wmMet', 'wmWait'], ['wmMet', 'wmDrag'], ['wmMet', 'wmLost']])
+      expect(beatAt(sea([...flags, 'prPlundered'], 'seaEye'))?.id).toBe('wmMimic');
+    expect(beatAt(sea(['wmMet', 'wmFreed', 'prPlundered'], 'seaEye'))).toBeUndefined();
+    expect(beatAt(sea(['prPlundered'], 'seaEye'))).toBeUndefined();
+  });
+
+  it('已經被吞：決戰多一個敵人，斬了魔蛟就連它一起了結', () => {
+    const dive = pick(go(['prMet', 'wmMet', 'wmLost']), '一同下去');
+    expect(previewFight(dive.life, dive.life.encounter!).enemy.passives.some(({ companion }) => companion === 'stolenVoice')).toBe(true);
+    const won = pick(settle(dive, true), byId(adventures, 'prSlayWon').choices![0]!.label);
+    expect(won.life.adventure).toBe('wmVoiceEnd');
+    const done = pick(won, '撿起來');
+    expect(done.life.gear.owned).toContain('sevenNails');
+    expect(beatAt({ ...done, life: { ...done.life, location: 'seaEye' } })).toBeUndefined();
+  });
+
+  it('封回海眼的朋友讓煞氣晚五回合才來；分走一半的人擋去一些煞氣，但魔蛟先出手', () => {
+    const murky = (flags: string[]) => {
+      const dive = pick(go(['prMet', ...flags]), '一同下去');
+      const { player, enemy } = previewFight(dive.life, dive.life.encounter!);
+      // 拉長戰鬥，才看得到煞氣漫上來的那一回合
+      for (const unit of [player, enemy]) unit.stats = { ...unit.stats, hp: unit.stats.hp * 10 };
+      return { player, enemy, report: simulateBattle(player, enemy, new Rng(5)) };
+    };
+    const rises = ({ rounds }: BattleReport) => rounds.findIndex(({ lines }) => lines.some(({ text }) => text.includes('蝕靈煞氣漫了上來')));
+    expect(rises(murky([]).report)).toBe(0);
+    const ferried = murky(['wmFreed']).report;
+    expect(ferried.rounds.length).toBeGreaterThan(5);
+    expect(rises(ferried)).toBe(5);
+    const half = murky(['wmHalf']);
+    expect(half.enemy.forestalls).toBe(true);
+    expect(half.player.shelter! - murky([]).player.shelter!).toBeCloseTo(0.15);
   });
 });

@@ -68,6 +68,10 @@ export function describePassive(passive: Passive): string {
   }
   if (passive.ember) parts.push(`每次命中都讓對方灼燒${passive.ember.rounds}回合，每回合 ${signed(passive.ember.power).slice(1)} 傷害`);
   if (passive.undying) parts.push(`每場一次，氣血耗盡時重生，回復 ${signed(passive.undying).slice(1)} 氣血`);
+  if (passive.murk) {
+    const { drain, thin, feed } = passive.murk;
+    parts.push(`對手每回合流失 ${signed(drain).slice(1)} 靈力，回復的靈力少 ${signed(thin).slice(1)}${feed ? `，流失的靈力有 ${signed(feed).slice(1)} 歸你` : ''}`);
+  }
   if (passive.companion) {
     const { name, inherit, mend, reform } = byId(minions, passive.companion);
     parts.push(`${name}開戰就在身旁，繼承 ${signed(inherit).slice(1)} 屬性，會替你擋下部分攻擊${mend ? `，每回合為你回復 ${signed(mend).slice(1)} 氣血` : ''}${reform ? `。倒下後${reform}回合重新凝聚` : ''}`);

@@ -59,6 +59,12 @@ export interface Fighter {
   warden?: Warden;
   /** 手上燈火剩下的比例，對上滅燈人才有用 */
   light?: number;
+  /** 替自己擋去幾成蝕靈煞氣 */
+  shelter?: number;
+  /** 蝕靈煞氣晚幾回合才漫到身邊 */
+  lull?: number;
+  /** 早已得了消息，第一回合搶先出手 */
+  forestalls?: boolean;
   /** 打滿幾回合就各自退開；省略為尋常的回合上限 */
   bout?: number;
   /** 論道會先讓三招：修為較高時，前幾回合不能施展技法 */
@@ -371,7 +377,7 @@ function createUnit(side: Side, own: Fighter, foe: Fighter, rng: Rng): Unit {
   return {
     ...fighter, side, stats, freeSwords: total('freeSwords'), wellspring: total('wellspring'), hp: Math.max(1, Math.round(stats.hp * (fighter.health ?? 1))), qi: Math.round(stats.qi * (fighter.energy ?? 1)),
     cooldowns: new Map(), seals: new Map(), modifiers: [], dots: [],
-    poison: { stacks: 0, amount: 0 }, control: null, goesFirst: false,
+    poison: { stacks: 0, amount: 0 }, control: null, goesFirst: fighter.forestalls ?? false,
     wards: fighter.passives.some((passive) => passive.ward) && !fighter.passives.some((passive) => passive.noShield) ? 1 : 0, freeCasts: 0, awakened: new Set(), lastElement: null,
     minions: [], empowered: { value: 0, roundsLeft: 0 }, guarding: { value: 0, roundsLeft: 0 }, steady: 0, confused: 0, leading: false,
     formation: rule ? { rule, blades: rule.start } : null,
@@ -697,7 +703,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     return {
       minions: { player: roster(player), enemy: roster(enemy) },
       blades: { player: player.formation?.blades ?? 0, enemy: enemy.formation?.blades ?? 0 },
-      statuses: { player: statusesOf(player), enemy: statusesOf(enemy) },
+      statuses: { player: statusesOf(player, murkOn(player)), enemy: statusesOf(enemy, murkOn(enemy)) },
     };
   };
   const say = (side: Side | null, action: BattleAction, text: string, hit?: BattleLine['hit']) => {
@@ -1407,11 +1413,30 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     return sealed;
   }
 
+  /** 此刻落在這個人身上的蝕靈煞氣，已扣去擋掉的部分 */
+  function murkOn(unit: Unit): { drain: number; thin: number; feed: number } | undefined {
+    const clouds = opponent(unit).passives.flatMap(({ murk }) => murk ?? []);
+    if (!clouds.length || rounds.length <= (unit.lull ?? -1) || unit.sanctity > 0 || unadorned(unit)) return undefined;
+    const open = 1 - (unit.shelter ?? 0);
+    const sum = (key: 'drain' | 'thin' | 'feed') => clouds.reduce((total, cloud) => total + (cloud[key] ?? 0), 0);
+    return { drain: sum('drain') * open, thin: Math.min(1, sum('thin') * open), feed: Math.min(1, sum('feed')) };
+  }
+
+  /** 煞氣每回合蝕去靈力；戰報只在開場說一次，之後看靈力條 */
+  function erode(unit: Unit): void {
+    const murk = murkOn(unit);
+    if (!murk) return;
+    const lost = Math.min(unit.qi, Math.round(unit.stats.qi * murk.drain));
+    unit.qi -= lost;
+    const foe = opponent(unit);
+    foe.qi = Math.min(foe.stats.qi, foe.qi + Math.round(lost * murk.feed));
+  }
+
   function restoreQi(unit: Unit, ratio: number): number {
     if (isParched(unit)) return 0;
     // 附在身上的怨魂會吃掉一半
     const eaten = arrayRule(opponent(unit), 'ghosts') && opponent(unit).array.count > 0 ? 0.5 : 1;
-    const gained = Math.min(unit.stats.qi - unit.qi, Math.round(unit.stats.qi * ratio * eaten));
+    const gained = Math.min(unit.stats.qi - unit.qi, Math.round(unit.stats.qi * ratio * eaten * (1 - (murkOn(unit)?.thin ?? 0))));
     unit.qi += gained;
     return gained;
   }
@@ -2285,6 +2310,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
       const boost = (kind.ethereal ? 1 : 1 + actor.empowered.value) * (1 + passiveSum(actor, 'minionPower'));
       let total = 0;
       let absorbed = 0;
+      let locked = '';
       for (const { power } of group) {
         if (over()) break;
         const result = strike(actor, target, power * boost, null, 0, 0, kind.sense || undefined);
@@ -2292,10 +2318,19 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
         absorbed += result.absorbed;
       }
       if (kind.dread && target.hp > 0) setModifier(target, { source: kind.id, stat: 'attack', value: -kind.dread, roundsLeft: 2 });
+      if (kind.seal && rounds.length % kind.seal.every === 0 && target.hp > 0 && target.sanctity === 0) {
+        locked = rebuke(target, '被封技');
+        const sealed = locked ? undefined : sealOne(target, kind.seal.rounds);
+        if (sealed) {
+          target.afflictions += 1;
+          reflect(target, (foe) => { if (foe.sanctity === 0) sealOne(foe, kind.seal!.rounds); });
+          locked = `鎖淵印落下，${target.name}的${sealed.name}被封住。`;
+        }
+      }
       const embers = ruleOf(actor, 'minionBurn');
       if (embers && total > 0 && target.hp > 0) kindle(target, { source: 'minion', status: 'burn', amount: burnPower(actor, embers.power), roundsLeft: embers.rounds });
       const mended = mend(actor, actor.stats.hp * (kind.mend ?? 0) * group.length + total * passiveSum(actor, 'minionLeech'));
-      say(actor.side, { type: 'minion', minion: kind.id }, `${actor.name}的${kind.name}${kind.attackText}，造成${total}點傷害。${shieldText(absorbed)}${mended ? `${actor.name}回復${mended}點氣血。` : ''}`, { target: target.side, amount: total });
+      say(actor.side, { type: 'minion', minion: kind.id }, `${actor.name}的${kind.name}${kind.attackText}，造成${total}點傷害。${shieldText(absorbed)}${locked}${mended ? `${actor.name}回復${mended}點氣血。` : ''}`, { target: target.side, amount: total });
     }
   }
 
@@ -2723,6 +2758,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
       unit.hp -= seared;
       say(null, { type: 'ailment', status: 'burn' }, `${unit.name}引火自焚，被灼去${seared}點氣血。`, { target: unit.side, amount: seared });
     }
+    erode(unit);
     if (!has(unit, 'noNaturalQiRegen') && !ruleOn(unit, 'noNaturalQi')) restoreQi(unit, passiveSum(unit, 'qiRegen'));
     const regen = unit.passives.reduce((sum, passive) => sum + (passive.regen ?? 0), 0) + unit.renewing.value * (1 + passiveSum(unit, 'healing'));
     const before = unit.hp;
@@ -3089,6 +3125,12 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
       unfold();
       showImprint();
       for (const unit of [player, enemy]) silence(unit);
+    }
+    for (const unit of [player, enemy]) {
+      if (rounds.length === (unit.lull ?? 0) + 1) {
+        const murk = murkOn(unit);
+        if (murk) say(null, { type: 'shift' }, `蝕靈煞氣漫了上來，${unit.name}每回合流失${Math.round(unit.stats.qi * murk.drain)}點靈力，回復的靈力也少了${Math.round(murk.thin * 100)}%。`);
+      }
     }
     turnLaws();
     swapBuffs();

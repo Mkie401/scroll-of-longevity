@@ -300,7 +300,7 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
         notes.push(...crossRift(save, rng, effect.years));
         break;
       case 'next':
-        begin(save, rng, byId(adventures, effect.id));
+        if (!effect.anyFlags || effect.anyFlags.some((id) => life.flags.includes(id))) begin(save, rng, byId(adventures, effect.id));
         break;
       case 'antidote':
         life.training.antidotes += 1;

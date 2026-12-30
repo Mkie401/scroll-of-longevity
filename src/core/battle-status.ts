@@ -87,8 +87,8 @@ function arrayLabel(rule: ArrayRule, state: ArrayState): string {
   return count ? `${rule.name}．${rule.type === 'sea' ? '血海' : COUNTED[rule.type]} ${count}` : rule.name;
 }
 
-/** 此刻身上所有的增益與減益，增益在前 */
-export function statusesOf(unit: Unit): BattleStatus[] {
+/** 此刻身上所有的增益與減益，增益在前；murk 是落在他身上的蝕靈煞氣 */
+export function statusesOf(unit: Unit, murk?: { drain: number; thin: number }): BattleStatus[] {
   const { control, poison, confused, seals, wards, freeCasts, empowered, guarding, steady, goesFirst, formation, passives, rebirths, skills, shield, sanctity, nullify, ascension, thrifty, hasty, composed, uphill, thorns, exposed, renewing, momentum, forbidden, reprisal, history, mirrored, emptySlots, hexagram, foreseen, debts, qi, stats, asked, asking } = unit;
   const list: BattleStatus[] = [...modifierStatuses(unit), ...dotStatuses(unit)];
   // 每一行戰報都要拍一次快照，沒有的狀態不組字
@@ -133,6 +133,7 @@ export function statusesOf(unit: Unit): BattleStatus[] {
   add(dream === 'asleep', () => ({ id: 'slumber', good: true, name: '沉睡', detail: `不會出手，受到的攻擊傷害 -${percent(warden!.slumber!.guard)}。失去 ${percent(warden!.slumber!.stir)} 氣血就會驚醒`, rounds: Math.max(1, warden!.slumber!.rounds - Math.max(1, now) + 1) }));
   add(dream === 'waking', () => ({ id: 'waking', good: true, name: '夢醒', detail: `下一次出手是重擊「${warden!.slumber!.blow.name}」，不耗靈力` }));
   add(dimmed, () => ({ id: 'dimmed', good: false, name: '燈滅', detail: `這回合的攻擊有 ${percent(dimmed)} 會落空，以神識施展的不受影響`, rounds: 1 }));
+  add(murk, () => ({ id: 'murk', good: false, name: '蝕靈煞氣', detail: `每回合流失 ${percent(murk!.drain)} 靈力，回復的靈力少 ${percent(murk!.thin)}` }));
   const { trove } = unit;
   const [boil, colossus] = [passives.find((passive) => passive.boil)?.boil, passives.find((passive) => passive.colossus)?.colossus];
   add(unit.burnout, () => ({ id: 'burnout', good: true, name: '燃盡此身', detail: `攻擊 ${signed(unit.burnout!.attack)}，誰也傷不了；期滿還沒分出勝負便落敗`, rounds: unit.burnout!.until - Math.max(1, history.length) + 1 }));

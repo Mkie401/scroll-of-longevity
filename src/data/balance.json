@@ -138,6 +138,12 @@
   "wounded": {
     "moodCap": 4,
     "wisp": { "below": 0.3, "rounds": 3, "toll": 0.15, "description": "每場一次，氣血低於 30% 時由它接手 3 回合：技法不必等冷卻，但不能回復氣血。打完它會吃掉 15% 的修為" },
+    "oarsman": [
+      { "flags": ["wmFreed"], "lull": 5, "text": "他把船划到裂口正上方才停，煞氣要到第六回合才漫上來", "prologue": "負傷的魔修把船划到裂口正上方才收槳，替你們省下了最冷的一段水路。" },
+      { "flags": ["wmHalf"], "first": true, "text": "體內那一半替你擋去一些煞氣，也替魔蛟報了信，第一回合由牠先出手", "prologue": "你還沒看見魔蛟，體內那一半先開了口：我們來了。" },
+      { "flags": ["wmDrag"], "wound": 0.2, "text": "他先一步下去拖住了魔蛟，牠開戰時已失去兩成氣血", "prologue": "淵底已經有人在打了。負傷的魔修用一條船索纏住魔蛟，不肯鬆手。" },
+      { "anyFlags": ["wmLost", "wmNailed"], "without": ["wmRested"], "voice": "stolenVoice", "text": "學人的東西站在魔蛟那一邊，每回合都會出手", "prologue": "淵底還站著一個人，很有禮貌地向你問了好。" }
+    ],
     "texts": { "breakthrough": "耳朵裡有個聲音跟著你一起鬆了口氣：好高。" }
   },
   "late": {
@@ -149,6 +155,20 @@
       "beastDies": "一道白影撞開了那一擊。獸王擋在你身前，回頭看了你一眼，眼神和當年在你掌心打滾時一樣。牠倒下時很輕。",
       "incense": "有個舊識幾乎要想不起你了。那天他路過一座小廟，看見像上那塊補丁，在門口站了很久。",
       "junior": "一名提劍的修士先你一步上了陣。你認得他出劍時往左偏的那一下。"
+    }
+  },
+  "abyss": {
+    "enemy": "abyssJiao", "most": 0.9,
+    "shelters": [
+      {"flag": "prMethod", "ratio": 0.25, "text": "整卷《血脈鎖淵》"},
+      {"flag": "prBroke", "without": "prMethod", "ratio": 0.1, "text": "半頁《血脈鎖淵》"},
+      {"gear": "dragonClasp", "ratio": 0.2, "text": "佩著龍紋玉扣"},
+      {"flag": "wmHalf", "ratio": 0.15, "text": "體內那半縷魔與煞氣同源"},
+      {"beside": true, "ratio": 0.3, "text": "她在身旁，煞氣認得她的血"}
+    ],
+    "texts": {
+      "beside": "皇族之女走在你前面半步，沒有回頭。",
+      "called": "玉哨響了一聲，難聽得很。皇族之女提著劍走過來，說她剛好在附近。"
     }
   },
   "chengyun": {
