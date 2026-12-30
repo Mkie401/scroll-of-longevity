@@ -1138,8 +1138,10 @@ export interface Condition {
   /** 修為在這兩個小階段之間 */
   minStage?: number;
   maxStage?: number;
-  /** 所在宗門是正派或魔道 */
-  sect?: 'righteous' | 'demonic';
+  /** 所在宗門是正派或魔道；unaligned 為正派以外的所有人，含無門無派 */
+  sect?: 'righteous' | 'demonic' | 'unaligned';
+  /** 只有這些出身 */
+  origins?: string[];
   /** 神識是否高到喝得住同階的人 */
   spirit?: 'over' | 'under';
   /** 須已開闢洞府 */

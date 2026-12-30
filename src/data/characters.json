@@ -809,5 +809,919 @@
         ]
       }
     ]
+  },
+  {
+    "id": "whitetail",
+    "name": "白尾",
+    "hint": "落霞郡的山林裡，有人聽見過翻書的聲音，走近了卻只看見一撮白毛。",
+    "work": "學人記",
+    "echoes": ["wtRoam", "wtAlly", "wtSlain"],
+    "pages": [
+      {
+        "id": "wtPrimer",
+        "title": "殘破的引氣訣",
+        "preface": "封面沒有了，頁角留著牙印，咬得很輕。",
+        "text": "「引氣之先，端坐，雙手覆膝，掌心向上。」\n圖上那個人的膝頭，各印著一枚沾泥的爪印，左邊那枚重按過三次。\n頁邊有幾道刮痕，對著光看，是照著書描的一個「人」字。兩筆都描反了。"
+      },
+      {
+        "id": "wtNotes1",
+        "title": "學人記．其一",
+        "preface": "字寫得很大，一頁只夠寫幾行。",
+        "text": "「買東西要先問價。問了不買也可以，他們不會咬人。\n別人笑，要跟著笑，牙齒不要露出來。\n走路不要先聞。\n人說『改日再來』，意思是不要來。\n有一個人身上是松脂的味道。這條不用學，記著就好。」"
+      },
+      {
+        "id": "wtNotes2",
+        "title": "學人記．其二",
+        "preface": "字小了許多，也工整了許多，有幾行的筆畫是抖的。",
+        "text": "「今天有個小孩問我是哪裡人。我答不出來，他就把糖分了我一半。\n宗門的人不問這個，只問我值多少。\n山裡的也不問。他們聞得到我身上的皂角，隔著溪就罵。\n胸口疼，今天寫短一點。書上說氣走任脈，我的氣走到一半，總想往後腰跑。那裡本來有一條尾巴。」"
+      },
+      {
+        "id": "wtNotes3",
+        "title": "學人記．其三",
+        "preface": "還是那本冊子，翻過來從背面寫起，像一本帳。",
+        "text": "「正面寫滿了，往後從這邊記。\n今日來投的有十一個。山魈兄弟要分開住，會打架。瘸腿的獾會修屋頂。\n有個小的問我，化了形還要不要學寫字。我說要。帳自己看得懂，才不會被人騙。\n他又問，那要不要學怎麼笑。我說隨便你。」"
+      },
+      {
+        "id": "wtNotes4",
+        "title": "學人記．終頁",
+        "preface": "墨很新，後面還剩下半本空白。",
+        "text": "「下雨了才知道下雨。從前隔一座山就聞得到。\n冷。原來人要穿這麼多。\n今天買餅，老闆娘多給了一個，說姑娘太瘦。走出半條街我才想起來，剛才忘了先想怎麼笑，就已經笑了。\n這本不用再記了。」"
+      },
+      {
+        "id": "wtReturned",
+        "title": "殘書的夾頁",
+        "preface": "她把書要了回去，隔年託一隻山雀送來這一頁。",
+        "text": "「書沒了以後，字是在沙裡學的，寫完風就吹掉。\n不知道寫得對不對，也沒有人可以問。\n書回來了。我從頭對了一遍，『人』字這些年一直寫反。」"
+      }
+    ],
+    "beats": [
+      {
+        "id": "wtMeet",
+        "name": "翻書的白狐",
+        "locations": ["bamboo", "ridge"],
+        "maxStage": 2,
+        "speaker": "白狐",
+        "reminder": "練氣時到落霞郡的青竹林或鐵背嶺走走，山裡有翻書的聲音。",
+        "text": "山坳裡有翻紙的聲音。一隻白狐蹲在石頭上，後腿有傷，血把半邊毛黏成一綹一綹。牠正用爪子撥一本書，一撥就是三張，又耐著性子一張一張撥回來。看見你，牠沒有跑，只是把書壓到肚子底下。那是一本人族的引氣訣，封面早就沒了。",
+        "asides": [
+          {"origins": ["halfYao"], "text": "牠朝你嗅了兩下，耳朵豎了起來，往旁邊挪了挪，讓出半塊石頭。"},
+          {"echoes": ["wtRoam"], "text": "牠看了你一會兒，低頭咬住你的鞋帶，像是怕你先走。"},
+          {"echoes": ["wtAlly"], "text": "你莫名覺得，該先同牠行個禮。"},
+          {"echoes": ["wtSlain"], "text": "你走近時手心發涼。那雙眼睛你好像見過，見過它們閉上的樣子。"}
+        ],
+        "choices": [
+          {
+            "label": "替牠包紮，指點一句",
+            "hint": "牠會記得你的氣味",
+            "outcomes": [
+              {
+                "text": "你撕下半截袖子替牠裹腿，牠疼得齜牙，沒有咬。你又把書翻回第一頁，抓著牠的前爪擺到膝上：先坐好，氣才下得去。牠照做了，坐得歪歪斜斜。你走出很遠回頭看，牠跟到了林子邊上，鼻子朝著你的方向，一動一動。",
+                "effects": [
+                  {"type": "page", "id": "wtPrimer"},
+                  {"type": "flag", "id": "wtMet"},
+                  {"type": "flag", "id": "wtBond"},
+                  {"type": "attribute", "id": "mood", "value": 1},
+                  {"type": "cultivation", "months": 3}
+                ]
+              }
+            ]
+          },
+          {
+            "label": "順手搶走殘書",
+            "hint": "換些靈石；牠會記恨",
+            "outcomes": [
+              {
+                "text": "你把書從牠肚子底下抽了出來。牠撲上來咬你的手腕，被你甩到石頭上，拖著傷腿鑽進草叢。書頁裡夾著幾片曬乾的靈葉，拿到攤上賣了些錢。書太破，沒有人要，你隨手塞到行囊底下。",
+                "effects": [
+                  {"type": "stones", "value": 12},
+                  {"type": "flag", "id": "wtHate"},
+                  {"type": "flag", "id": "wtRobbed"},
+                  {"type": "flag", "id": "wtBook"}
+                ]
+              }
+            ]
+          },
+          {
+            "label": "動手獵殺，取牠的皮毛",
+            "hint": "得靈材與少量靈石；牠會記恨",
+            "outcomes": [
+              {
+                "text": "你這一刀砍得很準，牠往旁邊一滾，只留下一截尾巴尖。等你撥開草叢，血跡已經斷在溪邊。白狐的毛很值錢，一截也賣得掉。那本書還在石頭上，沾了血，你一併收了起來。",
+                "effects": [
+                  {"type": "stones", "value": 8},
+                  {"type": "ingredient", "value": 2},
+                  {"type": "attribute", "id": "mood", "value": -1},
+                  {"type": "flag", "id": "wtHate"},
+                  {"type": "flag", "id": "wtHunted"},
+                  {"type": "flag", "id": "wtBook"}
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "wtMarket",
+        "name": "買化形丹的少女",
+        "locations": ["miasma"],
+        "minStage": 3,
+        "maxStage": 5,
+        "without": ["wtHate"],
+        "speaker": "披斗篷的少女",
+        "reminder": "築基期間到南荒的瘴市，霧裡有人在打聽化形丹。",
+        "text": "瘴市的霧裡，一個披斗篷的少女站在丹攤前，指著化形丹問價。攤主報了數，她點點頭，把整袋靈石倒在案上，也不還價，又學著旁人的樣子笑了一下。她笑得太用力，露出兩顆尖牙。幾名正派弟子手裡的驗妖符同時亮了。人群往後退，剛好把她一個人留在中間。",
+        "asides": [{"flags": ["wtBond"], "text": "她的鼻尖忽然動了動，隔著半條街的霧，朝你這邊轉過臉來。"}, {"origins": ["halfYao"], "text": "你往前走了一步，那幾張符跟著晃了晃，像是不知道該指著誰。"}],
+        "choices": [
+          {
+            "label": "「她是跟我來的。」",
+            "hint": "押下靈石替她作保；正派弟子這麼做，聲望會受損",
+            "stones": 25,
+            "outcomes": [
+              {
+                "sect": "righteous",
+                "text": "你把靈石擱在案上，說她是你帶來的，頭一回進城，不懂規矩。領頭的弟子看了看符，又看了看你，把靈石掃進袖子裡：人是你保的，往後出了事，也找你。她跟在你身後走出人群，走得同手同腳。",
+                "effects": [{"type": "next", "id": "wtThanks"}, {"type": "renown", "value": -8}]
+              },
+              {
+                "sect": "unaligned",
+                "text": "你把靈石擱在案上，說她是你帶來的，頭一回進城，不懂規矩。領頭的弟子看了看符，又看了看你，把靈石掃進袖子裡：人是你保的，往後出了事，也找你。她跟在你身後走出人群，走得同手同腳。",
+                "effects": [{"type": "next", "id": "wtThanks"}]
+              }
+            ]
+          },
+          {
+            "label": "趁亂帶她殺出去",
+            "hint": "與除妖弟子一戰；正派弟子這麼做，聲望會受損",
+            "outcomes": [
+              {
+                "sect": "righteous",
+                "text": "你一腳踢翻丹攤，藥粉揚起來，和霧混成一片。你抓住她的手腕就跑，才發現她的手一直在抖。",
+                "effects": [
+                  {
+                    "type": "fight",
+                    "enemyId": "demonHunter",
+                    "offset": 0,
+                    "strength": 1.05,
+                    "deadly": false,
+                    "sequel": {"won": "wtThanks", "lost": "wtDragged"}
+                  },
+                  {"type": "renown", "value": -12}
+                ]
+              },
+              {
+                "sect": "unaligned",
+                "text": "你一腳踢翻丹攤，藥粉揚起來，和霧混成一片。你抓住她的手腕就跑，才發現她的手一直在抖。",
+                "effects": [
+                  {
+                    "type": "fight",
+                    "enemyId": "demonHunter",
+                    "offset": 0,
+                    "strength": 1.05,
+                    "deadly": false,
+                    "sequel": {"won": "wtThanks", "lost": "wtDragged"}
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "label": "把手伸到驗妖符底下",
+            "hint": "讓他們也驗一驗你",
+            "origins": ["halfYao"],
+            "outcomes": [{"text": "符紙亮了，亮得比對著她時還要兇。你問他們，要不要連你一起拿。幾個人你看我，我看你，有人小聲說，怕是霧大，符受了潮。等他們換好新符，你和她已經走遠了。", "effects": [{"type": "next", "id": "wtThanks"}]}]
+          },
+          {
+            "label": "攔住她的去路",
+            "hint": "協助捉拿，正派弟子得貢獻，旁人得賞錢；她會記恨",
+            "outcomes": [
+              {
+                "sect": "righteous",
+                "text": "你往巷口一站。她本來已經鑽出了人群，看見前面有人，腳步頓了一頓。就這一頓，三張符貼上了她的背。她把斗篷留在他們手裡，拖著一路的血翻過牆，往深山裡去了。地上落著一本沒有封面的舊書，你撿了起來。",
+                "effects": [
+                  {"type": "flag", "id": "wtHate"},
+                  {"type": "flag", "id": "wtCaught"},
+                  {"type": "flag", "id": "wtBook"},
+                  {"type": "merit", "value": 40},
+                  {"type": "renown", "value": 5}
+                ]
+              },
+              {
+                "sect": "unaligned",
+                "text": "你往巷口一站。她本來已經鑽出了人群，看見前面有人，腳步頓了一頓。就這一頓，三張符貼上了她的背。她把斗篷留在他們手裡，拖著一路的血翻過牆，往深山裡去了。地上落著一本沒有封面的舊書，你撿了起來。",
+                "effects": [
+                  {"type": "flag", "id": "wtHate"},
+                  {"type": "flag", "id": "wtCaught"},
+                  {"type": "flag", "id": "wtBook"},
+                  {"type": "stones", "value": 30}
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "wtAltar",
+        "name": "洗去妖血的祭壇",
+        "locations": ["caves"],
+        "minStage": 6,
+        "maxStage": 8,
+        "flags": ["wtMet"],
+        "without": ["wtHate"],
+        "speaker": "白尾",
+        "reminder": "金丹期間到西漠的千窟崖，白尾在那裡找一座上古祭壇。",
+        "text": "千窟崖最裡頭的一窟沒有石像，只有一座發黑的祭壇。白尾坐在壇邊，已經完全是人的樣子，說話時手一直按著胸口。她說人的功法走到這一步，血就不肯了，每次運氣，都像有兩個人在她身子裡搶一根繩子。壇上的字她認了三個月：洗去妖血，便可為人。底下還有一行小字，說十個裡頭活下來三個，活下來的，修為也要掉一大截。",
+        "asides": [
+          {"flags": ["wtBond"], "text": "那本引氣訣就擱在她膝上，封面是她後來自己縫的。翻開第一頁，兩枚爪印還在。"},
+          {"origins": ["halfYao"], "text": "她看著你，問得很小心：你身子裡也有兩種血。它們吵架的時候，你怎麼辦？"}
+        ],
+        "choices": [
+          {
+            "label": "替她護法，洗去妖血",
+            "hint": "石像守著祭壇，須擋下一戰；此後她便是人",
+            "outcomes": [
+              {
+                "text": "她脫了鞋，整整齊齊擺在壇邊，才走進水裡。水一沾到她就黑了。外頭傳來石頭磨石頭的聲音，整面崖壁的石像都轉過了臉。它們沒有五官，你卻知道它們在看什麼。",
+                "effects": [
+                  {
+                    "type": "fight",
+                    "enemyId": "stoneBuddha",
+                    "offset": 0,
+                    "strength": 1.2,
+                    "deadly": false,
+                    "sequel": {"won": "wtWashed", "lost": "wtWashedLate"}
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "label": "勸她別洗了，回山裡去",
+            "hint": "她重回妖道；西漠的妖獸從此不為難你",
+            "outcomes": [
+              {
+                "text": "你問她，學了這麼多年做人，有哪一天是不疼的。她答不上來。你又問，山裡罵她的那些，有幾個見過她寫的字。她坐了一夜，天亮時站起來，一掌把祭壇拍成兩半。妖氣順著崖壁湧上去，遠遠近近的石窟裡，許多雙眼睛亮了起來。她回頭對你說：字我還是要寫的。",
+                "effects": [
+                  {"type": "page", "id": "wtNotes2"},
+                  {"type": "page", "id": "wtNotes3"},
+                  {"type": "flag", "id": "wtDemon"},
+                  {"type": "place", "mark": "tame"},
+                  {"type": "cultivation", "months": 14}
+                ]
+              }
+            ]
+          },
+          {
+            "label": "教她讓兩種血各走各的",
+            "hint": "你小時候發燒，娘就是這麼教你的",
+            "origins": ["halfYao"],
+            "outcomes": [
+              {
+                "text": "你握著她的手腕，告訴她別急著叫它們和好：讓一邊走身前，一邊走背後，誰也別攔誰。她試了三回，第三回吐出一口黑血，按著胸口的手慢慢放了下來。身後冒出一條白尾巴，她低頭看了看，沒有藏。她問，這是誰教你的。你說是我娘，她怕我長大了，沒有人可以問。",
+                "effects": [
+                  {"type": "page", "id": "wtNotes2"},
+                  {"type": "page", "id": "wtNotes3"},
+                  {"type": "flag", "id": "wtDemon"},
+                  {"type": "flag", "id": "wtKin"},
+                  {"type": "place", "mark": "tame"},
+                  {"type": "attribute", "id": "insight", "value": 1},
+                  {"type": "cultivation", "months": 14}
+                ]
+              }
+            ]
+          },
+          {
+            "label": "趁她虛弱，奪她的妖丹",
+            "hint": "與她一戰，得手可得破大境界用的丹藥與靈材；從此不死不休",
+            "outcomes": [
+              {
+                "text": "你把手按到了兵刃上。她起先沒有明白，還往旁邊讓了讓，以為你身後來了什麼人。",
+                "effects": [
+                  {
+                    "type": "fight",
+                    "enemyId": "whitetail",
+                    "offset": 0,
+                    "strength": 0.85,
+                    "deadly": false,
+                    "sequel": {"won": "wtCoreWon", "lost": "wtCoreLost"}
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "wtRevenge",
+        "name": "沙裡的書聲",
+        "locations": ["quicksand", "halfMoon", "fireHills", "caves"],
+        "minStage": 6,
+        "maxStage": 8,
+        "flags": ["wtHate"],
+        "speaker": "白尾",
+        "reminder": "那隻白狐還記得你。金丹之後若去西漠，小心些。",
+        "text": "沙丘背後有人在念引氣訣，念得很慢，有幾個字念錯了。你循聲走過去，腳下的沙忽然往下陷，四面立起削尖的獸骨，把你圍在當中。念書的是個白衣少女，兩手捧在身前，手裡卻沒有書，每一句都是背的。她把念錯的那句重念了一遍，才抬起頭來看你。",
+        "asides": [
+          {"flags": ["wtRobbed"], "text": "她說：你搶走的時候，我才念到第四頁。"},
+          {"flags": ["wtHunted"], "text": "她身後的尾巴短了一截，斷口很齊，是刀切的。"},
+          {"flags": ["wtCaught"], "text": "她背上那三張符的痕跡，隔著衣裳還看得見。她說：你站在巷口的時候，我還以為，終於有人要替我說句話了。"}
+        ],
+        "choices": [
+          {
+            "label": "拔劍",
+            "hint": "死鬥，落敗則此世終結",
+            "outcomes": [
+              {
+                "text": "她把兩手一闔，像是闔上一本書。獸骨一根接一根燃起青白的火。",
+                "effects": [
+                  {
+                    "type": "fight",
+                    "enemyId": "whitetail",
+                    "offset": 0,
+                    "strength": 1.1,
+                    "deadly": true,
+                    "sequel": {"won": "wtRevengeWon", "lost": "wtRevengeLost"}
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "label": "把殘書還給她",
+            "hint": "化解這段恩怨",
+            "outcomes": [
+              {
+                "text": "你從行囊底下翻出那本沒有封面的書，放在沙上，退開三步。她看看書，又看看你，等了一會兒，像在等後頭還有什麼。後頭什麼也沒有。她走過來撿起書，翻到折角的那一頁，拿袖子去擦上頭的沙，擦了很久。獸骨一根一根倒了。我想了十七種殺你的法子，她說，沒有一種裡頭，你是把書帶在身上的。",
+                "effects": [
+                  {"type": "clearFlag", "id": "wtBook"},
+                  {"type": "flag", "id": "wtReconciled"},
+                  {"type": "page", "id": "wtReturned"},
+                  {"type": "attribute", "id": "mood", "value": 1},
+                  {"type": "cultivation", "months": 8}
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "wtKing",
+        "name": "海上的妖王",
+        "locations": ["whiteSand", "merfolkBay", "mirage"],
+        "minStage": 9,
+        "maxStage": 11,
+        "flags": ["wtDemon"],
+        "speaker": "白尾",
+        "reminder": "元嬰之後到東海諸島，白尾帶著群妖住在那裡。",
+        "text": "島外停著十幾條宗門的法船，島上一盞燈也沒有。礁石後頭伏著的全是妖，老的瘸的都在，誰也不出聲。白尾坐在最高的那塊石頭上翻帳本，見你來了，拍了拍旁邊的空位。船上的人要四十顆妖丹，她說，抵他們這些年死在海上的弟子。人不是我們殺的，是風浪，他們不聽。她把帳本闔上：我不求你。只問一句，你站哪邊？",
+        "asides": [
+          {"flags": ["wtBond"], "text": "帳本底下墊著一本舊書，封面是自己縫的。"},
+          {"flags": ["wtKin"], "text": "她的尾巴就那麼搭在石頭上。滿島的小妖都學她，沒有一個把尾巴藏起來。"},
+          {"sect": "righteous", "text": "法船的旗號裡，有幾面你認得。"}
+        ],
+        "choices": [
+          {
+            "label": "站到她身邊",
+            "hint": "與伏妖長老一戰；正派弟子這麼做，聲望會大損",
+            "outcomes": [
+              {
+                "sect": "righteous",
+                "text": "你在她旁邊坐下。船頭的長老認出了你，臉色變了幾變，把法寶祭到半空：與妖同坐，便以妖論。",
+                "effects": [
+                  {
+                    "type": "fight",
+                    "enemyId": "seaElder",
+                    "offset": 0,
+                    "strength": 1.4,
+                    "deadly": false,
+                    "sequel": {"won": "wtStand", "lost": "wtOverboard"}
+                  },
+                  {"type": "renown", "value": -20}
+                ]
+              },
+              {
+                "sect": "unaligned",
+                "text": "你在她旁邊坐下。船頭的長老認出了你，臉色變了幾變，把法寶祭到半空：與妖同坐，便以妖論。",
+                "effects": [
+                  {
+                    "type": "fight",
+                    "enemyId": "seaElder",
+                    "offset": 0,
+                    "strength": 1.4,
+                    "deadly": false,
+                    "sequel": {"won": "wtStand", "lost": "wtOverboard"}
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "label": "替她把帳本送到船上",
+            "hint": "兩邊都不站，替他們傳一次話",
+            "outcomes": [
+              {
+                "text": "你一個人上了船，把帳本攤在長老面前。哪一日起風，哪一日沉船，撈上來的屍首送回了哪一家，一筆一筆都有，字很醜，卻都對得上。長老看到半夜，問這是誰記的。三天後，船退了二十里。白尾送你到岸邊，把帳本抱在懷裡：原來寫字真的有用。她沒有再問你站哪邊。",
+                "effects": [{"type": "flag", "id": "wtTruce"}, {"type": "attribute", "id": "insight", "value": 1}, {"type": "cultivation", "months": 16}]
+              }
+            ]
+          },
+          {
+            "label": "站到法船那一邊",
+            "hint": "與她死鬥，落敗則此世終結",
+            "outcomes": [
+              {
+                "text": "你沒有坐下。她等了一會兒，把手從那塊空位上收了回去，將帳本交給身邊一隻瘸腿的老獾，叫他先帶小的走。她從石頭上跳下來，落地時已經是一頭比屋子還高的白狐。",
+                "effects": [
+                  {
+                    "type": "fight",
+                    "enemyId": "whitetailKing",
+                    "offset": 0,
+                    "strength": 1.1,
+                    "deadly": true,
+                    "sequel": {"won": "wtKingFell", "lost": "wtKingSpared"}
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "wtVoyage",
+        "name": "兩個人的船",
+        "locations": ["whiteSand", "merfolkBay", "mirage"],
+        "minStage": 9,
+        "maxStage": 11,
+        "flags": ["wtHuman"],
+        "speaker": "白尾",
+        "reminder": "元嬰之後到東海諸島，白尾在海邊修一條船。",
+        "text": "白尾在海邊修一條小船，手法很笨，釘子彎了一地。她說她去考過三家宗門。第一家驗了骨，驗了血，都是人，執事正要寫名字，有個老人認出了她的眼睛。第二家連門也沒讓她進。第三家收了，叫她去餵靈獸，說她在行。她把一根彎掉的釘子敲直：聽說海外有沒人管的島。一個人划太累，你來不來？",
+        "asides": [
+          {"flags": ["wtHuman"], "without": ["wtGuard"], "text": "她敲釘子只用右手。左肩替你挨過那一下以後，一直抬不高。"},
+          {"origins": ["halfYao"], "text": "你告訴她，正派的門檻你也數過，比旁人的高兩級。她笑得把一盒釘子都打翻了。"}
+        ],
+        "choices": [
+          {
+            "label": "「等我了結手邊的事，就來。」",
+            "hint": "約好同遊海外；日後歸隱，可與她並肩逍遙",
+            "outcomes": [
+              {
+                "text": "她說好，也不催你，自己先划出去試水。過了半個月她又划回來，曬脫了一層皮，帶回一種誰也沒見過的果子，酸得你半天睜不開眼。船上釘了兩副槳，其中一副，她說誰也不借。",
+                "effects": [{"type": "flag", "id": "wtRoam"}, {"type": "attribute", "id": "luck", "value": 1}, {"type": "cultivation", "months": 16}]
+              }
+            ]
+          },
+          {
+            "label": "替她釘好船，送她出海",
+            "hint": "各走各的路",
+            "outcomes": [
+              {
+                "text": "你把剩下的船板一塊一塊釘好，天亮時兩個人的手都起了泡。她划出去很遠了，忽然站起來朝你揮手，船晃得厲害，她又趕緊坐下。往後幾年，港口的船家偶爾捎來口信，說海外有個姑娘開了間學堂，收人，也收別的。",
+                "effects": [{"type": "flag", "id": "wtSailed"}, {"type": "attribute", "id": "mood", "value": 1}, {"type": "cultivation", "months": 12}]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "wtReckoning",
+        "name": "退潮後的礁石",
+        "locations": ["whiteSand", "merfolkBay", "mirage"],
+        "minStage": 9,
+        "maxStage": 11,
+        "flags": ["wtFeud"],
+        "speaker": "白尾",
+        "reminder": "你與白尾的帳還沒有算完。元嬰之後若去東海諸島，小心些。",
+        "text": "潮水退了，礁石上坐著一個人，影子拖在水裡，是狐狸的樣子。白尾等你走近了才開口：我不學做人了，山裡也不要我。這些年我只學了一件事。她站起來，礁石底下的水一寸一寸結成了霜。",
+        "asides": [
+          {"flags": ["wtCoreTaken"], "text": "她的妖氣時有時無，像一盞缺油的燈。剩下的那半顆丹，她養了這麼多年，才養到今天這樣。"},
+          {"flags": ["wtBook"], "text": "你行囊底下還壓著那本舊書。她聞到了，看了一眼，沒有開口要。"}
+        ],
+        "choices": [
+          {
+            "label": "拔劍",
+            "hint": "死鬥，落敗則此世終結",
+            "outcomes": [
+              {
+                "text": "她點點頭，說這樣也好。",
+                "effects": [
+                  {
+                    "type": "fight",
+                    "enemyId": "whitetailKing",
+                    "offset": 0,
+                    "strength": 1,
+                    "deadly": true,
+                    "sequel": {"won": "wtReckoned", "lost": "wtUnsettled"}
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "label": "不還手，受她一爪",
+            "hint": "以傷了結，經脈受損",
+            "outcomes": [
+              {
+                "text": "爪子到你喉嚨前面停了一下，往旁邊偏開，落在肩上，留下三道口子。血滴進水裡，她低頭看了很久。我沒有原諒你，她說，我只是累了。她轉身往海裡走，走著走著就看不見了。",
+                "effects": [
+                  {"type": "affliction", "id": "meridian"},
+                  {"type": "clearFlag", "id": "wtFeud"},
+                  {"type": "flag", "id": "wtReconciled"},
+                  {"type": "cultivation", "months": 6}
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "sequels": [
+      {
+        "id": "wtDragged",
+        "name": "屋頂上",
+        "speaker": "披斗篷的少女",
+        "text": "你撐不住了，眼看刀就要落下來，後領忽然一緊。那個少女的化形散了一半，叼著你的衣領躥上屋頂，一路踩碎了不知多少片瓦。",
+        "choices": [
+          {
+            "label": "由她拖著走",
+            "hint": "先離開這裡",
+            "outcomes": [{"text": "底下的人聲愈來愈遠。她鬆開嘴，呸了兩聲，說你的衣裳不好吃。", "effects": [{"type": "next", "id": "wtThanks"}]}]
+          }
+        ]
+      },
+      {
+        "id": "wtThanks",
+        "name": "霧裡的謝禮",
+        "speaker": "白尾",
+        "text": "一直走到聽不見人聲的地方，她才把兜帽掀開，頭髮底下有一對來不及藏好的耳朵。她說她叫白尾。書上說人都有名字，她就自己取了一個。",
+        "asides": [
+          {"flags": ["wtBond"], "text": "她湊近你的袖口聞了一下，眼睛亮了起來：松脂，舊墨。是你，你教過我怎麼坐。我跟山裡的說人裡頭也有好的，他們都不信。"},
+          {"without": ["wtBond"], "text": "她繞著你走了一圈，聞了又聞，像在背一段書：松脂，舊墨。好，我記住了。"}
+        ],
+        "choices": [
+          {
+            "label": "問她為什麼想做人",
+            "hint": "得她一門妖族身法",
+            "outcomes": [
+              {
+                "text": "她想了很久。人會把名字刻在石頭上，她說，我們死了就是死了，沒有誰知道來過。說完她站起來拍拍裙子：我沒有別的東西，教你一樣山裡的。她教的身法叫狐影步，人明明已經走開了，影子還站在原地，等著替你挨那一下。",
+                "effects": [
+                  {"type": "skill", "rank": "inner", "id": "foxStep"},
+                  {"type": "page", "id": "wtNotes1"},
+                  {"type": "flag", "id": "wtMet"},
+                  {"type": "flag", "id": "wtSaved"},
+                  {"type": "cultivation", "months": 6}
+                ]
+              }
+            ]
+          },
+          {
+            "label": "教她把耳朵藏好",
+            "hint": "得她一門妖族身法",
+            "outcomes": [
+              {
+                "text": "你替她把兜帽拉低，又告訴她，買東西要還價，笑的時候閉著嘴。她掏出一本髒兮兮的冊子，蹲在地上一條一條記。記完了她說不能白學，也教你一樣山裡的：狐影步，人走開了，影子還留在原地，替你挨那一下。",
+                "effects": [
+                  {"type": "skill", "rank": "inner", "id": "foxStep"},
+                  {"type": "page", "id": "wtNotes1"},
+                  {"type": "flag", "id": "wtMet"},
+                  {"type": "flag", "id": "wtSaved"},
+                  {"type": "attribute", "id": "mood", "value": 1}
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "wtWashed",
+        "name": "水清了",
+        "speaker": "白尾",
+        "text": "最後一尊石像倒下時，壇裡的水已經由黑轉清。她扶著壇沿站起來，修為跌得只剩薄薄一層，臉上卻沒有什麼痛色。好安靜，她說。從前隔一座山的蟲鳴她都聽得見，如今只聽得見你在喘氣。",
+        "choices": [
+          {
+            "label": "「往後就是人了。」",
+            "hint": "她記著這份恩情，日後死鬥落敗時會替你擋一次",
+            "outcomes": [
+              {
+                "text": "她點點頭，忽然打了個噴嚏，愣了一下才笑出來。那本冊子她塞給了你，說寫完最後一頁，就用不著了。臨走前她朝你行了一個人的禮，腰彎得太低，差點栽倒：哪天你要人擋刀，叫我。",
+                "effects": [
+                  {"type": "page", "id": "wtNotes2"},
+                  {"type": "page", "id": "wtNotes4"},
+                  {"type": "flag", "id": "wtHuman"},
+                  {"type": "flag", "id": "wtGuard"},
+                  {"type": "cultivation", "months": 10}
+                ]
+              }
+            ]
+          },
+          {
+            "label": "問她後不後悔",
+            "hint": "她記著這份恩情，日後死鬥落敗時會替你擋一次",
+            "outcomes": [
+              {
+                "text": "她把手舉到鼻子前面聞了聞，什麼也沒聞到。還不知道，她說，過幾年你再問我。她把那本冊子塞給你，走出石窟時被太陽晃了眼，抬手去擋，擋了一會兒，又把手張開，看光從指縫裡漏下來。",
+                "effects": [
+                  {"type": "page", "id": "wtNotes2"},
+                  {"type": "page", "id": "wtNotes4"},
+                  {"type": "flag", "id": "wtHuman"},
+                  {"type": "flag", "id": "wtGuard"},
+                  {"type": "attribute", "id": "mood", "value": 1},
+                  {"type": "cultivation", "months": 5}
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "wtWashedLate",
+        "name": "差了一刻",
+        "speaker": "白尾",
+        "text": "你倒下的時候，水還是灰的。石像跨過你往祭壇走，她卻自己從水裡站了起來，光著腳，張開兩手擋在你前面。石像俯下身，在她身上找了很久，沒有找到妖。它們一尊一尊退回窟裡，轉過了臉。",
+        "choices": [
+          {
+            "label": "扶著她站穩",
+            "hint": "她記著這份恩情，日後死鬥落敗時會替你擋一次",
+            "outcomes": [
+              {
+                "text": "她這時候才開始發抖。你問她怕不怕，她說怕，可是剛才要是不站出來，就白做人了。她把那本冊子塞給你，說等她寫完最後一頁，就用不著了。洗得太急，她的修為跌得比碑上寫的還多，她說不要緊，從第一頁再學一遍就是。",
+                "effects": [
+                  {"type": "page", "id": "wtNotes2"},
+                  {"type": "page", "id": "wtNotes4"},
+                  {"type": "flag", "id": "wtHuman"},
+                  {"type": "flag", "id": "wtGuard"},
+                  {"type": "cultivation", "months": 4}
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "wtCoreWon",
+        "name": "半顆妖丹",
+        "speaker": "白尾",
+        "text": "她倒在祭壇邊上，血從指縫裡往外流。妖丹只取下一半，另一半碎在她身子裡。她沒有哭，只問你：在瘴市那天，你是不是也這麼想過？",
+        "choices": [
+          {
+            "label": "收好妖丹，轉身離開",
+            "hint": "得破大境界用的丹藥與靈材",
+            "outcomes": [
+              {
+                "text": "你沒有答。走到窟口時，身後傳來什麼東西落水的聲音。你回頭，祭壇邊只剩一雙擺得很整齊的鞋。",
+                "effects": [
+                  {"type": "pill", "major": true},
+                  {"type": "ingredient", "value": 3},
+                  {"type": "attribute", "id": "mood", "value": -1},
+                  {"type": "flag", "id": "wtFeud"},
+                  {"type": "flag", "id": "wtCoreTaken"}
+                ]
+              }
+            ]
+          },
+          {
+            "label": "把那半顆丟還給她",
+            "hint": "什麼也不要",
+            "outcomes": [
+              {
+                "text": "那半顆丹滾到她手邊，她沒有去撿。她看著你，像在看一個生字，看了很久，還是認不出來。沙塵捲進窟裡，等你睜開眼，人和丹都不見了。",
+                "effects": [{"type": "flag", "id": "wtFeud"}, {"type": "flag", "id": "wtCoreTaken"}, {"type": "cultivation", "months": 4}]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "wtCoreLost",
+        "name": "一地的字紙",
+        "speaker": "白尾",
+        "text": "你退到窟口，再也攻不進去。她按著胸口站在祭壇前，臉色比你還白。那本冊子在打鬥裡散了，紙頁飄得滿窟都是，每一頁上都是她學做人的規矩。",
+        "choices": [
+          {
+            "label": "退出石窟",
+            "hint": "她不會忘記今日",
+            "outcomes": [{"text": "她沒有追出來。你走到崖下，還看得見紙一張一張從窟口飛出來，沒有人去撿。", "effects": [{"type": "flag", "id": "wtFeud"}, {"type": "cultivation", "months": 3}]}]
+          }
+        ]
+      },
+      {
+        "id": "wtRevengeWon",
+        "name": "背錯的那一句",
+        "speaker": "白尾",
+        "text": "她倒在自己削的那圈獸骨中間，尾巴露了出來，嘴裡還在背那本引氣訣。背到一半忘了，她急得直皺眉，好像那比身上的傷要緊得多。",
+        "choices": [
+          {
+            "label": "告訴她下一句是什麼",
+            "hint": "放她一條生路",
+            "outcomes": [
+              {
+                "text": "你把那本舊書放到她手邊，翻到她背不出來的地方。她盯著那一行看了很久，沒有說謝，也沒有再說別的。你走出沙丘時，背後又響起念書的聲音，這一回念對了。",
+                "effects": [
+                  {"type": "clearFlag", "id": "wtBook"},
+                  {"type": "flag", "id": "wtReleased"},
+                  {"type": "attribute", "id": "mood", "value": 1},
+                  {"type": "cultivation", "months": 10}
+                ]
+              }
+            ]
+          },
+          {
+            "label": "取丹，了結這樁恩怨",
+            "hint": "得破大境界用的丹藥與靈材",
+            "outcomes": [
+              {
+                "text": "她最後問了你一句，那個字念什麼。你沒有聽清是哪個字。風把獸骨吹倒了幾根，蓋住了她。",
+                "effects": [
+                  {"type": "pill", "major": true},
+                  {"type": "ingredient", "value": 3},
+                  {"type": "attribute", "id": "mood", "value": -1},
+                  {"type": "flag", "id": "wtSlain"}
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "wtRevengeLost",
+        "name": "缺了一角的骨圈",
+        "speaker": "白尾",
+        "text": "你從骨圈缺了的一角滾出去，一路滾到沙丘底下。她沒有追，站在丘頂上看你，把手裡並不存在的書又翻過一頁。",
+        "choices": [
+          {
+            "label": "趁她沒有追來，快走",
+            "hint": "這筆帳還沒有完",
+            "outcomes": [{"text": "走出很遠，風裡還有念書的聲音，一句一句，不急不慢。", "effects": [{"type": "flag", "id": "wtFeud"}, {"type": "cultivation", "months": 3}]}]
+          }
+        ]
+      },
+      {
+        "id": "wtOverboard",
+        "name": "馱你回來的",
+        "speaker": "白尾",
+        "text": "你被打落海裡，沉到一半，讓一隻背上長滿藤壺的老龜馱了上來。岸上已經打成一片，瘸的老的全衝了出去，叫聲把船帆都震破了。",
+        "choices": [{"label": "撐著站起來", "hint": "回到她身邊", "outcomes": [{"text": "等你爬上礁石，法船已經斷了三根桅，正在掉頭。", "effects": [{"type": "next", "id": "wtStand"}]}]}]
+      },
+      {
+        "id": "wtStand",
+        "name": "天亮時的帳",
+        "speaker": "白尾",
+        "text": "船隊退到了海天相接的地方。島上先是沒有聲音，不知是誰起了頭，滿島的妖都嚎了起來。白尾翻開帳本，借著天光記下日子，又停住筆問你：你的名字，是哪兩個字？",
+        "choices": [
+          {
+            "label": "接過她遞來的半截骨杖",
+            "hint": "與她共掌群妖；活到壽終，可成《妖族之王》",
+            "origins": ["halfYao"],
+            "outcomes": [
+              {
+                "text": "她把一根骨杖折成兩截，遞給你一截。他們服我，是因為打不過我，她說。往後會有生在兩邊的孩子找來，那些事我不懂，你懂。底下的妖一隻一隻低下頭去。你想起村裡那幾條狗，也是這麼看你的。",
+                "effects": [
+                  {"type": "flag", "id": "wtAlly"},
+                  {"type": "flag", "id": "beastKing"},
+                  {"type": "place", "mark": "tame"},
+                  {"type": "attribute", "id": "mood", "value": 1},
+                  {"type": "cultivation", "months": 20}
+                ]
+              }
+            ]
+          },
+          {
+            "label": "一筆一畫教她寫",
+            "hint": "與群妖結盟；東海的妖獸從此不為難你",
+            "outcomes": [
+              {
+                "text": "她寫得很慢，寫完吹了吹墨，拿給身邊的老獾看。老獾不識字，也跟著點頭。她說這本帳往後每年要念一遍給小的聽，誰替他們挨過打，都得記住。",
+                "effects": [
+                  {"type": "flag", "id": "wtAlly"},
+                  {"type": "place", "mark": "tame"},
+                  {"type": "gear", "better": true},
+                  {"type": "cultivation", "months": 18}
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "wtKingFell",
+        "name": "空下來的石頭",
+        "speaker": "白尾",
+        "text": "白狐倒下時，半座島都震了一震。她變回那個穿白衣的少女，躺在淺水裡，問你小的走了沒有。遠處海面上，幾十個腦袋正往深海裡游。法船上的人在喊，要你把她交過去。",
+        "choices": [
+          {
+            "label": "擋在船前，讓她走",
+            "hint": "放她與群妖出海",
+            "outcomes": [
+              {
+                "text": "你沒有回頭，只聽見身後水聲響了很久，慢慢遠了。長老問你這算什麼意思，你說帳你看過了，人確實不是他們殺的。那塊最高的石頭空了下來，後來有海鳥在上面做了窩。",
+                "effects": [{"type": "flag", "id": "wtReleased"}, {"type": "attribute", "id": "mood", "value": 1}, {"type": "cultivation", "months": 12}]
+              }
+            ]
+          },
+          {
+            "label": "把她交給法船",
+            "hint": "得破大境界用的丹藥；正派弟子另得貢獻與聲望",
+            "outcomes": [
+              {
+                "sect": "righteous",
+                "text": "船上的人歡呼起來。她被帶走時還在數，數海面上有幾個腦袋，數到三十九，停住了，又從頭數起。長老把謝禮送到你手上，說你立了大功。",
+                "effects": [
+                  {"type": "pill", "major": true},
+                  {"type": "attribute", "id": "mood", "value": -1},
+                  {"type": "flag", "id": "wtSlain"},
+                  {"type": "merit", "value": 120},
+                  {"type": "renown", "value": 15}
+                ]
+              },
+              {
+                "sect": "unaligned",
+                "text": "船上的人歡呼起來。她被帶走時還在數，數海面上有幾個腦袋，數到三十九，停住了，又從頭數起。長老把謝禮送到你手上，說你立了大功。",
+                "effects": [
+                  {"type": "pill", "major": true},
+                  {"type": "attribute", "id": "mood", "value": -1},
+                  {"type": "flag", "id": "wtSlain"},
+                  {"type": "stones", "value": 60}
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "wtKingSpared",
+        "name": "潮水上來之前",
+        "speaker": "白尾",
+        "text": "你敗了。白狐低下頭，鼻尖停在你的臉前，聞了一下。她變回人形，把你從水邊拖到乾的地方，自己帶著群妖往深海去了。",
+        "choices": [
+          {
+            "label": "看著她走遠",
+            "hint": "從此不再相見",
+            "outcomes": [
+              {
+                "text": "天亮後，法船撲了個空。沙灘上有一行爪印，走到水邊就斷了。潮水上來，很快就什麼也沒有了。",
+                "effects": [{"type": "flag", "id": "wtParted"}, {"type": "cultivation", "months": 4}]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "wtReckoned",
+        "name": "霜化了",
+        "speaker": "白尾",
+        "text": "礁石上的霜化了。白尾坐在水裡，像是坐著坐著就忘了怎麼起來。她說：我從前覺得，做人最難的是走路。",
+        "choices": [
+          {
+            "label": "收起兵刃",
+            "hint": "這筆帳到此為止",
+            "outcomes": [
+              {
+                "text": "你在旁邊的礁石上坐下。誰都沒有說話，潮水漲到膝蓋時，她起身走了，走得很穩，沒有回頭。",
+                "effects": [
+                  {"type": "clearFlag", "id": "wtFeud"},
+                  {"type": "flag", "id": "wtReleased"},
+                  {"type": "attribute", "id": "mood", "value": 1},
+                  {"type": "cultivation", "months": 12}
+                ]
+              }
+            ]
+          },
+          {
+            "label": "了結這樁恩怨",
+            "hint": "得破大境界用的丹藥與靈材",
+            "outcomes": [
+              {
+                "text": "她沒有躲。海水把那件白衣漂出去很遠，過了很久才沉。",
+                "effects": [
+                  {"type": "pill", "major": true},
+                  {"type": "ingredient", "value": 3},
+                  {"type": "attribute", "id": "mood", "value": -1},
+                  {"type": "clearFlag", "id": "wtFeud"},
+                  {"type": "flag", "id": "wtSlain"}
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "wtUnsettled",
+        "name": "漲潮",
+        "speaker": "白尾",
+        "text": "潮水漲得很快，把你和她隔開了。白尾站在礁石上，水沒過腳踝，沒過膝蓋，她也沒有動。",
+        "choices": [
+          {
+            "label": "游回岸上",
+            "hint": "從此沒有再見過她",
+            "outcomes": [
+              {
+                "text": "你在岸上等到半夜。月亮出來時，礁石已經整塊沉在水底。這筆帳誰也沒有收到，也沒有人再提。",
+                "effects": [{"type": "flag", "id": "wtParted"}, {"type": "cultivation", "months": 3}]
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 ]

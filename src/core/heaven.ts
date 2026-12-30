@@ -8,13 +8,13 @@ import { addChronicle, addLog, remainingMonths } from './life';
 import { isImmortal } from './immortal';
 import { scaleStones } from './rewards';
 import type { Rng } from './rng';
-import type { Acquaintance, Life, LivingSave, Stance } from './types';
+import type { Acquaintance, CircleRole, Life, LivingSave, Stance } from './types';
 
 /** 試雷的奇遇 */
 const THUNDER = 'clearThunder';
-/** 救過的道友 */
-const ALLY_FLAG = 'ally';
-const PEOPLE: Acquaintance[] = ['mentor', 'rival', 'elder', 'ally'];
+/** 宗門以外的故人，記在哪個旗標、叫什麼名字 */
+const FRIENDS: Record<Exclude<Acquaintance, CircleRole>, { flag: string; name: string }> = { ally: { flag: 'ally', name: '柳青禾' }, whitetail: { flag: 'wtGuard', name: '白尾' } };
+const PEOPLE: Acquaintance[] = ['mentor', 'rival', 'elder', 'ally', 'whitetail'];
 
 /** 天痕加深或變淡，跨過一級時寫進日誌。斂息時不再加深 */
 export function addTrace(life: Life, value: number): void {
@@ -38,8 +38,10 @@ export function addTrace(life: Life, value: number): void {
 export const advanceTrace = (life: Life): void => addTrace(life, heaven.deepen.advance);
 
 /** 這一世還認得、也還在的人。書不會忘記誰 */
-export const acquaintances = (life: Life): Acquaintance[] => PEOPLE.filter((who) =>
-  (who === 'ally' ? life.flags.includes(ALLY_FLAG) : isAround(life, who) && !(who === 'mentor' && mentorBookOf(life))));
+export const acquaintances = (life: Life): Acquaintance[] => PEOPLE.filter((who) => {
+  if (who === 'ally' || who === 'whitetail') return life.flags.includes(FRIENDS[who].flag);
+  return isAround(life, who) && !(who === 'mentor' && mentorBookOf(life));
+});
 
 /** 每過一個月：靈氣消長、天痕隨姿態變化、有人忘記你 */
 export function passMonth(life: Life, rng: Rng, sitting: boolean): void {
@@ -113,7 +115,7 @@ export function whyCannotKeep(life: Life, who: Acquaintance): string | null {
   return remainingMonths(life) <= heaven.forget.years * 12 ? '壽元不足' : null;
 }
 
-export const nameOfAcquaintance = (life: Life, who: Acquaintance): string => (who === 'ally' ? '柳青禾' : fillNames(life, `{${who}}`));
+export const nameOfAcquaintance = (life: Life, who: Acquaintance): string => (who === 'ally' || who === 'whitetail' ? FRIENDS[who].name : fillNames(life, `{${who}}`));
 
 /** 折去壽元，把自己的名字留在一個人心裡；已經忘了的也會想起來 */
 export function keepName(life: Life, who: Acquaintance): void {
