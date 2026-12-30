@@ -1,6 +1,7 @@
 import type { ArrayRule, ArrayState } from './formation-rules';
 import type { Unit } from './battle';
 import { STAT_NAMES } from './gear';
+import type { SignatureRule } from './signature-rules';
 import type { CombatId } from './types';
 import { percent, signedPercent as signed } from './numbers';
 
@@ -132,14 +133,23 @@ export function statusesOf(unit: Unit): BattleStatus[] {
   add(dream === 'waking', () => ({ id: 'waking', good: true, name: '夢醒', detail: `下一次出手是重擊「${warden!.slumber!.blow.name}」，不耗靈力` }));
   add(dimmed, () => ({ id: 'dimmed', good: false, name: '燈滅', detail: `這回合的攻擊有 ${percent(dimmed)} 會落空，以神識施展的不受影響`, rounds: 1 }));
   const { trove } = unit;
-  const treasure = passives.find(({ signature }) => signature)?.signature;
-  const holds = (type: NonNullable<typeof treasure>['type']) => treasure?.type === type;
+  // 劍、衣服與靈寶可能各有一種機制
+  const holds = <T extends SignatureRule['type']>(type: T) => passives.find(({ signature }) => signature?.type === type)?.signature as Extract<SignatureRule, { type: T }> | undefined;
   add(holds('anvil') && trove.blows, () => ({ id: 'anvil', good: true, name: `鍛印 x${trove.blows}`, detail: '挨滿次數後，鐵印砸向對方並打碎他的護持', count: trove.blows }));
   add(holds('twig') && trove.growth, () => ({ id: 'twig', good: true, name: `枯枝 x${trove.growth}`, detail: '每回復一次氣血長一節，長滿便結果', count: trove.growth }));
-  if (treasure?.type === 'tide') {
-    const high = Math.floor((Math.max(1, history.length) - 1) / treasure.every) % 2 === 0;
+  const tide = holds('tide');
+  if (tide) {
+    const high = Math.floor((Math.max(1, history.length) - 1) / tide.every) % 2 === 0;
     list.push({ id: 'tide', good: true, name: high ? '漲潮' : '退潮', detail: high ? '攻擊技法多打一段' : '對方的技法冷卻停住不走' });
   }
+  const [myriad, gong, oath] = [holds('myriad'), holds('gong'), holds('oath')];
+  const stances = Math.min(myriad?.max ?? 0, unit.houses ?? 0) - trove.slashes;
+  add(stances > 0, () => ({ id: 'myriad', good: true, name: `劍勢 x${stances}`, detail: '每回合開始時斬出一道', count: stances }));
+  add(gong && history.length < gong.round, () => ({ id: 'gong', good: true, name: '定勝鑼', detail: `第${gong!.round}回合鑼響，氣血比例低於對方時，兩人對調`, rounds: gong!.round - Math.max(1, history.length) }));
+  const vow = oath && (oath.vows[unit.vow ?? 1] ?? oath.vows[0]!);
+  const kept = history.length <= (vow?.rounds ?? 0);
+  add(vow, () => ({ id: 'oath', good: kept, name: kept ? `誓約．${vow!.name}` : '誓言已過', detail: `攻擊 ${signed(kept ? vow!.attack : oath!.after)}`, ...(kept && { rounds: vow!.rounds - Math.max(1, history.length) + 1 }) }));
+  add(holds('free'), () => ({ id: 'free', good: true, name: '無拘', detail: '對方領域裡對你不利的規則，落不到你身上' }));
   add(trove.embers >= 1, () => ({ id: 'embers', good: true, name: '鼎中火', detail: `對方剩餘氣血不高於 ${Math.round(trove.embers)} 點時，當場燒盡`, count: Math.round(trove.embers) }));
   add(trove.gate !== null && history.length <= trove.gate, () => ({ id: 'gate', good: true, name: '閉門', detail: '石門關著，誰也傷不到誰', rounds: trove.gate! - history.length + 1 }));
   add(trove.keen, () => ({ id: 'keen', good: true, name: '藏鋒', detail: '下一擊無視防禦與護盾，威力大增' }));

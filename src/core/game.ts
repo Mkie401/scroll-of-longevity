@@ -90,7 +90,7 @@ export type Action =
   /** 進入本宗的宗門秘境 */
   | { type: 'trial' }
   /** 赴天衍論道會 */
-  | { type: 'assembly' }
+  | { type: 'assembly'; guest?: boolean }
   | { type: 'explore'; index: number }
   | { type: 'kindle' }
   | { type: 'leaveRealm' }
@@ -429,7 +429,7 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
     }
     case 'assembly': {
       const wasFull = isFull(life);
-      const { died, story } = attendAssembly(save, rng);
+      const { died, story } = attendAssembly(save, rng, action.guest);
       if (died) return end(save, 'lifespan');
       if (!wasFull) announceFull(life);
       return { save, story };

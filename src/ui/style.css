@@ -587,6 +587,14 @@ button:disabled { cursor: not-allowed; }
   --glow: #fff6d8; --orb: #e0a04c; --mist: #f2efdf; --cloth: #2f6272; --sigil: #ecd9a4;
   --edge: rgb(64 58 44 / 0.4);
 }
+/* 高階組入夜才上臺：同一座臺子，天色換成月夜 */
+.realm[data-realm='assembly'][data-hour='night'] {
+  --sky-0: #26344a; --sky-1: #4d647c; --sky-2: #56606a;
+  --far: #415468; --mid: #48505a; --near: #363b43; --shade: rgb(16 22 34 / 0.45);
+  --glow: #7f95a8; --orb: #e9e4cf; --mist: #8d9daa; --cloth: #24465c; --sigil: #cdbb87;
+  --edge: rgb(16 22 34 / 0.55);
+  --on-scene: #eceee6; --scene-veil: rgb(33 43 58 / 0.82);
+}
 .realm[data-realm='vein'] {
   --sky-0: #3a3f55; --sky-1: #6d7f97; --sky-2: #3c4359;
   --far: #5a6680; --mid: #465069; --near: #333b50; --shade: rgb(16 22 38 / 0.45);
@@ -655,7 +663,7 @@ button:disabled { cursor: not-allowed; }
   --edge: rgb(6 4 3 / 0.72);
   --slip: linear-gradient(#2e2520, #251d19); --slip-hover: linear-gradient(#382d27, #2d241f); --panel: rgb(35 28 24 / 0.94); --scene-veil: rgb(28 22 18 / 0.86); --slip-line: #5a493c;
 }
-:root[data-theme='dark'] .realm[data-realm='assembly'] {
+:root[data-theme='dark'] .realm[data-realm='assembly'][data-hour] {
   --sky-0: #0d1418; --sky-1: #1c2829; --sky-2: #1f211c;
   --far: #212e30; --mid: #2a2620; --near: #1b1814; --shade: rgb(140 150 140 / 0.2);
   --glow: #57513a; --orb: #b08a4e; --mist: #39423f; --cloth: #234652; --sigil: #8f8157;
@@ -678,11 +686,11 @@ button:disabled { cursor: not-allowed; }
   --slip: linear-gradient(#232b27, #1b221f); --slip-hover: linear-gradient(#2b3530, #212a26); --panel: rgb(25 32 29 / 0.94); --scene-veil: rgb(19 25 22 / 0.86); --slip-line: #455249;
 }
 /* 霧海與古洞底色深，浮在上面的角色與日期改用淺墨 */
-.realm:is([data-realm='voyage'], [data-realm='cave'], [data-realm='vein'], [data-realm='tribulation']):not([hidden]) ~ :is(.character, .calendar) {
+.realm:is([data-realm='voyage'], [data-realm='cave'], [data-realm='vein'], [data-realm='tribulation'], [data-hour='night']):not([hidden]) ~ :is(.character, .calendar) {
   --ink: #f0ead6; --ink-soft: #cfcdbd; --cinnabar: #ffb49f; --paper-veil: rgb(26 42 48 / 0.72); --paper-hover: rgb(56 78 84 / 0.92);
   color: var(--ink);
 }
-:root[data-theme='dark'] .realm:is([data-realm='voyage'], [data-realm='cave'], [data-realm='vein'], [data-realm='tribulation']):not([hidden]) ~ :is(.character, .calendar) {
+:root[data-theme='dark'] .realm:is([data-realm='voyage'], [data-realm='cave'], [data-realm='vein'], [data-realm='tribulation'], [data-hour='night']):not([hidden]) ~ :is(.character, .calendar) {
   --ink: #b5b3aa; --ink-soft: #8f908a; --cinnabar: #c08d82; --paper-veil: rgb(20 28 32 / 0.8); --paper-hover: rgb(38 49 54 / 0.95);
 }
 /* 秘境裡左下有面板，傷病改為橫排，角色資訊才不會往下擠到 */
@@ -827,7 +835,7 @@ button:disabled { cursor: not-allowed; }
 .way-facts:empty { display: none; }
 /* 論道會籤表 */
 .slip.bracket-card { width: min(1080px, 100% - 32px); max-width: none; max-height: calc(100vh - 32px); padding: 18px 28px; }
-.bracket { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.bracket { display: grid; grid-template-columns: repeat(var(--rounds, 5), minmax(0, 1fr)); gap: 10px; }
 .bracket section { display: flex; flex-direction: column; }
 .bracket h3 { margin: 0 0 4px; font-size: 1rem; font-weight: normal; text-align: center; }
 .bracket ol { flex: 1; display: flex; flex-direction: column; justify-content: space-around; margin: 0; padding: 0; list-style: none; gap: 3px; }

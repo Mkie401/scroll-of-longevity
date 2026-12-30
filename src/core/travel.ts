@@ -59,7 +59,7 @@ export const ALLY = 'ally';
 /** 信符還在，她也還記得你 */
 export const allied = (life: Life): boolean => life.flags.includes(ALLY) && !hasForgotten(life, 'ally');
 
-export function enemyFighter({ enemyId, stage, strength, foeHealth, domain, laws, lawCycle, prologue, rule }: Encounter): Fighter {
+export function enemyFighter({ enemyId, kind, name, stage, strength, foeHealth, domain, laws, lawCycle, prologue, rule }: Encounter): Fighter {
   const enemy = byId(enemies, enemyId);
   const passives = talents.filter((t) => t.root === enemy.element).map((t) => t.passive);
   let known = enemy.skills;
@@ -75,7 +75,7 @@ export function enemyFighter({ enemyId, stage, strength, foeHealth, domain, laws
   }
   return underRule({
     ...(mainArt && { mainArt }),
-    name: addressed(enemy.name, stage),
+    name: (kind === 'assembly' && name) || addressed(enemy.name, stage),
     stats: stageStats(stage, enemy.stats, strength * balance.travel.strengthByRealm[realmIndex(stage)]!),
     elements: [enemy.element],
     skills: known.map((id) => refineSkill(byId(skills, id), enemyMastery(realmIndex(stage)))),
@@ -560,6 +560,7 @@ function resolveFight(save: LivingSave, rng: Rng, burning: boolean, offering: bo
     if (encounter.kind === 'boss') notes.push(...defeatBoss(save, rng, encounter.enemyId));
     if (deadly) notes.push(...reapYears(life, encounter.stage), ...catchSoul(life, foeUnit, enemyName, encounter.stage));
     if (encounter.kind === 'scourge') notes.push(...unseal(save));
+    if (enemy.sect && !life.beatenSects?.includes(enemy.sect)) life.beatenSects = [...life.beatenSects ?? [], enemy.sect];
     if (encounter.kind === 'leaving') departSect(life, false);
     if (encounter.kind === 'pursuit' && life.pursuit) {
       life.pursuit.huntersLeft -= 1;
@@ -748,6 +749,7 @@ export function equip(life: Life, loadout: Loadout): void {
   }
   if ([loadout.art, loadout.second].some((id) => id !== null && !canStudy(life, byId(arts, id)))) throw new Error('殘軀修不了這門功法');
   if (loadout.skills.some((id) => !canUseSkill(life, byId(skills, id), loadout))) throw new Error('靈根不合，無法施展這門技法');
+  if (loadout.vow !== undefined && ![0, 1, 2].includes(loadout.vow)) throw new Error('沒有這種誓言');
   if (loadout.formation !== null && !canLay(life, loadout.formation)) throw new Error('不能佈下這個陣法');
   if (loadout.domain !== life.loadout.domain && !canUnfold(life)) throw new Error('煉虛之後才能展開領域');
   if (loadout.domain !== null) byId(domains, loadout.domain);
@@ -755,7 +757,7 @@ export function equip(life: Life, loadout: Loadout): void {
   const conditions = Object.entries(loadout.conditions);
   if (conditions.some(([id, condition]) => !life.knownSkills.includes(id) || !skillConditions.some((c) => c.id === condition))) throw new Error('施放條件不合法');
   life.loadout = {
-    art: loadout.art, second: loadout.second, formation: loadout.formation, domain: loadout.domain, skills: [...loadout.skills],
+    art: loadout.art, second: loadout.second, formation: loadout.formation, domain: loadout.domain, skills: [...loadout.skills], ...(loadout.vow !== undefined && { vow: loadout.vow }),
     conditions: Object.fromEntries(conditions.filter(([, condition]) => condition !== 'always')),
   };
 }

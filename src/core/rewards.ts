@@ -14,7 +14,7 @@ import { bodyAllowsSkill } from './crippled';
 import { meetEnemy } from './foes';
 import { gainGear, rollGear } from './gear';
 import { addCultivation, clampAttribute, embracesAll, isFull, isRootless, monthlyGain, traitsOf } from './life';
-import { gainMastery, MASTERY_MAX, masteryLevel, masteryName, masteryPoints } from './mastery';
+import { gainMastery, MASTERY_MAX, masteryLevel, masteryName, masteryPoints, stakeable } from './mastery';
 import { gainPill, recipeName, rollPill } from './pills';
 import { keepItem, retrieveItem } from './companion';
 import { describeRelic } from './relic-effects';
@@ -254,6 +254,12 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
         if (life.delve?.kind !== 'assembly') break;
         life.delve.health = Math.min(1, life.delve.health + effect.value);
         notes.push(`氣血回復至 ${percent(life.delve.health)}`);
+        break;
+      case 'stakeSkill':
+        if (life.delve?.kind === 'assembly') {
+          life.delve.stake = stakeable(life).at(effect.pick === 'best' ? 0 : -1);
+          if (life.delve.stake) notes.push(`押下${byId(skills, life.delve.stake).name}`);
+        }
         break;
       case 'suspicion':
         if (inDisguise(life.delve)) notes.push(addSuspicion(life.delve, effect.value));

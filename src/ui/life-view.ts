@@ -69,6 +69,7 @@ import { lamplight } from '../core/voyage';
 import { dimness, type Warden } from '../core/warden-rules';
 import { signedPercent } from '../core/numbers';
 import { disguiseButtons, gateName } from './disguise-view';
+import { isDark, isHigh } from '../core/assembly';
 import { assemblyAction, assemblyButtons, boutTitle, isScouted } from './assembly-view';
 import { openTribulation, retreatName, tribulationButtons } from './tribulation-view';
 import { crimeAction } from './crime-view';
@@ -196,6 +197,7 @@ export class LifeView {
     this.colophon.hidden = Boolean(delve);
     this.showMap(Boolean(delve));
     this.scene.dataset.realm = delve?.kind === 'disguise' ? 'assembly' : delve?.kind ?? '';
+    this.scene.dataset.hour = delve?.kind === 'assembly' && isHigh(delve.group) && isDark(delve) ? 'night' : 'day';
     this.scene.dataset.danger = realmDanger(delve);
     const [art, ...rest] = delve ? realmScene(save, delve, (action) => () => this.context.dispatch(action)) : [];
     // 遠景留在原處，只換掉前面的內容，環境動效才不會每次行動都重來
