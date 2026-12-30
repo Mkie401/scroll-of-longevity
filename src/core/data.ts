@@ -2078,6 +2078,8 @@ export interface Hall {
 export { balance, names, texts };
 export const sectRules = sectsJson as unknown as {
   ranks: Rank[];
+  /** 宗門中人到了這個大境界，稱呼由 junior 改為 senior */
+  seniority: { realm: number; junior: string; senior: string };
   missions: Mission[];
   adventureChance: number;
   /** 練氣弟子領差事時，貢獻的倍率 */

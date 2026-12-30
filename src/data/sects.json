@@ -5,6 +5,7 @@
     { "id": "true", "name": "真傳弟子", "minStage": 6, "merit": 450, "aura": 0.1 },
     { "id": "elder", "name": "長老", "minStage": 9, "merit": 1500, "aura": 0.15 }
   ],
+  "seniority": { "realm": 4, "junior": "弟子", "senior": "長老" },
   "missions": [
     { "id": "archive", "faction": "righteous", "name": "整理藏經閣", "description": "三個月，平安無事，順道讀幾頁書", "months": 3, "minRank": 0, "maxRank": 1, "merit": 8, "stones": 3, "cultivation": 3, "text": "你把散落的竹簡一卷卷歸位，偶爾停下來讀上幾行。" },
     { "id": "patrol", "faction": "righteous", "name": "巡守山門", "description": "三個月，會遇上闖山的妖獸", "months": 3, "minRank": 0, "maxRank": 1, "merit": 18, "fight": { "enemy": "local", "strength": 0.95, "deadly": false, "spoils": "patrolPay" }, "text": "夜半，山門外的警鈴響了三聲。" },

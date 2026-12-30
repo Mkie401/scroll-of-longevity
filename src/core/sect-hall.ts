@@ -1,3 +1,4 @@
+import { addressed } from './seniority';
 import { canStudy } from './arts';
 import { boonFactor, boonSum } from './boons';
 import { bodyAllowsSkill } from './crippled';
@@ -195,7 +196,7 @@ export function finishQuota(save: LivingSave, rng: Rng, won: boolean): string[] 
     life.encounter = {
       enemyId: rng.pick(rivalsOf(sectOf(life)!)).disciple, stage: life.stage, strength: strengths[wins]!, deadly: false, kind: 'quota',
     };
-    return ['由你代表本宗，迎戰敵宗弟子'];
+    return [addressed('由你代表本宗，迎戰敵宗弟子', life.stage)];
   }
   life.sect!.quota = null;
   const taken = wins === strengths.length;
