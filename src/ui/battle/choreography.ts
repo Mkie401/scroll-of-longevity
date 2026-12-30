@@ -6,6 +6,7 @@ import { ailmentStyle, minionStyle, styleOf, type EffectStyle } from './palette'
 import { REPERTOIRE } from './repertoire';
 import type { PoseName } from './rig';
 import * as schools from './schools';
+import { dusk } from './spectacle';
 import type { Actor, Stage } from './stage';
 
 const other = (side: Side): Side => (side === 'player' ? 'enemy' : 'player');
@@ -27,6 +28,25 @@ const isStrike = ({ effects }: Skill): boolean => effects.some(({ type }) => typ
 export async function perform(stage: Stage, line: BattleLine, index: number, onProgress: OnProgress): Promise<void> {
   await act(stage, line, index, onProgress);
   for (const actor of Object.values(stage.actors)) if (line.hp[actor.side] <= 0 && actor.breathing) await knockOut(stage, actor);
+}
+
+const CALLS = { phantom: '幻影', bared: '真身', woke: '夢醒', snuffed: '滅燈' };
+
+/** 守關者換了一副樣子：身形淡去或凝實、睜眼、一拂袖天地俱黑 */
+async function transform(stage: Stage, actor: Actor, change: keyof typeof CALLS): Promise<void> {
+  stage.callout(actor, CALLS[change]);
+  if (change === 'phantom' || change === 'bared') {
+    const [from, to] = [actor.opacity, change === 'phantom' ? 0.4 : 1];
+    await stage.tween(380, (t) => {
+      actor.opacity = from + (to - from) * t;
+    });
+    await stage.wait(200);
+    return;
+  }
+  if (change === 'snuffed') dusk(stage.fx, '#1b2027', 0.7, 3600);
+  await stage.pose(actor, change === 'woke' ? 'open' : 'invoke', 320, 'gather');
+  await stage.wait(300);
+  await stage.pose(actor, 'idle', 220);
 }
 
 /** 把一行戰報演成一段動作，結束時雙方回到對峙位置（倒地者除外）。 */
@@ -78,6 +98,11 @@ async function act(stage: Stage, line: BattleLine, index: number, onProgress: On
     await stage.wait(opening ? 900 : 320);
     return;
   }
+  if (action.type === 'guise') {
+    await transform(stage, stage.actors[action.side], action.change);
+    onProgress(1);
+    return;
+  }
   if (action.type === 'omen') {
     stage.aura(stage.actors[action.side], action.lucky ? 'mind' : 'charm', 6);
     onProgress(1);
@@ -96,6 +121,13 @@ async function act(stage: Stage, line: BattleLine, index: number, onProgress: On
     await stage.pose(actor, 'dizzy', 180);
     await stage.wait(420);
     await stage.pose(actor, 'idle', 160);
+    return;
+  }
+
+  if (action.type === 'still') {
+    onProgress(1);
+    if (line.statuses[side].some(({ id }) => id === 'slumber')) await stage.pose(actor, 'down', 260);
+    await stage.wait(520);
     return;
   }
 

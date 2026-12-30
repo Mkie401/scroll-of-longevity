@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { previewBreakthrough } from '../src/core/breakthrough';
+import { estimateWinRate } from '../src/core/travel';
 import { arts, bosses, byId, enemies, expeditions, gearItems, locations, relics } from '../src/core/data';
 import { domainOf } from '../src/core/domains';
 import { act } from '../src/core/game';
@@ -151,6 +152,7 @@ describe('幻沙迷城', () => {
     const target = maze(start).cells.findIndex(({ kind, real }) => kind === 'palace' && real);
     const boss = walkTo(start, target);
     expect(maze(boss).fight?.boss).toBe(true);
+    expect(boss.life.encounter).toMatchObject({ enemyId: 'shadowlessLord', deadly: false });
     const beaten = living(lose(structuredClone(boss)));
     expect(maze(beaten).cells[target]!.visited).toBe(false);
     expect(reachable(maze(beaten)).has(target)).toBe(true);
@@ -168,6 +170,18 @@ describe('幻沙迷城', () => {
     Object.assign(maze(save).cells[target]!, { kind: 'sand', real: true });
     maze(save).water = 1;
     expect(living(explore(save, target)).life.delve).toBeNull();
+  });
+});
+
+describe('雲夢古洞', () => {
+  it('最深處一定是夢主，是死鬥，勝後走出古洞', () => {
+    for (let seed = 1; seed <= 5; seed++) {
+      let save = enter('secretRealm', 2, seed);
+      for (let floor = 0; floor < 2; floor++) save = living(explore(win(save), 0));
+      expect(save.life.encounter).toMatchObject({ enemyId: 'dreamLord', deadly: true });
+      expect(parseSave(JSON.stringify(save))).toEqual(save);
+      if (seed === 1) expect(win(save).life.delve).toBeNull();
+    }
   });
 });
 
@@ -216,8 +230,11 @@ describe('無燈海', () => {
     const save = enter('lamplessSea', 9);
     Object.assign(voyage(save), { leagues: 12, options: [] });
     const boss = living(explore(save, 0));
-    expect(boss.life.encounter?.deadly).toBe(true);
+    expect(boss.life.encounter).toMatchObject({ enemyId: 'lampQuencher', deadly: true });
     expect(lose(structuredClone(boss)).phase).toBe('settlement');
+    // 燈火見底時，滅燈人比滿燈時難對付
+    const odds = (lamp: number) => { const at = structuredClone(boss); voyage(at).lamp = lamp; return [0.5, 0.6, 0.7, 0.8].reduce((sum, strength) => sum + estimateWinRate(at.life, { ...at.life.encounter!, strength }, 200), 0); };
+    expect(odds(10)).toBeGreaterThan(odds(1));
     expect(win(boss).meta.relics).toHaveLength(1);
     expect(heading('storm').leagues).toBe(3);
   });

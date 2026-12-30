@@ -114,6 +114,12 @@ export function statusesOf(unit: Unit): BattleStatus[] {
   add(undo && unit.undone < undo.times, () => ({ id: 'undo', good: true, name: `悔棋 x${undo!.times - unit.undone}`, detail: `回合結束時氣血低於 ${percent(undo!.under)}，雙方退回${undo!.rounds}回合前`, count: undo!.times - unit.undone }));
   add(unit.standing === 'risen', () => ({ id: 'risen', good: true, name: '半步', detail: '只剩一口氣，出完最後一招才會倒下' }));
   add(asked, () => ({ id: 'asked', good: true, name: '問天未答', detail: `下一次出手是重擊「${asking!.answer.name}」，不耗靈力` }));
+  const { guise, dream, warden, dimmed } = unit;
+  add(guise === 'phantom', () => ({ id: 'phantom', good: true, name: '幻影', detail: `打向他的攻擊有 ${percent(warden!.phantom!.elude)} 會落空，下一次現形才是真身` }));
+  add(guise === 'bared', () => ({ id: 'bared', good: false, name: '真身', detail: `受到的攻擊傷害 ${signed(warden!.phantom!.bare)}` }));
+  add(dream === 'asleep', () => ({ id: 'slumber', good: true, name: '沉睡', detail: `不會出手，受到的攻擊傷害 -${percent(warden!.slumber!.guard)}。失去 ${percent(warden!.slumber!.stir)} 氣血就會驚醒`, rounds: Math.max(1, warden!.slumber!.rounds - Math.max(1, now) + 1) }));
+  add(dream === 'waking', () => ({ id: 'waking', good: true, name: '夢醒', detail: `下一次出手是重擊「${warden!.slumber!.blow.name}」，不耗靈力` }));
+  add(dimmed, () => ({ id: 'dimmed', good: false, name: '燈滅', detail: `這回合的攻擊有 ${percent(dimmed)} 會落空，以神識施展的不受影響`, rounds: 1 }));
   const { trove } = unit;
   const treasure = passives.find(({ signature }) => signature)?.signature;
   const holds = (type: NonNullable<typeof treasure>['type']) => treasure?.type === type;

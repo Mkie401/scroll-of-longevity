@@ -2,6 +2,7 @@ import { STATUS_NAMES, ascendBonus, defianceOf, statusesOf, type BattleStatus } 
 import { asInnate, balance, byId, domainRules, domains, elementName, elements, laws as allLaws, minions, skillConditions, type Asking, type ControlStatus, type Domain, type DomainId, type DomainRules, type Formation, type Innate, type LawId, type LawRules, type Minion, type Passive, type Plight, type RootGrade, type Skill, type SkillConditionId, type SkillEffect, type WanderEffect } from './data';
 import { STAT_NAMES } from './gear';
 import { LEGEND_KEYS, type LegendPassive } from './legend-rules';
+import { dimness, type Warden } from './warden-rules';
 import type { Rng } from './rng';
 import { freshSignature, type SignatureRule, type SignatureState, type Soul } from './signature-rules';
 import type { CombatId } from './types';
@@ -52,6 +53,10 @@ export interface Fighter {
   soul?: Soul;
   /** 問天人的打法 */
   asking?: Asking;
+  /** 秘境守關者的打法 */
+  warden?: Warden;
+  /** 手上燈火剩下的比例，對上滅燈人才有用 */
+  light?: number;
   /** 打滿幾回合就各自退開；省略為尋常的回合上限 */
   bout?: number;
 }
@@ -67,6 +72,10 @@ export type BattleAction =
   | { type: 'disabled' }
   /** 停手仰頭問天 */
   | { type: 'ask' }
+  /** 伏著、睡著或低頭磨劍，總之這回合沒有出手 */
+  | { type: 'still' }
+  /** 守關者變了樣子：化作幻影、現出真身、醒來、吹滅對手的燈 */
+  | { type: 'guise'; side: Side; change: 'phantom' | 'bared' | 'woke' | 'snuffed' }
   | { type: 'ailment'; status: 'burn' | 'chill' | 'poison' | 'sha' | 'tribulation' | 'drought' | 'decay' }
   /** 開場展開領域；兩座並立時是兩座，神識壓碎對方時只剩一座 */
   | { type: 'domain'; ids: DomainId[]; crushed: boolean }
@@ -237,6 +246,12 @@ export interface Unit extends Fighter {
   mirrored: CombatId | null;
   /** 問過天、還沒等到回答：下一次出手是重擊 */
   asked: boolean;
+  /** 無影城主此刻是幻影還是真身 */
+  guise: 'phantom' | 'bared' | null;
+  /** 夢主睡著，或剛醒、第一招還沒出 */
+  dream: 'asleep' | 'waking' | null;
+  /** 燈被吹滅的這回合，攻擊落空的機率 */
+  dimmed: number;
   /** 不再問天之後疊了幾層急促 */
   haste: number;
   /** 後期強敵的規則：悔過幾次、記下的帳、斷了幾首、倒下後還剩一擊沒出、錯開過劫雷 */
@@ -338,7 +353,7 @@ function createUnit(side: Side, fighter: Fighter, foe: Fighter, rng: Rng): Unit 
     momentum: null, forbidden: null, lastCast: null, dazedAt: -Infinity, scattered: { spent: 0, refund: 0 },
     eluded: false, familiar: new Set(), repaid: 0,
     edge: 0, scales: fighter.passives.find(({ scale }) => scale)?.scale?.times ?? 0, rebuked: false,
-    debts: [], deferred: 0, hexagram: null, foreseen: false, mirrored: null, asked: false, haste: 0,
+    debts: [], deferred: 0, hexagram: null, foreseen: false, mirrored: null, asked: false, haste: 0, guise: null, dream: fighter.warden?.slumber ? 'asleep' : null, dimmed: 0,
     undone: 0, ledger: [], severed: 0, standing: 'ready', sidestepped: false, trove: freshSignature(), field: { thunderIn: null, parched: false, inverted: false },
   };
 }
@@ -466,7 +481,7 @@ function meetsCondition(actor: Unit, target: Unit, skill: Skill, id: SkillCondit
     case 'selfHpLow': return actor.hp < actor.stats.hp * below;
     case 'enemyHpLow': return target.hp < target.stats.hp * below;
     case 'selfDebuffed': return actor.dots.length > 0 || actor.poison.stacks > 0 || actor.modifiers.some(({ value }) => value < 0);
-    case 'enemyBuffed': return isBuffed(target) || target.asked || target.momentum !== null;
+    case 'enemyBuffed': return isBuffed(target) || target.asked || target.guise === 'bared' || target.momentum !== null;
     case 'otherOnCd': return actor.skills.some((other) => other.id !== skill.id && actor.cooldowns.has(other.id));
   }
 }
@@ -734,6 +749,9 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
   function strike(actor: Unit, target: Unit, power: number, element: string | null, extra = 0, ignoreDefense = 0, sense = mindful(actor), sharp = 0): Strike {
     const dodge = target === actor || sureHit ? 0 : passiveSum(target, 'dodge') + fortune(target);
     if (dodge > 0 && rng.chance(dodge)) return { amount: 0, critical: false, absorbed: 0, dodged: true };
+    // 幻影與黑暗另外擲骰，沒有守關者的戰鬥不多用亂數；神識出手不靠眼睛
+    const astray = target === actor || sureHit ? 0 : Math.max(target.guise === 'phantom' ? target.warden!.phantom!.elude : 0, sense ? 0 : actor.dimmed);
+    if (astray > 0 && rng.chance(astray)) return { amount: 0, critical: false, absorbed: 0, dodged: true };
     const braced = actor.shield.amount > 0 || actor.wards > 0 || actor.guarding.value + passiveSum(actor, 'guard') > 0;
     const attack = (sense ? statOf(actor, 'spirit') : statOf(actor, 'attack') * (1 + passiveSum(actor, 'fury') * Math.floor(missing(actor) * 10))) +
       (braced ? statOf(actor, 'defense') * passiveSum(actor, 'bulwark') : 0);
@@ -751,7 +769,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
       passiveSum(target, 'burnGuard') * burnsOn(actor) + (parched(target)?.guard ?? 0) + lastGuard(target) + (target.hp < target.stats.hp * balance.battle.wounded ? passiveSum(target, 'grit') : 0));
     const force =
       attack * power * (attack / (attack + defense)) * (1 + bonus + frenzy + uphillBonus(actor, 'damagePerStage')) *
-        relationOf(actor, element, target, isInverted()) * (1 + weaknessTo(target, element)) * (sense ? 1 + senseDamage : 1) * vary(actor) * actor.form * (1 - guard) * (1 + target.exposed.value) * (1 + (target.hexagram === 'ill' ? ruleOf(target, 'augury')?.harm ?? 0 : 0)) *
+        relationOf(actor, element, target, isInverted()) * (1 + weaknessTo(target, element)) * (sense ? 1 + senseDamage : 1) * vary(actor) * actor.form * (1 - guard) * wardenFactor(target) * (1 + target.exposed.value) * (1 + (target.hexagram === 'ill' ? ruleOf(target, 'augury')?.harm ?? 0 : 0)) *
         (critical ? balance.battle.criticalMultiplier : 1) * (keen || 1);
     const shields = covering(target);
     if (shields.length && !keen && rng.chance(balance.battle.minionCover + Math.max(...shields.map(({ cover }) => cover)))) {
@@ -775,6 +793,15 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     if (actor !== target && !isGated()) target.trove.blows += 1;
     return { amount, critical, absorbed: 0 };
   }
+
+  /** 睡著的夢主打不太動，現出真身的無影城主格外脆弱 */
+  function wardenFactor({ guise, dream, warden }: Unit): number {
+    if (dream === 'asleep') return 1 - warden!.slumber!.guard;
+    return guise === 'bared' ? 1 + warden!.phantom!.bare : 1;
+  }
+
+  /** 攻擊落空時的說法 */
+  const missText = (actor: Unit, target: Unit): string => (target.guise === 'phantom' ? '穿過去的只是一道幻影' : actor.dimmed ? '黑暗裡什麼也沒有碰到' : `${target.name}側身避過`);
 
   /** 逆五行：剋制本命第一種靈根的屬性；特殊靈根沒有剋星，改認同屬性 */
   function flowsBack({ elements: [own], passives }: Unit, element: string | null): boolean {
@@ -1596,7 +1623,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     const evaded = offensive && hits > 0 && dodges === hits;
     const chosen = element === skill.element ? '' : `，化為${elementName(element)}行`;
     const parts = [`${actor.name}施展${skill.name}${chosen}${stray ? '，卻打向了自己' : ''}`];
-    if (evaded) parts.push(`，${target.name}側身避過`);
+    if (evaded) parts.push(`，${missText(actor, target)}`);
     else if (hits > 0) {
       const relation = multiplier > 1.05 ? '，五行相剋' : multiplier < 0.95 ? '，五行受制' : '';
       parts.push(`${hits > 1 ? `，連擊${hits}次` : ''}${relation}${critical ? '，正中要害' : ''}，造成${total}點傷害${dodges ? `，其中${dodges}擊落空` : ''}`);
@@ -1645,7 +1672,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     if (!critical) hone(actor);
     if (caged) caged.dealt += damage;
     if (dodged) {
-      say(actor.side, { type: 'attack', critical }, `${actor.name}以${actor.attackName}攻來，${target.name}側身避過。`);
+      say(actor.side, { type: 'attack', critical }, `${actor.name}以${actor.attackName}攻來，${missText(actor, target)}。`);
       return;
     }
     let note = shieldText(absorbed);
@@ -1778,12 +1805,12 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
       return;
     }
     if (ruleOf(actor, 'shell')) {
-      say(actor.side, { type: 'ask' }, `${actor.name}伏著不動，連眼睛也沒有睜開。`);
+      say(actor.side, { type: 'still' }, `${actor.name}伏著不動，連眼睛也沒有睜開。`);
       return;
     }
     const ledger = ruleOf(actor, 'ledger');
     if (ledger?.idle && rounds.length <= ledger.rounds) {
-      say(actor.side, { type: 'ask' }, `${actor.name}不閃不避，低頭在帳上添了一筆。`);
+      say(actor.side, { type: 'still' }, `${actor.name}不閃不避，低頭在帳上添了一筆。`);
       return;
     }
     if (actor.control) {
@@ -1796,13 +1823,22 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     const target = opponent(actor);
     if (rounds.length === 1 && signatureRule(actor, 'whetstone')) {
       actor.trove.keen = true;
-      say(actor.side, { type: 'ask' }, `${actor.name}低頭磨劍，一下，又一下，沒有抬眼。`);
+      say(actor.side, { type: 'still' }, `${actor.name}低頭磨劍，一下，又一下，沒有抬眼。`);
       return;
     }
     const gate = signatureRule(actor, 'gate');
     if (gate && isGated()) {
       const healed = mend(actor, actor.stats.hp * gate.rest);
       say(null, { type: 'recover', side: actor.side }, `${actor.name}在門後調息${healed ? `，回復${healed}點氣血` : ''}。`);
+      return;
+    }
+    if (actor.dream === 'asleep') {
+      say(actor.side, { type: 'still' }, actor.warden!.slumber!.breath);
+      return;
+    }
+    if (actor.dream === 'waking' && !isForbidden(actor)) {
+      actor.dream = null;
+      useSkill(actor, target, asInnate(actor.warden!.slumber!.blow), true);
       return;
     }
     if (actor.asked && !isForbidden(actor)) {
@@ -1867,6 +1903,31 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     unit.haste = Math.min(asking.haste.max, unit.haste + 1);
     unit.hasty = { value: unit.haste, roundsLeft: 1 };
     setModifier(unit, { source: 'resign', stat: 'speed', value: asking.haste.speed * unit.haste, roundsLeft: 1 }, true);
+  }
+
+  /** 回合開始時，守關者換一副樣子 */
+  function stirWarden(unit: Unit): void {
+    const { phantom, slumber, snuff } = unit.warden ?? {};
+    const now = rounds.length;
+    if (phantom) {
+      const guise = now % phantom.every === 0 ? 'bared' : 'phantom';
+      if (guise !== unit.guise) {
+        unit.guise = guise;
+        say(null, { type: 'guise', side: unit.side, change: guise }, guise === 'bared' ? phantom.show : phantom.fade);
+      }
+    }
+    if (slumber && unit.dream === 'asleep') {
+      const startled = unit.hp <= unit.history[0]!.hp - unit.stats.hp * slumber.stir;
+      if (startled || now > slumber.rounds) {
+        unit.dream = 'waking';
+        say(null, { type: 'guise', side: unit.side, change: 'woke' }, startled ? slumber.startle : slumber.wake);
+      }
+    }
+    if (snuff) {
+      const foe = opponent(unit);
+      foe.dimmed = now % snuff.every === 0 ? dimness(snuff, foe.light) : 0;
+      if (foe.dimmed) say(null, { type: 'guise', side: unit.side, change: 'snuffed' }, snuff.text);
+    }
   }
 
   /** 每回合開場擲一卦；平卦什麼也不說 */
@@ -2338,6 +2399,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
       }
       divine(unit);
       resign(unit);
+      stirWarden(unit);
       stirRelics(unit);
       if (!over()) openSignature(unit);
       if (rounds.length === 1) awaken(unit, 'opening');
