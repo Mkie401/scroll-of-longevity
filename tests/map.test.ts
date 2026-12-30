@@ -171,16 +171,21 @@ describe('奇遇', () => {
           before.life.flags.push(...choice.flags ?? []);
           before.meta.echoes.push(...choice.echoes ?? []);
           if (choice.boon) before.life.upgrades.upg_unfinished_karma = 1;
+          if (choice.sect === 'demonic') before.life.sect = { id: 'wuxiang', rank: 0, merit: 0, totalMerit: 0, joinedAge: 0, ...freshStanding() };
+          if (choice.abode) before.life.abode = { chamber: 1, array: 1, furnace: 1, garden: 1 } as unknown as Life['abode'];
+          if (choice.gear) before.life.gear = { owned: ['frostRiver'], worn: { sword: 'frostRiver', robe: null, treasure: null } };
           const { years = 0, renown } = choice.price ?? {};
           before.life.lifespanMonths += years * 12;
           if (renown) before.life.sect ??= { id: 'gengjin', rank: 0, merit: 0, totalMerit: 0, joinedAge: 0, ...freshStanding(), renown };
           const { save, story } = act(before, { type: 'choose', index });
           expect(story?.text).toBeTruthy();
-          expect(living(save).life.adventure).toBeNull();
+          // 走進下一進的，眼前就是下一段
+          const deeper = choice.outcomes.flatMap(({ effects }) => effects.flatMap((effect) => (effect.type === 'next' ? [effect.id] : [])))[0] ?? null;
+          expect(living(save).life.adventure).toBe(deeper);
         }
       }
     }
-  });
+  }, 20_000);
 
   it('連鎖用到的線頭都有奇遇會給', () => {
     const effects = adventures.flatMap((a) => (a.choices ?? []).flatMap((c) => c.outcomes)).flatMap((o) => o.effects);

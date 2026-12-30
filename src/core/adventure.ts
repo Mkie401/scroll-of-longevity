@@ -9,6 +9,7 @@ import { fillNames } from './circle';
 import { applyEffects, enrich, scaleStones } from './rewards';
 import { isLore } from './lore';
 import { payPrice, whyCannotPay } from './pawn';
+import { overawes, swappable } from './late';
 import { chargesLeft, relicSum, spendCharge } from './relic-effects';
 import type { Rng } from './rng';
 import type { LivingSave, Meta } from './types';
@@ -60,6 +61,7 @@ export function isEligible({ life, meta }: LivingSave, adventure: Adventure, { d
     isDue(life, adventure) &&
     (adventure.flags ?? []).every(has) &&
     !(adventure.without ?? []).some(has) &&
+    (!adventure.met || life.adventures.includes(adventure.met)) &&
     (!adventure.anyFlags || adventure.anyFlags.some(has))
   );
 }
@@ -125,6 +127,16 @@ export function meetAftermath(save: LivingSave, rng: Rng): boolean {
   return true;
 }
 
+const RETURNS = adventures.filter(({ during }) => during === 'return');
+
+/** 從前幫過的人，隔了許多年找來道謝 */
+export function meetReturn(save: LivingSave, rng: Rng): boolean {
+  const caller = RETURNS.find((a) => isEligible(save, a, { during: 'return' }));
+  if (!caller || !rng.chance(balance.late.returnChance)) return false;
+  begin(save, rng, caller);
+  return true;
+}
+
 /** 開始一段奇遇：記入圖鑑，有選項的留給玩家決定，沒有的當場結算 */
 export function begin(save: LivingSave, rng: Rng, adventure: Adventure): Story | undefined {
   const { life, meta } = save;
@@ -136,8 +148,10 @@ export function begin(save: LivingSave, rng: Rng, adventure: Adventure): Story |
 }
 
 /** 這一世的線頭與上一世的重大選擇是否都相符 */
-const fits = ({ life, meta }: LivingSave, { flags = [], without = [], echoes = [], withoutEchoes = [], minRank = -1, maxRank = Infinity, maxStage = Infinity, boon, withoutClues = [] }: Condition): boolean =>
-  (life.sect?.rank ?? -1) >= minRank && (life.sect?.rank ?? -1) <= maxRank && life.stage <= maxStage &&
+const fits = ({ life, meta }: LivingSave, { flags = [], without = [], echoes = [], withoutEchoes = [], minRank = -1, maxRank = Infinity, minStage = 0, maxStage = Infinity, sect, spirit, abode, gear, boon, withoutClues = [] }: Condition): boolean =>
+  (life.sect?.rank ?? -1) >= minRank && (life.sect?.rank ?? -1) <= maxRank && life.stage >= minStage && life.stage <= maxStage &&
+  (!sect || sectOf(life)?.faction === sect) && (!abode || life.abode !== null) && (!gear || swappable(life) !== null) &&
+  (!spirit || overawes(life) === (spirit === 'over')) &&
   (!boon || boonSum(life, boon) > 0) && !withoutClues.some((id) => meta.clues.includes(id)) &&
   flags.every((id) => life.flags.includes(id)) && !without.some((id) => life.flags.includes(id)) &&
   echoes.every((id) => meta.echoes.includes(id)) && !withoutEchoes.some((id) => meta.echoes.includes(id));

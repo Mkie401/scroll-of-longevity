@@ -1,7 +1,8 @@
-import { facilityValue } from './abode';
+import { facilityValue, inAbode } from './abode';
 import { attunedRoot } from './arts';
 import { balance, byId, consequences, elements, heaven, heavenlyGrades, immortalForms, locations, origins, physiques, ranks, rootGrades, sects, type RootElement, type RootGrade } from './data';
 import { drainOf, isVeiled } from './heaven-rules';
+import { veinAura } from './late-rules';
 import { boonCombat, boonFactor, boonSum } from './boons';
 import { relicSum } from './relic-effects';
 import type { Physique, PhysiqueTraits } from './physique-rules';
@@ -153,7 +154,7 @@ export function auraOf(life: Life): number {
   if (isRootless(life) || traitsOf(life).ignoreAura) return 1;
   const { aura, kind, id } = byId(locations, life.location);
   const left = 1 - drainOf(life);
-  if (kind !== 'sect') return (aura + facilityValue(life, 'array')) * left;
+  if (kind !== 'sect') return (aura + facilityValue(life, 'array') + (inAbode(life) ? veinAura(life) : 0)) * left;
   if (!life.sect || byId(sects, life.sect.id).location !== id) return left;
   return (aura + ranks[life.sect.rank]!.aura) * left;
 }

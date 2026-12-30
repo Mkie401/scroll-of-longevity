@@ -133,6 +133,17 @@
     "specialRootMultiplier": 1.5
   },
   "pawn": { "adventureFactor": 0.85 },
+  "late": {
+    "minStage": 12, "spiritEdge": 0.15, "gratefulPrice": 0.8, "ruinedYears": 10, "veinAura": 0.3,
+    "juniorFactor": 0.85, "lessonSkills": 2, "returnChance": 0.35,
+    "texts": {
+      "misled": "聽說有人在酒樓裡自稱是你，被一群尋仇的人圍了三日。你繞了路，沒有去看。",
+      "tame": "{}伏在路邊看了你一會，低下頭，替你把擋路的枯枝叼走了。",
+      "beastDies": "一道白影撞開了那一擊。獸王擋在你身前，回頭看了你一眼，眼神和當年在你掌心打滾時一樣。牠倒下時很輕。",
+      "incense": "有個舊識幾乎要想不起你了。那天他路過一座小廟，看見像上那塊補丁，在門口站了很久。",
+      "junior": "一名提劍的修士先你一步上了陣。你認得他出劍時往左偏的那一下。"
+    }
+  },
   "chengyun": {
     "noteChance": 0.4
   }

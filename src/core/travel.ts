@@ -1,12 +1,14 @@
 import { addressed } from './seniority';
 import { simulateBattle, type Fighter } from './battle';
-import { begin, meetAdventure, meetAftermath, meetFate, type Story } from './adventure';
+import { begin, meetAdventure, meetAftermath, meetFate, meetReturn, type Story } from './adventure';
 import { beatAt } from './characters';
 import { canStudy, canStudySecond, canUseSkill, skillSlots } from './arts';
 import { adventures, arts, assembly, balance, byId, domains, enemies, factionRules, gearRules, goods, heaven, immortal, legendRules, raidRules, sects, skillConditions, skills, talents, texts, type Art, type Good, type Passive, type Skill } from './data';
 import { payFate, payStones, playerFighter, profileOf, readyInnate, spareFate, type BattleResult } from './fighter';
 import { addTrace, meetThunder } from './heaven';
 import { hasForgotten } from './heaven-rules';
+import { humble, misled } from './late';
+import { hasBeast, isTame, ruinedMonths, spendBeast, spendDecoy } from './late-rules';
 import { armLegend, closeLegend, isParted, loseStake, partHunt, winLegend, winsHunt } from './legends';
 import { addChronicle, addLog, remainingMonths, stageStats, traitsOf } from './life';
 import { carryBout } from './assembly';
@@ -123,7 +125,7 @@ function carryOver(player: Fighter, { ownHealth, ownQi }: Encounter): void {
 /** 以固定種子試打多場估算勝算，不動用存檔的亂數，因此不會洩漏這一戰的結果。 */
 export function estimateWinRate(life: Life, encounter: Encounter, trials = 200, offer = false): number {
   const rng = new Rng(20261222);
-  const player = encounter.deadly ? playerFighter(life) : spareFate(playerFighter(life));
+  const player = humble(life, encounter, encounter.deadly ? playerFighter(life) : spareFate(playerFighter(life)));
   const vow = physiqueOf(life)?.vow;
   if (offer && vow) player.innates!.push(readyInnate(vow.innate));
   if (allowsRegalia(encounter)) player.passives.push(...regaliaPassive(life));
@@ -168,10 +170,11 @@ export function travel(save: LivingSave, rng: Rng): TravelResult {
   const rumor = meetRumor(save, rng);
   if (rumor) return { died: false, ...rumor };
   if (meta.marked && life.stage >= keepsakeStage(meta.marked)) return { died: false, story: begin(save, rng, byId(adventures, KEEPSAKE)) };
-  if (meetFate(save, rng, balance.fate.perTravel) || meetAftermath(save, rng) || meetThunder(save, rng, months)) return { died: false };
+  if (meetFate(save, rng, balance.fate.perTravel) || meetAftermath(save, rng) || meetReturn(save, rng) || meetThunder(save, rng, months)) return { died: false };
   expose(life, rng);
   const foe = rollSectEnemy(life, rng);
-  if (foe) {
+  if (foe && ['pursuit', 'feud'].includes(foe.kind!) && spendDecoy(life)) misled(life, foe);
+  else if (foe) {
     life.encounter = { ...foe, gearChance: find.win[foe.deadly ? 'deadly' : 'normal'] };
     addLog(life, foe.kind === 'pursuit' ? texts.pursuers : foe.kind === 'feud' ? feudText(foe) : byId(enemies, foe.enemyId).intro, foe.deadly ? 'bad' : 'normal');
     return { died: false };
@@ -190,7 +193,7 @@ export function travel(save: LivingSave, rng: Rng): TravelResult {
   }
   if (!rng.chance(location.enemyChance)) {
     const gained = gainCultivation(life, rules.calmGainMonths * (months / BASE_PACE.travel.months));
-    addLog(life, rng.pick(texts.travelCalm) + (whole(gained) ? `修為增加 ${whole(gained)}。` : ''));
+    addLog(life, rng.pick(life.stage >= balance.late.minStage ? texts.travelCalmLate : texts.travelCalm) + (whole(gained) ? `修為增加 ${whole(gained)}。` : ''));
     if (rng.chance(find.calm * luckFactor(life) * boonFactor(life, 'gearFactor'))) addLog(life, `${rng.pick(texts.gearFound)}${applyEffects(save, rng, [{ type: 'gear' }]).notes.join('，')}。`, 'good');
     return { died: false };
   }
@@ -206,6 +209,11 @@ export function travel(save: LivingSave, rng: Rng): TravelResult {
     const story = meetAdventure(save, rng, undefined, { during: 'kin' });
     if (!story && !life.adventure) addLog(life, texts.beastKin.replace('{}', enemy.name), 'good');
     return { died: false, story };
+  }
+  if (enemy.kind === 'beast' && isTame(life)) {
+    life.encounter = null;
+    addLog(life, balance.late.texts.tame.replace('{}', enemy.name), 'good');
+    return { died: false };
   }
   life.encounter!.gearChance = find.win[deadly ? 'deadly' : 'normal'];
   addLog(life, enemy.intro, deadly ? 'bad' : 'normal');
@@ -250,6 +258,7 @@ const boughtFlag = (id: string) => `bought:${id}`;
 /** 不能購買的原因，可以購買時為 null。避免玩家花錢買到沒有作用的東西。 */
 export function whyCannotBuy(life: Life, id: string): string | null {
   const good = byId(goods, id);
+  if (ruinedMonths(life, life.location)) return '坊市還沒重開';
   if (life.flags.includes(boughtFlag(id))) return '已經用過';
   if (good.perEdition && stockHere(life)?.bought.includes(id)) return '等下一批貨';
   const useless = (good.elixir && whyRefusesElixir(life, good.elixir.effects)) || whyUseless(life, good.effects);
@@ -478,7 +487,7 @@ function resolveFight(save: LivingSave, rng: Rng, burning: boolean, offering: bo
   const encounter = requireEncounter(life);
   const enemy = byId(enemies, encounter.enemyId);
   const { deadly } = encounter;
-  const player = encounter.deadly ? playerFighter(life) : spareFate(playerFighter(life));
+  const player = humble(life, encounter, encounter.deadly ? playerFighter(life) : spareFate(playerFighter(life)));
   if (burning) {
     if (!deadly) throw new Error('只有死鬥才能燃壽');
     burnLifespan(life);
@@ -605,7 +614,7 @@ function resolveFight(save: LivingSave, rng: Rng, burning: boolean, offering: bo
   }
   const inRealm = life.delve !== null;
   const lifesaver = lifesaverOf(life);
-  const helped = lifesaver || hasDoll(life) || (!inRealm && (allied(life) || isGuarded(life) || hasCompanion(life)));
+  const helped = lifesaver || hasDoll(life) || (!inRealm && (allied(life) || isGuarded(life) || hasCompanion(life) || hasBeast(life)));
   if (deadly && !helped && canRewind(life)) {
     notes.push(...rewindDeath(life));
     life.encounter = encounter;
@@ -687,6 +696,15 @@ function resolveFight(save: LivingSave, rng: Rng, burning: boolean, offering: bo
     notes.push(...leaveMentor(life, encounter));
     return result;
   }
+  if (deadly && !inRealm && hasBeast(life)) {
+    spendBeast(life);
+    const { beastDies } = balance.late.texts;
+    Object.assign(result, { rescued: true, rescue: beastDies });
+    addLog(life, `${beastDies}${notes.length ? `${notes.join('，')}。` : ''}`, 'bad');
+    addChronicle(life, `死鬥中敗於${foe}，獸王替你擋下了那一擊。`, 'milestone');
+    notes.push(...leaveMentor(life, encounter));
+    return result;
+  }
   if (deadly && lifesaver) {
     // 沒有別人能救的時候，才輪到黃粱枕；在秘境裡也有用
     spendTreasure(life, lifesaver);
@@ -703,6 +721,10 @@ function resolveFight(save: LivingSave, rng: Rng, burning: boolean, offering: bo
     return result;
   }
 
+  if (encounter.kind === 'lesson') {
+    addLog(life, '你收了勢，把這一劍認了下來。');
+    return result;
+  }
   if (encounter.kind === 'quota') {
     notes.push(...finishQuota(save, rng, false));
     addLog(life, `你收起兵刃，向對方拱了拱手。${notes.join('，')}。`);

@@ -1027,7 +1027,7 @@ export type Effect =
   | { type: 'attribute'; id: AttributeId; value: number }
   /** 指定 id 而已經學會時，改給同一等級的其他技法 */
   | { type: 'skill'; rank?: Skill['rank']; id?: string }
-  | { type: 'art'; id?: string }
+  | { type: 'art'; id?: string; /** 一門失傳功法 */ lost?: boolean }
   /** 殘軀另起爐灶：學會並裝上功法與技法，用不上的舊技法散去，熟練度按比例化入新技法 */
   | { type: 'relearn'; art: string; skill: string; text: string }
   | { type: 'affliction'; id: string }
@@ -1066,7 +1066,7 @@ export type Effect =
   /** match 為靈根相合的宗門 */
   | { type: 'joinSect'; sect: string }
   /** enemyId 可用 @own 或 @rival 指同門或敵宗弟子，@kindred 指修你同一路魔功的人，@local 指所在地的敵人；name 是對手的稱呼 */
-  | { type: 'fight'; enemyId: string; offset: number; strength: number; deadly: boolean; spoils?: string; kind?: EncounterKind; who?: CircleRole; name?: string; laws?: LawId[]; sequel?: Sequel }
+  | { type: 'fight'; enemyId: string; offset: number; strength: number; deadly: boolean; /** 對手固定在這個小階段，不隨玩家 */ stage?: number; spoils?: string; kind?: EncounterKind; who?: CircleRole; name?: string; laws?: LawId[]; sequel?: Sequel }
   /** 與三人組某一位的情誼，負數為交惡 */
   | { type: 'bond'; who: CircleRole; value: number }
   /** 在門中的聲望 */
@@ -1094,6 +1094,14 @@ export type Effect =
   | { type: 'siege' }
   /** 眼前任你處置的人可能記住了你，結下仇家 */
   | { type: 'feud'; chance: number }
+  /** 在眼前的城或州留下痕跡：從此便宜、坊市關閉、妖獸相讓 */
+  | { type: 'place'; mark: 'grateful' | 'ruined' | 'tame' }
+  /** 把穿戴中的一件換成同部位、高一階的 */
+  | { type: 'swapGear' }
+  /** 跨過裂隙，世上過了幾年而自己未老 */
+  | { type: 'rift'; years: number }
+  /** 接著發生的另一段奇遇 */
+  | { type: 'next'; id: string }
   /** 易容潛入時旁人的疑心，與某一樁勾當的把握（沒寫 job 就三樁都算） */
   | { type: 'suspicion'; value: number }
   | { type: 'prep'; value: number; job?: string }
@@ -1119,8 +1127,17 @@ export interface Condition {
   /** 在宗門裡的階級；無門無派的人不符合 minRank */
   minRank?: number;
   maxRank?: number;
-  /** 修為不超過這個小階段 */
+  /** 修為在這兩個小階段之間 */
+  minStage?: number;
   maxStage?: number;
+  /** 所在宗門是正派或魔道 */
+  sect?: 'righteous' | 'demonic';
+  /** 神識是否高到喝得住同階的人 */
+  spirit?: 'over' | 'under';
+  /** 須已開闢洞府 */
+  abode?: true;
+  /** 身上須有能遞過裂隙的裝備 */
+  gear?: 'swappable';
   /** 這一世須有的跨世加成 */
   boon?: 'pawnLedger';
   /** 這幾條主線線索都還沒得到過 */
@@ -1165,6 +1182,8 @@ export interface Aside extends Condition {
 export type Occasion =
   | 'travel' | 'sit' | 'settle' | 'story' | 'crisis' | 'keepsake' | 'kin' | 'delve' | 'fate'
   | 'circle' | 'court' | 'writ' | 'cliff' | 'sequel' | 'assembly' | 'aftermath'
+  /** 從前幫過的人，多年後找來 */
+  | 'return'
   /** 魔宗弟子打贏正派之後，決定怎麼處置 */
   | 'captive'
   /** 長老血洗山門，每打贏一場之後 */
@@ -1213,6 +1232,8 @@ export interface Adventure {
   /** 連鎖條件：須全部具備、具備其一、不得具備 */
   flags?: string[];
   anyFlags?: string[];
+  /** 這一世須先遇過那一則奇遇 */
+  met?: string;
   without?: string[];
   demonic?: boolean;
   /** 帶來的線索，得到過就不再出現 */
@@ -1322,6 +1343,8 @@ export interface Ward {
   /** 壓碎對手的領域 */
   domain?: boolean;
   laws: LawId[];
+  /** 欠你人情的人：不佔護道的位置，還有得化去時才出手 */
+  extra?: boolean;
   text: string;
 }
 
