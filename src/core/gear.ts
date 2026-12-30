@@ -170,3 +170,12 @@ export function wear(life: Life, slot: GearSlot, id: string | null): void {
   if (id !== null && (!life.gear.owned.includes(id) || byId(gearItems, id).slot !== slot)) throw new Error('不能裝備這件東西');
   life.gear.worn[slot] = id;
 }
+
+/** 失去一件裝備；嵌在上頭的獸核與開過的鋒一併沒了 */
+export function dropGear(life: Life, id: string): void {
+  const { gear, legends, training } = life;
+  gear.owned = gear.owned.filter((held) => held !== id);
+  for (const { id: slot } of gearRules.slots) if (gear.worn[slot] === id) gear.worn[slot] = null;
+  delete legends.cores[id];
+  training.tempered = training.tempered.filter((item) => item.id !== id);
+}

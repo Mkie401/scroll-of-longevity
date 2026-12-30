@@ -1,5 +1,5 @@
 import { boonSum } from './boons';
-import { byId, expeditions, type TowerRoom } from './data';
+import { byId, expeditions, townRules, type TowerRoom } from './data';
 import { meetEnemy } from './foes';
 import { offerTreasure } from './treasure-offer';
 import { leaveWith, lootFavor, pack } from './haul';
@@ -22,7 +22,7 @@ export const isLanding = (delve: TowerDelve): boolean => delve.floor % rules.lan
 /** 考驗愈往上愈難；沒有考驗的路一定能過 */
 export function trialChance(life: Life, delve: TowerDelve, { trial }: TowerRoom): number {
   if (!trial) return 1;
-  const chance = trial.base + (life.attributes[trial.attribute] - 5) * rules.attributePerPoint - delve.floor * rules.trialHarder;
+  const chance = trial.base + (life.attributes[trial.attribute] - 5) * rules.attributePerPoint - delve.floor * rules.trialHarder + (delve.informed ? townRules.intel.realms.tower!.trial! : 0);
   return Math.min(0.95, Math.max(0.05, chance));
 }
 

@@ -1,19 +1,18 @@
 import { assemblyNews } from './assembly-view';
-import { abodeRules, assembly, byId, enemies, goods, locations, map, tribulation, type Location } from '../core/data';
+import { abodeRules, assembly, byId, enemies, locations, map, tribulation, type Location } from '../core/data';
 import { arenaPause } from '../core/blood-arena';
-import { ferryHome, foesMet, isOpenTo, isTrespassing, journeyMonths, locationOf, threatOf } from '../core/map';
+import { ferryHome, foesMet, isOpenTo, isTrespassing, journeyMonths, threatOf } from '../core/map';
 import { bossAt, describeRhyme, whyCannotChallenge } from '../core/bosses';
 import { canEnterRealm } from '../core/expedition';
 import { isRootless } from '../core/life';
-import { describeToxicity } from '../core/toxicity';
 import { abodeSummary } from './abode-view';
 import { drainOf } from '../core/heaven-rules';
-import { priceOf } from '../core/rewards';
 import { sectAt } from '../core/sect';
 import { stageName, stageRange } from '../core/stages';
-import { whyCannotBuy } from '../core/travel';
 import { guardStones, offersGuard, whyCannotGuard } from '../core/tribulation';
+import { bountiesAt, describeBounty, payableAt, tellRumor } from '../core/town';
 import type { Life, LivingSave } from '../core/types';
+import { townSummary } from './town-view';
 import type { Story } from '../core/adventure';
 import { beatAt, isAwaited } from '../core/characters';
 import { readingView } from './reading-view';
@@ -59,6 +58,10 @@ export function openPlace(location: Location, save: LivingSave, context: AppCont
   if (!sect) rows.push(['出沒', location.enemies.map((id) => byId(enemies, id).name).join('、')]);
   if (location.id === abodeRules.site) rows.push(['洞府', save.meta.abode ? abodeSummary(save.meta.abode) : `結成金丹後可在此開闢，需 ${abodeRules.openCost} 靈石`]);
   if (location.id === assembly.location) rows.push([assembly.name, assemblyNews(save)]);
+  for (const rumor of life.town.rumors.filter((each) => each.location === location.id)) rows.push(['傳聞', tellRumor(rumor)]);
+  for (const { bounty } of bountiesAt(life, location.id)) rows.push(['懸賞', describeBounty(bounty)]);
+  if (payableAt(life, location.id).length) rows.push(['領賞', '榜上的事已辦成，可到懸賞榜領取']);
+  if (location.kind === 'market') rows.push(['坊市', townSummary(location.id)]);
   const boss = bossAt(life, location.id);
   if (boss) rows.push(['強敵', `${boss.enemy.name}，${stageName(boss.stage)}`]);
   if (isAwaited(save, location.id)) rows.push(['故人', beatAt(save, location.id)!.name]);
@@ -106,38 +109,4 @@ export function showStory(story: Story, onClose: () => void): void {
     choices: [{ label: '繼續', primary: true }],
     onClose,
   });
-}
-
-export function openShop({ currentSave, dispatch }: AppContext): void {
-  const body = h('div', { class: 'slip-body' });
-  function render(): void {
-    const save = currentSave();
-    if (save.phase !== 'life') return;
-    const { life } = save;
-    body.replaceChildren(
-      h('p', { class: 'balance' }, '靈石 ', h('strong', {}, String(life.stones)), `，丹毒 ${describeToxicity(life)}`),
-      h('ul', {}, ...goods.map((good) => {
-        const reason = whyCannotBuy(life, good.id);
-        return h('li', {},
-          h('div', {}, h('b', {}, good.name), h('span', {}, good.description)),
-          h('span', {}, h('button', {
-            type: 'button', class: 'button', disabled: reason !== null,
-            onClick: () => {
-              dispatch({ type: 'buy', id: good.id });
-              const after = currentSave();
-              if (after.phase === 'life' && after.life.adventure) {
-                body.closest('dialog')?.close();
-                return;
-              }
-              render();
-              body.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus();
-            },
-          }, `${priceOf(life, good.price)} 靈石${reason ? `，${reason}` : ''}`)));
-      })),
-    );
-  }
-  render();
-  const save = currentSave();
-  if (save.phase !== 'life') return;
-  openDialog({ title: locationOf(save.life).name, className: 'loadout', body: [body], choices: [{ label: '離開', primary: true }] });
 }

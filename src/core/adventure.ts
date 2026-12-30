@@ -81,7 +81,7 @@ const invites = ({ choices = [] }: Adventure): string[] =>
   choices.flatMap(({ outcomes }) => outcomes.flatMap(({ effects }) => effects.flatMap((effect) => (effect.type === 'joinSect' ? [effect.sect] : []))));
 
 /** 這一世去不了的宗門，不會有人來相邀 */
-const isWelcome = (life: LivingSave['life'], adventure: Adventure): boolean => {
+export const isWelcome = (life: LivingSave['life'], adventure: Adventure): boolean => {
   const targets = invites(adventure);
   return targets.length === 0 || (!boonSum(life, 'hermit') && targets.some((id) => id === 'match' || whyCannotJoin(life, byId(sects, id)) === null));
 };

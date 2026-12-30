@@ -41,6 +41,7 @@ import sectsJson from '../data/sects.json';
 import factionsJson from '../data/factions.json';
 import vaultJson from '../data/vault.json';
 import shopJson from '../data/shop.json';
+import townsJson from '../data/towns.json';
 import conditionsJson from '../data/conditions.json';
 import skillsJson from '../data/skills.json';
 import talentsJson from '../data/talents.json';
@@ -55,7 +56,7 @@ import type { RelicPassive, RelicRules } from './relic-rules';
 import type { ImmortalPassive } from './immortal-rules';
 import type { WayPassive } from './way-rules';
 import { readPhysique, type InnateEffect, type Physique, type PhysiquePassive, type PhysiqueTraits, type RawPhysique } from './physique-rules';
-import type { AbodeFacilityId, Acquaintance, AttributeId, BreachWay, CircleRole, CombatId, DeathCause, EncounterKind, EnemyKind, FinalChoice, GearSlot, GuardWay, HallId, Mentor, Sequel, Stance, Tier, TrialKind } from './types';
+import type { AbodeFacilityId, Acquaintance, AttributeId, BountyKind, BreachWay, CircleRole, CombatId, DeathCause, EncounterKind, EnemyKind, FinalChoice, GearSlot, GuardWay, HallId, Mentor, Sequel, Stance, Tier, TrialKind } from './types';
 
 export interface Realm {
   id: string;
@@ -1712,6 +1713,10 @@ export interface Good {
   elixir?: Elixir;
   /** 每世限購一次 */
   once?: boolean;
+  /** 只在這座城鎮賣；沒寫就是各地都有 */
+  town?: string;
+  /** 每一期只到貨一件 */
+  perEdition?: boolean;
   effects: Effect[];
 }
 
@@ -2573,6 +2578,54 @@ export const goods: Good[] = (shopJson as unknown as (Omit<Good, 'elixir'> & { e
   const pill = byId(elixirs, good.id);
   return { ...good, name: pill.name, description: `${pill.description}，丹毒 +${pill.toxicity}`, effects: pill.effects, elixir: pill };
 });
+export interface TownWare { id: string; name: string; weight: number; effects: Effect[] }
+export interface BountyRule {
+  id: BountyKind;
+  name: string;
+  /** 到了地方，行動按鈕上的字 */
+  act: string;
+  weight: number;
+  stones: number;
+  /** 對手的強弱，與比自己高幾階 */
+  strength: number;
+  offset: number;
+  text: string;
+  /** 護送時遇劫的機率 */
+  ambush?: number;
+  /** 尋人：一趟找到的機率、每點運氣的加成、人還活著的機率、只找到遺物時的酬勞比例 */
+  found?: number;
+  perLuck?: number;
+  alive?: number;
+  token?: number;
+}
+export interface TownRule {
+  id: string;
+  feature?: 'stall' | 'intel' | 'barter';
+  notice?: string;
+  /** 偏好的懸賞，與酬勞倍率 */
+  favors?: { kind: BountyKind; weight: number; pay: number };
+  /** 收購裝備的價格倍率，與收不收宗門的東西 */
+  saleRate?: number;
+  fence?: boolean;
+}
+export const townRules = townsJson as unknown as {
+  edition: { years: number };
+  gossip: {
+    price: number; most: number; skip: string[]; open: string; none: string; full: string; stale: string;
+    weights: { story: number; placed: number; open: number; nearRealm: number };
+    lines: Record<string, string>; stories: Record<string, string>;
+  };
+  board: {
+    posts: number; held: number; deadlineYears: number[]; reach: number; vary: number; kinds: BountyRule[]; fugitives: string[]; robber: string;
+    extraChance: number; extras: TownWare[];
+    texts: Record<'take' | 'won' | 'ambush' | 'robbed' | 'delivered' | 'alive' | 'token' | 'missing' | 'paid' | 'expired', string>;
+  };
+  sale: { byTier: number[]; rate: number; text: string };
+  towns: TownRule[];
+  stall: { name: string; items: number; price: number; depth: [number, number]; spiritCap: number; spiritStep: number; text: string; looks: { id: string; name: string; text: string }[]; wares: TownWare[]; junkText: string };
+  intel: { name: string; price: number; text: string; realms: Partial<Record<RealmKind, { text: string; trial?: number; leagues?: number }>> };
+  barter: { name: string; offers: number; text: string; asks: { id: 'gear' | 'medicine'; name: string; weight: number; tiersBelow?: number }[]; gives: (TownWare & { for: string[] })[]; done: string };
+};
 /** 輪迴樹分成兩頁，沒寫的分支在第一頁 */
 export const perkPages: { id: string; name: string; note?: string }[] = perksJson.pages;
 export const perkBranches: { id: string; name: string; page?: string; /** 本命道途的分支，只有投胎時選了這條路才有作用 */ route?: string }[] = perksJson.branches;
