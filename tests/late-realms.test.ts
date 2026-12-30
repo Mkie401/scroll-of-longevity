@@ -25,7 +25,7 @@ describe('化神與煉虛', () => {
     expect([12, 15].map(stageName)).toEqual(['化神前期', '煉虛前期']);
     const herb = facilities.flatMap(({ options }) => options).map(({ effect }) => effect).find((effect) => effect.type === 'herb')!;
     if (herb.type !== 'herb') throw new Error('沒有延壽草');
-    for (const values of [balance.travel.gainByRealm, balance.travel.strengthByRealm, balance.sitting.eventChance, balance.stones.realmScale, balance.mastery.enemyLevels, balance.tempering, balance.relearn.floor, herb.years]) {
+    for (const values of [balance.travel.gainByRealm, balance.travel.strengthByRealm, balance.sitting.eventChance, balance.stones.realmScale, balance.mastery.enemyLevels, balance.rootless.winGain, balance.relearn.floor, herb.years]) {
       expect(values).toHaveLength(realms.length);
     }
     expect(Object.keys(balance.points.firstRealmByRoot)).toEqual(realms.slice(1).map(({ id }) => id));

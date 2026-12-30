@@ -265,9 +265,9 @@ export function openGround(context: AppContext, place: PlaceKind): void {
       const { life } = save;
       const full = isFull(life);
       return [
-        h('p', {}, `${isRootless(life) ? '無靈根吃不到此處的靈脈' : `此處打坐倍率 ${percent(auraOf(life))}`}，每月約得 ${whole(monthlyGain(life))} 修為。`),
+        h('p', {}, isRootless(life) ? '沒有靈根，在屋裡坐多久都不長修為。' : `此處打坐倍率 ${percent(auraOf(life))}，每月約得 ${whole(monthlyGain(life))} 修為。`),
         h('ul', {},
-          row('打坐一年', full ? '修為已滿，沉澱與突破請用下方的行動' : '在自己的屋裡，不必提防誰', button('打坐', leaveWith({ type: 'sit', months: 12 }), full)),
+          !isRootless(life) && row('打坐一年', full ? '修為已滿，沉澱與突破請用下方的行動' : '在自己的屋裡，不必提防誰', button('打坐', leaveWith({ type: 'sit', months: 12 }), full)),
           row('靜養半年', `回復心境、療傷${customOf(life)?.meridianRest ? '。宗風所致，經脈受損的恢復時間減半' : ''}`, button('靜養', stayWith({ type: 'rest' })))),
       ];
     },

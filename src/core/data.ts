@@ -140,7 +140,7 @@ export interface RootGrade {
   count: number;
   special: boolean;
   weight: number;
-  /** 無靈根不看這一項，改用 balance.tempering */
+  /** 無靈根不看這一項，改用 balance.rootless */
   multiplier: number;
   /** 主修功法與靈根相合時改用的修練倍率 */
   matchedMultiplier?: number;

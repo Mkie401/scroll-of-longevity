@@ -22,7 +22,7 @@ import { demonWinRate } from '../core/inner-demon';
 import { coreTable } from './outcome';
 import { canEnterRealm } from '../core/expedition';
 import {
-  goldenCoreOf, isAtCap, isFull, naturalRoots, remainingMonths, requirementOf, rootName, sittingGain,
+  goldenCoreOf, isAtCap, isFull, isRootless, naturalRoots, remainingMonths, requirementOf, rootName, sittingGain,
   traitsOf,
 } from '../core/life';
 import { canShed, dueSeal, powerChoice } from '../core/immortal';
@@ -140,7 +140,7 @@ export class LifeView {
 
     this.colophon.replaceChildren(
       h('h1', {}, stageName(life.stage)),
-      h('p', {}, isAtCap(life) ? '大乘圓滿，劫雲已聚' : isFull(life) ? `修為已滿，沉澱 +${percent(settledBonus(life))}` : `每月約得 ${whole(sittingGain(life) * streakFactor(life))}`),
+      h('p', {}, isAtCap(life) ? '大乘圓滿，劫雲已聚' : isFull(life) ? `修為已滿，沉澱 +${percent(settledBonus(life))}` : isRootless(life) ? '勝者方得修為' : `每月約得 ${whole(sittingGain(life) * streakFactor(life))}`),
       h('div', { class: 'cultivation' }, h('b', {}, String(tally(life.cultivation))), h('span', {}, `/ ${tally(required)}`)),
     );
 
@@ -355,7 +355,7 @@ export class LifeView {
     const done = isAtCap(life);
     const seal = dueSeal(life);
     const buttons: ActionButton[] = [
-      ...(done ? [] : sitting),
+      ...(done || isRootless(life) ? [] : sitting),
       { id: 'rest', label: '靜養', note: '半年，療傷', onClick: run({ type: 'rest' }) },
       explore,
       ...(facility ? [{ id: 'facility', label: facility.name, note: life.sect!.rank < facility.minRank ? `${ranks[facility.minRank]!.name}可用` : '本宗獨有', onClick: () => openGround(this.context, 'facility') }] : []),

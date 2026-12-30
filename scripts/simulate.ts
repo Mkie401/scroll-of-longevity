@@ -8,7 +8,7 @@ import { playerFighter, readyInnate } from '../src/core/fighter';
 import { Rng } from '../src/core/rng';
 import { act, canSitThrough, newSave, type Action } from '../src/core/game';
 import { dueSeal, isImmortal, powerChoice } from '../src/core/immortal';
-import { isAtCap, isFull, remainingMonths, rootGrade, traitsOf } from '../src/core/life';
+import { isRootless, isAtCap, isFull, remainingMonths, rootGrade, traitsOf } from '../src/core/life';
 import { locationOf, threatOf, travelMonths } from '../src/core/map';
 import { reachable } from '../src/core/maze';
 import { isLanding, towerRoom, trialChance } from '../src/core/tower';
@@ -243,7 +243,7 @@ function roaming(save: LivingSave): Action | undefined {
       if (option && !isFull(life) && Math.floor(save.worldMonths / 6) % 2 === 0) return { type: 'useFacility', option: option.id };
       if (!isFull(life) && !life.afflictions.some((a) => a.id === 'meridian')) {
         const mission = missions.filter((m) => m.minRank <= life.sect!.rank && m.maxRank >= life.sect!.rank && !m.fight?.deadly && (!m.faction || m.faction === own.faction)).at(-1);
-        return mission ? { type: 'mission', id: mission.id } : { type: 'sit', months: 12 };
+        return mission ? { type: 'mission', id: mission.id } : isRootless(life) ? { type: 'rest' } : { type: 'sit', months: 12 };
       }
       return undefined;
     }
@@ -518,9 +518,9 @@ function choose(save: LivingSave, wander: boolean): Action {
   const canCalm = life.attributes.mood < Math.min(10, life.birthMood + 3);
   if (hurt || (isFull(life) && canCalm)) return { type: 'rest' };
   // 結丹前先把根基打磨到底
-  if (life.stage === 5 && isFull(life) && settlingMonthsLeft(life) > 0) return { type: 'sit', months: 6 };
+  if (life.stage === 5 && isFull(life) && settlingMonthsLeft(life) > 0) return isRootless(life) ? { type: 'travel' } : { type: 'sit', months: 6 };
   if (isFull(life)) return advance(life);
-  return wander ? { type: 'travel' } : canSitThrough(life) ? { type: 'sitUntilFull' } : { type: 'sit', months: 12 };
+  return wander || isRootless(life) ? { type: 'travel' } : canSitThrough(life) ? { type: 'sitUntilFull' } : { type: 'sit', months: 12 };
 }
 
 /** 用 --without=trades,ways 拿掉幾頁，比較那幾頁的份量；--route=sword 固定走一條本命道途，沒寫就四條輪流 */
@@ -549,6 +549,8 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
   const sky = { 圓滿: 0, 天痕: 0, 試雷: 0, 破綻: 0, 忘記: 0 };
   const steps = Object.fromEntries(['第一劫', '第二劫', '第三劫'].map((name) => [name, { 交手: 0, 勝: 0 }]));
   const finals = new Map<string, number>();
+  /** 各境界是幾歲到的，用來看升得快不快 */
+  const arrivals: Record<string, number[]> = {};
   let guarded = 0;
   const assemblies = Object.fromEntries(assembly.groups.map(({ name }) => [name, { 赴會: 0, 上籤表: 0, 勝場: 0, 進決賽: 0, 奪魁: 0 }]));
   const masks = { 潛入: 0, 識破: 0, 過關: 0, 殺出城: 0, 丟下: 0, 身死: 0, 得手: 0 };
@@ -610,10 +612,12 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
         reached = realm;
         row[(['foundation', 'golden', 'nascent', 'soulFormation', 'voidRefining', 'bodyIntegration', 'mahayana'] as const)[realm - 1]!] += 1;
         if (realm === 1) row.ageAtFoundation += life.ageMonths / 12;
+        (arrivals[realms[realm]!.name] ??= []).push(Math.round(life.ageMonths / 12));
       }
       if (!capped && isAtCap(life)) {
         capped = true;
         sky.圓滿 += 1;
+        (arrivals.圓滿 ??= []).push(Math.round(life.ageMonths / 12));
         sky.天痕 += life.heaven.trace;
         sky.試雷 += life.heaven.lastThunder >= 0 ? 1 : 0;
         sky.破綻 += life.heaven.breaches;
@@ -785,6 +789,7 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
     }] : [];
   }));
   console.log(`心魔戰 勝 ${demons.player} 敗 ${demons.enemy}。金丹 ${balance.goldenCore.grades.map(({ id, name }) => `${name} ${cores.get(id) ?? 0}`).join('，')}`);
+  console.log(`到達年齡（中位數）${Object.entries(arrivals).map(([name, ages]) => `${name} ${ages.sort((a, b) => a - b)[ages.length >> 1]}（${ages.length} 人）`).join('，')}`);
   if (finals.size) {
     console.log(`渡劫：備妥護道 ${guarded}。圓滿之後的結局 ${[...finals].map(([name, count]) => `${name} ${count}`).join('，')}`);
     console.table(steps);
@@ -1152,6 +1157,12 @@ if (process.argv.includes('--relics')) {
 }
 
 const quick = process.argv.includes('--quick');
+// 固定情境過完整世，看升得多快：npm run simulate -- --scenarios=scn_mortal_body,scn_battle_cultivation --lives=40，加 --full 輪迴樹升滿
+const chosenScenarios = option('scenarios');
+if (chosenScenarios !== undefined) {
+  simulate(true, Number(option('lives')) || 40, process.argv.includes('--full') ? fullTree : nothing, chosenScenarios.split(',').filter(Boolean));
+  process.exit();
+}
 // 只看特殊出身與無靈根：npm run simulate -- --origins
 if (process.argv.includes('--origins')) {
   simulate(true, 160, nothing, ['scn_mortal_body']);

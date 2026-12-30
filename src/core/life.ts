@@ -65,11 +65,11 @@ export function rootDrawback(life: Roots): NonNullable<RootElement['drawback']> 
 /** 主修附生靈根的功法時，比照特殊靈根的相合倍率 */
 export const GRAFT_MULTIPLIER = rootGrades.find(({ special }) => special)!.matchedMultiplier!;
 
-/** 靈根的修練倍率；特殊靈根要主修相合的功法才快，無靈根依淬體的固定曲線 */
+/** 靈根的修練倍率；特殊靈根要主修相合的功法才快，無靈根的倍率只用在對戰所得 */
 export function rootMultiplier(life: Life): number {
   const { lockRootMultiplier } = traitsOf(life);
   if (lockRootMultiplier) return lockRootMultiplier;
-  if (isRootless(life)) return balance.tempering[realmIndex(life.stage)]!;
+  if (isRootless(life)) return balance.rootless.winGain[realmIndex(life.stage)]!;
   const { multiplier, matchedMultiplier = 0 } = gradeOf(life);
   const root = attunedRoot(life);
   return root ? Math.max(multiplier, root === life.graft ? GRAFT_MULTIPLIER : matchedMultiplier) : multiplier;
@@ -124,8 +124,9 @@ export function stageStats(
 const dusk = (life: Life): number =>
   remainingMonths(life) < life.lifespanMonths * relicSum(life, 'duskShare') ? relicSum(life, 'duskCultivation') : 0;
 
-/** 修為增加；圓滿後多出來的，帶著納元珠時存下一部分。傳回實際增加的量 */
-export function addCultivation(life: Life, amount: number): number {
+/** 修為增加；圓滿後多出來的，帶著納元珠時存下一部分。無靈根只留得住對戰所得，由 won 標明。傳回實際增加的量 */
+export function addCultivation(life: Life, amount: number, won = false): number {
+  if (isRootless(life) && !won) return 0;
   const required = requirementOf(life);
   const before = life.cultivation;
   life.cultivation = Math.min(required, before + amount);

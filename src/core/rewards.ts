@@ -44,8 +44,8 @@ export const priceOf = (life: Life, value: number): number =>
   Math.round(scaleStones(life, value) * (isNameless(life) ? heaven.stranger.price : 1) * (byId(origins, life.originId).discount ?? 1) * gratefulFactor(life) * boonFactor(life, 'priceFactor'));
 
 /** 遊歷、差事與奇遇的修為以打坐月數計；境界愈高，一次際遇抵得上愈久的苦修 */
-export function gainCultivation(life: Life, sittingMonths: number): number {
-  return addCultivation(life, monthlyGain(life) * sittingMonths * balance.travel.gainByRealm[realmIndex(life.stage)]!);
+export function gainCultivation(life: Life, sittingMonths: number, won = false): number {
+  return addCultivation(life, monthlyGain(life) * sittingMonths * balance.travel.gainByRealm[realmIndex(life.stage)]!, won);
 }
 
 /** 帶著醫者的療傷丹，用掉後消失 */
@@ -101,7 +101,7 @@ export const learnableArts = (life: Life): Art[] =>
 export function whyUseless(life: Life, effects: Effect[]): string | null {
   const useless = effects.every((effect) => {
     switch (effect.type) {
-      case 'cultivation': return isFull(life);
+      case 'cultivation': return isFull(life) || isRootless(life);
       case 'heal': return !life.afflictions.some((a) => CURABLE.includes(a.id));
       case 'skill': return learnableSkills(life).length === 0;
       case 'art': return learnableArts(life).length === 0;
@@ -109,6 +109,7 @@ export function whyUseless(life: Life, effects: Effect[]): string | null {
       default: return false;
     }
   });
+  if (useless && isRootless(life) && effects.some(({ type }) => type === 'cultivation')) return '沒有靈根，煉化不了';
   return useless ? '目前用不上' : whyCannotDose(life, effects);
 }
 
@@ -178,13 +179,14 @@ export interface EffectResult {
   died: boolean;
 }
 
-/** 依序套用奇遇、商品與戰利品的效果，回傳給玩家看的收穫說明 */
-export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): EffectResult {
+/** 依序套用奇遇、商品與戰利品的效果，回傳給玩家看的收穫說明；won 表示這些是打贏得來的 */
+export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[], won = false): EffectResult {
   const { life } = save;
   const notes: string[] = [];
   const cultivate = (months: number) => {
-    const gained = gainCultivation(life, months);
+    const gained = gainCultivation(life, months, won);
     if (whole(gained)) notes.push(`修為增加 ${whole(gained)}`);
+    else if (months > 0 && isRootless(life) && !won) notes.push('沒有靈根，留不住這份修為');
   };
   for (const effect of effects) {
     switch (effect.type) {
