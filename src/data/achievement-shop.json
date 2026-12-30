@@ -1,0 +1,7 @@
+[
+  {"id": "roots", "name": "靈根再擲", "description": "投胎後可重骰靈根，每世 {level} 次", "prices": [4, 7, 10], "note": "必定換成不同的靈根，起手的功法、技法與隨身之物也重新分派。以情境鎖定靈根的那一世不能重骰"},
+  {"id": "physique", "name": "體質再擲", "description": "每世免費重抽體質的次數 +{level}", "prices": [3, 5, 7], "note": "與輪迴樹給的次數相加"},
+  {"id": "keep", "name": "留一換二", "description": "重抽體質時，可先留住一種，只換其餘的", "prices": [5], "note": "先選中想留的體質，再按留住"},
+  {"id": "attributes", "name": "天資再擲", "description": "投胎後可重骰悟性、心境與運氣，每世 {level} 次", "prices": [3, 5], "note": "三項一起重骰，出身與輪迴樹的加成照算"},
+  {"id": "origin", "name": "出身再擲", "description": "投胎後可重骰出身，每世 {level} 次", "prices": [5], "note": "必定換成不同的出身，靈根與天資的骰值不變。以輪迴點指定的出身不能重骰"}
+]

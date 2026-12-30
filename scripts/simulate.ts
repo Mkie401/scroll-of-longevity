@@ -408,7 +408,7 @@ function choose(save: LivingSave, wander: boolean): Action {
     // 挑品階最高的；都是靈體時用掉免費的重抽
     const gradeOf = (id: string) => physiqueGrades.findIndex((g) => g.id === byId(physiques, id).grade);
     const best = life.physiqueDraw.options.reduce((a, b) => (gradeOf(b) > gradeOf(a) ? b : a));
-    return gradeOf(best) === 0 && redrawCost(life) === 0 ? { type: 'redrawPhysique' } : { type: 'choosePhysique', id: best };
+    return gradeOf(best) === 0 && redrawCost(life, save.meta) === 0 ? { type: 'redrawPhysique' } : { type: 'choosePhysique', id: best };
   }
   const powers = powerChoice(life);
   if (powers) return { type: 'choosePower', id: powers[picks === undefined ? save.worldMonths % 2 : Number(picks[life.bodyState.powers.length] ?? 0)]!.id };

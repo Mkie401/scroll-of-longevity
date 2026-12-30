@@ -1,3 +1,4 @@
+import { achievementPoints } from '../core/achievement-shop';
 import { progressOf, type Progress } from '../core/achievements';
 import { achievementGroups, achievements, type Achievement } from '../core/data';
 import type { Save } from '../core/types';
@@ -27,19 +28,19 @@ export function achievementView(save: Save): HTMLElement {
     }));
   }
 
-  function row({ name, description }: Achievement, { done, now, need }: Progress): HTMLElement {
+  function row({ name, description, points }: Achievement, { done, now, need }: Progress): HTMLElement {
     const label = done ? '已達成' : '未達成';
     return h('li', { class: done && 'done' },
       h('span', { class: 'feat-seal', role: 'img', 'aria-label': label, title: label }, done && '成'),
       h('div', {}, h('b', {}, name), h('span', {}, description)),
-      !done && need > 1 && h('small', {}, `${now} / ${need}`));
+      h('small', {}, [!done && need > 1 && `${now} / ${need}`, `${points} 點`].filter(Boolean).join('，')));
   }
 
   function render(): void {
     const shown = items.filter(({ achievement, progress }) =>
       (group === null || achievement.group === group) && (finished === null || progress.done === finished));
     content.replaceChildren(
-      h('p', { class: 'note' }, `跨世保留，達成當下就會記下。已達成 ${reached(items).length} / ${items.length}`),
+      h('p', { class: 'note' }, `跨世保留，達成當下就會記下。已達成 ${reached(items).length} / ${items.length}，現有成就點 ${achievementPoints(save.meta)}，可在成就商店使用`),
       h('div', { class: 'sieve' },
         choices<string | null>('類別', [[null, '全部'], ...achievementGroups.map(({ id, name }): [string, string] => {
           const all = items.filter(({ achievement }) => achievement.group === id);

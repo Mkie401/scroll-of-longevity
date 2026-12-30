@@ -652,6 +652,21 @@ export interface RelicState {
   seen: string[];
 }
 
+export type RerollKind = 'roots' | 'attributes' | 'origin';
+
+export interface Birth {
+  /** 各項重骰過幾次 */
+  used: Record<RerollKind, number>;
+  /** 悟性、心境、運氣未加成前的骰值 */
+  rolls: Record<AttributeId, number>;
+  /** 投胎時取的名字，用來分辨玩家改過沒有 */
+  name: string;
+  /** 出身是以輪迴點指定的 */
+  destined: boolean;
+  /** 這次投胎才第一次拜入的宗門，換掉時要一併撤回 */
+  joined: string | null;
+}
+
 export interface Life {
   name: string;
   originId: string;
@@ -694,6 +709,8 @@ export interface Life {
   bodyState: BodyState;
   /** 等待選擇的體質；選定後為 null */
   physiqueDraw: { options: string[]; redraws: number } | null;
+  /** 剛投胎、還沒踏入仙途時，重骰要用的底稿；選定體質或做了別的事就沒了 */
+  birth: Birth | null;
   encounter: Encounter | null;
   /** 目前所在地點 */
   location: string;
@@ -866,6 +883,8 @@ export interface Meta {
   scenariosOn: string[];
   /** 加入過的宗門 */
   sectsJoined: string[];
+  /** 成就商店買到的等級 */
+  shop: Record<string, number>;
   /** 奇遇圖鑑 */
   adventuresSeen: string[];
   /** 得到過的飾品，與下一世要帶的 */
@@ -920,7 +939,7 @@ export interface Meta {
 }
 
 interface SaveBase {
-  version: 42;
+  version: 43;
   /** 亂數狀態一併存檔，重新整理也無法改變結果 */
   rng: number;
   worldMonths: number;

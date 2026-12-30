@@ -93,7 +93,7 @@ function record(meta: Meta, life: Life): string | undefined {
   });
   if (!fresh.length) return undefined;
   meta.achievements.push(...fresh.map(({ id }) => id));
-  return `達成成就${fresh.map(({ name }) => `「${name}」`).join('')}。`;
+  return `達成成就${fresh.map(({ name }) => `「${name}」`).join('')}，成就點 +${fresh.reduce((sum, { points }) => sum + points, 0)}。`;
 }
 
 /** 每次行動後比對，寫進日誌 */

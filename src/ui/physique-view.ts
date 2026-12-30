@@ -1,6 +1,7 @@
 import { bodyConsequences, byId, consequences, immortal, physiqueRules, physiques, routes, type Passive, type Physique } from '../core/data';
 import { describePassive } from '../core/gear';
-import { freeRedrawsLeft, gradeName, isMatched, physiqueOdds, physiqueOf, physiquePassive, redrawCost } from '../core/physique';
+import { shopLevel } from '../core/achievement-shop';
+import { canKeep, freeRedrawsLeft, gradeName, isMatched, physiqueOdds, physiqueOf, physiquePassive, redrawCost } from '../core/physique';
 import { IMMORTAL, powersOf, sealsLeft } from '../core/immortal';
 import { devouredBonus } from '../core/life';
 import type { Life } from '../core/types';
@@ -125,19 +126,24 @@ export function physiquePicker(context: AppContext, onSelect: (id: string | null
     const save = context.currentSave();
     if (save.phase !== 'life' || !save.life.physiqueDraw) return;
     const { life, meta } = save;
-    const cost = redrawCost(life);
-    const label = cost === null ? '重抽次數已盡' : cost === 0 ? `重抽體質（免費，剩 ${freeRedrawsLeft(life)} 次）` : `重抽體質（${cost} 輪迴點數）`;
+    const cost = redrawCost(life, meta);
+    const label = cost === null ? '重抽次數已盡' : cost === 0 ? `重抽體質（免費，剩 ${freeRedrawsLeft(life, meta)} 次）` : `重抽體質（${cost} 輪迴點數）`;
+    const blocked = cost === null || cost > meta.points;
+    const kept = selected !== null && canKeep(life, meta, selected) ? selected : null;
+    const redraw = (button: string, keep?: string) => {
+      selected = null;
+      onSelect(null);
+      context.dispatch(keep ? { type: 'redrawPhysique', keep } : { type: 'redrawPhysique' });
+      render();
+      document.querySelector<HTMLButtonElement>(`[data-action="${button}"]`)?.focus({ preventScroll: true });
+    };
     element.replaceChildren(
       h('div', { class: 'physiques-head' },
         h('h2', {}, '體質'),
         cost !== null && cost > 0 && h('span', {}, `現有 ${meta.points} 點`),
-        h('button', { type: 'button', class: 'button', 'data-action': 'redraw', disabled: cost === null || cost > meta.points, onClick: () => {
-          selected = null;
-          onSelect(null);
-          context.dispatch({ type: 'redrawPhysique' });
-          render();
-          document.querySelector<HTMLButtonElement>('[data-action="redraw"]')?.focus({ preventScroll: true });
-        } }, label)),
+        shopLevel(meta, 'keep') > 0 && h('button', { type: 'button', class: 'button', 'data-action': 'keep', disabled: blocked || !kept, onClick: () => redraw('keep', kept!) },
+          kept ? `留住${byId(physiques, kept).name}，重抽其餘` : '先選一種，可留住再重抽'),
+        h('button', { type: 'button', class: 'button', 'data-action': 'redraw', disabled: blocked, onClick: () => redraw('redraw') }, label)),
       h('p', { class: 'note' }, `${physiqueOdds(life).map(({ name, chance }) => `${name} ${percent(chance)}`).join('，')}。路線由主修功法決定，沒有時看最前面的屬性技法；相合時加成變為 ${percent(physiqueRules.matchFactor)}，壽元、修行、代價與神通不變；不拘路線的體質沒有這項放大。`),
       h('div', { class: 'physique-cards' }, ...life.physiqueDraw!.options.map((id) =>
         card(life, byId(physiques, id), id === selected, () => {

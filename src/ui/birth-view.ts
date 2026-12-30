@@ -1,7 +1,9 @@
 import { abodeRules, byId, origins } from '../core/data';
+import { shopLevel } from '../core/achievement-shop';
+import { rerollsLeft, whyNoReroll } from '../core/birth';
 import { NAME_MAX } from '../core/game';
 import { rootName } from '../core/life';
-import type { Life, Meta, Save } from '../core/types';
+import type { Life, Meta, RerollKind, Save } from '../core/types';
 import { openRoutes } from '../core/perks';
 import { heirArts } from '../core/wild';
 import { abodeSummary } from './abode-view';
@@ -38,7 +40,7 @@ export function birthView(save: Save, context: AppContext): HTMLElement {
       { class: 'row' },
       h('button', { type: 'button', class: 'button primary large', onClick: () => dispatch({ type: 'reincarnate' }) }, '投胎'),
       h('button', { type: 'button', class: 'button', onClick: openSaveMenu }, '存檔'),
-      h('button', { type: 'button', class: 'button', onClick: () => openCodex(save) }, '圖鑑'),
+      h('button', { type: 'button', class: 'button', onClick: () => openCodex(context) }, '圖鑑'),
       themeButton(),
     ),
   );
@@ -70,6 +72,20 @@ function heirPicker(meta: Meta, { dispatch }: AppContext): HTMLElement | null {
     h('p', { class: 'summary' }, chosen ? `${chosen.description}。` : '不選也能投胎。'));
 }
 
+const REROLLS: [kind: RerollKind, name: string][] = [['origin', '出身'], ['roots', '靈根'], ['attributes', '悟性、心境與運氣']];
+
+/** 成就商店買到的重骰，沒買的不列 */
+function rerolls(life: Life, { dispatch, currentSave }: AppContext): HTMLElement | null {
+  const { meta } = currentSave();
+  const owned = REROLLS.filter(([kind]) => shopLevel(meta, kind) > 0);
+  if (!owned.length || !life.birth) return null;
+  return h('div', { class: 'row rerolls' }, ...owned.map(([kind, name]) => {
+    const reason = whyNoReroll(life, meta, kind);
+    return h('button', { type: 'button', class: 'button', 'data-focus': `reroll-${kind}`, disabled: reason !== null, onClick: () => dispatch({ type: 'reroll', kind }) },
+      `重骰${name}（${reason ?? `剩 ${rerollsLeft(life, meta, kind)} 次`}）`);
+  }));
+}
+
 export function destinyView(life: Life, context: AppContext, onStart: () => void): HTMLElement {
   const origin = byId(origins, life.originId);
   const input = h('input', { id: 'name', value: life.name, maxlength: NAME_MAX, autocomplete: 'off', spellcheck: 'false' });
@@ -99,6 +115,7 @@ export function destinyView(life: Life, context: AppContext, onStart: () => void
       fact('運氣', String(life.attributes.luck)),
       fact('壽元', duration(life.lifespanMonths)),
     ),
+    rerolls(life, { ...context, dispatch: (action) => { keepName(); context.dispatch(action); } }),
     picker,
     h(
       'form',

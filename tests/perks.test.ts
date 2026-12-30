@@ -120,10 +120,10 @@ describe('輪迴樹', () => {
     // 仙體另外擲骰，不佔這五個位子
     expect(new Set(save.life.physiqueDraw!.options.filter((id) => id !== 'immortalBody')).size).toBe(5);
     for (let i = 0; i < 3; i++) {
-      expect(redrawCost(save.life)).toBe(0);
+      expect(redrawCost(save.life, save.meta)).toBe(0);
       save = living(run(save, { type: 'redrawPhysique' }));
     }
-    expect(redrawCost(save.life)).toBe(5);
+    expect(redrawCost(save.life, save.meta)).toBe(5);
   });
 
   it('洗練根骨與脫胎改變抽到的機率', () => {

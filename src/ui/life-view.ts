@@ -230,7 +230,7 @@ export class LifeView {
         { class: 'quick-row' },
         quick('命格', () => this.showAttributes(life)),
         quick('年譜', () => this.showChronicle(life)),
-        quick('圖鑑', () => openCodex(save)),
+        quick('圖鑑', () => openCodex(this.context)),
         quick('輪迴樹', () => openPerkTree(this.context)),
         quick('存檔', this.context.openSaveMenu),
         themeButton('quick'),

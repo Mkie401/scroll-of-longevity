@@ -1,3 +1,4 @@
+import { shopLevel } from './achievement-shop';
 import { freshRaids } from './raid-rules';
 import { adventures, arts, balance, byId, consequences, elements, endings, map, origins, realms, rootGrades, sectRules, sects, skills, type Origin } from './data';
 import { freshHeaven, freshLegends } from './heaven-rules';
@@ -19,7 +20,7 @@ import { isWorldly } from './keepsake';
 import { freshRelicState, relicSum } from './relic-effects';
 import { relicSlots } from './relics';
 import { relearn } from './rewards';
-import type { AttributeId, Life, Meta, TownState } from './types';
+import type { AttributeId, Life, Meta, RerollKind, TownState } from './types';
 import { inheritWild } from './wild';
 
 function rollRoots(rng: Rng, origin: Origin, boons: Boons): string[] {
@@ -148,20 +149,99 @@ function rereadSlip(life: Life, { slip }: Meta): void {
   else life.knownSkills.push(slip);
 }
 
-export function createLife(rng: Rng, meta: Meta): Life {
-  const worn = meta.equipped.slice(0, relicSlots(meta));
-  const legacy = { upgrades: lockedUpgrades(meta), scenarios: [...meta.scenariosOn] };
-  const origin = rollOrigin(rng, meta, legacy);
-  const boons = { ...legacy, originId: origin.id };
-  const roots = rollRoots(rng, origin, boons);
+type Rolls = Record<AttributeId, number>;
+
+function rollAttributes(rng: Rng): Rolls {
   const { min, max } = balance.attributeRoll;
-  const roll = (id: AttributeId) =>
-    clampAttribute(rng.int(min, max) + (origin.attributes?.[id] ?? 0) + boonAttribute(boons, id));
-  const attributes = { insight: roll('insight'), mood: roll('mood'), luck: roll('luck') };
+  return { insight: rng.int(min, max), mood: rng.int(min, max), luck: rng.int(min, max) };
+}
+
+/** 骰值加上出身與輪迴樹的加成 */
+function attributesOf(rolls: Rolls, boons: Boons & { originId: string }): Rolls {
+  const { attributes } = byId(origins, boons.originId);
+  const total = (id: AttributeId) => clampAttribute(rolls[id] + (attributes?.[id] ?? 0) + boonAttribute(boons, id));
+  return { insight: total('insight'), mood: total('mood'), luck: total('luck') };
+}
+
+/** 一世的底子：這些定了，其餘都由此而來 */
+interface Clay {
+  legacy: Pick<Life, 'upgrades' | 'scenarios'>;
+  relics: string[];
+  origin: Origin;
+  roots: string[];
+  rolls: Rolls;
+  name: string;
+}
+
+export function createLife(rng: Rng, meta: Meta): Life {
+  const legacy = { upgrades: lockedUpgrades(meta), scenarios: [...meta.scenariosOn] };
+  const destined = meta.destined !== null;
+  const origin = rollOrigin(rng, meta, legacy);
+  const roots = rollRoots(rng, origin, { ...legacy, originId: origin.id });
+  const rolls = rollAttributes(rng);
+  const name = pickName(rng, meta.pastNames, origin.surnames);
+  const life = shapeLife(rng, meta, { legacy, relics: meta.equipped.slice(0, relicSlots(meta)), origin, roots, rolls, name });
+  life.physiqueDraw = { options: [...drawPhysiques(rng, life), ...(rollImmortal(life, meta, rng) ? [IMMORTAL] : [])], redraws: 0 };
+  life.birth!.destined = destined;
+  return life;
+}
+
+/** 不能重骰的原因；null 為可以。沒買的不必問 */
+export function whyNoReroll(life: Life, meta: Pick<Meta, 'shop'>, kind: RerollKind): string | null {
+  if (!life.birth || !life.physiqueDraw) return '已經踏入仙途';
+  if (kind === 'roots' && boonRootPool(life)) return '靈根已由情境鎖定';
+  if (kind === 'origin' && life.birth.destined) return '出身是指定來的';
+  return rerollsLeft(life, meta, kind) > 0 ? null : '次數已盡';
+}
+
+export const rerollsLeft = (life: Life, meta: Pick<Meta, 'shop'>, kind: RerollKind): number =>
+  Math.max(0, shopLevel(meta, kind) - (life.birth?.used[kind] ?? 0));
+
+/** 重骰到和原來不同為止 */
+function another<T>(roll: () => T, isSame: (value: T) => boolean): T {
+  let value = roll();
+  while (isSame(value)) value = roll();
+  return value;
+}
+
+/** 成就商店的重骰，只在踏入仙途以前。換靈根或出身等於重新投胎，沒重骰的部分與抽到的體質都留著 */
+export function rerollBirth(life: Life, meta: Meta, rng: Rng, kind: RerollKind): Life {
+  const reason = whyNoReroll(life, meta, kind);
+  if (reason) throw new Error(`不能重骰：${reason}`);
+  const birth = life.birth!;
+  const used = { ...birth.used, [kind]: birth.used[kind] + 1 };
+  if (kind === 'attributes') {
+    const { min, max } = balance.attributeRoll;
+    birth.rolls = min === max ? birth.rolls : another(() => rollAttributes(rng), (rolls) => Object.entries(rolls).every(([id, value]) => birth.rolls[id as AttributeId] === value));
+    birth.used = used;
+    life.attributes = attributesOf(birth.rolls, life);
+    life.birthMood = life.attributes.mood;
+    return life;
+  }
+  // 上一次投胎時記進跨世紀錄的，先撤回再重來
+  meta.clues = meta.clues.filter((id) => !life.clues.includes(id));
+  meta.sectsJoined = meta.sectsJoined.filter((id) => id !== birth.joined);
+  const legacy = { upgrades: life.upgrades, scenarios: life.scenarios };
+  const old = byId(origins, life.originId);
+  const origin = kind === 'origin' ? another(() => rollOrigin(rng, { ...meta, destined: null }, legacy), ({ id }) => id === old.id) : old;
+  const roots = kind === 'roots' ? another(() => rollRoots(rng, origin, { ...legacy, originId: origin.id }), (next) => next.join() === life.roots.join()) : life.roots;
+  // 換到或換掉有祖姓的出身要改姓，玩家自己取的名字不動
+  const renamed = life.name === birth.name && origin !== old && Boolean(origin.surnames ?? old.surnames);
+  const name = renamed ? pickName(rng, meta.pastNames, origin.surnames) : birth.name;
+  const next = shapeLife(rng, meta, { legacy, relics: life.relics, origin, roots, rolls: birth.rolls, name });
+  if (!renamed) next.name = life.name;
+  next.birth!.used = used;
+  next.physiqueDraw = { ...life.physiqueDraw!, options: life.physiqueDraw!.options.filter((id) => id !== IMMORTAL || !isRootless(next)) };
+  return next;
+}
+
+function shapeLife(rng: Rng, meta: Meta, { legacy, relics, origin, roots, rolls, name }: Clay): Life {
+  const known = [...meta.sectsJoined];
+  const boons = { ...legacy, originId: origin.id };
+  const attributes = attributesOf(rolls, boons);
   const firstRealm = realms[0];
   if (!firstRealm) throw new Error('缺少境界資料');
 
-  const name = pickName(rng, meta.pastNames, origin.surnames);
   const life: Life = {
     name,
     metNames: rememberNames(meta.pastNames, name),
@@ -187,12 +267,13 @@ export function createLife(rng: Rng, meta: Meta): Life {
     urn: { held: null, found: null },
     physique: null,
     physiqueDraw: null,
+    birth: null,
     bodyState: freshBody(),
     afflictions: [],
     lifespanWarned: false,
     ...startingKit(roots.length ? rng.pick(skills.filter((s) => s.starter && roots.includes(s.element))).id : BODY.skill),
     ...boons,
-    relics: worn,
+    relics,
     relicState: freshRelicState(pastCause(meta)),
     remembered: boonSum(boons, 'inheritSkill') ? meta.lastSkill : null,
     crossSkill: null,
@@ -206,6 +287,7 @@ export function createLife(rng: Rng, meta: Meta): Life {
   if (boonSum(life, 'startCrippled')) startCrippled(life, rng);
   addLog(life, origin.intro);
   grantHeritage(life, meta, rng);
-  life.physiqueDraw = { options: [...drawPhysiques(rng, life), ...(rollImmortal(life, meta, rng) ? [IMMORTAL] : [])], redraws: 0 };
+  const { sect } = life;
+  life.birth = { used: { roots: 0, attributes: 0, origin: 0 }, rolls, name, destined: false, joined: sect && !known.includes(sect.id) ? sect.id : null };
   return life;
 }

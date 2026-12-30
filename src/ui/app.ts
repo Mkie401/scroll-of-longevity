@@ -25,6 +25,9 @@ export function startApp(root: HTMLElement): void {
 
   const context: AppContext = { dispatch, openSaveMenu, currentSave: () => save };
 
+  /** 命格還沒定就重新整理，回到同一個畫面，重骰的機會才不會不見 */
+  const unsettled = (): boolean => save.phase === 'life' && save.life.birth !== null;
+
   function persist(): void {
     try {
       storeSave(localStorage, save);
@@ -40,7 +43,7 @@ export function startApp(root: HTMLElement): void {
   function dispatch(action: Action): void {
     const result = act(save, action);
     save = result.save;
-    revealing = action.type === 'reincarnate' || (revealing && ['rename', 'choosePhysique', 'redrawPhysique'].includes(action.type));
+    revealing = action.type === 'reincarnate' || (revealing && ['rename', 'choosePhysique', 'redrawPhysique', 'reroll'].includes(action.type));
     persist();
     if (result.battle) showBattle(result.battle, render);
     else if (result.outcome) {
@@ -84,7 +87,7 @@ export function startApp(root: HTMLElement): void {
 
   function replaceSave(next: Save): void {
     save = next;
-    revealing = false;
+    revealing = unsettled();
     lifeView = undefined;
     persist();
     render();
@@ -180,7 +183,7 @@ export function startApp(root: HTMLElement): void {
       return;
     }
     save = loaded.status === 'ok' ? loaded.save : createSave();
-    revealing = false;
+    revealing = unsettled();
     // 沒讀到存檔時先不寫入，等玩家行動才存，避免一次讀取失誤就蓋掉原本的進度
     render();
   }

@@ -1728,6 +1728,10 @@ button:disabled { cursor: not-allowed; }
 .feats .feat-seal { display: grid; place-items: center; width: 34px; height: 34px; border: 1px dashed var(--ink-soft); font-size: 1.15rem; }
 .feats .done .feat-seal { border: 0; background: var(--primary); color: var(--on-accent); }
 .feats li:not(.done) b { color: var(--ink-soft); }
+.shop .feats li:not(.done) b { color: inherit; }
+.shop .feats li { grid-template-columns: 34px 1fr 100px; }
+.shop .feats .button { padding-inline: 8px; white-space: nowrap; }
+.rerolls { justify-content: center; margin: 4px 0 8px; }
 .codex .reading { margin: 4px 0; }
 .fragments { margin: 6px 0 0; padding-left: 1.6em; line-height: 1.8; }
 .fragments li { padding: 0; }

@@ -1,6 +1,7 @@
 import { improveAbode, openAbode } from './abode';
 import { brew, takeMedicine } from './alchemy';
-import { createLife } from './birth';
+import { buyShopItem } from './achievement-shop';
+import { createLife, rerollBirth } from './birth';
 import { begin, chooseOption, meetAdventure, meetFate, type Story } from './adventure';
 import { beatAt } from './characters';
 import { seclusionNote } from './companion';
@@ -53,7 +54,7 @@ import { buyCurio, buyIntel, sellGear, tradeAway } from './town-trade';
 import { claimTreasure } from './treasure-offer';
 import { advanceMonth } from './time';
 import { chooseFinal, faceTribulation, inTribulation, prepareGuard, startTribulation, useBreach, withdrawTribulation } from './tribulation';
-import type { AbodeFacilityId, Acquaintance, BreachWay, CircleRole, DeathCause, FinalChoice, GearSlot, GuardWay, HallId, Keepsake, Life, LivingSave, Loadout, Save, Stake, Stance } from './types';
+import type { AbodeFacilityId, Acquaintance, BreachWay, CircleRole, DeathCause, FinalChoice, GearSlot, GuardWay, HallId, Keepsake, Life, LivingSave, Loadout, RerollKind, Save, Stake, Stance } from './types';
 import { bequeath, bequeathGear, claimSignature, reclaimBequest, redeem, reshuffle, stockVault } from './vault';
 import { borrowRegalia } from './regalia';
 import { takeAntidote } from './toxicity';
@@ -63,7 +64,10 @@ import { chooseRoute } from './perks';
 export type Action =
   | { type: 'reincarnate' }
   | { type: 'choosePhysique'; id: string }
-  | { type: 'redrawPhysique' }
+  | { type: 'redrawPhysique'; /** 以「留一換二」留住的體質 */ keep?: string }
+  /** 成就商店：買一級，與踏入仙途前的重骰 */
+  | { type: 'buyShopItem'; id: string }
+  | { type: 'reroll'; kind: RerollKind }
   | { type: 'unlockPerk'; id: string }
   | { type: 'unlockScenario'; id: string }
   /** 下一世要不要開啟這個情境 */
@@ -225,11 +229,14 @@ export interface ActionResult {
 /** 遇敵、奇遇與秘境中也能做的事 */
 const ANYTIME: Action['type'][] = ['equip', 'chooseMasteryBranch', 'chooseArtBranch', 'recast', 'wear', 'embedCore', 'swapSoul', 'setCompass', 'copySkill', 'rename', 'choosePhysique', 'redrawPhysique', 'choosePower', 'chooseSecondDomain'];
 
+/** 剛投胎時做了也還能重骰的事 */
+const BEFORE_SETTING_OUT: Action['type'][] = ['reincarnate', 'rename', 'reroll', 'redrawPhysique', 'buyShopItem', 'unlockPerk', 'unlockScenario', 'toggleScenario', 'toggleRelic', 'destineOrigin', 'chooseHeirArt', 'chooseRoute'];
+
 export const NAME_MAX = 8;
 
 export function newSave(seed: number): Save {
   return {
-    version: 42,
+    version: 43,
     rng: seed | 0,
     worldMonths: 0,
     phase: 'birth',
@@ -247,6 +254,7 @@ export function newSave(seed: number): Save {
       scenariosOn: [],
       adventuresSeen: [],
       sectsJoined: [],
+      shop: {},
       relics: [],
       equipped: [],
       purse: 0,
@@ -286,6 +294,7 @@ export function act(current: Save, action: Action): ActionResult {
   result.save.rng = rng.state;
   // 每次行動後都記一遍，之後用掉、賣掉或失去的也留在圖鑑裡
   if (result.save.phase === 'life') {
+    if (!BEFORE_SETTING_OUT.includes(action.type)) result.save.life.birth = null;
     heraldAssembly(result.save);
     stockVault(result.save);
     tendTown(result.save);
@@ -300,8 +309,8 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
   const base = { version, rng: save.rng, worldMonths, meta };
 
   // 輪迴樹跨世保留，任何階段都能調整，下次投胎時生效
-  if (action.type === 'unlockPerk' || action.type === 'unlockScenario' || action.type === 'toggleScenario' || action.type === 'toggleRelic' || action.type === 'destineOrigin' || action.type === 'chooseHeirArt' || action.type === 'chooseRoute') {
-    ({ unlockPerk, unlockScenario, toggleScenario, toggleRelic, destineOrigin, chooseHeirArt, chooseRoute })[action.type](meta, action.id);
+  if (action.type === 'unlockPerk' || action.type === 'unlockScenario' || action.type === 'toggleScenario' || action.type === 'toggleRelic' || action.type === 'destineOrigin' || action.type === 'chooseHeirArt' || action.type === 'chooseRoute' || action.type === 'buyShopItem') {
+    ({ unlockPerk, unlockScenario, toggleScenario, toggleRelic, destineOrigin, chooseHeirArt, chooseRoute, buyShopItem })[action.type](meta, action.id);
     return { save };
   }
   if (action.type === 'mark') {
@@ -320,6 +329,7 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
   if (save.phase !== 'life') throw new Error('目前沒有進行中的一世');
 
   const { life } = save;
+  if (action.type === 'reroll') return { save: { ...base, phase: 'life', life: rerollBirth(life, meta, rng, action.kind) } };
   if (life.encounter && !['fight', 'avoid', 'intimidate', 'refuge', ...ANYTIME].includes(action.type)) {
     throw new Error('敵人當前，須先決定迎戰或避開');
   }
@@ -350,7 +360,7 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
       choosePhysique(life, action.id, meta);
       return { save };
     case 'redrawPhysique':
-      redrawPhysiques(life, meta, rng);
+      redrawPhysiques(life, meta, rng, action.keep);
       return { save };
     case 'setCompass':
       setCompass(life, action.category);

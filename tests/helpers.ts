@@ -11,6 +11,7 @@ export function born(seed = 1, change: Partial<Life> = {}): LivingSave {
   if (bornInSect || startingArts || stones || flags || special || save.life.roots.length === 0) return born(seed + 100_003, change);
   // 體質的加成也會干擾，需要時由測試自己指定
   save.life.physiqueDraw = null;
+  save.life.birth = null;
   save.meta.immortalMisses = 0;
   Object.assign(save.life, change);
   return save;
