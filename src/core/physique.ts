@@ -1,3 +1,4 @@
+import { shopLevel } from './achievement-shop';
 import { artElement, canUseSkill, skillSlots } from './arts';
 import { boonSum, type Boons } from './boons';
 import { arts, balance, byId, gradedPhysiques, physiqueGrades, physiqueRules, physiques, routes, skills, type Innate, type Passive, type Physique } from './data';
@@ -71,8 +72,8 @@ export function physiqueOdds(life: Life): { name: string; chance: number }[] {
 }
 
 /** 抽出幾種互不相同的體質：先定品階，再從該品階中挑一種 */
-export function drawPhysiques(rng: Rng, boons: Boons = {}, count = physiqueRules.choices + boonSum(boons, 'extraChoices')): string[] {
-  const drawn: string[] = [];
+export function drawPhysiques(rng: Rng, boons: Boons = {}, count = physiqueRules.choices + boonSum(boons, 'extraChoices'), kept: string[] = []): string[] {
+  const drawn = [...kept];
   while (drawn.length < count) {
     const left = gradedPhysiques.filter(({ id }) => !drawn.includes(id));
     const grade = rng.weighted(physiqueGrades.filter(({ id }) => left.some((p) => p.grade === id)), (grade) => gradeWeight(boons, grade));
@@ -81,23 +82,34 @@ export function drawPhysiques(rng: Rng, boons: Boons = {}, count = physiqueRules
   return drawn;
 }
 
+type Shelf = Pick<Meta, 'shop'>;
+
+/** 輪迴樹與成就商店多給的免費次數 */
+const extraRedraws = (life: Life, meta: Shelf): number => boonSum(life, 'freeRedraws') + shopLevel(meta, 'physique');
+
 /** 下一次重抽的花費，不能再抽時為 null */
-export const redrawCost = (life: Life): number | null =>
-  life.physiqueDraw ? physiqueRules.redrawCosts[Math.max(0, life.physiqueDraw.redraws - boonSum(life, 'freeRedraws'))] ?? null : null;
+export const redrawCost = (life: Life, meta: Shelf): number | null =>
+  life.physiqueDraw ? physiqueRules.redrawCosts[Math.max(0, life.physiqueDraw.redraws - extraRedraws(life, meta))] ?? null : null;
 
 /** 還能免費重抽幾次 */
-export const freeRedrawsLeft = (life: Life): number =>
-  life.physiqueDraw ? Math.max(0, physiqueRules.redrawCosts.filter((cost) => cost === 0).length + boonSum(life, 'freeRedraws') - life.physiqueDraw.redraws) : 0;
+export const freeRedrawsLeft = (life: Life, meta: Shelf): number =>
+  life.physiqueDraw ? Math.max(0, physiqueRules.redrawCosts.filter((cost) => cost === 0).length + extraRedraws(life, meta) - life.physiqueDraw.redraws) : 0;
 
-export function redrawPhysiques(life: Life, meta: Meta, rng: Rng): void {
-  const cost = redrawCost(life);
+/** 重抽；keep 是「留一換二」要留住的那一種 */
+export function redrawPhysiques(life: Life, meta: Meta, rng: Rng, keep?: string): void {
+  const cost = redrawCost(life, meta);
   if (!life.physiqueDraw || cost === null) throw new Error('不能再重抽體質');
   if (cost > meta.points) throw new Error('輪迴點數不足');
+  if (keep !== undefined && !canKeep(life, meta, keep)) throw new Error('不能留住這種體質');
   meta.points -= cost;
   // 仙體抽不出來，已經遇上的也不會因為重抽而錯過
   const met = life.physiqueDraw.options.filter((id) => id === IMMORTAL);
-  life.physiqueDraw = { options: [...drawPhysiques(rng, life), ...met], redraws: life.physiqueDraw.redraws + 1 };
+  life.physiqueDraw = { options: [...drawPhysiques(rng, life, undefined, keep ? [keep] : []), ...met], redraws: life.physiqueDraw.redraws + 1 };
 }
+
+/** 能不能留住某一種再重抽；仙體本來就不會因重抽而錯過 */
+export const canKeep = (life: Life, meta: Shelf, id: string): boolean =>
+  shopLevel(meta, 'keep') > 0 && id !== IMMORTAL && (life.physiqueDraw?.options.includes(id) ?? false);
 
 /** 選定這一世的體質，之後不能更換 */
 export function choosePhysique(life: Life, id: string, meta: Pick<Meta, 'lastSkill'>): void {

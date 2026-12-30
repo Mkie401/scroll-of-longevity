@@ -76,7 +76,7 @@ describe('成就', () => {
     const save = born(1);
     save.meta.lives = 4;
     const ended = run(save, { type: 'retire' });
-    expect(ended.phase === 'settlement' && ended.settlement.chronicle.at(-1)!.text).toBe('達成成就「五世為人」。');
+    expect(ended.phase === 'settlement' && ended.settlement.chronicle.at(-1)!.text).toBe('達成成就「五世為人」，成就點 +1。');
   });
 
   it('秘境走到盡頭才留下紀錄，半途折返沒有', () => {

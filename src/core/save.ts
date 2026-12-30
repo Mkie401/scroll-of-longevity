@@ -1,7 +1,7 @@
+import { achievementPoints } from './achievement-shop';
 import { freshTown, pastCause, sectlessStart, startingKit, wanderingStart } from './birth';
 import {
-  abodeRules, adventures, arts, assembly, balance, bosses, byId, clueEntries, consequences, disguise, domains, elements, elixirs, endings, enemies, expeditions, factionRules, formations, gearItems, gearRules, heaven, heirlooms, immortal, immortalForms, laws, legacyPerks, legacyPhysiques, legends, locations, map, origins, pages, perks, physiques, pills, plates, raidRules, ranks, realms, relicRules, relics, renamedPhysiques, routes, scenarios, sectRules, sects, sectTrials, skillConditions, skills, spoils, townRules, treasures, tribulation, vaultRules, type BoonEffects, type LegacyPerk,
-} from './data';
+  abodeRules, adventures, arts, assembly, balance, bosses, byId, clueEntries, consequences, disguise, domains, elements, elixirs, endings, enemies, expeditions, factionRules, formations, gearItems, gearRules, heaven, heirlooms, immortal, immortalForms, laws, legacyPerks, legacyPhysiques, legends, locations, map, origins, pages, perks, physiques, pills, plates, raidRules, ranks, realms, relicRules, relics, renamedPhysiques, routes, scenarios, sectRules, sects, sectTrials, skillConditions, skills, spoils, townRules, treasures, tribulation, vaultRules, type BoonEffects, type LegacyPerk, shopItems, type ShopItem } from './data';
 import { freshHeaven, freshLegends } from './heaven-rules';
 import { bareHands } from './gear';
 import { freshRaids } from './raid-rules';
@@ -1019,6 +1019,29 @@ function upgradeFromV39(save: Json): void {
   save.version = 40;
 }
 
+/** 第 43 版：成就商店。進行中的一世已經踏入仙途，不能重骰 */
+function upgradeFromV42(save: Json): void {
+  requireObject(save.meta, 'meta').shop ??= {};
+  if (save.phase === 'life') requireObject(save.life, 'life').birth ??= null;
+  save.version = 43;
+}
+
+function checkShop(meta: Json): void {
+  for (const [id, level] of Object.entries(requireObject(meta.shop, 'shop'))) {
+    if (!Number.isInteger(level) || Number(level) < 0 || Number(level) > byId<ShopItem>(shopItems, id).prices.length) throw new Error('存檔欄位有誤：shop');
+  }
+  if (achievementPoints(meta as unknown as Meta) < 0) throw new Error('存檔欄位有誤：shop');
+}
+
+function checkBirth(value: unknown): void {
+  if (value === null) return;
+  const birth = requireObject(value, 'birth');
+  requireNumbers(requireObject(birth.used, 'birth'), ['roots', 'attributes', 'origin']);
+  requireNumbers(requireObject(birth.rolls, 'birth'), ['insight', 'mood', 'luck']);
+  if (typeof birth.name !== 'string' || typeof birth.destined !== 'boolean') throw new Error('存檔欄位有誤：birth');
+  if (birth.joined !== null) byId(sects, String(birth.joined));
+}
+
 /** 第 41 版：城鎮的榜文、消息與存貨 */
 function upgradeFromV40(save: Json): void {
   if (save.phase === 'life') requireObject(save.life, 'life').town ??= freshTown();
@@ -1172,13 +1195,15 @@ export function parseSave(text: string): Save {
   if (save.version === 41) upgradeFromV41(save);
   // 專屬陣法的試玩檔已是第 42 版，但還沒有坊市
   if (save.version === 42 && save.phase === 'life') requireObject(save.life, 'life').town ??= freshTown();
-  if (save.version !== 42) throw new Error('不支援這個存檔版本');
+  if (save.version === 42) upgradeFromV42(save);
+  if (save.version !== 43) throw new Error('不支援這個存檔版本');
   requireNumbers(save, ['rng', 'worldMonths']);
 
   const meta = requireObject(save.meta, 'meta');
   requireNumbers(meta, ['points', 'lives', 'timesSlain']);
   requireArrays(meta, ['achievements', 'rootRealms', 'endingsSeen', 'severeSeen']);
   requireObject(meta.originCounts, 'originCounts');
+  checkShop(meta);
   checkTree(meta, ['scenarios', 'scenariosOn']);
   checkRelics(meta);
   requireArrays(meta, ['equipped']);
@@ -1220,6 +1245,7 @@ export function parseSave(text: string): Save {
     checkGear(life);
     checkTraining(life);
     checkPhysique(life);
+    checkBirth(life.birth);
     checkRelics(life);
     checkRelicState(life);
     checkTreasures(life);

@@ -1,4 +1,5 @@
 import abodeJson from '../data/abode.json';
+import achievementShopJson from '../data/achievement-shop.json';
 import achievementsJson from '../data/achievements.json';
 import adventuresJson from '../data/adventures.json';
 import artsJson from '../data/arts.json';
@@ -220,8 +221,19 @@ export interface Achievement {
   id: string;
   group: string;
   name: string;
+  /** 達成後給的成就點 */
+  points: number;
   description: string;
   condition: AchievementCondition;
+}
+
+/** 成就商店的商品，買一次永久有效；prices 是每一級的成就點，等級就是次數 */
+export interface ShopItem {
+  id: 'roots' | 'physique' | 'keep' | 'attributes' | 'origin';
+  name: string;
+  description: string;
+  prices: number[];
+  note: string;
 }
 
 /** 召喚物，跟隨施術者出手，並可能替他擋下攻擊 */
@@ -2321,6 +2333,7 @@ export const consequences = consequencesJson as Consequence[];
 export const endings = endingsJson as Ending[];
 export const achievementGroups: { id: string; name: string }[] = achievementsJson.groups;
 export const achievements = achievementsJson.achievements as Achievement[];
+export const shopItems = achievementShopJson as ShopItem[];
 export const skills = skillsJson as unknown as Skill[];
 export const skillConditions = conditionsJson.conditions as SkillCondition[];
 export const arts = artsJson as Art[];

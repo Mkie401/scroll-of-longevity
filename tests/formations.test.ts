@@ -106,6 +106,7 @@ describe('殘陣的取得', () => {
 
   it('試玩檔的第 42 版沒有坊市，讀取時補上', () => {
     const old = JSON.parse(JSON.stringify(disciple('taibai')));
+    old.version = 42;
     delete old.life.town;
     expect(living(parseSave(JSON.stringify(old))).life.town).toBeTruthy();
   });
@@ -117,7 +118,7 @@ describe('殘陣的取得', () => {
       delete old.life.formations;
       if (version === 40) delete old.life.town;
       delete old.meta.collection.formations;
-      expect(parseSave(JSON.stringify(old))).toMatchObject({ version: 42, life: { formations: {} }, meta: { collection: { formations: [] } } });
+      expect(parseSave(JSON.stringify(old))).toMatchObject({ version: 43, life: { formations: {} }, meta: { collection: { formations: [] } } });
     }
     for (const bad of [{ goldArray: 4 }, { goldArray: 0 }, { nothing: 1 }]) {
       const save = disciple('taibai');

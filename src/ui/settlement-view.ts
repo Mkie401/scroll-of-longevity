@@ -53,7 +53,7 @@ export function settlementView(
       { class: 'row' },
       h('button', { type: 'button', class: 'button primary large', onClick: () => dispatch({ type: 'nextLife' }) }, '再入輪迴'),
       h('button', { type: 'button', class: 'button', onClick: openSaveMenu }, '存檔'),
-      h('button', { type: 'button', class: 'button', onClick: () => openCodex(save) }, '圖鑑'),
+      h('button', { type: 'button', class: 'button', onClick: () => openCodex(context) }, '圖鑑'),
       themeButton(),
     ),
   );
