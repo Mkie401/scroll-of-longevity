@@ -1,3 +1,4 @@
+import { addressed } from '../core/seniority';
 import { ranks, sectTrials, type SectTrial } from '../core/data';
 import { PIECES, pieceLimit, piecesOf, sectFormationOf } from '../core/formation';
 import { lootName } from '../core/haul';
@@ -32,7 +33,7 @@ function optionWay(life: Life, delve: TrialDelve, index: number): Way {
   const extra = delve.kind === 'arena' && delve.step + 1 >= markFrom ? '、祖師印記' : last && delve.kind === 'stele' ? '，或許還有祖師的話' : '';
   facts.push(['收穫', lootText(option.loot) + extra]);
   const order = Object.keys(templates[delve.kind].tiers).indexOf(option.tier);
-  return { ...way, tag, tone: last || order === 2 ? 'deadly' : order === 1 ? 'hard' : 'easy', facts, final: last, disabled: (cost ?? 0) > delve.vigor };
+  return { ...way, name: addressed(way.name, life.stage), tag, tone: last || order === 2 ? 'deadly' : order === 1 ? 'hard' : 'easy', facts, final: last, disabled: (cost ?? 0) > delve.vigor };
 }
 
 function disputeWay(life: Life, delve: TrialDelve, way: DisputeWay): Way {

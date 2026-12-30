@@ -1,3 +1,4 @@
+import { addressed } from './seniority';
 import { simulateBattle, type Fighter } from './battle';
 import { begin, meetAdventure, meetAftermath, meetFate, type Story } from './adventure';
 import { beatAt } from './characters';
@@ -74,7 +75,7 @@ export function enemyFighter({ enemyId, stage, strength, foeHealth, domain, laws
   }
   return underRule({
     ...(mainArt && { mainArt }),
-    name: enemy.name,
+    name: addressed(enemy.name, stage),
     stats: stageStats(stage, enemy.stats, strength * balance.travel.strengthByRealm[realmIndex(stage)]!),
     elements: [enemy.element],
     skills: known.map((id) => refineSkill(byId(skills, id), enemyMastery(realmIndex(stage)))),
@@ -279,7 +280,7 @@ export function intimidateEncounter({ life }: LivingSave, rng: Rng): void {
   const dropped = rng.chance(stoneChance) ? Math.round(rng.int(fewest!, most!) * balance.stones.realmScale[realmIndex(encounter.stage)]!) : 0;
   life.stones += dropped;
   life.encounter = null;
-  const fled = rng.pick(texts.intimidate).replace('{}', byId(enemies, encounter.enemyId).name);
+  const fled = rng.pick(texts.intimidate).replace('{}', addressed(byId(enemies, encounter.enemyId).name, encounter.stage));
   addLog(life, `${fled}${dropped ? `地上留下 ${dropped} 靈石。` : ''}`, dropped ? 'good' : 'normal');
 }
 
@@ -497,7 +498,7 @@ function resolveFight(save: LivingSave, rng: Rng, burning: boolean, offering: bo
   };
   const { notes } = result;
   const enemyName = foeName(life, encounter, enemy.name);
-  if (encounter.who || encounter.name) result.enemyName = enemyName;
+  if (enemyName !== enemy.name) result.enemyName = enemyName;
   const foe = `${stageName(encounter.stage)}的${enemyName}`;
   life.encounter = null;
   const remaining = (report.rounds.at(-1)?.lines.at(-1)?.hp.player ?? report.maxHp.player) / report.maxHp.player;

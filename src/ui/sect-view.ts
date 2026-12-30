@@ -1,3 +1,4 @@
+import { addressed } from '../core/seniority';
 import { boonFactor } from '../core/boons';
 import { arts, balance, byId, clueEntries, commons, elements, elixirRules, elixirs, factionRules, gearItems, goods, grounds, heirlooms, missions, pills, raidRules, ranks, sectPlaces, sectRules, skills, tribulation, gearRules, plates, vaultRules, type FacilityEffect, type FacilityOption, type Heirloom, type PlaceKind, type Sect, type GearItem } from '../core/data';
 import type { Action } from '../core/game';
@@ -220,7 +221,7 @@ export function openGround(context: AppContext, place: PlaceKind): void {
     missions: (save) => [
       purse(save),
       h('ul', {}, ...missions.filter(({ maxRank, faction }) => save.life.sect!.rank <= maxRank && (!faction || faction === sect.faction)).map((mission) => row(
-        mission.name, `${mission.description}，貢獻 +${missionMerit(save.life, mission)}${mission.stones ? `，靈石 +${scaleStones(save.life, mission.stones)}` : ''}`,
+        addressed(mission.name, save.life.stage), `${addressed(mission.description, save.life.stage)}，貢獻 +${missionMerit(save.life, mission)}${mission.stones ? `，靈石 +${scaleStones(save.life, mission.stones)}` : ''}`,
         button(save.life.sect!.rank < mission.minRank ? `須為${ranks[mission.minRank]!.name}` : '領取', leaveWith({ type: 'mission', id: mission.id }), save.life.sect!.rank < mission.minRank),
       ))),
       ...(save.life.sect!.rank >= ELDER ? [h('p', { class: 'note' }, '長老不必再親自跑腿。要處理門中事務，請到宗門大殿執掌堂口。')]
@@ -249,7 +250,7 @@ export function openGround(context: AppContext, place: PlaceKind): void {
         `${compete ? `三場同門較技，${duration(months)}後結束` : open ? '這一屆已經比過' : `每十年一次，${duration(months)}後舉行`}。勝零至三場，貢獻依序為 ${merit.map((m) => Math.round(m * factor)).join('、')}，奪魁另有大境界的破境丹藥與靈石，勝兩場即保送宗門秘境。單屆最多曾勝 ${boutsWon(life)} 場`,
         button('登臺', leaveWith({ type: 'tournament' }), !compete)),
       row('爭奪秘境名額',
-        `真傳弟子代表宗門出戰，先勝同門，再勝敵宗弟子。奪得名額可得大境界的破境丹藥與一件靈寶，貢獻 +${sectRules.quota.merit.at(-1)}，並保送下一次宗門秘境。每十年一次，${duration(quota.months)}後${quota.open ? '結束' : '舉行'}`,
+        `真傳弟子代表宗門出戰，先勝同門，再勝${addressed('敵宗弟子', save.life.stage)}。奪得名額可得大境界的破境丹藥與一件靈寶，貢獻 +${sectRules.quota.merit.at(-1)}，並保送下一次宗門秘境。每十年一次，${duration(quota.months)}後${quota.open ? '結束' : '舉行'}`,
         button(barred ?? '出戰', leaveWith({ type: 'quota' }), barred !== null))),
       ...trialSection(save, leaveWith)];
     },
@@ -450,14 +451,14 @@ export function openGround(context: AppContext, place: PlaceKind): void {
     return [
       h('h3', {}, '血稅'),
       h('p', { class: due ? 'warning' : 'note' }, due
-        ? '這一次的血稅還沒有繳。拖得太久，執法弟子會自己找上門來。'
+        ? `這一次的血稅還沒有繳。拖得太久，${addressed(enforcer.name, life.stage)}會自己找上門來。`
         : `魔宗沒有月俸，每十年反要向宗門上繳一次，階級愈高繳得愈多。${duration(titheWait(life))}後到期。當上長老之後，改由你向底下的人抽成。`),
       ...(due ? [h('ul', {},
         pay('stones', '繳靈石', `${stones} 靈石，平安無事。現有 ${life.stones}`, '繳納'),
         pay('blood', '繳氣血', `氣血上限永久 -${percent(hp)}，貢獻 +${bloodMerit}`, '放血'),
         pay('lifespan', '繳壽元', `壽元永久 -${years} 年，貢獻 +${lifeMerit}`, '折壽'),
-        pay('captive', '抓一名正派弟子抵數', `費時${duration(captive.months)}，要打一場，勝算約 ${percent(estimateWinRate(life, captiveOf(life)))}。勝則免繳，惡名 +${captive.infamy}，可能結仇；敗則受傷，稅仍未繳`, '動身', true),
-        pay('refuse', '抗稅', `一文不付，與上門的執法弟子打一場，勝算約 ${percent(estimateWinRate(life, enforcerOf(life)))}。勝則免繳；敗則受傷，並${enforcer.penalty === 2 ? '加倍' : `加為${chineseNumber(enforcer.penalty)}倍`}收走 ${billOf(life, enforcer.penalty).stones} 靈石，不足的用血來抵`, '抗稅', true))] : []),
+        pay('captive', addressed('抓一名正派弟子抵數', life.stage), `費時${duration(captive.months)}，要打一場，勝算約 ${percent(estimateWinRate(life, captiveOf(life)))}。勝則免繳，惡名 +${captive.infamy}，可能結仇；敗則受傷，稅仍未繳`, '動身', true),
+        pay('refuse', '抗稅', `一文不付，與上門的${addressed(enforcer.name, life.stage)}打一場，勝算約 ${percent(estimateWinRate(life, enforcerOf(life)))}。勝則免繳；敗則受傷，並${enforcer.penalty === 2 ? '加倍' : `加為${chineseNumber(enforcer.penalty)}倍`}收走 ${billOf(life, enforcer.penalty).stones} 靈石，不足的用血來抵`, '抗稅', true))] : []),
     ];
   }
 
