@@ -174,13 +174,14 @@ describe('奇遇', () => {
           if (choice.sect === 'demonic') before.life.sect = { id: 'wuxiang', rank: 0, merit: 0, totalMerit: 0, joinedAge: 0, ...freshStanding() };
           if (choice.abode) before.life.abode = { chamber: 1, array: 1, furnace: 1, garden: 1 } as unknown as Life['abode'];
           if (choice.gear) before.life.gear = { owned: ['frostRiver'], worn: { sword: 'frostRiver', robe: null, treasure: null } };
+          if (choice.holds) before.life.gear.owned.push(choice.holds);
           const { years = 0, renown } = choice.price ?? {};
           before.life.lifespanMonths += years * 12;
           if (renown) before.life.sect ??= { id: 'gengjin', rank: 0, merit: 0, totalMerit: 0, joinedAge: 0, ...freshStanding(), renown };
           const { save, story } = act(before, { type: 'choose', index });
           expect(story?.text).toBeTruthy();
           // 走進下一進的，眼前就是下一段
-          const deeper = choice.outcomes.flatMap(({ effects }) => effects.flatMap((effect) => (effect.type === 'next' ? [effect.id] : [])))[0] ?? null;
+          const deeper = choice.outcomes.flatMap(({ effects }) => effects.flatMap((effect) => (effect.type === 'next' && !effect.anyFlags ? [effect.id] : [])))[0] ?? null;
           expect(living(save).life.adventure).toBe(deeper);
         }
       }
