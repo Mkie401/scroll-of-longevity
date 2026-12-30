@@ -43,7 +43,7 @@ export function openHeaven({ currentSave, dispatch }: AppContext): void {
     const level = traceLevel(life);
     const next = heaven.levels[level];
     const wait = stanceWait(life);
-    const busy = Boolean(life.encounter || life.adventure || life.delve);
+    const busy = Boolean(life.encounter || life.adventure || life.delve || life.storm?.falling);
     const gauge = h('i', {});
     gauge.style.width = percent(trace / heaven.max);
     const people = acquaintances(life);

@@ -207,7 +207,6 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
       case 'attribute': {
         const before = life.attributes[effect.id];
         // 氣數鎖死的人，福緣與厄運都改不動他的運氣
-        if (effect.id === 'luck' && traitsOf(life).luckLock) break;
         life.attributes[effect.id] = clampAttribute(before + effect.value);
         const change = life.attributes[effect.id] - before;
         if (change) notes.push(`${ATTRIBUTE_NAMES[effect.id]} ${change > 0 ? '+' : '-'}${Math.abs(change)}`);

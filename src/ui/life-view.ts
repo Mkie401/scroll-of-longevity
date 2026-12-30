@@ -7,7 +7,7 @@ import { infamyName } from '../core/demonic';
 import { canSeekRefuge, refugeCost } from '../core/discipline';
 import { fillNames, foeName, isGuarded, nameOf } from '../core/circle';
 import { spiritRatio } from '../core/late';
-import { ruinedMonths } from '../core/late-rules';
+import { closedMonths, ruinedMonths } from '../core/late-rules';
 import { choiceCost, describeAdventure, openChoices, whyCannotAfford } from '../core/adventure';
 import { disguise, abodeRules, adventures, balance, byId, consequences, domains, elements, elixirs, endings, enemies, factionRules, laws, map, pills, ranks, relics, sects, texts, treasureRules, treasures, type Asking, type Domain, type Power, type Treasure } from '../core/data';
 import { inAbode, whyCannotOpen } from '../core/abode';
@@ -37,7 +37,8 @@ import { realmIndex, stageName } from '../core/stages';
 import type { Affliction, ArenaRun, Encounter, Life, LivingSave } from '../core/types';
 import { activeTalents, playerFighter } from '../core/fighter';
 import { probe } from '../core/divine-sense';
-import { allied, enemyFighter, escapeLoss, escapeUnsettles, estimateWinRate, canIntimidate, hearsBell, isCornered, isWaiting } from '../core/travel';
+import { allied } from '../core/heaven-rules';
+import { enemyFighter, escapeLoss, escapeUnsettles, estimateWinRate, forecast, canIntimidate, hearsBell, isCornered, isWaiting } from '../core/travel';
 import { rankOf, sectAt, sectOf } from '../core/sect';
 import { bountiesAt, bountyRule, payableAt } from '../core/town';
 import { guardsOf, inTribulation, offersGuard, whyCannotGuard } from '../core/tribulation';
@@ -56,6 +57,9 @@ import { traceSeal } from './heaven-view';
 import { legendFacts, legendName, legendNotice, legendsHere } from './legend-view';
 import { openLoadout } from './loadout-view';
 import { createGround } from './ground-view';
+import { createSky, omen, restNote, shelterButtons, shelterCard, stormNotice, stormSeal } from './storm-view';
+import { isClear, isDoomed } from '../core/storm-rules';
+import { mustShelter, scarRest } from '../core/storm';
 import { createMap } from './map-view';
 import { originFacts } from './origin-view';
 import { treeFacts, openPerkTree } from './perk-tree-view';
@@ -101,6 +105,7 @@ export class LifeView {
   });
   private readonly ground = createGround((place) => openGround(this.context, place));
   private readonly abode = createAbode((id) => openFacility(this.context, id));
+  private readonly sky = createSky();
   private readonly passage = h('button', { type: 'button', class: 'quick passage', onClick: () => this.pass() });
   /** 身在自家山門或洞府時，看的是內部還是各州地圖；換了地方或宗門就重設 */
   private inside = false;
@@ -119,7 +124,7 @@ export class LifeView {
     this.element = h(
       'main',
       { class: 'handscroll' },
-      h('div', { class: 'painting' }, this.map.element, this.ground.element, this.abode.element, this.passage, this.scene, this.character, this.calendar, this.colophon, this.encounter),
+      h('div', { class: 'painting' }, this.map.element, this.ground.element, this.abode.element, this.sky.element, this.passage, this.scene, this.character, this.calendar, this.colophon, this.encounter),
       h('div', { class: 'desk' }, this.speaker, this.log, this.dialogue, this.actions),
     );
   }
@@ -135,6 +140,7 @@ export class LifeView {
     if (home === ABODE) this.abode.update(life);
     else if (home) this.ground.update(save);
     this.renderScene(save);
+    this.sky.update(life.delve ? null : life.storm);
     this.renderCharacter(save);
     this.renderCalendar(save);
 
@@ -149,9 +155,10 @@ export class LifeView {
     this.speaker.replaceChildren(h('div', { class: 'portrait', 'aria-hidden': 'true' }, speaker.slice(0, 1)), h('b', {}, speaker), h('span', {}, role));
     const offer = life.treasureOffer?.map((id) => byId(treasures, id));
     const powers = powerChoice(life);
-    this.dialogue.hidden = !adventure && !offer && !powers;
+    const falling = mustShelter(life);
+    this.dialogue.hidden = !adventure && !offer && !powers && !falling;
     this.log.hidden = !this.dialogue.hidden;
-    this.dialogue.replaceChildren(...(adventure ? [h('h2', {}, adventure.name), ...describeAdventure(save, adventure).map((text) => h('p', {}, text))] : offer ? offerCards(life, offer) : powers ? powerCards(powers) : []));
+    this.dialogue.replaceChildren(...(adventure ? [h('h2', {}, adventure.name), ...describeAdventure(save, adventure).map((text) => h('p', {}, text))] : offer ? offerCards(life, offer) : powers ? powerCards(powers) : falling ? shelterCard(life) : []));
     this.log.replaceChildren(
       ...life.log.map((entry) => h('li', { class: entry.kind }, h('span', {}, ageYears(entry.age)), h('p', {}, entry.text))),
     );
@@ -161,7 +168,7 @@ export class LifeView {
     this.encounter.hidden = !life.encounter && !pause;
     this.encounter.replaceChildren(...(life.encounter ? encounterCard(life, life.encounter) : pause ? arenaCard(life, pause) : []));
 
-    this.actions.classList.toggle('facing', Boolean(life.encounter || life.adventure || life.delve || life.treasureOffer || powerChoice(life) || arenaPause(life)));
+    this.actions.classList.toggle('facing', Boolean(life.encounter || life.adventure || life.delve || life.treasureOffer || powerChoice(life) || arenaPause(life) || falling));
     const buttons = this.actionButtons(save);
     this.actions.classList.toggle('crowded', buttons.length > 8);
     this.actions.replaceChildren(...buttons.map((button) =>
@@ -236,6 +243,7 @@ export class LifeView {
         themeButton('quick'),
       ),
       ...(life.physiqueDraw ? [h('button', { type: 'button', class: 'quick awaken', onClick: () => openPhysique(this.context) }, '體質待覺醒')] : []),
+      ...stormSeal(life),
       ...traceSeal(this.context, life),
       h('div', { class: 'afflictions' }, life.toxicity > 0 && h('span', { title: '服丹會累積丹毒，滿 40 藥效七折，滿 80 不能再服修為丹藥。打坐與靜養會慢慢化去' }, `丹毒 ${describeToxicity(life).split('：')[0]}`), ...life.afflictions.map((affliction) =>
         h('span', { title: byId(consequences, affliction.id).effect }, describeAffliction(affliction)))),
@@ -314,6 +322,7 @@ export class LifeView {
         : { id: 'avoid', label: kind === 'prison' ? '收手' : deadly ? '逃離' : bout ? '認輸' : '避開', note: delve ? fleeNote(life, delve) : kind === 'prison' ? '沒有損失' : deadly ? flee : kind === 'assembly' ? '就此止步' : bout ? '以目前名次結算' : '沒有損失', onClick: run({ type: 'avoid' }) },
       ];
     }
+    if (mustShelter(life)) return [...shelterButtons(life, run), prepare];
     const exploring = expeditionOf(life);
     if (exploring) return [...realmButtons(life, exploring, run), prepare];
     if (life.delve?.kind === 'assembly') return [...assemblyButtons(save, life.delve, run), prepare];
@@ -338,31 +347,32 @@ export class LifeView {
         id: 'delve', label: '入秘境', note: realmStatus(life, location),
         disabled: !canEnterRealm(life, location.id), onClick: () => openRealmEntry(save, this.context),
       }
-      : { id: 'travel', label: pace.travel.label, note: pace.realm ? `${pace.travel.months} 個月` : duration(pace.travel.months), onClick: run({ type: 'travel' }) };
+      : { id: 'travel', label: pace.travel.label, note: `${pace.realm ? `${pace.travel.months} 個月` : duration(pace.travel.months)}${omen(life, pace.travel.months)}`, onClick: run({ type: 'travel' }) };
     const full = isFull(life);
     const settling = settlingMonthsLeft(life);
+    const monthsToFull = Math.ceil((requirementOf(life) - life.cultivation) / (sittingGain(life) * streakFactor(life)));
     const settleNote = (months: number) =>
       `成功率 +${percent(Math.min(months, settling) * settlingRate(life))}`;
     const sitting: ActionButton[] = full && settling > 0
       ? [
-        ...pace.settle.map((months, i) => ({ id: SITTING[i]!, label: `沉澱${months === 1 ? '一月' : months < 12 ? `${chineseNumber(months)}月` : duration(months)}`, note: settleNote(months), onClick: run({ type: 'sit', months }) })),
-        { id: 'sitFull', label: '沉澱至極', note: `${duration(settling)}，+${percent(settling * settlingRate(life))}`, onClick: run({ type: 'sitUntilFull' }) },
+        ...pace.settle.map((months, i) => ({ id: SITTING[i]!, label: `沉澱${months === 1 ? '一月' : months < 12 ? `${chineseNumber(months)}月` : duration(months)}`, note: `${settleNote(months)}${omen(life, months)}`, onClick: run({ type: 'sit', months }) })),
+        { id: 'sitFull', label: '沉澱至極', note: `${duration(settling)}，+${percent(settling * settlingRate(life))}${omen(life, settling)}`, onClick: run({ type: 'sitUntilFull' }) },
       ]
       : [
-        ...pace.sit.map(({ months, label }, i) => ({ id: SITTING[i]!, label, note: pace.realm ? `${months} 個月` : duration(months), disabled: full, onClick: run({ type: 'sit', months }) })),
-        { id: 'sitFull', label: '坐至瓶頸', note: full ? (isAtCap(life) ? '修為已滿' : '沉澱已極') : canSitThrough(life) ? roughly(Math.ceil((requirementOf(life) - life.cultivation) / (sittingGain(life) * streakFactor(life)))) : '一點靈明點滿解鎖', disabled: full || !canSitThrough(life), onClick: run({ type: 'sitUntilFull' }) },
+        ...pace.sit.map(({ months, label }, i) => ({ id: SITTING[i]!, label, note: `${pace.realm ? `${months} 個月` : duration(months)}${full ? '' : omen(life, months)}`, disabled: full, onClick: run({ type: 'sit', months }) })),
+        { id: 'sitFull', label: '坐至瓶頸', note: full ? (isAtCap(life) ? '修為已滿' : '沉澱已極') : canSitThrough(life) ? `${roughly(monthsToFull)}${omen(life, monthsToFull)}` : '一點靈明點滿解鎖', disabled: full || !canSitThrough(life), onClick: run({ type: 'sitUntilFull' }) },
       ];
     const done = isAtCap(life);
     const seal = dueSeal(life);
     const buttons: ActionButton[] = [
       ...(done ? [] : sitting),
-      { id: 'rest', label: '靜養', note: '半年，療傷', onClick: run({ type: 'rest' }) },
+      { id: 'rest', label: '靜養', note: restNote(life, Math.max(balance.rest.months, scarRest(life))), onClick: run({ type: 'rest' }) },
       explore,
       ...(facility ? [{ id: 'facility', label: facility.name, note: life.sect!.rank < facility.minRank ? `${ranks[facility.minRank]!.name}可用` : '本宗獨有', onClick: () => openGround(this.context, 'facility') }] : []),
       ...(inAbode(life) ? [{ id: 'furnace', label: '丹房', note: life.abode!.furnace ? '煉丹' : '尚未修建', onClick: () => openFacility(this.context, 'furnace') }]
         : location.id === abodeRules.site && life.stage >= abodeRules.openStage ? [{ id: 'abode', label: '開闢洞府', note: whyCannotOpen(life) ?? '跨世保留', onClick: () => openAbodeGate(this.context) }] : []),
       ...assemblyAction(save, this.context),
-      ...(location.kind === 'market' ? [{ id: 'shop', label: '坊市', note: ruinedMonths(life, location.id) ? `${duration(ruinedMonths(life, location.id))}後重開` : payableAt(life).length ? '有賞可領' : '消息與懸賞', disabled: ruinedMonths(life, location.id) > 0, onClick: () => openTown(this.context) }] : []),
+      ...(location.kind === 'market' ? [{ id: 'shop', label: '坊市', note: closedMonths(life, location.id) ? `${duration(closedMonths(life, location.id))}後${ruinedMonths(life, location.id) ? '重開' : '才讓你進'}` : payableAt(life).length ? '有賞可領' : '消息與懸賞', disabled: closedMonths(life, location.id) > 0, onClick: () => openTown(this.context) }] : []),
       ...bountiesAt(life).slice(0, 1).map(({ bounty, index }): ActionButton => ({
         id: 'bounty', label: bountyRule(bounty.kind).act, primary: true, onClick: run({ type: 'pursueBounty', index }),
         note: bounty.kind === 'escort' ? '把箱子交給收貨的人' : bounty.enemyId ? `${byId(enemies, bounty.enemyId).name}，${stageName(bounty.stage)}` : `打聽${bounty.name}的下落`,
@@ -454,6 +464,9 @@ export class LifeView {
       ...(life.abode && !inAbode(life) ? [h('p', { class: 'note' }, '洞府的靜室與聚靈陣，要人在洞府裡突破才有作用。')] : []),
       ...(isTurbid(life) ? [h('p', { class: 'warning' }, `體內丹毒 ${Math.ceil(life.toxicity)}，丹藥只剩 ${percent(efficacyOf(life))} 藥效，失敗時也更容易走火入魔。`)] : []),
       ...(severe > 0 ? [h('p', { class: 'warning' }, '重度後果不可逆，最壞會身死道消。')] : []),
+      ...(life.storm && preview.major ? [isClear(life) ? h('p', { class: 'note' }, '現在是天青，閉關途中不會落雷。出關時，雲已經聚了三層。')
+        : life.storm.cloud > 0 ? h('p', { class: 'warning' }, isDoomed(life) ? '頂著雲閉關，雷必定落在關中。身上已有三道焦痕，再中一道必死。' : '頂著雲閉關，雷必定落在關中，身上會多一道焦痕。落過雷、天青的時候再閉關就沒有這一道。')
+          : h('p', { class: 'note' }, '頭上暫時無雲。出關時，雲已經聚了三層。')] : []),
       ...(preview.lifespanRisk ? [h('p', { class: 'warning' }, '壽元所剩無幾，可能在閉關途中耗盡。')] : []),
     ];
   }
@@ -593,7 +606,8 @@ function arenaButtons({ wins, fallen }: ArenaRun, run: (action: Action) => () =>
 
 function encounterCard(life: Life, encounter: Encounter): Node[] {
   const enemy = byId(enemies, encounter.enemyId);
-  const rate = estimateWinRate(life, encounter);
+  const odds = forecast(life, encounter);
+  const rate = odds.win;
   const delve = expeditionOf(life);
   return [
     ...(life.delve?.kind === 'cave' ? [h('p', { class: 'note' }, `秘境第${['一', '二', '三'][life.delve.floor]}層，${map.secretRealm.floors[life.delve.floor]?.name}`)] : []),
@@ -604,6 +618,7 @@ function encounterCard(life: Life, encounter: Encounter): Node[] {
     ...(encounter.deadly
       ? [h('p', { class: 'warning' }, '這是一場死鬥，戰敗這一世會直接結束。')]
       : []),
+    ...stormNotice(life, encounter, odds),
     ...legendNotice(life, encounter),
     ...fieldNotice(life, encounter),
     ...(enemy.asking ? [askingNotice(enemy.asking)] : []),

@@ -14,13 +14,14 @@ export const coreTable = (parts: CorePart[]): HTMLElement =>
 const SEALS = { success: '成', failure: '潰', death: '隕' };
 
 export function showOutcome(outcome: BreakthroughOutcome, meta: Meta, onClose: () => void): void {
-  const { type, title, text, consequence, clue, core, stolen } = outcome;
+  const { type, title, text, consequence, clue, core, stolen, bolt } = outcome;
   openDialog({
     title,
     className: `outcome ${type}`,
     body: [
       h('div', { class: 'outcome-seal', 'aria-hidden': 'true' }, SEALS[type]),
       h('p', {}, text),
+      ...(bolt ? [h('p', { class: 'effect' }, bolt)] : []),
       ...(core ? [h('p', { class: 'effect' }, `結丹評分 ${core.score}，${core.grade}${core.uplifted ? '（勝過心魔，跳升一階）' : ''}`), coreTable(core.parts)] : []),
       ...(stolen ? [h('p', { class: 'effect' }, `竊得天賦：${stolen}`)] : []),
       ...(consequence ? [h('p', { class: 'effect' }, `${consequence.name}：${consequence.effect}`)] : []),

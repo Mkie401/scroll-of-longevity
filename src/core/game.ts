@@ -44,6 +44,7 @@ import { arenaPause, continueArena, decideFallen, enterArena, leaveArena, type A
 import { collectTithe, payTithe, type TitheWay } from './tithe';
 import { commit } from './crime';
 import { postList, pursueMark, startSiege } from './raids';
+import { healScar, mustShelter, scarRest, shelter, surface, type ShelterWay } from './storm';
 import { settle } from './settlement';
 import { realmIndex, realmOf } from './stages';
 import type { BattleResult } from './fighter';
@@ -211,6 +212,8 @@ export type Action =
   | { type: 'withdrawTribulation' }
   /** 斷橋前擇定終局 */
   | { type: 'chooseFinalEnding'; id: FinalChoice }
+  /** 天忌劫體：雷已成形，選一種法子收場 */
+  | { type: 'shelter'; way: ShelterWay }
   | { type: 'awaitEnd' }
   | { type: 'retire' }
   | { type: 'nextLife' };
@@ -229,7 +232,7 @@ export const NAME_MAX = 8;
 
 export function newSave(seed: number): Save {
   return {
-    version: 42,
+    version: 43,
     rng: seed | 0,
     worldMonths: 0,
     phase: 'birth',
@@ -282,7 +285,9 @@ export function newSave(seed: number): Save {
 export function act(current: Save, action: Action): ActionResult {
   const save = structuredClone(current);
   const rng = new Rng(save.rng);
+  const inside = save.phase === 'life' && save.life.delve !== null;
   const result = apply(save, rng, action);
+  if (inside && result.save.phase === 'life' && !result.save.life.delve) surface(result.save.life, rng);
   result.save.rng = rng.state;
   // 每次行動後都記一遍，之後用掉、賣掉或失去的也留在圖鑑裡
   if (result.save.phase === 'life') {
@@ -330,10 +335,13 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
   if (inTribulation(life) && !['advanceTribulation', 'useBreach', 'withdrawTribulation', 'chooseFinalEnding', ...ANYTIME].includes(action.type)) {
     throw new Error('天劫當前，沒有別的事可做');
   }
+  if (mustShelter(life) && !['shelter', ...ANYTIME].includes(action.type)) throw new Error('雷已經到了頭上，須先收場');
   if (life.delve && !inTribulation(life) && !life.encounter && !life.adventure && !['explore', 'kindle', 'leaveRealm', ...ANYTIME].includes(action.type)) {
     throw new Error('身在秘境，須先決定深入或離開');
   }
   switch (action.type) {
+    case 'shelter':
+      return shelter(life, rng, action.way) ? end(save, 'thunder') : { save };
     case 'equip':
       equip(life, action.loadout);
       return { save };
@@ -689,7 +697,9 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
       return sit(save, rng, Infinity);
     case 'rest': {
       const wasFull = isFull(life);
-      for (let i = 0; i < balance.rest.months; i++) {
+      const mending = scarRest(life);
+      const months = Math.max(balance.rest.months, mending);
+      for (let i = 0; i < months; i++) {
         if (advanceMonth(save, rng, 'rest')) return end(save, 'lifespan');
       }
       const cap = clampAttribute(life.birthMood + balance.rest.moodCapAboveBirth);
@@ -698,14 +708,15 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
         Math.min(cap, life.attributes.mood + balance.rest.moodGain),
       );
       addLog(life, pickFresh(life, rng, texts.rest));
+      if (mending) healScar(life);
       // 築基後靜養也會自動增長修為，可能在此時圓滿
       if (!wasFull) announceFull(life);
-      return { save, story: stirCircle(save, rng, balance.rest.months) };
+      return { save, story: stirCircle(save, rng, months) };
     }
     case 'breakthrough': {
       const outcome = attemptBreakthrough(save, rng, action.pill, action.burn);
       if (outcome.type !== 'death') return { save, outcome };
-      const cause = outcome.consequence ? 'daoDeath' : 'lifespan';
+      const cause = outcome.cause ? outcome.cause : outcome.consequence ? 'daoDeath' : 'lifespan';
       return { ...end(save, cause), outcome };
     }
     case 'prepareGuard':
@@ -763,6 +774,8 @@ function sit(save: LivingSave, rng: Rng, months: number): ActionResult {
     if (advanceMonth(save, rng, 'sit', streakFactor(life))) return end(save, 'lifespan');
     // 燈芯剛燃起，剩下的日子要怎麼過，交給玩家決定
     if (life.relicState.wick !== wick) break;
+    // 雷已成形，不能再坐下去
+    if (life.storm?.falling) break;
     // 長時間打坐遇到壽元警示時停下，讓玩家決定最後的安排
     if (!warnedBefore && life.lifespanWarned) break;
     // 三人組的事都要抉擇，會打斷打坐

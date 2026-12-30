@@ -24,6 +24,15 @@ export const isFlaunting = (life: Watched): boolean => life.stage >= heaven.minS
 /** 此人已經不認得你；天痕淡回去就會想起來 */
 export const hasForgotten = (life: Watched, who: Acquaintance): boolean => has(life, 'forgotten') && life.heaven.forgotten.includes(who);
 
+/** 救下柳青禾後得到的信符 */
+export const ALLY = 'ally';
+/** 信符還在，她也還記得你 */
+export const allied = (life: Watched & Pick<Life, 'flags'>): boolean => life.flags.includes(ALLY) && !hasForgotten(life, 'ally');
+
+export function spendAlly(life: Life): void {
+  life.flags = life.flags.filter((flag) => flag !== ALLY);
+}
+
 /** 宗門與坊市都當你是生人，仇家與追兵也一樣 */
 export const isNameless = (life: Watched): boolean => has(life, 'nameless');
 

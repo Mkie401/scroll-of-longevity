@@ -1,5 +1,5 @@
 import { begin, isEligible, isWelcome, type Story } from './adventure';
-import { ruinedMonths } from './late-rules';
+import { closedMonths } from './late-rules';
 import { adventures, balance, byId, enemies, locations, townRules, type Adventure, type BountyRule, type Location, type TownRule } from './data';
 import { addLog } from './life';
 import { foeStage, locationOf, reachable } from './map';
@@ -30,7 +30,7 @@ export const hasFreshBoard = ({ life, worldMonths }: LivingSave, town: string): 
 
 /** 眼前這座城的存貨；人不在城裡、坊市毀了還沒重開，都是 null */
 export const stockHere = (life: Life): TownStock | null =>
-  (locationOf(life).kind === 'market' && !ruinedMonths(life, life.location) ? life.town.stocks[life.location] ?? null : null);
+  (locationOf(life).kind === 'market' && !closedMonths(life, life.location) ? life.town.stocks[life.location] ?? null : null);
 
 export function requireStock(life: Life): TownStock {
   const stock = stockHere(life);
@@ -115,7 +115,7 @@ function restock(save: LivingSave): void {
 export function tendTown(save: LivingSave): void {
   const { life } = save;
   const { town } = life;
-  if (locationOf(life).kind === 'market' && !ruinedMonths(life, life.location) && hasFreshBoard(save, life.location)) restock(save);
+  if (locationOf(life).kind === 'market' && !closedMonths(life, life.location) && hasFreshBoard(save, life.location)) restock(save);
   const live = town.bounties.filter(({ deadline }) => life.ageMonths < deadline!);
   if (live.length < town.bounties.length) {
     // 正在交手的那一張等打完再算

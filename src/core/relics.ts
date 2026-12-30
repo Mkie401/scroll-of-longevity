@@ -58,6 +58,7 @@ export function copySkill(life: Life, id: string): void {
     life.knownSkills = life.knownSkills.filter((known) => known !== old);
     life.loadout.skills = life.loadout.skills.map((known) => (known === old ? id : known));
     delete life.loadout.conditions[old];
+    if (life.loadout.holds) life.loadout.holds = life.loadout.holds.filter((held) => held !== old);
   }
   life.knownSkills.push(id);
   state.copied = id;

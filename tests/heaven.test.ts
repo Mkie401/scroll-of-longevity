@@ -12,7 +12,7 @@ import { parseSave } from '../src/core/save';
 import { rollSectEnemy } from '../src/core/sect-hall';
 import { freshStanding } from '../src/core/sect';
 import { requiredCultivation } from '../src/core/stages';
-import { allied } from '../src/core/travel';
+import { allied } from '../src/core/heaven-rules';
 import { tribulationEncounter } from '../src/core/tribulation';
 import type { Heaven, Life, TribulationDelve } from '../src/core/types';
 import { born, living, run, search } from './helpers';

@@ -2,6 +2,7 @@ import { balance, byId, expeditions, locations, map, sects, type Location, type 
 import { abodeRules } from './data';
 import { relicSum } from './relic-effects';
 import { traitsOf } from './life';
+import { isShrouded } from './storm-rules';
 import { LAST_STAGE } from './stages';
 import type { Life } from './types';
 
@@ -14,8 +15,12 @@ export function ferryHome(life: Life): Location | null {
   return life.stage < home.minStage ? home : null;
 }
 
-/** 修為未到，憑體質闖得進去的地點。秘境的對手跟著來者走，放寬只會變成提早拿寶物，所以仍照門檻 */
+/** 修為未到，憑體質與頭上三層以上的雲闖得進去的地點。秘境的對手跟著來者走，放寬只會變成提早拿寶物，所以仍照門檻 */
 export const isTrespassing = (life: Life, location: Location): boolean =>
+  isShrouded(life) && withinTrespass(life, location);
+
+/** 只看境界，雲夠厚時闖得進去的地點 */
+export const withinTrespass = (life: Life, location: Location): boolean =>
   life.stage < location.minStage && location.kind !== 'secretRealm' && life.stage + (traitsOf(life).trespassStages ?? 0) >= location.minStage;
 
 export const isOpenTo = (life: Life, location: Location): boolean =>

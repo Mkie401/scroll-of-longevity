@@ -5,6 +5,7 @@ import { STAT_NAMES } from './gear';
 import { LEGEND_KEYS, type LegendPassive } from './legend-rules';
 import { dimness, type Warden } from './warden-rules';
 import type { Rng } from './rng';
+import { boltOf, storms, type StormFront } from './storm-rules';
 import { freshArray, type ArrayRule, type ArrayState } from './formation-rules';
 import { freshSignature, type SignatureRule, type SignatureState, type Soul } from './signature-rules';
 import type { CombatId } from './types';
@@ -29,6 +30,8 @@ export interface Fighter {
   realm: number;
   /** 小階段序，用於越階與引劫；省略時視為該大境界的初期 */
   stage?: number;
+  /** 頭上那片雲：第幾回合落雷、劈中各扣多少 */
+  storm?: StormFront;
   luck: number;
   /** 身上的靈石，供灑靈石的技法使用；省略為沒有 */
   stones?: number;
@@ -138,6 +141,8 @@ export interface BattleReport {
   fated: boolean;
   /** 玩家在這一戰灑出去的靈石，由呼叫的一方結算 */
   stonesSpent: number;
+  /** 頭上那片雲落下的雷劈中了誰；fatal 是身上已無處可受 */
+  bolt?: { target: Side; fatal: boolean };
   /** 到達回合上限，以剩餘氣血比例判定 */
   timeout: boolean;
 }
@@ -219,8 +224,9 @@ export interface Unit extends Fighter {
   hasty: { value: number; roundsLeft: number };
   /** 能免去下一次控制 */
   composed: boolean;
-  /** 對手比自己高幾個小階段，只有逆壓之體才算 */
-  uphill: number;
+  /** 這一回合與上一回合承受的力道，護盾擋下的也算，白雷以此認人 */
+  pressed: number;
+  weighed: number;
   /** 倒下的召喚物、中過的負面狀態各有幾次，供噬陰一類的神通判斷 */
   losses: number;
   afflictions: number;
@@ -343,15 +349,12 @@ export function boostedStats({ stats, passives }: Pick<Fighter, 'stats' | 'passi
   return boosted;
 }
 
-const stageOf = ({ stage, realm }: Fighter): number => stage ?? realm * 3;
-
 /** 對方穿著天外無拘袍，自己又沒有領域可拿出來：陣法轉不動 */
 const isBarred = (fighter: Fighter, foe: Fighter): boolean => signatureRule(foe, 'free') !== undefined && !fighter.domain;
 
 function createUnit(side: Side, own: Fighter, foe: Fighter, rng: Rng): Unit {
   const fighter = isBarred(own, foe) ? { ...own, passives: own.passives.map(({ formation: _, array: __, ...passive }): Passive => passive) } : own;
-  const defiant = fighter.passives.flatMap(({ reverseSuppression }) => reverseSuppression ?? [])[0];
-  const gap = defiant ? 0 : Math.max(0, foe.realm - fighter.realm);
+  const gap = Math.max(0, foe.realm - fighter.realm);
   const eased = fighter.passives.reduce((sum, { realmGuard = 0 }) => sum + realmGuard, 0);
   const suppression = (1 - balance.battle.realmSuppression * Math.max(0, 1 - eased)) ** gap;
   const stats = boostedStats(fighter, suppression);
@@ -374,7 +377,7 @@ function createUnit(side: Side, own: Fighter, foe: Fighter, rng: Rng): Unit {
     shield: { amount: 0, reflect: 0 }, shielded: 0, shattered: false, sanctity: 0, ascension: 0, history: [],
     nullify: fighter.passives.flatMap(({ nullify: every }) => (every ? [{ every, wait: 0 }] : [])).sort((a, b) => a.every - b.every)[0] ?? null,
     taken: 0, thrifty: { value: 0, roundsLeft: 0 }, hasty: { value: 0, roundsLeft: 0 }, composed: false,
-    uphill: defiant ? Math.min(defiant.maxStages, Math.max(0, stageOf(foe) - stageOf(fighter))) : 0,
+    pressed: 0, weighed: 0,
     losses: 0, afflictions: 0, fed: { seen: 0, times: 0 },
     form: rng.vary(balance.battle.formVariance, luckBias(fighter)),
     thorns: { value: 0, roundsLeft: 0 }, exposed: { value: 0, roundsLeft: 0 }, renewing: { value: 0, roundsLeft: 0 }, reprisal: 0,
@@ -462,10 +465,6 @@ const leechOf = (unit: Unit): number => passiveSum(unit, 'leech') + passiveSum(u
 /** 對某種屬性或狀態額外承受的傷害 */
 const weaknessTo = (unit: Unit, element: string | null): number =>
   element ? unit.passives.reduce((sum, { elementVulnerability }) => sum + (elementVulnerability?.[element] ?? 0), 0) : 0;
-
-/** 越階而戰的增傷或減傷 */
-const uphillBonus = (unit: Unit, key: 'damagePerStage' | 'guardPerStage'): number =>
-  unit.uphill * unit.passives.reduce((sum, { reverseSuppression }) => sum + (reverseSuppression?.[key] ?? 0), 0);
 
 /** 開戰時就算定的效果，奪不走 */
 const SETTLED: (keyof Passive)[] = ['stats', 'bodyAttack', 'formation', 'realmGuard', 'undying', 'fated', 'nullify', 'companion', 'openingPoison', 'mindful', 'ward', 'minions', 'defenseAttack', 'spiritDefense', 'mirror', 'openingBleed', 'edge', 'hourglass', 'scale', 'rebuke', 'calm', 'swordReturn', 'calmSea', 'freeSwords', 'openingShield', 'wellspring', 'hush', 'returned', 'eludeFirst', 'signature', 'array', 'boil', 'colossus', ...LEGEND_KEYS];
@@ -725,6 +724,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     // 憑最後一口氣站起來的人，出完那一招才會倒
     if (target.standing === 'risen' || target.trove.doom !== null && target.trove.doom >= rounds.length || target.burnout || isGated()) return 0;
     const force = Math.max(1, Math.round(amount));
+    target.pressed += force;
     const held = through ? 0 : Math.min(target.shield.amount, force);
     target.shield.amount -= held;
     target.shielded += held;
@@ -858,10 +858,10 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     const frenzy = Math.min(passiveSum(actor, 'rage') * Math.floor(missing(actor) * 10), ...actor.passives.map(({ rageCap = Infinity }) => rageCap));
     // 攻防相等時減傷一半；攻防同比成長時，各境界的戰鬥長度維持一致
     const critical = rng.chance(balance.battle.criticalChance + passiveSum(actor, 'critical') + fortune(actor) + sharp + (actor.foreseen || actor.array.sure ? 1 : 0));
-    const guard = Math.min(balance.battle.maxGuard, passiveSum(target, 'guard') + target.guarding.value + target.tier * (ruleOf(target, 'colossus')?.guard ?? 0) + (sense ? passiveSum(target, 'senseGuard') : 0) + uphillBonus(target, 'guardPerStage') +
+    const guard = Math.min(balance.battle.maxGuard, passiveSum(target, 'guard') + target.guarding.value + target.tier * (ruleOf(target, 'colossus')?.guard ?? 0) + (sense ? passiveSum(target, 'senseGuard') : 0) +
       passiveSum(target, 'burnGuard') * burnsOn(actor) + (parched(target)?.guard ?? 0) + lastGuard(target) + (target.hp < target.stats.hp * balance.battle.wounded ? passiveSum(target, 'grit') : 0));
     const force =
-      attack * power * (attack / (attack + defense)) * (1 + bonus + frenzy + uphillBonus(actor, 'damagePerStage')) *
+      attack * power * (attack / (attack + defense)) * (1 + bonus + frenzy) *
         relationNow(actor, element, target) * (1 + weaknessTo(target, element)) * (sense ? 1 + (ruleOn(target, 'senseDamage') ?? 0) : 1) * vary(actor) * actor.form * (1 - guard) * wardenFactor(target) * (1 + target.exposed.value) * (1 + (target.hexagram === 'ill' ? ruleOf(target, 'augury')?.harm ?? 0 : 0)) *
         (critical ? balance.battle.criticalMultiplier : 1) * (keen || 1);
     const shields = covering(target);
@@ -1312,10 +1312,6 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
         return strongestOf(actor, target) ? `看破了${target.name}最強的一門技法。` : `${target.name}沒有可以照搬的技法。`;
       case 'stealEnemyBuffAura':
         return stealAura(actor, target, effect.chance);
-      case 'tribulationStrike': {
-        const { stunChance, stunRounds } = effect.vsHigherOrEqual;
-        return stageOf(target) >= stageOf(actor) && rng.chance(stunChance) ? subdue(target, 'stun', stunRounds) : '';
-      }
       case 'pursue':
         return ''; // 追擊在 useSkill 最後結算
       case 'thorns':
@@ -1743,11 +1739,6 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
       if (effect.type === 'rewindHp') {
         const suffered = actor.taken - pastOf(actor, effect.roundsBack).taken;
         if (suffered > 0) land({ amount: hurt(target, suffered * effect.reflectDamageTakenRatio), critical: false, absorbed: 0 });
-      }
-      if (effect.type === 'tribulationStrike') {
-        const gap = stageOf(target) - stageOf(actor);
-        const { enemyPower, bonusPowerPerStageGap } = effect.vsHigherOrEqual;
-        land(strike(actor, target, gap >= 0 ? enemyPower + bonusPowerPerStageGap * gap : effect.vsLower.enemyPower, element, 0, effect.ignoreDefense));
       }
       if (effect.type === 'equalizeLife') {
         const [own, other] = [actor.hp / actor.stats.hp, target.hp / target.stats.hp];
@@ -2283,20 +2274,10 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
       const target = opponent(actor);
       actor.awakened.add(skill.id);
       if (when === 'feast') actor.fed = { seen: actor.losses + target.afflictions, times: actor.fed.times + 1 };
-      for (const effect of skill.effects) if (effect.type === 'tribulationStrike' && stageOf(target) < stageOf(actor)) scorch(actor, effect.vsLower.selfMaxHpRatio);
       const copied = skill.effects.some(({ type }) => type === 'copyEnemyStrongestSkill') && strongestOf(actor, target);
       useSkill(actor, target, skill);
       if (copied && !over()) useSkill(actor, target, copied, true);
     }
-  }
-
-  /** 對手不如自己時，劫雷先找上門；留最後一口氣 */
-  function scorch(unit: Unit, ratio: number): void {
-    const amount = Math.min(unit.hp - 1, Math.round(unit.stats.hp * ratio));
-    if (amount <= 0) return;
-    unit.hp -= amount;
-    unit.taken += amount;
-    say(null, { type: 'ailment', status: 'tribulation' }, `劫雲認得${unit.name}，頭一道雷先劈在自己身上，損失${amount}點氣血。`, { target: unit.side, amount });
   }
 
   /** 九首：氣血跌過一段就斷一首，之後回復也接不回來 */
@@ -2340,6 +2321,32 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     return rounds.length <= (own.handicap ?? 0) && (own.stage ?? 0) > (foe.stage ?? 0);
   };
   const isForbidden = (unit: Unit): boolean => yields(unit) || (unit.forbidden !== null && rounds.length >= unit.forbidden.from);
+
+  /** 雷前收招：落雷前一回合按住不放 */
+  const isHeld = ({ storm }: Unit, { id }: Skill): boolean => storm !== undefined && rounds.length === storm.round - 1 && storm.holds.includes(id);
+
+  let bolt: BattleReport['bolt'];
+  /** 頭上那片雲：回合到了，雷依自己的規矩認人 */
+  function strikeBolt(order: Unit[]): void {
+    const { storm } = player;
+    if (!storm || bolt || rounds.length !== storm.round || over()) return;
+    const share = (unit: Unit) => unit.hp / unit.stats.hp;
+    // 分不出高下時，雷找的是它原本跟著的那個人
+    const struck = storm.kind === 'white' ? (enemy.weighed < player.weighed ? enemy : player) : storm.kind === 'blue' ? order[0]! : share(enemy) < share(player) ? enemy : player;
+    const { name, landing } = boltOf(storm);
+    const fatal = struck === player && storm.fatal;
+    bolt = { target: struck.side, fatal };
+    const words = `雲中${name}落下，${landing}：${struck.name}`;
+    if (fatal) {
+      const amount = player.hp;
+      player.hp = 0;
+      say(null, { type: 'thunder' }, `${words}。三道焦痕同時裂開，再沒有地方可以受這一道。`, { target: 'player', amount });
+      return;
+    }
+    const amount = hurt(struck, struck.stats.hp * (struck === player ? storm.self : storm.foe), true);
+    const dazed = struck === enemy && !over() ? subdue(enemy, 'stun', storms.battle.stun) : '';
+    say(null, { type: 'thunder' }, `${words}，劈去${amount}點氣血。${dazed}`, { target: struck.side, amount });
+  }
 
   function takeTurn(actor: Unit): void {
     if (actor.standing === 'risen') {
@@ -2408,7 +2415,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     const rotten = arrayRule(target, 'taint') ? target.array.held : [];
     const skill = isForbidden(actor) ? undefined : actor.skills.find(
       (s) =>
-        !actor.cooldowns.has(s.id) && !actor.seals.has(s.id) && !rotten.includes(s.id) && (!weakest || s === weakest) &&
+        !actor.cooldowns.has(s.id) && !actor.seals.has(s.id) && !isHeld(actor, s) && !rotten.includes(s.id) && (!weakest || s === weakest) &&
         affordable(actor, s) && worthCasting(actor, target, s),
     );
     if (narrowed && narrowed.full && actor.skills.length > 1) {
@@ -2995,6 +3002,8 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     turnLaws();
     swapBuffs();
     for (const unit of [player, enemy]) {
+      unit.weighed = unit.pressed;
+      unit.pressed = 0;
       unit.history.push({ hp: unit.hp, qi: unit.qi, taken: unit.taken });
       for (const { ascend } of unit.passives) if (ascend && rounds.length >= ascend.from) unit.ascension = Math.min(ascend.layers, unit.ascension + 1);
       if (rounds.length === 1) {
@@ -3023,6 +3032,8 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     react();
     const order = turnOrder();
     order.forEach((unit, index) => { unit.leading = index === 0; });
+    strikeBolt(order);
+    react();
     if (arrayRule(order[0]!, 'storm')) order[0]!.array.count += 1;
     for (const unit of order) {
       for (const step of [takeTurn, formationActs, arrayActs, minionsAct]) {
@@ -3065,7 +3076,7 @@ export function simulateBattle(playerInfo: Fighter, enemyInfo: Fighter, rng: Rng
     ? left(player) > left(enemy)
     : player.hp > 0;
   return {
-    opening, field: { domains: clash.active, laws, ...(lawCycle && { lawCycle }), ...(player.imprint && { imprint: player.imprint }) }, rounds, timeout, fated: player.fated, stonesSpent: player.scattered.spent - (playerWins ? player.scattered.refund : 0), winner: playerWins ? 'player' : 'enemy',
+    opening, field: { domains: clash.active, laws, ...(lawCycle && { lawCycle }), ...(player.imprint && { imprint: player.imprint }) }, rounds, timeout, ...(bolt && { bolt }), fated: player.fated, stonesSpent: player.scattered.spent - (playerWins ? player.scattered.refund : 0), winner: playerWins ? 'player' : 'enemy',
     maxHp: { player: player.stats.hp, enemy: enemy.stats.hp },
     maxQi: { player: player.stats.qi, enemy: enemy.stats.qi },
   };

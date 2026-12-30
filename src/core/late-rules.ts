@@ -1,3 +1,4 @@
+import { shunnedMonths } from './storm-rules';
 import { balance, byId, locations } from './data';
 import type { Life } from './types';
 
@@ -45,6 +46,9 @@ export const ruinedMonths = ({ deeds, ageMonths }: Pick<Life, 'deeds' | 'ageMont
   const since = deeds[ruined(location)];
   return since === undefined ? 0 : Math.max(0, since + late.ruinedYears * 12 - ageMonths);
 };
+
+/** 還要幾個月才進得了這座城的坊市：毀了還沒重開，或引過雷而不讓你進 */
+export const closedMonths = (life: Pick<Life, 'deeds' | 'ageMonths' | 'storm'>, location: string): number => Math.max(ruinedMonths(life, location), shunnedMonths(life, location));
 
 /** 在眼前這個地方留下痕跡，回傳給玩家看的說明 */
 export function leaveMark(life: Life, mark: 'grateful' | 'ruined' | 'tame'): string {

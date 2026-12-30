@@ -58,7 +58,7 @@ export function describePassive(passive: Passive): string {
   add(passive.brewing, (v) => `煉丹成功率 ${v}`);
   if (passive.openingPoison) parts.push(`開戰時令對手身中 ${passive.openingPoison} 層毒`);
   add(passive.sha, (v) => `每回合流失 ${v.slice(1)} 氣血`);
-  if (passive.realmGuard) parts.push(`境界壓制減輕 ${signed(passive.realmGuard).slice(1)}`);
+  if (passive.realmGuard) parts.push(passive.realmGuard >= 1 ? '不受境界壓制' : `境界壓制減輕 ${signed(passive.realmGuard).slice(1)}`);
   if (passive.nullify) parts.push(`每${passive.nullify}回合化去一次敵方技法的傷害`);
   if (passive.ascend) parts.push(`第${passive.ascend.from}回合起，每回合防禦與回復效果 ${signed(passive.ascend.step)}，最多${passive.ascend.layers}層，疊滿後免疫控制`);
   if (passive.attackPoison) parts.push(`普通攻擊疊加 ${passive.attackPoison} 層毒`);
@@ -100,7 +100,7 @@ export function describePassive(passive: Passive): string {
 
 /** 體質才有的效果與代價 */
 function describeBody(passive: Passive): string[] {
-  const { retaliateSlow: slow, minionStats: minion, reverseSuppression: reverse, elementVulnerability, rage, rageCap, qiCostFactor = 1, healingReceivedFactor = 1, leechFactor = 1 } = passive;
+  const { retaliateSlow: slow, minionStats: minion, elementVulnerability, rage, rageCap, qiCostFactor = 1, healingReceivedFactor = 1, leechFactor = 1 } = passive;
   const weak = Object.entries(elementVulnerability ?? {});
   const immune = [passive.freezeImmune && '凍結與寒氣', passive.slowImmune && '減速', passive.burnImmune && '灼燒'].filter(Boolean);
   return [
@@ -119,7 +119,6 @@ function describeBody(passive: Passive): string[] {
     passive.alternate && `連續施放不同屬性的技法時，傷害 +${percent(passive.alternate)}`,
     passive.alternateQiRestore && `每次切換屬性回復 ${percent(passive.alternateQiRestore)} 靈力`,
     passive.ignoreElementDisadvantage && '不受五行剋制',
-    reverse && `對手每高一個小階段，傷害 +${percent(reverse.damagePerStage)}、受到的傷害 -${percent(reverse.guardPerStage)}，最多算 ${reverse.maxStages} 階，且不受境界壓制`,
     passive.castWithHpWhenOom && '靈力不足時以等額比例的氣血補上',
     weak.length > 0 && `受到的${weak.map(([id]) => (id === 'burn' ? '灼燒' : `${elementName(id)}屬性`)).join('、')}傷害 +${percent(weak[0]![1])}`,
     qiCostFactor !== 1 && `技法靈力消耗 +${percent(qiCostFactor - 1)}`,

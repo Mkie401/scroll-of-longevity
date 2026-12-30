@@ -74,8 +74,8 @@ export function meetThunder(save: LivingSave, rng: Rng, months: number): boolean
   const { life } = save;
   const { gap, monthly, flaunt } = heaven.thunder;
   const { lastThunder, breaches } = life.heaven;
-  // 仙體頭上本來就有天罰，不必再試
-  if (!drawsThunder(life) || isImmortal(life) || life.encounter || life.adventure || life.delve || breaches >= heaven.breaches.most) return false;
+  // 仙體頭上本來就有天罰，天忌劫體頭上本來就有雲，不必再試
+  if (!drawsThunder(life) || isImmortal(life) || life.storm || life.encounter || life.adventure || life.delve || breaches >= heaven.breaches.most) return false;
   if (lastThunder >= 0 && life.ageMonths - lastThunder < gap) return false;
   if (!rng.chance(1 - (1 - monthly * (isFlaunting(life) ? flaunt : 1)) ** months)) return false;
   life.heaven.lastThunder = life.ageMonths;

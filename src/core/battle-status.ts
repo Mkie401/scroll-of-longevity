@@ -1,3 +1,4 @@
+import { boltOf } from './storm-rules';
 import type { ArrayRule, ArrayState } from './formation-rules';
 import type { Unit } from './battle';
 import { STEADY_TIER } from './body-rules';
@@ -89,7 +90,7 @@ function arrayLabel(rule: ArrayRule, state: ArrayState): string {
 
 /** 此刻身上所有的增益與減益，增益在前 */
 export function statusesOf(unit: Unit): BattleStatus[] {
-  const { control, poison, confused, seals, wards, freeCasts, empowered, guarding, steady, goesFirst, formation, passives, rebirths, skills, shield, sanctity, nullify, ascension, thrifty, hasty, composed, uphill, thorns, exposed, renewing, momentum, forbidden, reprisal, history, mirrored, emptySlots, hexagram, foreseen, debts, qi, stats, asked, asking } = unit;
+  const { control, poison, confused, seals, wards, freeCasts, empowered, guarding, steady, goesFirst, formation, passives, rebirths, skills, shield, sanctity, nullify, ascension, thrifty, hasty, composed, storm, thorns, exposed, renewing, momentum, forbidden, reprisal, history, mirrored, emptySlots, hexagram, foreseen, debts, qi, stats, asked, asking } = unit;
   const list: BattleStatus[] = [...modifierStatuses(unit), ...dotStatuses(unit)];
   // 每一行戰報都要拍一次快照，沒有的狀態不組字
   const add = (active: unknown, status: () => BattleStatus) => {
@@ -110,7 +111,8 @@ export function statusesOf(unit: Unit): BattleStatus[] {
   add(thrifty.value, () => ({ id: 'thrift', good: true, name: `耗靈 -${percent(thrifty.value)}`, detail: '技法所耗的靈力減少', rounds: thrifty.roundsLeft }));
   add(hasty.value, () => ({ id: 'hasty', good: true, name: '催法', detail: `技法冷卻 -${hasty.value} 回合，至少 1 回合`, rounds: hasty.roundsLeft }));
   add(composed, () => ({ id: 'composed', good: true, name: '定念', detail: '免去下一次控制或迷亂' }));
-  add(uphill, () => ({ id: 'uphill', good: true, name: `逆壓 x${uphill}`, detail: `對手高出 ${uphill} 個小階段，傷害與減傷都因此提高，也不受境界壓制`, count: uphill }));
+  const due = storm ? storm.round - history.length : -1;
+  add(due > 0, () => ({ id: 'storm', good: false, name: boltOf(storm!).name, detail: `第${storm!.round}回合落雷，${boltOf(storm!).rule}${storm!.fatal ? '。劈在你身上就沒命' : ''}`, count: due }));
   add(wards, () => ({ id: 'ward', good: true, name: wards > 1 ? `護身 x${wards}` : '護身', detail: `抵擋接下來 ${wards} 次攻擊${reprisal ? '，擋下時反擊' : ''}`, count: wards }));
   add(thorns.value, () => ({ id: 'thorns', good: true, name: '反震', detail: `受擊時反彈自身防禦 ${percent(thorns.value)} 的傷害`, rounds: thorns.roundsLeft }));
   add(renewing.value, () => ({ id: 'renew', good: true, name: '生機', detail: `每回合結束回復 ${percent(renewing.value)} 氣血`, rounds: renewing.roundsLeft }));

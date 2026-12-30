@@ -29,6 +29,8 @@ import { dueSeal, gatherScourge } from './immortal';
 import { rhymeBonus } from './bosses';
 import { relicSum } from './relic-effects';
 import { physiqueLifespan } from './physique';
+import { gatherAfterSeclusion, strikeSeclusion } from './storm';
+import { isClear, storms } from './storm-rules';
 import type { Rng } from './rng';
 import {
   LAST_STAGE,
@@ -62,6 +64,10 @@ export interface BreakthroughPreview {
 
 export interface BreakthroughOutcome {
   type: 'success' | 'failure' | 'death';
+  /** 這一世怎麼結束；省略時依後果判斷 */
+  cause?: 'thunder';
+  /** 頂著劫雲閉關時，關中落下的那一道雷 */
+  bolt?: string;
   title: string;
   text: string;
   consequence?: Consequence;
@@ -122,10 +128,10 @@ const rawRate = (factors: RateFactor[]): number => factors.reduce((sum, factor) 
 export const pillBonus = (life: Life, pill: Pill): number =>
   pill.bonus * potencyOf(life) * efficacyOf(life) * (superbCount(life, pill.id) ? elixirRules.superb : 1);
 
-/** 體質對成功率的影響；天忌之身越階取勝之後，下一次大境界不受拖累 */
+/** 體質對成功率的影響 */
 function breakthroughBonusOf(life: Life, major: boolean): number {
   const { breakthroughBonus = 0, majorBreakthroughBonus = 0 } = traitsOf(life);
-  return breakthroughBonus + (major && !life.bodyState.overcame ? majorBreakthroughBonus : 0);
+  return breakthroughBonus + (major ? majorBreakthroughBonus : 0);
 }
 
 function breakthroughFactors(life: Life, pill?: string, burning = false): RateFactor[] {
@@ -144,6 +150,7 @@ function breakthroughFactors(life: Life, pill?: string, burning = false): RateFa
     { label: '靜室', value: facilityValue(life, 'chamber') },
     { label: '丹毒', value: major ? toxicMajorPenalty(life) : 0 },
     { label: '體質', value: breakthroughBonusOf(life, major) },
+    { label: '天青', value: isClear(life) ? storms.clear.breakthrough : 0 },
     { label: '輪迴樹', value: boonSum(treeOnly(life), 'breakthroughBonus') + (major ? boonSum(life, 'majorBonus') : 0) },
     { label: '道韻', value: major ? rhymeBonus(life) : 0 },
     { label: '燃壽', value: burning ? balance.burnLifespan.breakthroughBonus : 0 },
@@ -311,6 +318,12 @@ export function burnLifespan(life: Life): void {
 }
 
 export function attemptBreakthrough(save: LivingSave, rng: Rng, pill?: string, burning = false): BreakthroughOutcome {
+  let struck = '';
+  const outcome = seclude(save, rng, (note) => { struck = note; }, pill, burning);
+  return struck ? { ...outcome, bolt: struck } : outcome;
+}
+
+function seclude(save: LivingSave, rng: Rng, noteBolt: (note: string) => void, pill?: string, burning = false): BreakthroughOutcome {
   const { life, meta } = save;
   if (!canBreakthrough(life)) throw new Error('尚未達到突破條件');
   if (pill !== undefined && (traitsOf(life).noPills || !pillCount(life, pill) || !pillsFor(life.stage + 1).some(({ id }) => id === pill))) throw new Error('這枚丹藥用不上');
@@ -335,7 +348,13 @@ export function attemptBreakthrough(save: LivingSave, rng: Rng, pill?: string, b
 
   // 大境界的關隘前先過心魔這一關
   const { immuneInnerDemon, breakthroughOmenText, majorBreakthroughNemesis } = traitsOf(life);
-  if (preview.major) life.bodyState.overcame = false;
+  if (preview.major) {
+    // 頂著雲閉關，雷必定落在關中；出關時雲又聚了三層
+    const bolt = strikeSeclusion(life);
+    if (bolt?.killed) return { type: 'death', cause: 'thunder', title: '雷落關中', text: bolt.note };
+    if (bolt) noteBolt(bolt.note);
+    gatherAfterSeclusion(life, rng);
+  }
   const demon = preview.major && !immuneInnerDemon ? fightDemon(life, rng) : undefined;
   if (demon && !demon.won) {
     const text = '心魔戰中落敗，關隘隨之閉合。';

@@ -7,6 +7,7 @@ import { boonCombat, boonFactor, boonSum } from './boons';
 import { relicSum } from './relic-effects';
 import type { Physique, PhysiqueTraits } from './physique-rules';
 import { LAST_STAGE, isMajorStage, realmIndex, realmOf, requiredCultivation, subMultiplier } from './stages';
+import { isClear, scarred, storms } from './storm-rules';
 import type { CombatId, EntryKind, Life } from './types';
 
 const LOG_LIMIT = 60;
@@ -98,6 +99,7 @@ export function devouredBonus(life: Life): number {
 export function combatStats(life: Life): Record<CombatId, number> {
   const factors = boonCombat(life, byId(origins, life.originId).combat);
   for (const [id, factor] of Object.entries(rootDrawback(life)?.combat ?? {})) factors[id as CombatId] = (factors[id as CombatId] ?? 1) * factor;
+  factors.hp = (factors.hp ?? 1) * scarred(life);
   return stageStats(life.stage, factors, (potentialOf(life)?.combat ?? 1) * (1 + devouredBonus(life)));
 }
 
@@ -149,9 +151,9 @@ export function cultivationMultiplier(life: Life): number {
   );
 }
 
-/** 所在地的打坐倍率；坐空了的地方靈氣稀薄；洞府的聚靈陣另有加成；在自家山門依階級另有加成，外人只能在山腳打坐。無靈根與聚不住靈氣的體質，到哪裡都一樣 */
+/** 所在地的打坐倍率；坐空了的地方靈氣稀薄；洞府的聚靈陣另有加成；在自家山門依階級另有加成，外人只能在山腳打坐。無靈根的人到哪裡都一樣 */
 export function auraOf(life: Life): number {
-  if (isRootless(life) || traitsOf(life).ignoreAura) return 1;
+  if (isRootless(life) ) return 1;
   const { aura, kind, id } = byId(locations, life.location);
   const left = 1 - drainOf(life);
   if (kind !== 'sect') return (aura + facilityValue(life, 'array') + (inAbode(life) ? veinAura(life) : 0)) * left;
@@ -167,7 +169,7 @@ export function monthlyGain(life: Life): number {
 }
 
 /** 打坐一個月的平均修為；情境與體質的倍率只影響打坐，不影響以打坐月數計算的其他收穫 */
-export const sittingGain = (life: Life): number => monthlyGain(life) * boonFactor(life, 'sitFactor') * (traitsOf(life).sitFactor ?? 1) * (isVeiled(life) ? heaven.veil.cultivation : 1);
+export const sittingGain = (life: Life): number => monthlyGain(life) * boonFactor(life, 'sitFactor') * (traitsOf(life).sitFactor ?? 1) * (isVeiled(life) ? heaven.veil.cultivation : 1) * (isClear(life) ? storms.clear.sit : 1);
 
 export function remainingMonths(life: Life): number {
   return Math.max(0, life.lifespanMonths - life.ageMonths);

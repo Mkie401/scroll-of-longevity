@@ -28,6 +28,13 @@
   --silhouette: #8f8468;
   --silhouette-ink: #f3e9cf;
   --on-accent: #f8ecd2;
+  /* 劫雲與三種雷 */
+  --cloud: #4d5157;
+  --cloud-line: #2b2e33;
+  --thunder: #55606e;
+  --bolt-white: #f4efdf;
+  --bolt-blue: #7fb0bd;
+  --bolt-red: #b04a32;
   --malachite-line: var(--malachite);
   --good: #245a42;
   --report-player: #174a68;
@@ -150,6 +157,12 @@
   --threat-3: #5a4526;
   --threat-4: #5e3029;
   --on-threat: #bdb5ab;
+  --cloud: #0b0c0e;
+  --cloud-line: #3c4046;
+  --thunder: #38424d;
+  --bolt-white: #a9a8a4;
+  --bolt-blue: #5f8590;
+  --bolt-red: #84503f;
 }
 /* 裝備預覽靠濾鏡壓暗；地圖、秘境與戰鬥舞台各有自己的深淺配色 */
 :root[data-theme='dark'] .tile .icon { filter: brightness(0.55) saturate(0.55); }
@@ -1243,6 +1256,9 @@ button:disabled { cursor: not-allowed; }
 .condition select { appearance: none; min-width: 0; padding: 0; border: 0; border-bottom: 1px dotted var(--ink-soft); border-radius: 0; background: none; color: inherit; font: inherit; line-height: 1.2; text-align: center; cursor: pointer; }
 .condition select:hover, .condition.set { color: var(--ink); }
 .condition.set select { border-bottom-style: solid; border-bottom-color: var(--primary); }
+.hold { padding: 0 6px; border: 1px solid var(--line); background: none; color: var(--ink-soft); font: inherit; font-size: 0.76rem; line-height: 1.5; cursor: pointer; }
+.hold:hover { color: var(--ink); }
+.hold[aria-pressed='true'] { border-color: var(--thunder); background: var(--thunder); color: var(--on-accent); }
 .condition option { background: var(--paper); color: var(--ink); }
 .resonances { padding: 4px 18px; border-top: 1px solid var(--line); font-size: 0.82rem; line-height: 1.5; list-style: none; }
 .resonances b { margin-right: 8px; color: var(--cinnabar); }
@@ -1783,3 +1799,25 @@ button:disabled { cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* 天忌劫體頭頂的雲：一層一層壓下來，整幅畫跟著暗 */
+.overcast { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; transition: background-color 700ms; }
+.overcast path { fill: var(--cloud); stroke: var(--cloud-line); stroke-width: 1; opacity: 0; transform: translateY(-160px); transition: transform 900ms ease-out, opacity 900ms; }
+.overcast .gathered { opacity: 0.15; transform: none; }
+.overcast[data-cloud='3'] { background: rgb(20 22 26 / 0.08); }
+.overcast[data-cloud='4'] { background: rgb(20 22 26 / 0.16); }
+.overcast[data-cloud='5'] { background: rgb(20 22 26 / 0.26); }
+.overcast[data-cloud='6'] { background: rgb(20 22 26 / 0.36); }
+.overcast .bolt { fill: none; stroke: var(--bolt); stroke-width: 3; stroke-linejoin: round; vector-effect: non-scaling-stroke; transform: none; transition: none; }
+.overcast.falling .bolt { opacity: 0.9; }
+[data-bolt='white'] { --bolt: var(--bolt-white); }
+[data-bolt='blue'] { --bolt: var(--bolt-blue); }
+[data-bolt='red'] { --bolt: var(--bolt-red); }
+.own-cloud { position: absolute; left: 50%; top: -58px; width: 62px; margin-left: -31px; fill: var(--cloud); stroke: var(--m-plate); stroke-width: 1.4; stroke-linejoin: round; pointer-events: none; }
+.own-cloud .bolt { fill: none; stroke: var(--bolt); stroke-width: 3; }
+.own-cloud[data-cloud='1'], .own-cloud[data-cloud='2'] { width: 46px; margin-left: -23px; top: -56px; }
+.own-cloud[data-cloud='5'], .own-cloud[data-cloud='6'] { width: 82px; margin-left: -41px; top: -64px; }
+.quick.storm-seal { flex-wrap: wrap; }
+.storm-seal i { width: 9px; height: 13px; }
+.quick.storm-seal i.marked { background: var(--thunder); border-color: var(--thunder); }
+.storm-seal em { padding: 0 5px; background: var(--cinnabar); color: var(--on-accent); font-style: normal; font-size: 0.82rem; }

@@ -1,14 +1,17 @@
 import { assemblyNews } from './assembly-view';
 import { abodeRules, assembly, byId, enemies, locations, map, tribulation, type Location } from '../core/data';
 import { arenaPause } from '../core/blood-arena';
-import { ferryHome, foesMet, isOpenTo, isTrespassing, journeyMonths, threatOf } from '../core/map';
+import { ferryHome, foesMet, isOpenTo, isTrespassing, journeyMonths, threatOf, withinTrespass } from '../core/map';
 import { bossAt, describeRhyme, whyCannotChallenge } from '../core/bosses';
 import { canEnterRealm } from '../core/expedition';
 import { isRootless } from '../core/life';
 import { abodeSummary } from './abode-view';
 import { drainOf } from '../core/heaven-rules';
 import { sectAt } from '../core/sect';
-import { gratefulFactor, isTame, ruinedMonths } from '../core/late-rules';
+import { closedMonths, gratefulFactor, isTame, ruinedMonths } from '../core/late-rules';
+import { storms } from '../core/storm-rules';
+import { mustShelter } from '../core/storm';
+import { omen } from './storm-view';
 import { stageName, stageRange } from '../core/stages';
 import { guardStones, offersGuard, whyCannotGuard } from '../core/tribulation';
 import { bountiesAt, describeBounty, payableAt, tellRumor } from '../core/town';
@@ -22,7 +25,7 @@ import { sectFacts } from './sect-view';
 import type { AppContext } from './app';
 import { openDialog } from './dialog';
 import { h } from './dom';
-import { duration, THREATS, percent } from './format';
+import { chineseNumber, duration, THREATS, percent } from './format';
 
 const level = (value: number, steps: [number, string][], top: string) =>
   steps.find(([limit]) => value < limit)?.[1] ?? top;
@@ -37,7 +40,7 @@ export function openPlace(location: Location, save: LivingSave, context: AppCont
   const { dispatch } = context;
   const here = life.location === location.id;
   const months = here ? null : journeyMonths(life, location.id);
-  const busy = Boolean(life.encounter || life.adventure || life.delve || arenaPause(life));
+  const busy = Boolean(life.encounter || life.adventure || life.delve || arenaPause(life) || mustShelter(life));
   const rows: [string, string][] = [];
   const sect = sectAt(location.id);
   if (sect) rows.push(...sectFacts(sect));
@@ -62,18 +65,19 @@ export function openPlace(location: Location, save: LivingSave, context: AppCont
   for (const rumor of life.town.rumors.filter((each) => each.location === location.id)) rows.push(['傳聞', tellRumor(rumor)]);
   for (const { bounty } of bountiesAt(life, location.id)) rows.push(['懸賞', describeBounty(bounty)]);
   if (payableAt(life, location.id).length) rows.push(['領賞', '榜上的事已辦成，可到懸賞榜領取']);
-  const shut = ruinedMonths(life, location.id);
-  if (location.kind === 'market') rows.push(['坊市', shut ? `毀於鬥法，${duration(shut)}後重開` : townSummary(location.id)]);
+  const shut = closedMonths(life, location.id);
+  if (location.kind === 'market') rows.push(['坊市', shut ? ruinedMonths(life, location.id) ? `毀於鬥法，${duration(shut)}後重開` : `你引過雷進來，${duration(shut)}後才讓你進` : townSummary(location.id)]);
   if (gratefulFactor({ ...life, location: location.id }) < 1) rows.push(['人情', `你護過這座城，買什麼都便宜 ${percent(1 - gratefulFactor({ ...life, location: location.id }))}`]);
   if (isTame({ ...life, location: location.id }) && location.foes) rows.push(['獸王', '這一州的妖獸不會攻擊你']);
   const boss = bossAt(life, location.id);
   if (boss) rows.push(['強敵', `${boss.enemy.name}，${stageName(boss.stage)}`]);
   if (isAwaited(save, location.id)) rows.push(['故人', beatAt(save, location.id)!.name]);
   const blocked = here ? '你正在這裡。'
-    : !isOpenTo(life, location) ? `修為達${stageName(location.minStage)}才能前往。`
+    : !isOpenTo(life, location) ? `修為達${stageName(location.minStage)}才能前往。${withinTrespass(life, location) ? `頭上的雲滿${chineseNumber(storms.trespass)}層時，也闖得進去。` : ''}`
     : busy ? '眼前的事還沒了結，不能離開。' : null;
   const guard = here && offersGuard(life, 'array') ? tribulation.guards.ways.find(({ id }) => id === 'array') : undefined;
   const barred = guard && whyCannotGuard(life, 'array');
+  if (life.storm && months && !busy) rows.push(['劫雲', `到了那裡${omen(life, months, true).slice(1)}`]);
   const refusal = boss && whyCannotChallenge(life, boss);
   const canChallenge = boss && !busy && !refusal;
   const foes = here && !busy ? legendsHere(life).map((legend) => ({ label: `會${legendName(legend, save.meta)}`, onChoose: () => openLegend(context, legend) })) : [];
@@ -84,7 +88,7 @@ export function openPlace(location: Location, save: LivingSave, context: AppCont
       h('p', {}, location.description),
       h('dl', { class: 'facts' }, ...rows.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))),
       ...(ferryHome(life)?.id === location.id ? [h('p', { class: 'note' }, `${isTrespassing(life, location) ? '' : '你的修為還走不到這裡。'}築基之前，由宗門飛舟往返${byId(locations, map.ferry.from).name}，單程${duration(map.ferry.months)}。`)] : []),
-      ...(isTrespassing(life, location) ? [h('p', { class: 'note' }, `這裡原是${stageName(location.minStage)}才來的地方，你的體質容你越境前往。${location.foes ? '當地的對手不會因你修為低而留情，動手前先看勝算。' : ''}`)] : []),
+      ...(isTrespassing(life, location) ? [h('p', { class: 'note' }, `這裡原是${stageName(location.minStage)}才來的地方，你頭上的雲夠厚，沒人認得出你的修為。${location.foes ? '當地的對手不會因你修為低而留情，動手前先看勝算。' : ''}`)] : []),
       ...(boss ? [h('div', { class: 'landmark-foe' },
         h('p', {}, boss.text),
         h('p', { class: 'note' }, `這是死鬥，動手之前隨時能退。勝者${describeRhyme(boss, life)}。${refusal && here ? `${refusal}。` : ''}`))] : []),

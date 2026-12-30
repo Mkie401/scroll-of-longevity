@@ -7,6 +7,7 @@ import { stageName, stageRange } from '../core/stages';
 import { bountiesAt, hasFreshBoard, payableAt } from '../core/town';
 import type { Life, LivingSave } from '../core/types';
 import { h, svg } from './dom';
+import { smallCloud } from './storm-view';
 import { THREATS, duration } from './format';
 import { HEIGHT, WIDTH, createHaze, createTerrain, roadsIn } from './map-terrain';
 import { placeScene } from './place-icons';
@@ -171,6 +172,7 @@ export function createMap(onSelect: (location: Location) => void): MapView {
         open && awake && spiritArray(),
         badge(location),
         here && traveler(),
+        here && smallCloud(life),
         awaited && h('em', { class: 'friend-seal' }, '故人'),
         whispered && !awaited && h('em', { class: 'friend-seal' }, '傳聞'),
         months !== null && h('em', { class: 'months' }, `路程${duration(months)}`)),
