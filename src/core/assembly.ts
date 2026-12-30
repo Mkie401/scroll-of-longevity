@@ -1,7 +1,8 @@
+import { inDisguise, putOnFace } from './disguise';
 import { begin, isEligible, type Story } from './adventure';
 import { addRenown, isAround, nameOf } from './circle';
 import { isComplete } from './clues';
-import { assembly, byId, clues, gearItems, mainClues, sects, type AssemblyScene } from './data';
+import { assembly, byId, clues, disguise, gearItems, mainClues, sects, type AssemblyScene } from './data';
 import { isDemonic } from './demonic';
 import { addChronicle, addLog } from './life';
 import { newcomer } from './names';
@@ -21,10 +22,11 @@ export const assemblySchedule = (worldMonths: number): TournamentSchedule => sch
 export const inAssembly = (delve: Delve | null): delve is AssemblyDelve => delve?.kind === 'assembly';
 export const groupOf = (stage: number): number => groups.findIndex(({ stages: [from, to] }) => stage >= from && stage <= to);
 
-/** 以什麼身分赴會：下場、坐貴賓席，或隨宗門飛舟觀禮；地方不對就沒有 */
-export function attendance(life: Life): 'contest' | 'guest' | 'escort' | null {
+/** 以什麼身分赴會：下場、坐貴賓席，或隨宗門飛舟觀禮；魔修只能易容潛入；地方不對就沒有 */
+export function attendance(life: Life): 'contest' | 'guest' | 'escort' | 'disguise' | null {
+  if (isDemonic(life)) return life.location === assembly.location && life.stage >= groups[0]!.stages[0] ? 'disguise' : null;
   if (life.location === assembly.location && life.stage >= groups[0]!.stages[0]) return groupOf(life.stage) >= 0 ? 'contest' : 'guest';
-  return isHome(life) && !isDemonic(life) && life.stage < groups[0]!.stages[0] ? 'escort' : null;
+  return isHome(life) && life.stage < groups[0]!.stages[0] ? 'escort' : null;
 }
 
 /** 不能赴會的原因 */
@@ -32,7 +34,7 @@ export function whyNoAssembly({ life, worldMonths }: LivingSave): string | null 
   const { open, edition } = assemblySchedule(worldMonths);
   if (!open) return '尚未開鑼';
   if (life.lastAssembly === edition) return '這一屆已經去過';
-  return isDemonic(life) ? '正派之會，不收魔修' : null;
+  return isDemonic(life) && groupOf(life.stage) < 0 ? disguise.texts.tooStrong : null;
 }
 
 /** 皇族之女這一屆在不在，以及她怎麼看你 */
@@ -169,6 +171,11 @@ export function attendAssembly(save: LivingSave, rng: Rng): { died: boolean; sto
   for (let i = 0; i < assembly.months; i++) {
     if (advanceMonth(save, rng, 'travel')) return { died: true };
   }
+  if (role === 'disguise') {
+    const group = groupOf(life.stage);
+    const { prizes } = groups[group]!;
+    return { died: false, story: putOnFace(life, group, prizes[edition % prizes.length]!) };
+  }
   if (role !== 'contest') return { died: false, story: begin(save, rng, scenesAt(save, null, role)[0]!) };
   const group = groupOf(life.stage);
   const { prizes } = groups[group]!;
@@ -292,6 +299,7 @@ export function endBout(save: LivingSave, rng: Rng, delve: AssemblyDelve, result
 /** 帶著傷打下一場，兩場之間自然回復一些 */
 export function carryBout(delve: Delve | null, left: number): void {
   if (inAssembly(delve)) delve.health = Math.min(1, Math.max(0, left) + assembly.recover);
+  if (inDisguise(delve)) delve.health = Math.min(1, Math.max(0, left) + disguise.recover);
 }
 
 /** 碑前讀到什麼：本組的碎片、另一組的碎片在哪裡，都有了便指向還沒找到的主線 */
@@ -365,9 +373,10 @@ export function leaveAssembly(life: Life): void {
 export function heraldAssembly(save: LivingSave): boolean {
   const { life, worldMonths } = save;
   const { open, edition } = assemblySchedule(worldMonths);
-  if (!open || life.assemblyNoted === edition || life.lastAssembly === edition || life.stage > assembly.heraldUntil || isDemonic(life)) return false;
+  if (!open || life.assemblyNoted === edition || life.lastAssembly === edition || life.stage > assembly.heraldUntil) return false;
   if (life.stage < groups[0]!.stages[0] && !life.sect) return false;
+  if (isDemonic(life) && groupOf(life.stage) < 0) return false;
   life.assemblyNoted = edition;
-  addLog(life, texts.herald);
+  addLog(life, isDemonic(life) ? disguise.texts.herald : texts.herald);
   return true;
 }

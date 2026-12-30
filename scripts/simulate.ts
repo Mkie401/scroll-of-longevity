@@ -45,6 +45,7 @@ import { approachCost, canAscend, duelWait, holderOf, preyOf, whyNoWrit, writTas
 import { canSeekRefuge, refugeCost, stipendOf } from '../src/core/discipline';
 import { arenaFoe, arenaPause, whyNoArena } from '../src/core/blood-arena';
 import { captiveOf, collects, cutOf, owesTithe, whyCannotPay, type TitheWay } from '../src/core/tithe';
+import { disguiseOptions, strikeChance } from '../src/core/disguise';
 import { assemblyOptions, assemblySchedule, groupOf, whyNoAssembly, winsOf } from '../src/core/assembly';
 import { checkChance, disputeWays, isTrial, trialOf, wayOf, whyCannotTry } from '../src/core/sect-trial';
 import type { Abode, CircleRole, Delve, GearSlot, Life, LivingSave, Save, TrialDelve } from '../src/core/types';
@@ -303,6 +304,12 @@ function inRealm(save: LivingSave, delve: Exclude<Delve, { kind: 'tribulation' }
   if (isTrial(delve)) return inTrial(life, delve);
   const best = (scores: number[]): Action => ({ type: 'explore', index: scores.indexOf(Math.max(...scores)) });
   switch (delve.kind) {
+    case 'disguise': {
+      // 只踩偷換獎品的點，其餘用來壓疑心，第三夜挑把握最大的一樁
+      const wish = ['dsgVault', 'dsgOldFriend', 'dsgInk', 'dsgVeil', 'dsgAlly', 'dsgPowder', 'dsgHide', 'dsgSeat', 'dsgPalanquin'];
+      return best(disguiseOptions(save, delve).map((option) =>
+        option.barred ? -99 : option.type === 'strike' ? 10 + strikeChance(delve, option.job.id) : option.type === 'scene' ? (delve.day === 3 ? 0 : 9 - wish.indexOf(option.scene.id) / 10) : 1));
+    }
     case 'assembly': {
       const options = assemblyOptions(save, delve);
       const wish = ['merit', 'contend', ...(delve.health < 0.6 ? ['treat'] : []), 'scout', 'treat', 'bout', 'scene', 'meditate', 'dawn'];
@@ -506,6 +513,7 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
   const finals = new Map<string, number>();
   let guarded = 0;
   const assemblies = Object.fromEntries(assembly.groups.map(({ name }) => [name, { 赴會: 0, 上籤表: 0, 勝場: 0, 進決賽: 0, 奪魁: 0 }]));
+  const masks = { 潛入: 0, 識破: 0, 過關: 0, 殺出城: 0, 丟下: 0, 身死: 0, 得手: 0 };
   const palace = { 進入: 0, 走完: 0, 敗退: 0, 自行離開: 0 };
   const chosen = new Map<string, number>();
   const deeds = { 處置: 0, 作惡: 0, 獵名: 0, 得手: 0, 攻山: 0, 攻破: 0 };
@@ -616,6 +624,17 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
         if (text.startsWith('走完')) record.走完 += 1;
         if (text.includes('力竭')) record.力竭 += 1;
       }
+      const after = result.save.phase === 'life' ? result.save.life : null;
+      if (!life.delve && after?.delve?.kind === 'disguise') masks.潛入 += 1;
+      if (life.delve?.kind === 'disguise') {
+        const next = after?.delve?.kind === 'disguise' ? after.delve : null;
+        if (life.delve.gate === null && next && next.gate !== null) masks.識破 += 1;
+        if (life.encounter && next && next.gate! > life.delve.gate!) masks.過關 += 1;
+        if (life.encounter && next?.over) masks.殺出城 += 1;
+        if (life.encounter && action.type === 'avoid') masks.丟下 += 1;
+        else if (life.encounter && !next) masks.身死 += 1;
+        if (!life.delve.over && next?.over && next.job) masks.得手 += 1;
+      }
       if (life.delve?.kind === 'assembly' && life.delve.day < 4 && result.save.phase === 'life' && result.save.life.delve?.kind === 'assembly' && result.save.life.delve.day === 4) {
         const record = assemblies[assembly.groups[life.delve.group]!.name]!;
         const wins = winsOf(life.delve);
@@ -697,7 +716,7 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
   if (forced !== undefined || wearing) {
     const all = [...rows.values()];
     const sum = (key: keyof Row) => all.reduce((acc, row) => acc + row[key], 0);
-    console.log(JSON.stringify({ id: forced ?? wearing, lives: total, golden: sum('golden'), nascent: sum('nascent'), cap: sum('cap'), slain: sum('slain'), fights: sum('fights'), wins: sum('wins'), points: Math.round(sum('points') / total), demon: demons, cores: Object.fromEntries(cores), assemblies }));
+    console.log(JSON.stringify({ id: forced ?? wearing, lives: total, golden: sum('golden'), nascent: sum('nascent'), cap: sum('cap'), slain: sum('slain'), fights: sum('fights'), wins: sum('wins'), points: Math.round(sum('points') / total), demon: demons, cores: Object.fromEntries(cores), assemblies, masks }));
     return;
   }
   const percent = (n: number, d: number) => (d ? `${((n / d) * 100).toFixed(0)}%` : '-');
@@ -720,6 +739,7 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
   if (wander) {
     console.log(assembly.name);
     console.table(assemblies);
+    console.log(`易容潛入 ${Object.entries(masks).map(([key, count]) => `${key} ${count}`).join('，')}`);
     console.log('道標強敵');
     console.table(landmarks);
     console.log('後期強敵');
