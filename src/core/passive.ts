@@ -7,7 +7,7 @@ const COUNTS = ['rounds', 'attackPoison', 'hitPoison', 'openingPoison', 'cap', '
 export function scalePassive(passive: Passive, factor: number): Passive {
   const walk = (value: unknown): unknown => {
     if (typeof value === 'number') return factor > 1 && value < 0 ? value : value * factor;
-    if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, k === 'signature' || COUNTS.includes(k) ? v : walk(v)]));
+    if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, k === 'signature' || k === 'array' || COUNTS.includes(k) ? v : walk(v)]));
     return value;
   };
   return walk(passive) as Passive;

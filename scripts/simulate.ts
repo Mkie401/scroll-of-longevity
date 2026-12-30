@@ -1,6 +1,6 @@
 /** 以固定策略自動玩大量輪迴，檢查數值平衡：npm run simulate */
 import { openChoices, whyCannotAfford } from '../src/core/adventure';
-import { abodeRules, adventures, arts, assembly, balance, bosses, byId, commons, legends, elixirs, endings, expeditions, factionRules, raidRules, gearItems, heirlooms, locations, missions, origins, perkBranches, perks, gradedPhysiques, physiqueGrades, physiques, rootGrades, routes, scenarios, sects, sectTrials, skills, treasures, ranks, vaultRules, type Location, type GearItem } from '../src/core/data';
+import { abodeRules, adventures, arts, assembly, balance, bosses, byId, commons, legends, elixirs, endings, expeditions, factionRules, raidRules, formations, gearItems, heirlooms, plates, locations, missions, origins, perkBranches, perks, gradedPhysiques, physiqueGrades, physiques, rootGrades, routes, scenarios, sects, sectTrials, skills, townRules, treasures, ranks, vaultRules, type Location, type GearItem, type Passive } from '../src/core/data';
 import { wornItem } from '../src/core/gear';
 import { simulateBattle } from '../src/core/battle';
 import { createLife } from '../src/core/birth';
@@ -25,7 +25,10 @@ import { specialOrigins } from '../src/core/origins';
 import { pillFor } from '../src/core/pills';
 import { nextCost, whyLocked } from '../src/core/perks';
 import { canAttain } from '../src/core/mastery';
-import { LAST_STAGE } from '../src/core/stages';
+import { LAST_STAGE, realmIndex } from '../src/core/stages';
+import { priceOf } from '../src/core/rewards';
+import { bountiesAt, hasFreshBoard, payableAt, stockHere, whyNoGossip } from '../src/core/town';
+import { canSeeThrough, saleValue, wareOf, whyCannotSell } from '../src/core/town-trade';
 import { canSettleArt, canStudy, canStudySecond, canUseSkill, resonancesOf, skillSlots } from '../src/core/arts';
 import { crippledOf } from '../src/core/crippled';
 import { regaliaPrice, whyNoRegalia } from '../src/core/regalia';
@@ -48,7 +51,7 @@ import { captiveOf, collects, cutOf, owesTithe, whyCannotPay, type TitheWay } fr
 import { disguiseOptions, strikeChance } from '../src/core/disguise';
 import { assemblyOptions, assemblySchedule, groupOf, isChampion, roundsOf, whyNoAssembly, winsOf } from '../src/core/assembly';
 import { checkChance, disputeWays, isTrial, trialOf, wayOf, whyCannotTry } from '../src/core/sect-trial';
-import type { Abode, CircleRole, Delve, GearSlot, Life, LivingSave, Save, TrialDelve } from '../src/core/types';
+import type { Abode, Bounty, CircleRole, Delve, GearSlot, Life, LivingSave, Save, TrialDelve } from '../src/core/types';
 import { heirArts } from '../src/core/wild';
 import { guardsOf, inTribulation, tribulationEncounter, whyCannotBreach, whyCannotChoose, whyCannotGuard } from '../src/core/tribulation';
 import { whyCannotDetox } from '../src/core/toxicity';
@@ -56,12 +59,14 @@ import { inAbode } from '../src/core/abode';
 import { furnaceLevel, whyCannotBrew, whyCannotTake } from '../src/core/alchemy';
 
 /** 固定這一種體質；空字串為沒有體質，沒寫則照常抽 */
+/** 從第幾個種子開始，用 --from=8 把同一批人拆成幾個行程跑 */
+const first = Number(process.argv.find((arg) => arg.startsWith('--from='))?.slice(7)) || 0;
 const forced = process.argv.find((arg) => arg.startsWith('--physique='))?.slice(11);
 /** 每一世都帶著這幾件飾品 */
 const wearing = process.argv.find((arg) => arg.startsWith('--wear='))?.slice(7).split(',').filter(Boolean);
 
 interface Row {
-  lives: number; foundation: number; golden: number; nascent: number; soulFormation: number; voidRefining: number; bodyIntegration: number; mahayana: number; intimidated: number; cap: number; actions: number; rank: number; daoDeath: number; slain: number;
+  lives: number; foundation: number; golden: number; nascent: number; soulFormation: number; voidRefining: number; bodyIntegration: number; mahayana: number; intimidated: number; cap: number; actions: number; rank: number; pieces: number; wholes: number; daoDeath: number; slain: number;
   ageAtFoundation: number; points: number; adventures: number; fights: number; wins: number; skills: number; gear: number; crippled: number; unbroken: number;
 }
 
@@ -107,6 +112,37 @@ function alchemy(life: Life): Action | undefined {
   return best ? { type: 'brew', recipe: best } : undefined;
 }
 
+/** 城裡的事：順手揭榜、辦事、領賞，沒聽過的消息也打聽；手上沒榜時，每隔一陣子去附近的城看看。加 --no-towns 就不碰，用來比較 */
+const townTally = { 揭榜: 0, 領賞: 0, 打聽: 0, 舊貨: 0, 賣裝備: 0, 榜上靈石: 0, 賣得靈石: 0 };
+function errands(save: LivingSave, go: (to: string) => Action | undefined): Action | undefined {
+  const { life } = save;
+  if (life.afflictions.some((a) => a.id === 'meridian')) return undefined;
+  const payable = payableAt(life)[0];
+  if (payable) return { type: 'claimBounty', index: payable.index };
+  const here = bountiesAt(life)[0];
+  // 逐一估勝算太慢，比自己修為高的就不接
+  const able = (bounty: Bounty) => bounty.kind === 'search' || bounty.kind === 'escort' || bounty.stage <= life.stage;
+  if (here) return { type: able(here.bounty) ? 'pursueBounty' : 'dropBounty', index: here.index };
+  const stock = stockHere(life);
+  if (stock) {
+    const spare = life.gear.owned.map((id) => byId(gearItems, id)).find((item) => item.tier < (wornItem(life, item.slot)?.tier ?? -1) && !whyCannotSell(life, item));
+    if (spare) return { type: 'sellGear', id: spare.id };
+    const worthy = stock.board.findIndex((bounty) => realmIndex(bounty.stage) === realmIndex(life.stage) && able(bounty));
+    if (life.town.bounties.length < townRules.board.held && worthy >= 0) return { type: 'takeBounty', index: worthy };
+    if (life.stones >= 60 && !life.town.rumors.length && whyNoGossip(save) === null) return { type: 'gossip' };
+    const curio = stock.stall.findIndex((item) => !item.sold && canSeeThrough(life, item) && wareOf(item).effects.length > 0);
+    if (curio >= 0 && priceOf(life, townRules.stall.price) <= life.stones) return { type: 'buyCurio', index: curio };
+  }
+  const errand = life.town.bounties.find(({ done, stage }) => done || stage <= life.stage + 1);
+  if (errand) return go(errand.done ? errand.town : errand.target);
+  const rumor = life.town.rumors[0];
+  if (rumor) return go(rumor.location) ?? { type: 'travel' };
+  // 每隔幾年才特地進城一趟
+  if (Math.floor(save.worldMonths / 12) % 5) return undefined;
+  const town = locations.filter((place) => place.kind === 'market' && realmIndex(place.minStage) === realmIndex(life.stage) && travelMonths(life, place.id) !== null && hasFreshBoard(save, place.id))[0];
+  return town && go(town.id);
+}
+
 /** 靈石夠就去坊市補給，築基中期去探秘境，平時待在境界容許的好地方 */
 function roaming(save: LivingSave): Action | undefined {
   const { life } = save;
@@ -116,6 +152,8 @@ function roaming(save: LivingSave): Action | undefined {
   if (potion) return potion;
   if (locationOf(life).kind === 'market' && canBuy(wanted)) return { type: 'buy', id: wanted };
   const go = (to: string): Action | undefined => (life.location === to || travelMonths(life, to) === null ? undefined : { type: 'move', to });
+  const chore = process.argv.includes('--no-towns') ? undefined : errands(save, go);
+  if (chore) return chore;
   // 一世只有一次，等到大境界的中期再去，才打得過高一階的守關者
   // 倒懸古宮的守關者是同階的，到煉虛才有領域可以應付
   const unexplored = locations.find(({ id, realm, minStage }) =>
@@ -522,7 +560,7 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
   /** 收割與餘波各遇到幾次，以及遇上時的年紀 */
   const fallout = Object.fromEntries(adventures.filter(({ during, choices = [] }) => during === 'aftermath' || choices.some(({ outcomes }) => outcomes.some(({ effects }) => effects.some(({ type }) => type === 'deed')))).map(({ id }) => [id, { 次數: 0, 年紀: 0 }]));
   const bySect = new Map<string, { lives: number; cap: number; slain: number; heirloom: number }>();
-  for (let seed = 0; seed < total; seed++) {
+  for (let seed = first; seed < first + total; seed++) {
     const start = newSave(seed * 7919);
     start.meta.upgrades = { ...tree };
     start.meta.route = wayOfLife(seed);
@@ -537,7 +575,7 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
     if (forced === '') save.life.physiqueDraw = null;
     const grade = rootGrade(save.life.roots).id;
     const row = rows.get(grade) ?? {
-      lives: 0, foundation: 0, golden: 0, nascent: 0, soulFormation: 0, voidRefining: 0, bodyIntegration: 0, mahayana: 0, intimidated: 0, cap: 0, actions: 0, rank: 0, daoDeath: 0, slain: 0,
+      lives: 0, foundation: 0, golden: 0, nascent: 0, soulFormation: 0, voidRefining: 0, bodyIntegration: 0, mahayana: 0, intimidated: 0, cap: 0, actions: 0, rank: 0, pieces: 0, wholes: 0, daoDeath: 0, slain: 0,
       ageAtFoundation: 0, points: 0, adventures: 0, fights: 0, wins: 0, skills: 0, gear: 0, crippled: 0, unbroken: 0,
     };
     rows.set(grade, row);
@@ -546,6 +584,7 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
     let rank = -1;
     let capped = false;
     let known = 0;
+    let pieces = 0;
     let gear = 0;
     let sect = '';
     let faction = '';
@@ -557,6 +596,7 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
     while (save.phase === 'life') {
       const { life }: LivingSave = save;
       known = life.knownSkills.length + life.knownArts.length;
+      pieces = Math.max(0, ...Object.values(life.formations));
       gear = life.gear.owned.length;
       sect = sectOf(life)?.name ?? sect;
       faction = sectOf(life)?.faction ?? faction;
@@ -592,6 +632,17 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
       if (deed) spent[deed] = (spent[deed] ?? 0) + 1;
       standing = life.sect ?? standing;
       const result = act(save, action);
+      if (action.type === 'takeBounty') townTally.揭榜 += 1;
+      if (action.type === 'gossip') townTally.打聽 += 1;
+      if (action.type === 'buyCurio') townTally.舊貨 += 1;
+      if (action.type === 'sellGear') {
+        townTally.賣裝備 += 1;
+        townTally.賣得靈石 += saleValue(life, byId(gearItems, action.id));
+      }
+      if (action.type === 'claimBounty') {
+        townTally.領賞 += 1;
+        townTally.榜上靈石 += life.town.bounties[action.index]!.stones;
+      }
       const met = life.encounter?.kind;
       if (faction && action.type === 'refuge') paths[faction]!.避禍 += 1;
       if (faction && action.type === 'fight') {
@@ -680,6 +731,8 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
     if (crippled && capped) row.unbroken += 1;
     row.gear += gear;
     row.rank += rank + 1;
+    row.pieces += pieces;
+    if (pieces >= 3) row.wholes += 1;
     if (faction) {
       const path = paths[faction]!;
       path.世數 += 1;
@@ -728,7 +781,7 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
       身死道消: percent(r.daoDeath, r.lives), 死鬥身亡: percent(r.slain, r.lives), 殘軀: r.crippled, 殘軀圓滿: r.unbroken,
       築基年齡: (r.ageAtFoundation / r.foundation).toFixed(0), 平均點數: (r.points / r.lives).toFixed(0),
       每世奇遇: (r.adventures / r.lives).toFixed(0), 每世戰鬥: (r.fights / r.lives).toFixed(0), 勝率: percent(r.wins, r.fights), 每世威壓: (r.intimidated / r.lives).toFixed(1), 所學: (r.skills / r.lives).toFixed(1), 裝備: (r.gear / r.lives).toFixed(1),
-      宗門階級: (r.rank / r.lives).toFixed(1), 每世行動: (r.actions / r.lives).toFixed(0),
+      宗門階級: (r.rank / r.lives).toFixed(1), 殘陣: (r.pieces / r.lives).toFixed(1), 陣法合成: percent(r.wholes, r.lives), 每世行動: (r.actions / r.lives).toFixed(0),
     }] : [];
   }));
   console.log(`心魔戰 勝 ${demons.player} 敗 ${demons.enemy}。金丹 ${balance.goldenCore.grades.map(({ id, name }) => `${name} ${cores.get(id) ?? 0}`).join('，')}`);
@@ -992,6 +1045,52 @@ if (process.argv.some((arg) => arg.startsWith('--signatures'))) {
   process.exit();
 }
 
+/** 各宗專屬陣法：同階對打的勝率，與不佈陣、四種舊陣盤的平均、周天劍陣相比 */
+function duelFormations(): void {
+  const chosen = option('formations')?.split(',');
+  const each = Number(option('each') ?? 4);
+  const make = (sect: (typeof sects)[number], stage: number): Life => {
+    const life = createLife(new Rng(stage * 31 + 7), newSave(1).meta);
+    const known = sect.skills.slice(0, 1 + Math.min(3, Math.floor(stage / 3)));
+    Object.assign(life, {
+      originId: 'orphan', roots: sect.element ? [sect.element] : ['fire'], stage, maxStage: stage, physiqueDraw: null, attributes: { insight: 5, mood: 5, luck: 5 },
+      knownArts: [sect.art], knownSkills: known, mastery: Object.fromEntries(known.map((skill) => [skill, 200])), lifespanMonths: 6000,
+      loadout: { ...life.loadout, art: sect.art, second: null, formation: null, skills: [...known].reverse() },
+    });
+    return life;
+  };
+  const tough = Number(option('foes') ?? 1);
+  const foes = (sect: (typeof sects)[number], stage: number) => {
+    const foe = playerFighter(make(sect, stage));
+    for (const key of Object.keys(foe.stats) as (keyof typeof foe.stats)[]) foe.stats[key] *= tough;
+    return foe;
+  };
+  const rate = (sect: (typeof sects)[number], stage: number, passive?: Passive) => {
+    const base = playerFighter(make(sect, stage));
+    const own = passive ? { ...base, passives: [...base.passives, passive] } : base;
+    const rng = new Rng(77);
+    let wins = 0;
+    for (const other of sects) for (let i = 0; i < each; i++) if (simulateBattle(own, foes(other, stage), rng).winner === 'player') wins += 1;
+    return wins / sects.length / each;
+  };
+  const share = (value: number) => Math.round(value * 100);
+  console.table(sects.filter(({ id }) => !chosen || chosen.includes(id)).map((sect) => {
+    const { name, levels } = formations.find((item) => item.sect === sect.id)!;
+    return { 宗門: sect.name, 陣法: name, ...Object.fromEntries([5, 7, 10, 16].flatMap((stage) => [
+      [`${stage}無`, share(rate(sect, stage))],
+      [`${stage}舊盤`, share(plates.filter(({ unique }) => !unique).reduce((sum, { passive }) => sum + rate(sect, stage, passive), 0) / 4)],
+      ...(stage === 10 ? [[`${stage}周天`, share(rate(sect, stage, heirlooms.find(({ id }) => id === 'swordArray')!.passive))]] : []),
+      ...levels.map((array, i) => [`${stage}殘${i + 1}`, share(rate(sect, stage, { array }))]).slice(0, stage < 6 ? 1 : stage < 9 ? 2 : 3),
+    ])) };
+  }));
+}
+
+// 各宗專屬陣法的對戰：npm run simulate -- --formations，可加 =gengjin,taibai 只看幾宗、--each= 每個對手打幾場、--foes=1.15 讓對手強一些
+if (process.argv.some((arg) => arg.startsWith('--formations'))) {
+  duelFormations();
+  process.exit();
+}
+
 // 飾品：--relics 看對戰，--wear=auraRing,rivulet 固定帶著過完整世（留空為不帶），可加 --lives=
 if (process.argv.includes('--relics')) {
   duelRelics();
@@ -1014,6 +1113,7 @@ if (compared) {
 if (forced !== undefined || wearing) {
   const total = Number(process.argv.find((arg) => arg.startsWith('--lives='))?.slice(8) ?? 80);
   simulate(true, total);
+  console.table([townTally]);
   process.exit();
 }
 /** `--only=2` 只跑其中一項，可同時開幾個行程分頭跑 */
@@ -1031,3 +1131,4 @@ const runs = [
   ...(quick ? [] : [() => growTree(false, players ?? 200, 40), () => growTree(true, players ?? 20, 30)]),
 ];
 runs.forEach((run, index) => { if (!only || only === String(index)) run(); });
+if (Object.values(townTally).some(Boolean)) console.table([townTally]);

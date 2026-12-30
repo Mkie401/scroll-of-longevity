@@ -39,7 +39,9 @@ export interface Sequel {
 /** 宗門帶來的戰鬥：戰爭、大比、離宗比試與追殺 */
 export type EncounterKind = 'war' | 'tournament' | 'leaving' | 'pursuit' | 'heirloom' | 'prison' | 'quota' | 'blood' | 'usurper' | 'writ' | 'writClaim' | 'feud' | 'boss' | 'tribulation' | 'arena' | 'tithe' | 'enforcer' | 'scourge' | 'assembly' | 'breakout' | 'crime' | 'quarry' | 'siege'
   /** 後期強敵：隱世老祖、上古兇獸、渡劫殘魂 */
-  | 'elder' | 'hunt' | 'remnant';
+  | 'elder' | 'hunt' | 'remnant'
+  /** 懸賞榜上的妖獸、逃犯，與盯上貨箱的劫修 */
+  | 'bounty';
 
 /** 師門三人組：師父、同期的同門、掌權長老 */
 export type CircleRole = 'mentor' | 'rival' | 'elder';
@@ -329,6 +331,61 @@ export interface CaveDelve {
 }
 
 /** 高塔：每層三選一，氣力用盡便跌落 */
+export type BountyKind = 'hunt' | 'capture' | 'escort' | 'search';
+
+/** 一張懸賞；酬勞在貼出時就定下 */
+export interface Bounty {
+  kind: BountyKind;
+  /** 貼榜的城鎮，與要去的地方 */
+  town: string;
+  target: string;
+  /** 事情相當於哪個階段的難度，酬勞由此而定 */
+  stage: number;
+  stones: number;
+  /** 另給的東西，沒有則為 null */
+  extra: string | null;
+  enemyId?: string;
+  name?: string;
+  /** 揭榜後才有：到這個年紀（月）為止 */
+  deadline?: number;
+  done?: boolean;
+}
+
+/** 舊貨攤上的一件東西；depth 是看穿它要多好的眼力 */
+export interface StallItem {
+  look: string;
+  ware: string;
+  depth: number;
+  sold: boolean;
+}
+
+export interface BarterOffer {
+  ask: string;
+  give: string;
+  done: boolean;
+}
+
+/** 一座城鎮這一期的存貨與榜文 */
+export interface TownStock {
+  edition: number;
+  board: Bounty[];
+  stall: StallItem[];
+  barter: BarterOffer[];
+  /** 這一期買過、下一期才會再到貨的商品 */
+  bought: string[];
+}
+
+export interface TownState {
+  /** 到過的城鎮 */
+  stocks: Record<string, TownStock>;
+  /** 揭下的榜文 */
+  bounties: Bounty[];
+  /** 打聽到、還沒遇上的事 */
+  rumors: { adventure: string; location: string }[];
+  /** 買過情報的秘境 */
+  intel: string[];
+}
+
 export interface TowerDelve {
   kind: 'tower';
   /** 已經登上的層數 */
@@ -340,6 +397,8 @@ export interface TowerDelve {
   chosen: string | null;
   /** 收進行囊的東西，離開時才到手 */
   haul: string[];
+  /** 事先買過情報 */
+  informed?: boolean;
 }
 
 export interface MazeCell {
@@ -422,6 +481,8 @@ export interface PalaceDelve {
   /** 已經通過幾層 */
   floor: number;
   haul: string[];
+  /** 事先買過情報 */
+  informed?: boolean;
 }
 
 /** 渡劫：三劫連戰，敗於任何一劫這一世便到此為止 */
@@ -635,6 +696,7 @@ export interface Life {
   /** 目前所在地點 */
   location: string;
   stones: number;
+  town: TownState;
   /** 等待玩家選擇的奇遇 */
   adventure: string | null;
   /** 這一世遇過的奇遇 */
@@ -696,6 +758,8 @@ export interface Life {
   heirlooms: string[];
   /** 這一世得到的陣盤，佈下一個才生效 */
   plates: string[];
+  /** 各宗專屬陣法集到幾片殘陣，三片為完整 */
+  formations: Record<string, number>;
   /** 還沒湊齊的功法殘頁 */
   fragments: number;
   /** 這一世新得到的主線線索，結算時計點 */
@@ -774,6 +838,8 @@ export interface Collection {
   gear: string[];
   heirlooms: string[];
   plates: string[];
+  /** 集齊過三片的宗門陣法 */
+  formations: string[];
   /** 破境丹藥與其他丹藥 */
   pills: string[];
   /** 秘境異寶 */
@@ -852,7 +918,7 @@ export interface Meta {
 }
 
 interface SaveBase {
-  version: 40;
+  version: 42;
   /** 亂數狀態一併存檔，重新整理也無法改變結果 */
   rng: number;
   worldMonths: number;

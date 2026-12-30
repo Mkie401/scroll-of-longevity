@@ -3,9 +3,10 @@ import type { BattleReport, Fighter } from './battle';
 import { boonFactor, boonPassives, boonSum } from './boons';
 import { crippledOf } from './crippled';
 import { domainOf, secondDomainOf } from './domains';
-import { byId, factionRules, heaven, legends, innateSkills, origins, sects, skills, talents, type Craft, type Innate, type Passive, type Talent } from './data';
+import { balance, byId, factionRules, heaven, legends, innateSkills, origins, sects, skills, talents, type Craft, type Innate, type Passive, type Talent } from './data';
 import { isVeiled } from './heaven-rules';
 import { describePassive, wornGear, wornItem } from './gear';
+import type { ArrayRule } from './formation-rules';
 import { activeHeirlooms } from './heirloom';
 import { powersOf } from './immortal';
 import { combatStats, gradeOf, naturalRoots, remainingMonths, traitsOf } from './life';
@@ -37,6 +38,8 @@ export interface BattleResult {
   gear: string[];
   /** 陣法、異火、常伴的丹靈與燈靈 */
   heirlooms: string[];
+  /** 佈下的宗門專屬陣法 */
+  array: ArrayRule | null;
   /** 在戰鬥中起作用的飾品與成對效果 */
   relics: { name: string; description: string }[];
   /** 出身自帶的異變，畫面據此列出 */
@@ -70,11 +73,17 @@ export function activeTalents(life: Life): Talent[] {
 /** 靈寶與陣法，古族血脈能讓它們多發揮幾分 */
 const heritage = (passive: Passive, factor: number): Passive => (factor === 1 ? passive : scalePassive(passive, factor));
 
+/** 佈下的陣法。宗門專屬陣法的機制不隨加成放大，改為添一份傷害 */
+function laid(life: Life, passive: Passive): Passive[] {
+  const factor = boonFactor(life, 'formationFactor') * (1 + (physiquePassive(life)?.formationPower ?? 0));
+  return passive.array ? [passive, ...(factor > 1 ? [{ damage: (factor - 1) * balance.battle.arrayBoost }] : [])] : [heritage(passive, factor)];
+}
+
 /** 身上裝備與秘傳的效果 */
 const possessions = (life: Life): Passive[] => [
   ...heldTreasures(life).flatMap((item) => treasurePassive(life, item) ?? []),
   ...wornGear(life).map(({ slot, passive }) => heritage(passive, slot === 'treasure' ? boonFactor(life, 'treasureFactor') : 1)),
-  ...activeHeirlooms(life).flatMap(({ id, passive }) => (passive ? [heritage(passive, id === life.loadout.formation ? boonFactor(life, 'formationFactor') * (1 + (physiquePassive(life)?.formationPower ?? 0)) : 1)] : [])),
+  ...activeHeirlooms(life).flatMap(({ id, passive }) => (!passive ? [] : id === life.loadout.formation ? laid(life, passive) : [passive])),
 ];
 
 /** 欄位內且目前功法駕馭得了的技法 */
@@ -157,7 +166,7 @@ export function playerFighter(life: Life): Fighter {
 }
 
 /** 戰鬥畫面上列出的功法、天賦、技法與隨身之物 */
-export const profileOf = (life: Life): Pick<BattleResult, 'arts' | 'talents' | 'skills' | 'gear' | 'heirlooms' | 'relics' | 'origin' | 'physique'> => ({
+export const profileOf = (life: Life): Pick<BattleResult, 'arts' | 'talents' | 'skills' | 'gear' | 'heirlooms' | 'array' | 'relics' | 'origin' | 'physique'> => ({
   arts: legendGifts(life, wornGear(life).map(({ id }) => id)).map(({ name, description }) => ({ name, description })).concat(activeArts(life).map(({ art, second }) => ({
     name: second ? `${art.name}（輔修）` : art.name, description: describeArt(life, art),
   })).concat(activeResonances(life).map(({ name, description }) => ({ name: `共鳴．${name}`, description })))),
@@ -165,7 +174,8 @@ export const profileOf = (life: Life): Pick<BattleResult, 'arts' | 'talents' | '
     .concat(powersOf(life).map(({ name, description }) => ({ name: `仙體．${name}`, description }))),
   skills: usableSkills(life).map((id) => ({ id, mastery: masteryLevel(life, id), branch: activeBranch(life, id)?.id })),
   gear: wornGear(life).map((item) => item.id),
-  heirlooms: [...activeHeirlooms(life), ...heldTreasures(life).filter((item) => treasurePassive(life, item))].map(({ id }) => id),
+  array: activeHeirlooms(life).flatMap(({ passive }) => passive?.array ?? [])[0] ?? null,
+  heirlooms: [...activeHeirlooms(life).filter(({ passive }) => !passive?.array), ...heldTreasures(life).filter((item) => treasurePassive(life, item))].map(({ id }) => id),
   relics: battleRelics(life),
   origin: life.originId,
   physique: life.physique ? { id: life.physique, passive: physiquePassive(life)! } : null,

@@ -57,7 +57,7 @@ function fill(life: Life, rng: Rng): VaultItem[] {
     add('gear', item.id);
   }
   const papers = [
-    ...plates.filter(({ id, unique }) => !unique && !life.plates.includes(id)).map(({ id }) => ({ kind: 'plate' as const, id })),
+    ...plates.filter(({ id, unique, retired }) => !unique && !retired && !life.plates.includes(id)).map(({ id }) => ({ kind: 'plate' as const, id })),
     ...abodeRules.recipes.filter(({ id }) => !life.recipes.includes(id)).map(({ id }) => ({ kind: 'recipe' as const, id })),
   ];
   // 少了裝備或陣盤丹方的格子，用消耗品補上

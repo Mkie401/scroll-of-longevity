@@ -15,6 +15,8 @@
     { "id": "nourish", "name": "養元丹", "color": "#a8926a", "description": "治癒經脈受損與心神不寧", "toxicity": 8, "lore": "藥鋪掌櫃說它治百病，卻從不說是哪一百種。", "effects": [{ "type": "heal" }] },
     { "id": "longevity", "name": "延壽丹", "color": "#b98a72", "description": "壽元 +3 年，每世只能服用一次", "toxicity": 25, "lore": "多活的三年，多半用來回想為什麼要買它。", "effects": [{ "type": "lifespan", "years": 3 }] },
     { "id": "essence", "name": "培元丹", "color": "#6f93b5", "description": "練氣時約抵十四個月打坐，境界愈高藥效愈長", "toxicity": 20, "lore": "丹面有九道細紋，數到第八道總會數錯。", "effects": [{ "type": "cultivation", "months": 14 }] },
-    { "id": "splendor", "name": "凝華丹", "color": "#a98bb8", "description": "練氣時約抵二十二個月打坐，境界愈高藥效愈長", "toxicity": 25, "lore": "夜裡揭開爐蓋，滿室都是月色，外頭卻下著雨。", "effects": [{ "type": "cultivation", "months": 22 }] }
+    { "id": "splendor", "name": "凝華丹", "color": "#a98bb8", "description": "練氣時約抵二十二個月打坐，境界愈高藥效愈長", "toxicity": 25, "lore": "夜裡揭開爐蓋，滿室都是月色，外頭卻下著雨。", "effects": [{ "type": "cultivation", "months": 22 }] },
+    { "id": "marrow", "name": "燃髓丹", "color": "#a5483a", "description": "練氣時約抵三十二個月打坐，境界愈高藥效愈長", "toxicity": 50, "lore": "丹方上寫著日服三枚。寫方子的人沒有活到第二日。", "effects": [{ "type": "cultivation", "months": 32 }] },
+    { "id": "frenzy", "name": "狂血丹", "color": "#8c2f3f", "description": "裝備中的技法各加 25 點熟練度", "toxicity": 40, "lore": "服下之後握劍的手不再發抖。發抖的換成了旁邊的人。", "effects": [{ "type": "mastery", "points": 25 }] }
   ]
 }

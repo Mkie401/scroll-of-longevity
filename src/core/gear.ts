@@ -93,6 +93,7 @@ export function describePassive(passive: Passive): string {
   if (passive.steadfast) parts.push(`${signed(passive.steadfast).slice(1)} 機率抵抗控制與迷亂`);
   if (passive.ward) parts.push('開戰時抵擋對方第一次攻擊');
   if (passive.signature) parts.push(passive.signature.description);
+  if (passive.array) parts.push(passive.array.description);
   parts.push(...describeBody(passive), ...describeWay(passive));
   return parts.join('，');
 }
@@ -168,4 +169,13 @@ export function wear(life: Life, slot: GearSlot, id: string | null): void {
   if (id !== null && traitsOf(life).noGear) throw new Error('體質留不住外物');
   if (id !== null && (!life.gear.owned.includes(id) || byId(gearItems, id).slot !== slot)) throw new Error('不能裝備這件東西');
   life.gear.worn[slot] = id;
+}
+
+/** 失去一件裝備；嵌在上頭的獸核與開過的鋒一併沒了 */
+export function dropGear(life: Life, id: string): void {
+  const { gear, legends, training } = life;
+  gear.owned = gear.owned.filter((held) => held !== id);
+  for (const { id: slot } of gearRules.slots) if (gear.worn[slot] === id) gear.worn[slot] = null;
+  delete legends.cores[id];
+  training.tempered = training.tempered.filter((item) => item.id !== id);
 }

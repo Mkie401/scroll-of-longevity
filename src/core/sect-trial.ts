@@ -2,6 +2,7 @@ import { boonSum } from './boons';
 import { addBond, addRenown, isAround, nameOf, RIVAL_GONE, TRUSTED } from './circle';
 import type { Story } from './adventure';
 import { ancestorPages, byId, ranks, sectTrials, type SectTrial, type TrialTier, type TrialWay } from './data';
+import { awardPiece } from './formation';
 import { leaveWith, lootFavor, lootName, pack } from './haul';
 import { addChronicle, addLog, clampAttribute } from './life';
 import { newcomer } from './names';
@@ -98,7 +99,8 @@ export function enterTrial(save: LivingSave, rng: Rng): boolean {
 /** 帶著所得離開；走完全程的另記一筆 */
 function finish(save: LivingSave, rng: Rng, text: string, { half = false, done = false, told = false } = {}): string[] {
   const { name } = trialOf(save.life)!;
-  return leaveWith(save, rng, { text, half, told, record: done ? { text: `走完${name}，滿載而歸。`, kind: 'milestone' } : { text: `入${name}試煉，${half ? '力竭而退' : '半途折返'}。`, kind: 'normal' } });
+  const notes = leaveWith(save, rng, { text, half, told, record: done ? { text: `走完${name}，滿載而歸。`, kind: 'milestone' } : { text: `入${name}試煉，${half ? '力竭而退' : '半途折返'}。`, kind: 'normal' } });
+  return done ? [...notes, ...awardPiece(save.life)] : notes;
 }
 
 /** 走完一步：全程結束便離開，否則換上新的路，也可能遇上看中同一件東西的同門 */

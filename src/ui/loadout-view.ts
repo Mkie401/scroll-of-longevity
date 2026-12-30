@@ -19,6 +19,7 @@ import type { AppContext } from './app';
 import { playerLook } from './battle/look';
 import { POSES, drawFigure } from './battle/rig';
 import { canUnfold, defaultDomain, domainOf, openDomains, secondDomainOf } from '../core/domains';
+import { assembled, heldFormations, isComplete, piecesOf, PIECES } from '../core/formation';
 import { formationOf } from '../core/heirloom';
 import { heldTreasures } from '../core/treasure';
 import { treasureFact } from './treasure-text';
@@ -117,10 +118,11 @@ const heirloomEntry = (life: Life, item: Heirloom): Item => ({
 /** 功法與技法類的秘傳歸在功法與技法，不另外列出 */
 const standalone = (life: Life): Heirloom[] => heirlooms.filter(({ id, passive }) => passive && life.heirlooms.includes(id));
 const plateEntry = (life: Life, item: Plate): Item => ({
-  id: item.id, name: item.name, grade: 1, type: 'formation', icon: () => relicIcon(item), worn: life.loadout.formation === item.id,
+  id: item.id, name: item.name, grade: item.passive.array ? piecesOf(life, item.id) : 1, type: 'formation', icon: () => relicIcon(item), worn: life.loadout.formation === item.id,
+  ...(item.passive.array && !isComplete(life, item.id) && { mark: `殘陣 ${piecesOf(life, item.id)}/${PIECES}` }),
 });
 const formationEntry = (life: Life, id: string): Item => {
-  const item = formationOf(id);
+  const item = formationOf(life, id);
   return 'kind' in item ? heirloomEntry(life, item) : plateEntry(life, item);
 };
 const skillEntry = (life: Life, skill: Skill): Item => ({
@@ -150,6 +152,7 @@ function itemsOf(life: Life, tab: Tab): Item[] {
       ...life.knownArts.map((id) => artEntry(life, byId(arts, id))),
       ...standalone(life).map((item) => heirloomEntry(life, item)),
       ...life.plates.map((id) => plateEntry(life, byId(plates, id))),
+      ...heldFormations(life).map((item) => plateEntry(life, assembled(item, piecesOf(life, item.id)))),
     ];
   items.sort((a, b) => b.grade - a.grade);
   return tab === 'gear' ? [...items, ...heldTreasures(life).map(curioEntry), ...relics.filter(({ id }) => life.relics.includes(id)).map(relicEntry)] : items;
@@ -235,7 +238,7 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
     return h('button', {
       type: 'button', class: item.worn ? 'tile worn' : 'tile', 'data-item': item.id, 'data-grade': item.grade,
       'aria-pressed': String(item.id === selected), 'aria-label': `${label ? `${label}：` : ''}${item.name}，${gradeNames(tab)[item.grade]}${item.worn ? '，使用中' : ''}`, onClick,
-    }, item.icon(), item.mark && h('i', { class: item.pending ? 'pending' : undefined }, item.mark), h('b', {}, item.name));
+    }, item.icon(), item.mark && h('i', { class: item.pending ? 'pending' : undefined }, item.mark), h('b', { class: item.name.length > 5 ? 'long' : undefined }, item.name));
   }
 
   /** 施放條件：平時只是格位下的一行小字，點開才是選單 */
@@ -370,7 +373,7 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
       : item.type === 'art' ? artDetail(life, byId(arts, item.id))
         : item.id === ANTIDOTE ? antidoteDetail(life)
           : item.type === 'pill' ? (life.medicines.includes(item.id) ? elixirDetail(life, byId(elixirs, item.id)) : pillDetail(life, byId(pills, item.id)))
-            : item.type === 'formation' ? formationDetail(life, formationOf(item.id))
+            : item.type === 'formation' ? formationDetail(life, formationOf(life, item.id))
               : item.type === 'heirloom' ? heirloomDetail(byId(heirlooms, item.id))
           : item.type === 'curio' ? curioDetail(life, byId(treasures, item.id))
           : item.type === 'relic' ? relicDetail(life, byId(relics, item.id))
@@ -468,9 +471,10 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
 
   function formationDetail(life: Life, item: Heirloom | Plate): Detail {
     const laid = life.loadout.formation === item.id;
+    const grown = heldFormations(life).find(({ id }) => id === item.id)?.levels[piecesOf(life, item.id)];
     return {
-      title: `${item.name}（陣法）`,
-      lines: [describePassive(item.passive!), item.lore],
+      title: `${item.name}（${item.passive!.array && !isComplete(life, item.id) ? `殘陣 ${piecesOf(life, item.id)}/${PIECES}` : '陣法'}）`,
+      lines: [describePassive(item.passive!), ...(grown ? [`再得一片：${grown.description}`] : []), item.lore],
       controls: [button(laid ? '收起' : '佈陣', () => change(life, { formation: laid ? null : item.id }), { primary: !laid })],
     };
   }

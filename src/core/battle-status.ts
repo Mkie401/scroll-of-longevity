@@ -1,3 +1,4 @@
+import type { ArrayRule, ArrayState } from './formation-rules';
 import type { Unit } from './battle';
 import { STAT_NAMES } from './gear';
 import type { SignatureRule } from './signature-rules';
@@ -75,6 +76,16 @@ export const defianceOf = ({ hp, stats, passives }: Unit, key: 'damage' | 'spiri
 export const ascendBonus = ({ ascension, passives }: Unit): number =>
   ascension * passives.reduce((sum, { ascend }) => sum + (ascend?.step ?? 0), 0);
 
+const COUNTED: Partial<Record<ArrayRule['type'], string>> = {
+  halberds: '金戈', flood: '水位', suns: '烈日', peaks: '壓山', scars: '劍痕', storm: '雷雲', crucible: '爐中', tombs: '劍塚', ghosts: '附魂', threads: '情絲',
+};
+const countOfArray = ({ type }: ArrayRule, { count, pool }: ArrayState): number => (type === 'sea' ? Math.round(pool) : COUNTED[type] ? count : 0);
+/** 陣法的名字，後面跟著目前累積了多少 */
+function arrayLabel(rule: ArrayRule, state: ArrayState): string {
+  const count = countOfArray(rule, state);
+  return count ? `${rule.name}．${rule.type === 'sea' ? '血海' : COUNTED[rule.type]} ${count}` : rule.name;
+}
+
 /** 此刻身上所有的增益與減益，增益在前 */
 export function statusesOf(unit: Unit): BattleStatus[] {
   const { control, poison, confused, seals, wards, freeCasts, empowered, guarding, steady, goesFirst, formation, passives, rebirths, skills, shield, sanctity, nullify, ascension, thrifty, hasty, composed, uphill, thorns, exposed, renewing, momentum, forbidden, reprisal, history, mirrored, emptySlots, hexagram, foreseen, debts, qi, stats, asked, asking } = unit;
@@ -115,6 +126,12 @@ export function statusesOf(unit: Unit): BattleStatus[] {
   add(undo && unit.undone < undo.times, () => ({ id: 'undo', good: true, name: `悔棋 x${undo!.times - unit.undone}`, detail: `回合結束時氣血低於 ${percent(undo!.under)}，雙方退回${undo!.rounds}回合前`, count: undo!.times - unit.undone }));
   add(unit.standing === 'risen', () => ({ id: 'risen', good: true, name: '半步', detail: '只剩一口氣，出完最後一招才會倒下' }));
   add(asked, () => ({ id: 'asked', good: true, name: '問天未答', detail: `下一次出手是重擊「${asking!.answer.name}」，不耗靈力` }));
+  const { guise, dream, warden, dimmed } = unit;
+  add(guise === 'phantom', () => ({ id: 'phantom', good: true, name: '幻影', detail: `打向他的攻擊有 ${percent(warden!.phantom!.elude)} 會落空，下一次現形才是真身` }));
+  add(guise === 'bared', () => ({ id: 'bared', good: false, name: '真身', detail: `受到的攻擊傷害 ${signed(warden!.phantom!.bare)}` }));
+  add(dream === 'asleep', () => ({ id: 'slumber', good: true, name: '沉睡', detail: `不會出手，受到的攻擊傷害 -${percent(warden!.slumber!.guard)}。失去 ${percent(warden!.slumber!.stir)} 氣血就會驚醒`, rounds: Math.max(1, warden!.slumber!.rounds - Math.max(1, now) + 1) }));
+  add(dream === 'waking', () => ({ id: 'waking', good: true, name: '夢醒', detail: `下一次出手是重擊「${warden!.slumber!.blow.name}」，不耗靈力` }));
+  add(dimmed, () => ({ id: 'dimmed', good: false, name: '燈滅', detail: `這回合的攻擊有 ${percent(dimmed)} 會落空，以神識施展的不受影響`, rounds: 1 }));
   const { trove } = unit;
   // 劍、衣服與靈寶可能各有一種機制
   const holds = <T extends SignatureRule['type']>(type: T) => passives.find(({ signature }) => signature?.type === type)?.signature as Extract<SignatureRule, { type: T }> | undefined;
@@ -142,6 +159,8 @@ export function statusesOf(unit: Unit): BattleStatus[] {
   add(trove.blood >= 1, () => ({ id: 'blood', good: true, name: '碗中血', detail: `氣血見底時一口飲盡，可回復約 ${Math.round(trove.blood)} 點`, count: Math.round(trove.blood) }));
   add(holds('knot'), () => ({ id: 'knot', good: true, name: '相思', detail: '自己中的控制與負面狀態，對方同受一份；對方回復氣血時，自己也跟著回復' }));
   add(trove.rising.length, () => ({ id: 'rising', good: true, name: `棺釘 x${trove.rising.length}`, detail: '倒下的屍傀正要爬起', count: trove.rising.length }));
+  const own = passives.find(({ array }) => array)?.array;
+  add(own, () => ({ id: 'array', good: true, name: arrayLabel(own!, unit.array), detail: own!.description, ...(countOfArray(own!, unit.array) > 0 && { count: countOfArray(own!, unit.array) }) }));
   const passiveOf = <K extends 'augury' | 'simplicity' | 'drought'>(key: K) => passives.find((passive) => passive[key])?.[key];
   add(mirrored, () => ({ id: 'mirror', good: true, name: '鑑心', detail: `照見對方的${STAT_NAMES[mirrored!]}補足自身，負面狀態有機率映回` }));
   const plain = passiveOf('simplicity');

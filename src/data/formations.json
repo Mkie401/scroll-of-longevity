@@ -1,0 +1,182 @@
+[
+  {
+    "id": "goldArray", "name": "天罡裂金大陣", "sect": "gengjin", "look": {"color": "#c9a24a", "shape": "array"},
+    "lore": "三十六柄金戈懸在頭頂，柄上刻著歷代宗主的名字。陣成那日，山下的鐵匠鋪同時停了錘。",
+    "gain": "金戈從臺底浮起，對著你低了低頭。",
+    "levels": [
+      {"type": "halberds", "power": 0.3, "max": 4, "description": "每回合鑄成一柄金戈，至多 4 柄。放出冷卻 5 回合以上的重招時，金戈一齊落下，每柄 30% 傷害"},
+      {"type": "halberds", "power": 0.4, "max": 5, "description": "每回合鑄成一柄金戈，至多 5 柄。放出冷卻 5 回合以上的重招時，金戈一齊落下，每柄 40% 傷害"},
+      {"type": "halberds", "power": 0.45, "max": 6, "full": true, "description": "每回合鑄成一柄金戈，至多 6 柄。放出冷卻 5 回合以上的重招時，金戈一齊落下，每柄 45% 傷害；落下之後，那門重招的冷卻只剩一半"}
+    ]
+  },
+  {
+    "id": "woodArray", "name": "萬木纏天大陣", "sect": "changqing", "look": {"color": "#4f8a5b", "shape": "array"},
+    "lore": "陣眼是一粒種子。種下去的人說不用管它，它自己會找到該纏的東西。",
+    "gain": "種子在你掌心裂開一道縫，伸出一根很細的藤。",
+    "levels": [
+      {"type": "vines", "every": 4, "slots": 1, "rounds": 2, "sap": 0.03, "description": "每 4 回合，藤蔓纏死對方一門技法，2 回合內放不出來；每纏住一門，每回合替你吸回 3% 氣血"},
+      {"type": "vines", "every": 3, "slots": 1, "rounds": 2, "sap": 0.04, "description": "每 3 回合，藤蔓纏死對方一門技法，2 回合內放不出來；每纏住一門，每回合替你吸回 4% 氣血"},
+      {"type": "vines", "every": 3, "slots": 2, "rounds": 2, "sap": 0.04, "full": true, "description": "每 3 回合，藤蔓纏死對方兩門技法，2 回合內放不出來；每纏住一門，每回合替你吸回 4% 氣血；鬆開時，被纏的技法要重新冷卻"}
+    ]
+  },
+  {
+    "id": "seaArray", "name": "滄海無量大陣", "sect": "canglan", "look": {"color": "#4d83a6", "shape": "array"},
+    "lore": "陣圖上只畫了一條線。看久了，那條線會自己往上漲。",
+    "gain": "海水漫過你的腳背，停住，像在認人。",
+    "levels": [
+      {"type": "flood", "need": 10, "description": "你每打中一段，水位漲一尺。漲滿 10 尺，大潮拍下，對方暈眩 1 回合，每 3 回合至多一次"},
+      {"type": "flood", "need": 8, "description": "你每打中一段，水位漲一尺。漲滿 8 尺，大潮拍下，對方暈眩 1 回合，每 3 回合至多一次"},
+      {"type": "flood", "need": 8, "full": true, "description": "你每打中一段，水位漲一尺。漲滿 8 尺，大潮拍下，對方暈眩 1 回合，每 3 回合至多一次；大潮落下時你立刻再出手一次，水位只退一半"}
+    ]
+  },
+  {
+    "id": "sunArray", "name": "九陽焚天大陣", "sect": "lieyang", "look": {"color": "#d2622e", "shape": "array"},
+    "lore": "古時天上有九個太陽，後來少了。烈陽谷的人說，是借來布陣，忘了還。",
+    "gain": "陣圖攤開的時候，你的影子有三個。",
+    "levels": [
+      {"type": "suns", "every": 3, "share": 0.35, "description": "每 3 回合升起一輪烈日，至多三輪。每有一輪，對方身上的灼燒多燒 35% 傷害"},
+      {"type": "suns", "every": 3, "share": 0.55, "description": "每 3 回合升起一輪烈日，至多三輪。每有一輪，對方身上的灼燒多燒 55% 傷害"},
+      {"type": "suns", "every": 2, "share": 0.6, "full": true, "description": "每 2 回合升起一輪烈日，至多三輪。每有一輪，對方身上的灼燒多燒 60% 傷害；三日同天之後，他身上的灼燒不再熄滅"}
+    ]
+  },
+  {
+    "id": "peakArray", "name": "五嶽鎮天大陣", "sect": "zhenyue", "look": {"color": "#8a7650", "shape": "array"},
+    "lore": "布陣的人不必會搬山，只要讓山相信，底下那個人欠它的。",
+    "gain": "腳下的石道沉了一寸，遠處的山近了一步。",
+    "levels": [
+      {"type": "peaks", "power": 0.8, "rounds": 3, "description": "對方每被你控制一次，一座山便壓在他身上，造成 80% 傷害。山壓 3 回合，壓著的時候，他的護盾與增益一律被壓碎"},
+      {"type": "peaks", "power": 1, "rounds": 99, "description": "對方每被你控制一次，一座山便壓在他身上，造成 100% 傷害。山不再離開，壓著的時候，他的護盾與增益一律被壓碎"},
+      {"type": "peaks", "power": 1.2, "rounds": 99, "full": true, "description": "對方每被你控制一次，一座山便壓在他身上，造成 120% 傷害。山不再離開，壓著的時候，他的護盾與增益一律被壓碎；壓滿三座，將他鎮入地底 2 回合不能行動，每場一次"}
+    ]
+  },
+  {
+    "id": "scarArray", "name": "太白斷空劍陣", "sect": "taibai", "look": {"color": "#8fb4c4", "shape": "array"},
+    "lore": "出過的劍並沒有回到鞘裡。它們還留在那個地方，等人走過去。",
+    "gain": "你收劍時，聽見身後還有一聲。",
+    "levels": [
+      {"type": "scars", "power": 0.3, "max": 3, "description": "你每打中一段，空中便留下一道劍痕，至多 3 道。對方每次出手都會撞上一道，受 30% 傷害"},
+      {"type": "scars", "power": 0.4, "max": 4, "description": "你每打中一段，空中便留下一道劍痕，至多 4 道。對方每次出手都會撞上一道，受 40% 傷害"},
+      {"type": "scars", "power": 0.45, "max": 5, "full": true, "description": "你每打中一段，空中便留下一道劍痕，至多 5 道。對方每次出手都會撞上一道，受 45% 傷害；滿 5 道時他若施放技法，劍痕同時斬落，那一招當場斬斷"}
+    ]
+  },
+  {
+    "id": "stormArray", "name": "紫霄萬雷大陣", "sect": "jiuxiao", "look": {"color": "#7b6bb0", "shape": "array"},
+    "lore": "陣開之後不要抬頭。雲會記住第一個看它的人。",
+    "gain": "雲開了一線，又合上，像眨了一下眼。",
+    "levels": [
+      {"type": "storm", "need": 4, "description": "你先出手的回合，頭頂積一層雷雲。積滿 4 層，你立刻多得一個回合"},
+      {"type": "storm", "need": 3, "description": "你先出手的回合，頭頂積一層雷雲。積滿 3 層，你立刻多得一個回合"},
+      {"type": "storm", "need": 3, "full": true, "description": "你先出手的回合，頭頂積一層雷雲。積滿 3 層，你立刻多得一個回合；那個回合施放的技法不進冷卻"}
+    ]
+  },
+  {
+    "id": "nightArray", "name": "永夜玄冰大陣", "sect": "lingshuang", "look": {"color": "#8cb0c6", "shape": "array"},
+    "lore": "入陣的人說裡頭只過了一夜。守陣的人不忍心告訴他，外面已經換了幾代掌燈的人。",
+    "gain": "碑上的冰退開一寸，露出一行還沒有寫完的字。",
+    "levels": [
+      {"type": "delay", "every": 3, "rounds": 2, "keep": 0.6, "description": "每 3 回合，對方施放的下一門技法會凍在半空，2 回合後才落下，只剩 60% 威力"},
+      {"type": "delay", "every": 3, "rounds": 2, "keep": 0.3, "description": "每 3 回合，對方施放的下一門技法會凍在半空，2 回合後才落下，只剩 30% 威力"},
+      {"type": "delay", "every": 2, "rounds": 2, "keep": 0.3, "full": true, "description": "每 2 回合，對方施放的下一門技法會凍在半空，2 回合後才落下，只剩 30% 威力；期間只要你凍結過他，那一招直接碎掉"}
+    ]
+  },
+  {
+    "id": "dharmaArray", "name": "大日金剛大陣", "sect": "jingang", "look": {"color": "#c99a3a", "shape": "array"},
+    "lore": "苦行方丈說，挨過的打都是經文。念過一遍，就不必再念第二遍。",
+    "gain": "銅人合掌，額上亮起一點金光，又落進你眉心。",
+    "levels": [
+      {"type": "diamond", "cut": 0.25, "description": "同一門技法第二次起打在你身上，傷害 -25%"},
+      {"type": "diamond", "cut": 0.45, "description": "同一門技法第二次起打在你身上，傷害 -45%"},
+      {"type": "diamond", "cut": 0.5, "full": true, "description": "同一門技法第二次起打在你身上，傷害 -50%；第三次起完全無效，你的下一次出手必定暴擊"}
+    ]
+  },
+  {
+    "id": "pillArray", "name": "八荒煉天大陣", "sect": "danding", "look": {"color": "#c8763a", "shape": "array"},
+    "lore": "以天為蓋，以地為爐。至於火候，丹鼎閣的人從來只說兩個字：看著。",
+    "gain": "地火矮了下去，像是給你讓出一個位子。",
+    "levels": [
+      {"type": "crucible", "need": 5, "drain": 0.05, "description": "每回合煉去你身上一個負面狀態，或對方身上一項增益，都沒有便抽他 5% 靈力入爐。煉滿 5 樣成一枚丹，回滿你的靈力"},
+      {"type": "crucible", "need": 3, "drain": 0.08, "description": "每回合煉去你身上一個負面狀態，或對方身上一項增益，都沒有便抽他 8% 靈力入爐。煉滿 3 樣成一枚丹，回滿你的靈力"},
+      {"type": "crucible", "need": 3, "drain": 0.1, "full": true, "description": "每回合煉去你身上一個負面狀態，或對方身上一項增益，都沒有便抽他 10% 靈力入爐。煉滿 3 樣成一枚丹，回滿你的靈力；第二枚丹讓所有技法冷卻歸零，第三枚多喚一個不佔上限的丹靈，之後從頭輪起"}
+    ]
+  },
+  {
+    "id": "starArray", "name": "紫微星斗大陣", "sect": "taiqing", "look": {"color": "#7f86b8", "shape": "array"},
+    "lore": "星星並不替誰安排什麼。只是站在陣裡的人，會忽然覺得別的路都不通。",
+    "gain": "碑林裡一點聲音也沒有。你抬頭，看見星位挪了一格。",
+    "levels": [
+      {"type": "stars", "every": 3, "power": 0.4, "description": "每 3 回合與對方比一次神識。你勝了，星光落在他身上，造成 40% 神識傷害，他這一回合只能放最弱的一招"},
+      {"type": "stars", "every": 3, "power": 0.7, "description": "每 3 回合與對方比一次神識。你勝了，星光落在他身上，造成 70% 神識傷害，他這一回合只能放最弱的一招"},
+      {"type": "stars", "every": 2, "power": 0.7, "full": true, "description": "每 2 回合與對方比一次神識。你勝了，星光落在他身上，造成 70% 神識傷害，他這一回合只能放最弱的一招，冷卻還要算在他最強的一招頭上"}
+    ]
+  },
+  {
+    "id": "taintArray", "name": "萬毒噬天大陣", "sect": "qiangu", "look": {"color": "#7c8f4a", "shape": "array"},
+    "lore": "百蟲母窟最深處的牆是乾淨的。什麼都沒有，連青苔也沒有。",
+    "gain": "一隻蟲爬上你的手背，寫了半個字，死了。",
+    "levels": [
+      {"type": "taint", "power": 0.6, "description": "毒會染上招式。對方再次施放用過的技法時，先受 60% 傷害，每多放一次再加一份"},
+      {"type": "taint", "power": 0.9, "description": "毒會染上招式。對方再次施放用過的技法時，先受 90% 傷害，每多放一次再加一份"},
+      {"type": "taint", "power": 1.2, "full": true, "description": "毒會染上招式。對方再次施放用過的技法時，先受 120% 傷害，每多放一次再加一份；同一門放滿三次便整門爛掉，這一場不能再用"}
+    ]
+  },
+  {
+    "id": "shadowArray", "name": "萬象歸虛魔陣", "sect": "wuxiang", "look": {"color": "#9a8cb0", "shape": "array"},
+    "lore": "陣裡站著一個人，和你一樣高。別問他是誰，他會反過來問你。",
+    "gain": "碑面上的你，比你晚一步轉過頭。",
+    "levels": [
+      {"type": "shadow", "share": 0.25, "description": "陣中站著你的虛影。對方每施放一門技法，它便學走，下一回合以 25% 威力打回去"},
+      {"type": "shadow", "share": 0.4, "description": "陣中站著你的虛影。對方每施放一門技法，它便學走，下一回合以 40% 威力打回去"},
+      {"type": "shadow", "share": 0.5, "full": true, "description": "陣中站著你的虛影。對方每施放一門技法，它便學走，下一回合以 50% 威力打回去；對方沒有出招的回合，它重放你的上一招"}
+    ]
+  },
+  {
+    "id": "tombArray", "name": "萬劍葬天魔陣", "sect": "canjian", "look": {"color": "#8a8d92", "shape": "array"},
+    "lore": "每一座塚裡都有一柄斷劍，每一柄都比它的主人多活了一會。",
+    "gain": "滿山斷劍響了一聲。你數了數，少了一柄。",
+    "levels": [
+      {"type": "tombs", "power": 0.2, "under": 0.2, "description": "你的氣血每掉兩成，陣中立起一座劍塚。御劍追擊時，每座劍塚多追一劍，各 20% 傷害"},
+      {"type": "tombs", "power": 0.25, "under": 0.2, "description": "你的氣血每掉兩成，陣中立起一座劍塚。御劍追擊時，每座劍塚多追一劍，各 25% 傷害"},
+      {"type": "tombs", "power": 0.3, "under": 0.2, "full": true, "description": "你的氣血每掉兩成，陣中立起一座劍塚。御劍追擊時，每座劍塚多追一劍，各 30% 傷害；氣血首次低於 20% 時，劍塚一起拔出，每座接連追擊一次"}
+    ]
+  },
+  {
+    "id": "ghostArray", "name": "萬鬼噬魂魔陣", "sect": "wanhun", "look": {"color": "#6d6787", "shape": "array"},
+    "lore": "牠們不恨誰，只是冷。看見有熱氣的東西，就靠過去。",
+    "gain": "崖上有個名字暗了。你袖子裡多了一點重量。",
+    "levels": [
+      {"type": "ghosts", "every": 7, "gnaw": 0.05, "might": 0.2, "description": "開戰先喚一縷怨魂，威力是尋常怨魂的 20%，每 7 回合再補上一縷。散去的怨魂附在對方身上，每回合各啃去 5% 神識傷害，也吃掉他一半的回靈"},
+      {"type": "ghosts", "every": 6, "gnaw": 0.07, "might": 0.3, "description": "開戰先喚一縷怨魂，威力是尋常怨魂的 30%，每 6 回合再補上一縷。散去的怨魂附在對方身上，每回合各啃去 7% 神識傷害，也吃掉他一半的回靈"},
+      {"type": "ghosts", "every": 5, "gnaw": 0.1, "might": 0.45, "full": true, "description": "開戰先喚一縷怨魂，威力是尋常怨魂的 45%，每 5 回合再補上一縷。散去的怨魂附在對方身上，每回合各啃去 10% 神識傷害，也吃掉他一半的回靈；附滿三縷便奪舍，他下一次攻擊打的是自己"}
+    ]
+  },
+  {
+    "id": "bloodArray", "name": "血海滔天魔陣", "sect": "xuesha", "look": {"color": "#a3483f", "shape": "array"},
+    "lore": "海是紅的，沒有魚。站在岸上的人說，浪聲聽起來像很多人在喘。",
+    "gain": "池水漲到你胸口，暖的，和你一起起伏。",
+    "levels": [
+      {"type": "sea", "pay": 0.1, "share": 0.25, "cap": 0.3, "description": "開戰獻出 10% 氣血化為血海，技法所耗的靈力與氣血都由血海支付，你造成的傷害有 25% 流回海中，最多存到最大氣血的 30%"},
+      {"type": "sea", "pay": 0.1, "share": 0.4, "cap": 0.4, "description": "開戰獻出 10% 氣血化為血海，技法所耗的靈力與氣血都由血海支付，你造成的傷害有 40% 流回海中，最多存到最大氣血的 40%"},
+      {"type": "sea", "pay": 0.1, "share": 0.5, "cap": 0.25, "full": true, "description": "開戰獻出 10% 氣血化為血海，技法所耗的靈力與氣血都由血海支付，你造成的傷害有 50% 流回海中；血海滿過最大氣血的 25% 時掀起血浪，多出的血全數砸向對方"}
+    ]
+  },
+  {
+    "id": "dustArray", "name": "紅塵迷天魔陣", "sect": "hehuan", "look": {"color": "#c06f86", "shape": "array"},
+    "lore": "陣裡什麼都沒有，只有一條很普通的街，和一個站在街口等你的人。",
+    "gain": "花落滿肩。你聽見有人喊你的名字，喊的是小名。",
+    "levels": [
+      {"type": "threads", "need": 5, "heal": 0.06, "description": "對方每打中你一次，便多一縷情絲。纏滿 5 縷，他下一次下不了手，反而替你回復 6% 氣血"},
+      {"type": "threads", "need": 4, "heal": 0.09, "description": "對方每打中你一次，便多一縷情絲。纏滿 4 縷，他下一次下不了手，反而替你回復 9% 氣血"},
+      {"type": "threads", "need": 4, "heal": 0.12, "full": true, "description": "對方每打中你一次，便多一縷情絲。纏滿 4 縷，他下一次下不了手，反而替你回復 12% 氣血，並親手把一項增益交給你"}
+    ]
+  },
+  {
+    "id": "graveArray", "name": "九幽煉屍魔陣", "sect": "shiyin", "look": {"color": "#6f7a62", "shape": "array"},
+    "lore": "九層土，一層埋一種人。最底下那層是空的，留給布陣的。",
+    "gain": "土堆裡伸出一隻手，把陣圖遞給了你。",
+    "levels": [
+      {"type": "graves", "step": 0.25, "saves": 0, "description": "對方每損失 25% 氣血，地底便爬出一具屍傀，不佔屍傀上限"},
+      {"type": "graves", "step": 0.2, "saves": 0, "description": "對方每損失 20% 氣血，地底便爬出一具屍傀，不佔屍傀上限"},
+      {"type": "graves", "step": 0.2, "saves": 2, "full": true, "description": "對方每損失 20% 氣血，地底便爬出一具屍傀，不佔屍傀上限；你受到致命一擊時，由一具屍傀替你倒下，每場兩次"}
+    ]
+  }
+]
