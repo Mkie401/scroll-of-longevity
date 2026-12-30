@@ -170,7 +170,7 @@ describe('陣法的機制', () => {
   });
 
   it('每一套完整陣法對上三座秘境的 BOSS 都打得完', () => {
-    const bosses = enemies.filter(({ warden }) => warden);
+    const bosses = enemies.filter(({ warden }) => warden && !warden.murk);
     expect(bosses).toHaveLength(3);
     for (const { sect, name, levels } of formations) {
       for (const { warden } of bosses) {

@@ -68,6 +68,7 @@ import type { Exploring } from './realm-parts';
 import { defeatNote, fleeNote, isFatal, openRealmEntry, realmButtons, realmDanger, realmScene } from './realm-view';
 import { describeEffects, skillLabel } from './skill-text';
 import { lamplight } from '../core/voyage';
+import { canCall, fightsBeside, shelterOf, sheltersOf } from '../core/comrade';
 import { dimness, type Warden } from '../core/warden-rules';
 import { signedPercent } from '../core/numbers';
 import { disguiseButtons, gateName } from './disguise-view';
@@ -300,6 +301,7 @@ export class LifeView {
         { id: 'fight', label: '迎戰', note: deadly ? '敗則此世終結' : delve ? defeatNote(life, delve) : bout || kind === 'lesson' ? '點到為止，敗亦無傷' : kind === 'arena' ? '敗則失去彩頭，經脈受損' : kind === 'enforcer' ? '敗則受傷，血稅加倍' : kind === 'siege' ? '敗則受傷，空手而回' : kind === 'elder' ? '點到為止，敗則失去押注' : '敗則受傷損修為', primary: !cowed, onClick: run({ type: 'fight' }) },
         ...(deadly && boonSum(life, 'burnLifespan') ? [{ id: 'burn', label: '燃壽迎戰', note: `耗壽元${duration(burnCost(life))}，全屬性 +${percent(balance.burnLifespan.stats)}`, onClick: run({ type: 'fight', burn: true }) }] : []),
         ...(offerCost(life) === null ? [] : [{ id: 'offer', label: '燃命決戰', note: `獻壽元${duration(offerCost(life)!)}，勝算約 ${percent(estimateWinRate(life, life.encounter, undefined, true))}`, onClick: run({ type: 'fight', offer: true }) }]),
+        ...(canCall(life, life.encounter) ? [{ id: 'call', label: '請她助戰', note: `吹響玉哨，此大境界一次，勝算約 ${percent(estimateWinRate(life, life.encounter, undefined, false, true))}`, onClick: run({ type: 'fight', call: true }) }] : []),
         prepare,
         ...(canSeekRefuge(life) ? [{ id: 'refuge', label: '退回山門', note: refugeCost(life) > life.sect!.merit ? `須 ${refugeCost(life)} 貢獻，不足` : `耗 ${refugeCost(life)} 貢獻，追殺就此中斷`, disabled: refugeCost(life) > life.sect!.merit, onClick: run({ type: 'refuge' }) }] : []),
         isCornered(life) ? { id: 'avoid', label: bout ? '認輸' : '逃離', note: bout ? '身子太重，退不下臺' : '身子太重，躲不開', disabled: true, onClick: () => undefined }
@@ -607,7 +609,7 @@ function encounterCard(life: Life, encounter: Encounter): Node[] {
     ...legendNotice(life, encounter),
     ...fieldNotice(life, encounter),
     ...(enemy.asking ? [askingNotice(enemy.asking)] : []),
-    ...(enemy.warden ? [wardenNotice(life, enemy.warden)] : []),
+    ...(enemy.warden ? [wardenNotice(life, encounter, enemy.warden)] : []),
     ...(boonSum(life, 'foresight') ? [foresight(life, encounter)] : isScouted(life.delve) ? [foresight(life, encounter, '摸底')] : []),
     ...(realmIndex(life.stage) >= balance.divineSense.realm ? [divineSense(life, encounter)] : []),
     ...(delve && !encounter.deadly && isFatal(delve) ? [h('p', { class: 'warning' }, '燈火所剩無幾，戰敗會使燈火耗盡，這一世會直接結束。')] : []),
@@ -646,7 +648,7 @@ const askingNotice = ({ every, below, haste, answer }: Asking): HTMLElement => h
   h('p', { class: 'note' }, '施放條件「敵方起勢」會把問天那一刻算在內。'));
 
 /** 秘境最深處三位守關者的打法，與可以怎麼應付 */
-function wardenNotice(life: Life, { phantom, slumber, snuff }: Warden): HTMLElement {
+function wardenNotice(life: Life, encounter: Encounter, { phantom, slumber, snuff, murk }: Warden): HTMLElement {
   const rules: [name: string, text: string][] = [];
   const tips: string[] = [];
   if (phantom) {
@@ -660,6 +662,14 @@ function wardenNotice(life: Life, { phantom, slumber, snuff }: Warden): HTMLElem
   if (snuff) {
     rules.push(['滅燈', `每${chineseNumber(snuff.every)}回合吹滅你的燈，那一回合你的攻擊有 ${percent(dimness(snuff, lamplight(life)))} 會落空`]);
     tips.push(`剩下的燈火愈多，落空的機會愈小，滿燈時只有 ${percent(dimness(snuff, 1))}。以神識施展的攻擊不靠眼睛，不受影響。`);
+  }
+  if (murk) {
+    const open = 1 - shelterOf(life, encounter);
+    const sheltered = sheltersOf(life, encounter).map(({ text, ratio }) => `${text}（擋去 ${percent(ratio)}）`);
+    rules.push(['蝕靈煞氣', `每回合抽走你 ${percent(murk.drain * open)} 靈力，回復的靈力少 ${percent(murk.thin * open)}`],
+      ['護持', sheltered.length ? `${sheltered.join('，')}，以上已經算進去` : '身上沒有能擋煞氣的東西']);
+    tips.push('靈力見底之後只剩普通攻擊。把耗靈少的技法排在前面，或趁靈力還在時搶快分出勝負。');
+    if (fightsBeside(life, encounter)) tips.push('皇族之女與你一同應戰，每三回合以鎖淵印封住它一門技法。');
   }
   return h('div', { class: 'foresight field-notice' },
     h('b', {}, '他的路數'),

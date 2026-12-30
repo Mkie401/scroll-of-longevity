@@ -3,12 +3,14 @@ import { describeAdventure, openChoices } from '../src/core/adventure';
 import { beatAt, nextBeat } from '../src/core/characters';
 import { adventures, byId, characters, gearItems, skills } from '../src/core/data';
 import { act } from '../src/core/game';
-import { rollGear } from '../src/core/gear';
+import { canCall, shelterOf, spendCall } from '../src/core/comrade';
+import { describePassive, rollGear } from '../src/core/gear';
 import { applyEffects } from '../src/core/rewards';
 import { Rng } from '../src/core/rng';
 import { parseSave } from '../src/core/save';
-import { canIntimidate } from '../src/core/travel';
-import type { Life, LivingSave } from '../src/core/types';
+import { canIntimidate, estimateWinRate } from '../src/core/travel';
+import { hasStatusIcon } from '../src/ui/status-icon';
+import type { Encounter, Life, LivingSave } from '../src/core/types';
 import { born, living, search } from './helpers';
 
 const heir = byId(characters, 'royalHeir');
@@ -112,5 +114,107 @@ describe('皇族之女', () => {
       expect(life.knownSkills).not.toContain('abyssSeal');
       expect(rollGear(life, new Rng(seed), 'treasure', true)?.id).not.toBe('dragonClasp');
     }
+  });
+});
+
+describe('玄溟沉淵', () => {
+  const abyss = (flags: string[], change: Partial<Life> = {}) => living(act(born(1, { location: 'sea', stage: 9, maxStage: 9, flags, adventures: [...others], stones: 5000, lifespanMonths: 12_000, ...change }), { type: 'move', to: 'lamplessSea' }).save);
+  const labels = (save: LivingSave) => openChoices(save, byId(adventures, save.life.adventure!)).map(({ choice }) => choice.label);
+  const finish = (save: LivingSave) => living(act(save, { type: 'choose', index: openChoices(save, byId(adventures, save.life.adventure!))[0]!.index }).save);
+  const routes: Record<string, string[]> = {
+    古卷: ['prMet', 'prSaved', 'prClasp', 'prBroke', 'prMethod'], 宮誓: ['prMet', 'prSpared'], 毀誓: ['prMet', 'prSpared', 'prUnsworn'], 奪珏: ['prMet', 'prSeized'],
+    清帳: ['prBetrayed', 'prReconciled'], 放走: ['prBetrayed', 'prReleased'], 懷恨: ['prBetrayed'], 已死: ['prBetrayed', 'prSlain'], 錯過: ['prMet'],
+  };
+
+  it('抵達無燈海就會發生，沒見過她的人遇不到', () => {
+    expect(abyss(['prMet']).life.adventure).toBe('prAbyss');
+    expect(living(act(born(1, { location: 'sea', stage: 9, adventures: [...others] }), { type: 'move', to: 'lamplessSea' }).save).life.adventure).toBeNull();
+    expect(nextBeat(born(1, { stage: 9, flags: ['prMet'] }), heir)!.id).toBe('prAbyss');
+  });
+
+  it.each(Object.entries(routes))('%s：三條路都走得通，每次只留一種結局', (_, flags) => {
+    const save = abyss(flags);
+    expect(labels(save)).toHaveLength(3);
+    const told = describeAdventure(save, byId(adventures, 'prAbyss')).join('');
+    expect(told.includes('她穿太長了')).toBe(!['prSeized', 'prUnsworn', 'prSlain'].some((id) => flags.includes(id)));
+    expect(told.includes('蓋住腕上的鎖')).toBe(['prSeized', 'prUnsworn'].some((id) => flags.includes(id)));
+    const ends = ['prJiaoSlain', 'prSealed', 'prPlundered'];
+    const slay = finish(save);
+    expect(slay.life.encounter).toMatchObject({ enemyId: 'abyssJiao', deadly: true });
+    const alone = flags.includes('prSlain');
+    expect(estimateWinRate(slay.life, slay.life.encounter!, 1)).toBeGreaterThanOrEqual(0);
+    const won = finish(settle(slay, true));
+    expect(won.life.flags.filter((id) => ends.includes(id))).toEqual(['prJiaoSlain']);
+    expect(won.life.flags.includes('prComrade')).toBe(!alone);
+    const fled = finish(living(act(slay, { type: 'avoid' }).save));
+    expect(fled.life.flags).toEqual(expect.arrayContaining(['prSealed', 'prPushedOut']));
+    const sealed = pick(save, '儀式做完');
+    expect(sealed.life.flags.filter((id) => ends.includes(id))).toEqual(['prSealed']);
+    expect(sealed.life.stones).toBeGreaterThan(save.life.stones);
+    const raid = pick(save, '奪走');
+    expect(raid.life.encounter!.enemyId).toBe('royalAncestor');
+    const plunder = finish(settle(raid, true));
+    expect(plunder.life.flags.filter((id) => ends.includes(id))).toEqual(['prPlundered']);
+    expect(plunder.life.gear.owned).toContain('abyssJue');
+    expect(plunder.life.deeds['ruined:harbor']).toBeDefined();
+    expect(finish(living(act(raid, { type: 'avoid' }).save)).life.flags).toEqual(expect.arrayContaining(['prSealed', 'prWanted']));
+  });
+
+  it('煞氣：古卷、玉扣與她同行各擋去一些，戰報說明一次', () => {
+    const jiao: Encounter = { enemyId: 'abyssJiao', stage: 9, strength: 1, deadly: true };
+    const bare = born(1, { stage: 9, flags: ['prSlain'] }).life;
+    expect(shelterOf(bare, jiao)).toBe(0);
+    expect(shelterOf({ ...bare, flags: ['prBroke'] }, jiao)).toBeCloseTo(0.4);
+    expect(shelterOf({ ...bare, flags: ['prBroke', 'prMethod'] }, jiao)).toBeCloseTo(0.55);
+    expect(shelterOf({ ...bare, flags: ['prSlain'], gear: { owned: ['dragonClasp'], worn: { sword: null, robe: null, treasure: 'dragonClasp' } } }, jiao)).toBeCloseTo(0.2);
+    const lines = (flags: string[]) => {
+      const { battle } = act(born(1, { stage: 9, flags, lifespanMonths: 12_000, encounter: jiao }), { type: 'fight' });
+      return battle!.report.rounds.flatMap(({ lines: all }) => all);
+    };
+    const [alone, together] = [lines(['prSlain']), lines(['prMethod', 'prBroke'])];
+    expect(alone.filter(({ text }) => text.includes('蝕靈煞氣'))).toHaveLength(1);
+    const drain = (all: typeof alone) => Number(/每回合流失(\d+)點靈力/.exec(all.find(({ text }) => text.includes('蝕靈煞氣'))!.text)![1]);
+    expect(drain(together)).toBeLessThan(drain(alone));
+    expect(alone[0]!.statuses.player.some(({ id }) => id === 'murk')).toBe(true);
+    expect(hasStatusIcon('murk')).toBe(true);
+    expect(together.some(({ text }) => text.includes('走在你前面半步'))).toBe(true);
+    expect(alone.some(({ text }) => text.includes('同伴'))).toBe(false);
+  });
+
+  it('鎮淵龍珏把煞氣轉向對手', () => {
+    expect(describePassive(byId(gearItems, 'abyssJue').passive)).toMatch(/對手每回合流失 \d+% 靈力.*歸你/);
+    const save = born(1, { stage: 9, gear: { owned: ['abyssJue'], worn: { sword: null, robe: null, treasure: 'abyssJue' } }, encounter: { enemyId: 'flood', stage: 9, strength: 1, deadly: false } });
+    const { battle } = act(save, { type: 'fight' });
+    expect(battle!.report.rounds[0]!.lines.some(({ text }) => text.includes('覆海蛟每回合流失'))).toBe(true);
+  });
+
+  it('玉哨：道標強敵可請她助戰，每個大境界一次；尋常交手請不到，被忘記也請不到', () => {
+    const boss: Encounter = { enemyId: 'flood', stage: 12, strength: 0.1, deadly: true, kind: 'boss' };
+    const save = born(1, { stage: 12, flags: ['prComrade'], encounter: { ...boss, kind: undefined, deadly: false } });
+    expect(canCall(save.life, save.life.encounter!)).toBe(false);
+    expect(() => act(save, { type: 'fight', call: true })).toThrow();
+    expect(canCall(save.life, boss)).toBe(true);
+    const palace = born(1, { stage: 12, flags: ['prComrade'] }).life;
+    expect(canCall(palace, { ...boss, kind: 'tribulation' })).toBe(true);
+    expect(canCall(palace, { ...boss, kind: 'scourge' })).toBe(false);
+    spendCall(palace);
+    expect(canCall(palace, boss)).toBe(false);
+    expect(canCall({ ...palace, stage: 15 }, boss)).toBe(true);
+    const lost = born(1, { stage: 20, flags: ['prComrade'] }).life;
+    Object.assign(lost.heaven, { trace: 999, forgotten: ['comrade'] });
+    expect(canCall(lost, boss)).toBe(false);
+  });
+
+  it('日後：道友在古域請你喝水，奪寶者會被她找上，還了本源就此作罷', () => {
+    expect(meet('voidPost', 12, ['prMet', 'prJiaoSlain', 'prComrade']).life.adventure).toBe('prWater');
+    expect(meet('harbor', 9, ['prMet', 'prSealed']).life.adventure).toBe('prCalm');
+    const save = meet('voidPost', 12, ['prMet', 'prPlundered', 'prWanted'], { cultivation: 1000 });
+    expect(save.life.adventure).toBe('prReckon');
+    const paid = pick(save, '還給她');
+    expect(paid.life.cultivation).toBeLessThan(1000);
+    expect(paid.life.flags).not.toContain('prWanted');
+    const slain = finish(settle(pick(save, '拔劍'), true));
+    expect(slain.life.flags).toContain('prSlain');
+    expect(slain.meta.pages).toContain('prLampNames');
   });
 });

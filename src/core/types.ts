@@ -153,7 +153,7 @@ export interface LegendState {
 /** 斂息或張揚 */
 export type Stance = 'veil' | 'flaunt';
 /** 會被天痕抹去記憶的舊識；ally 是柳青禾 */
-export type Acquaintance = CircleRole | 'ally';
+export type Acquaintance = CircleRole | 'ally' | 'comrade';
 
 /** 天道在這一世留下的痕跡 */
 export interface Heaven {
