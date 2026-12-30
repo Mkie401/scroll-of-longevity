@@ -167,7 +167,7 @@ export type Action =
   | { type: 'takeMedicine'; id: string }
   | { type: 'takeAntidote' }
   | { type: 'leaveSect'; way: LeavingWay }
-  | { type: 'fight'; burn?: boolean; /** 獻出壽元，發動祭命道體的神通 */ offer?: boolean }
+  | { type: 'fight'; burn?: boolean; /** 獻出壽元，發動祭命道體的神通 */ offer?: boolean; /** 吹玉哨請皇族之女助戰 */ call?: boolean }
   | { type: 'avoid' }
   /** 以威壓逼退低一個大境界以上的敵人 */
   | { type: 'intimidate' }
@@ -206,7 +206,7 @@ export type Action =
   /** 大乘圓滿，引動天劫 */
   | { type: 'startTribulation' }
   /** 迎戰眼前這一劫；可燃壽，也可發動祭命道體的神通 */
-  | { type: 'advanceTribulation'; burn?: boolean; offer?: boolean }
+  | { type: 'advanceTribulation'; burn?: boolean; offer?: boolean; call?: boolean }
   /** 第三劫前自斬修為，退回人間 */
   | { type: 'withdrawTribulation' }
   /** 斷橋前擇定終局 */
@@ -671,7 +671,7 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
       return { save };
     case 'fight': {
       const wasFull = isFull(life);
-      const battle = fightEncounter(save, rng, action.burn, action.offer);
+      const battle = fightEncounter(save, rng, action.burn, action.offer, action.call);
       if (battle.slainBy) return { ...end(save, battle.slainBy), battle };
       if (!wasFull) announceFull(life);
       greetMentor(save, rng);
@@ -716,7 +716,7 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
       return { save };
     case 'advanceTribulation': {
       faceTribulation(life);
-      const battle = fightEncounter(save, rng, action.burn, action.offer);
+      const battle = fightEncounter(save, rng, action.burn, action.offer, action.call);
       return battle.slainBy ? { ...end(save, battle.slainBy), battle } : { save, battle };
     }
     case 'withdrawTribulation':

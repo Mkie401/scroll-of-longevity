@@ -245,6 +245,8 @@ export interface Minion {
   mend?: number;
   /** 常伴的召喚物倒下後，隔幾回合重新凝聚 */
   reform?: number;
+  /** 每 every 回合出手時，封住對方一門技法 */
+  seal?: { every: number; rounds: number };
   attackText: string;
 }
 
@@ -754,6 +756,8 @@ export interface Passive extends PhysiquePassive, ArtPassive, RelicPassive, WayP
   ascend?: { from: number; step: number; layers: number };
   /** 開戰就在場上的召喚物 */
   companion?: string;
+  /** 蝕靈煞氣：對手每回合流失 drain 的靈力上限，回復的靈力少 thin；feed 是流失的靈力轉給自己的比例 */
+  murk?: { drain: number; thin: number; feed?: number };
   /** 氣血低於 below 時，傷害或神識的加成 */
   defiance?: { below: number; damage?: number; spirit?: number };
   /** 所有攻擊改以神識施展，普通攻擊的威力乘上這個倍率 */
@@ -1129,6 +1133,8 @@ export type Effect =
 /** 依這一世的線頭與上一世的重大選擇，才會出現的選項或結果 */
 export interface Condition {
   flags?: string[];
+  /** 有其中一個就算符合 */
+  anyFlags?: string[];
   without?: string[];
   echoes?: string[];
   withoutEchoes?: string[];

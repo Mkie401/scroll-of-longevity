@@ -224,7 +224,7 @@
     "name": "皇族之女",
     "hint": "落霞坊市的牌樓下新貼了一張皇榜，畫著一個戴帷帽的人。",
     "work": "鎮淵舊聞",
-    "echoes": ["prSaved", "prAllied", "prBetrayed", "prSeized"],
+    "echoes": ["prSaved", "prAllied", "prBetrayed", "prSeized", "prJiaoSlain", "prSealed", "prPlundered"],
     "pages": [
       {
         "id": "prEdict",
@@ -255,6 +255,24 @@
         "title": "半頁古卷",
         "preface": "從沙裡搶出來的，邊緣還在往下掉沙。",
         "text": "「其物既殘，可封，亦可——」\n後面撕掉了。她把這半頁看了一夜，天亮時說：夠了，知道還有另一條路，就夠了。"
+      },
+      {
+        "id": "prRoster",
+        "title": "陣眼名冊",
+        "preface": "老祖交給你的，封皮磨得發亮。他說留著也不知道該放在哪裡。",
+        "text": "「每人一行：名字，生辰，入陣的日子。寫得很省。\n有一行旁邊添了四個小字：怕黑，留燈。\n最後一行只填了名字與生辰，後面空著，墨已經磨好了，沒有用上。」"
+      },
+      {
+        "id": "prLastLine",
+        "title": "名冊的最後一行",
+        "preface": "你在客卿的位置上簽了名，筆是老祖遞過來的。",
+        "text": "「入陣，某年某月某日，晴。\n見證，護國客卿一名。\n此後百年無事。」\n下面還留著很多空行。"
+      },
+      {
+        "id": "prLampNames",
+        "title": "望潮港燈冊",
+        "preface": "從她懷裡掉出來的，字寫得很小，怕紙不夠。",
+        "text": "「一，賣餅的，燈掛在灶邊。二，修船的父子，兩人共一盞。三，剛過門的，燈還是新的。\n……\n一千四百三十二，守燈塔的。他是最後一個熄的。」"
       }
     ],
     "beats": [
@@ -266,16 +284,27 @@
         "reminder": "練氣時到落霞坊市走走，牌樓下新貼了一張皇榜。",
         "text": "落霞坊市的牌樓下圍了一圈人。新貼的皇榜蓋著朱印，說有逆賊竊走鎮國秘寶，格殺勿論。畫像上的人戴著帷帽，只露出半截下頷。隔壁茶棚裡，幾個跑海的商人正壓低了聲音說話，說的是東海。",
         "asides": [
-          {"echoes": ["prBetrayed"], "text": "你多看了畫像一眼，袖口無端一熱。低頭看時，什麼也沒有。"},
-          {"echoes": ["prSeized"], "withoutEchoes": ["prBetrayed"], "text": "畫像上的人明明沒有露出眼睛，你卻覺得，她在等你先把頭低下去。"},
+          {"echoes": ["prPlundered"], "text": "跑海的商人說起望潮港夜裡有多少盞燈。你脫口說了一個數字，不知道是從哪裡聽來的。"},
+          {
+            "echoes": ["prSealed"],
+            "withoutEchoes": ["prPlundered"],
+            "text": "你總覺得畫像上的人應該是背對著你的。這念頭一起，耳邊像是漲了一陣潮，很快又退了。"
+          },
+          {
+            "echoes": ["prJiaoSlain"],
+            "withoutEchoes": ["prPlundered", "prSealed"],
+            "text": "不知誰家的孩子在吹一只破哨子，難聽得要命。旁人都在皺眉，只有你站著聽完了。"
+          },
+          {"echoes": ["prBetrayed"], "withoutEchoes": ["prPlundered", "prSealed", "prJiaoSlain"], "text": "你多看了畫像一眼，袖口無端一熱。低頭看時，什麼也沒有。"},
+          {"echoes": ["prSeized"], "withoutEchoes": ["prBetrayed", "prPlundered", "prSealed", "prJiaoSlain"], "text": "畫像上的人明明沒有露出眼睛，你卻覺得，她在等你先把頭低下去。"},
           {
             "echoes": ["prSaved"],
-            "withoutEchoes": ["prBetrayed", "prSeized"],
+            "withoutEchoes": ["prBetrayed", "prSeized", "prPlundered", "prSealed", "prJiaoSlain"],
             "text": "你看著畫像，無端覺得畫師畫錯了。她推人的時候，手勁要大得多。這念頭來得沒有道理。"
           },
           {
             "echoes": ["prAllied"],
-            "withoutEchoes": ["prBetrayed", "prSeized", "prSaved"],
+            "withoutEchoes": ["prBetrayed", "prSeized", "prSaved", "prPlundered", "prSealed", "prJiaoSlain"],
             "text": "你看著畫像，無端想起一間染坊的後院，滿院子的布都是青的。你從沒去過那種地方。"
           }
         ],
@@ -507,6 +536,313 @@
             ]
           }
         ]
+      },
+      {
+        "id": "prAbyss",
+        "name": "玄溟沉淵",
+        "locations": ["lamplessSea"],
+        "minStage": 9,
+        "maxStage": 11,
+        "anyFlags": ["prMet", "prBetrayed"],
+        "speaker": "皇室老祖",
+        "reminder": "元嬰期間到東海的無燈海，再往外就是玄溟沉淵。去之前把靈力與技法備妥，淵底的煞氣會蝕去靈力。",
+        "text": "無燈海的霧退了。霧一退，才看見海面裂著一道口子，海水往裡頭落，落下去沒有聲音。裂口邊停著皇室的大船，船頭跪了一圈供奉，圈裡坐著一個穿禮服的姑娘，袖子長得蓋住了手。皇室老祖站在她身後，替她把衣領理平，手勢很熟。你身旁有人低聲說：那是我妹妹。禮服是照我的身量裁的，她穿太長了。老祖沒有回頭：道友來得正好。老夫自己下去坐過三回，血太老，它不收。",
+        "retellings": [
+          {
+            "flags": ["prSlain"],
+            "text": "無燈海的霧退了。霧一退，才看見海面裂著一道口子，海水往裡頭落，落下去沒有聲音。裂口邊停著皇室的大船，船頭跪了一圈供奉，圈裡坐著一個穿禮服的姑娘，袖子長得蓋住了手。皇室老祖站在她身後，替她把衣領理平，手勢很熟。她抬起頭，看的不是你的臉，是你的袖口：姊姊小時候也在我袖子上畫過這個，說走散了好認。老祖沒有回頭：道友來得正好。老夫自己下去坐過三回，血太老，它不收。"
+          },
+          {
+            "anyFlags": ["prSeized", "prUnsworn"],
+            "text": "無燈海的霧退了。霧一退，才看見海面裂著一道口子，海水往裡頭落，落下去沒有聲音。裂口邊停著皇室的大船，船頭跪了一圈供奉，圈裡坐著的就是她。禮服裁得正好，看得出是很久以前就量過的。皇室老祖站在她身後，替她把衣領理平，手勢很熟。她看見了你，沒有出聲，只把袖口往下拉了拉，蓋住腕上的鎖。老祖沒有回頭：道友來得正好。老夫自己下去坐過三回，血太老，它不收。"
+          }
+        ],
+        "asides": [
+          {"flags": ["prSeized"], "text": "供奉遞來一張禮單，請你核對。謝恩那一欄寫著你的名字。"},
+          {"flags": ["prUnsworn"], "text": "宮裡斟酌了這麼多年，日子終於挑好了。"},
+          {
+            "flags": ["prSpared"],
+            "without": ["prUnsworn"],
+            "text": "供奉當年立過誓，不傷她的性命，所以沒有人攔她。誓言裡沒有提她的妹妹。"
+          },
+          {"flags": ["prMethod"], "text": "那卷古法她已經背熟了。她說底下該怎麼走都寫得很細，只有最後一段，寫了四個字：與之相搏。"},
+          {"flags": ["prBroke"], "without": ["prMethod"], "text": "那半頁古卷縫在她的衣襟裡。撕掉的那一半寫了什麼，今天就會知道。"},
+          {"flags": ["prReconciled"], "text": "她站得離你有三步遠，沒有打招呼。這是當年說好的。"},
+          {"flags": ["prReleased"], "text": "她看了你一眼：你那天為什麼放我走，我想了很多年。等上來了再問你。"},
+          {
+            "flags": ["prBetrayed"],
+            "without": ["prReconciled", "prReleased", "prSlain"],
+            "text": "她的劍原本朝著你，看了一眼船頭，又轉了過去：你的帳，先記著。"
+          },
+          {
+            "flags": ["prMet"],
+            "without": ["prBroke", "prSpared", "prSeized", "prBetrayed"],
+            "text": "西漠她一個人去了，只帶回幾行抄來的殘句。她沒有問你為什麼沒有來。"
+          },
+          {"flags": ["prClasp"], "without": ["prSlain"], "text": "你身上那枚玉扣輕輕響了一聲。她髮間的那一枚，也跟著響了一聲。"}
+        ],
+        "choices": [
+          {
+            "label": "與她一同下去，把它斬了",
+            "hint": "死鬥，淵底煞氣會蝕去靈力；落敗則此世終結",
+            "without": ["prSlain"],
+            "outcomes": [
+              {
+                "anyFlags": ["prSeized", "prUnsworn"],
+                "text": "你一劍斬斷她腕上的鎖。她揉了揉手腕，順手從陣眼裡抄起那枚古玉：我還以為你是來觀禮的。老祖抬手止住要上前的供奉：讓他們去。若是上不來，血也是一樣的。",
+                "effects": [
+                  {
+                    "type": "fight",
+                    "enemyId": "abyssJiao",
+                    "offset": 0,
+                    "strength": 1.7,
+                    "deadly": true,
+                    "sequel": {"won": "prSlayWon", "lost": "prSlayLost"}
+                  }
+                ]
+              },
+              {
+                "flags": ["prSpared"],
+                "without": ["prUnsworn"],
+                "text": "她從供奉手裡一把奪回古玉，掂了掂：你保過我一次，這回換我走前面。老祖抬手止住要上前的供奉：讓他們去。若是上不來，血也是一樣的。",
+                "effects": [
+                  {
+                    "type": "fight",
+                    "enemyId": "abyssJiao",
+                    "offset": 0,
+                    "strength": 1.7,
+                    "deadly": true,
+                    "sequel": {"won": "prSlayWon", "lost": "prSlayLost"}
+                  }
+                ]
+              },
+              {
+                "without": ["prSeized", "prSpared"],
+                "text": "她把古玉按進你掌心，涼得像一塊冰：抓緊，底下很黑。說完想了想，又補了一句：我也怕黑。老祖抬手止住要上前的供奉：讓他們去。若是上不來，血也是一樣的。",
+                "effects": [
+                  {
+                    "type": "fight",
+                    "enemyId": "abyssJiao",
+                    "offset": 0,
+                    "strength": 1.7,
+                    "deadly": true,
+                    "sequel": {"won": "prSlayWon", "lost": "prSlayLost"}
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "label": "一個人下去，把它斬了",
+            "hint": "死鬥，沒有人與你同行，淵底煞氣會蝕去靈力；落敗則此世終結",
+            "flags": ["prSlain"],
+            "outcomes": [
+              {
+                "text": "那片沙丘皇室篩了三年，真的古玉就嵌在陣眼上。你伸手取下來，那姑娘沒有攔你，只問：底下很黑，你帶燈了嗎？",
+                "effects": [
+                  {
+                    "type": "fight",
+                    "enemyId": "abyssJiao",
+                    "offset": 0,
+                    "strength": 1.7,
+                    "deadly": true,
+                    "sequel": {"won": "prSlayAlone", "lost": "prSlayAloneLost"}
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "label": "站到老祖那一邊，讓儀式做完",
+            "hint": "犧牲一人，換取百年安寧；得皇室重賞，封為護國客卿",
+            "outcomes": [
+              {
+                "flags": ["prSlain"],
+                "text": "沒有人攔著。那姑娘站起來時踩到了衣襬，你伸手扶了一把。她說：謝謝。然後自己走到裂口邊，坐了下去。海面合攏，像是從來沒有裂開過，天一點一點藍了回來。老祖翻開一本舊冊子，請你以護國客卿的身分，在最後一行旁邊簽名作證。",
+                "effects": [
+                  {"type": "flag", "id": "prSealed"},
+                  {"type": "flag", "id": "lateGrateful:city"},
+                  {"type": "clearFlag", "id": "prWanted"},
+                  {"type": "stones", "value": 150},
+                  {"type": "gear", "tier": 3},
+                  {"type": "renown", "value": 30},
+                  {"type": "cultivation", "months": 12},
+                  {"type": "page", "id": "prLastLine"}
+                ]
+              },
+              {
+                "anyFlags": ["prSeized", "prUnsworn"],
+                "without": ["prSlain"],
+                "text": "供奉遞來一面陣旗，你接了。她看著你手裡的旗，點了點頭，像是猜了很久的事終於有了答案。她自己站起來，走到裂口邊，坐了下去。海面合攏，像是從來沒有裂開過，天一點一點藍了回來。老祖翻開一本舊冊子，請你以護國客卿的身分，在最後一行旁邊簽名作證。",
+                "effects": [
+                  {"type": "flag", "id": "prSealed"},
+                  {"type": "flag", "id": "lateGrateful:city"},
+                  {"type": "clearFlag", "id": "prWanted"},
+                  {"type": "stones", "value": 150},
+                  {"type": "gear", "tier": 3},
+                  {"type": "renown", "value": 30},
+                  {"type": "cultivation", "months": 12},
+                  {"type": "page", "id": "prLastLine"}
+                ]
+              },
+              {
+                "without": ["prSeized", "prUnsworn", "prSlain"],
+                "text": "你走到老祖身旁，站住了。她看了你很久，然後把劍插在甲板上，走進圈裡，解開妹妹身上的帶子，把禮服穿到自己身上：本來就是照我的身量裁的。她坐了下去。海面合攏，像是從來沒有裂開過，天一點一點藍了回來。老祖翻開一本舊冊子，請你以護國客卿的身分，在最後一行旁邊簽名作證。",
+                "effects": [
+                  {"type": "flag", "id": "prSealed"},
+                  {"type": "flag", "id": "lateGrateful:city"},
+                  {"type": "clearFlag", "id": "prWanted"},
+                  {"type": "stones", "value": 150},
+                  {"type": "gear", "tier": 3},
+                  {"type": "renown", "value": 30},
+                  {"type": "cultivation", "months": 12},
+                  {"type": "page", "id": "prLastLine"}
+                ]
+              }
+            ]
+          },
+          {
+            "label": "趁亂奪走古玉與淵底本源",
+            "hint": "死鬥，與皇室老祖一戰；得手則沉淵失控，東海受災，皇室與她都成死敵",
+            "outcomes": [
+              {
+                "text": "起陣的那一刻，船上沒有一雙眼睛會看你。這一點你算對了，只算漏了老祖。他轉過身來，看上去並不意外：老夫年輕的時候，也這麼想過。",
+                "effects": [
+                  {
+                    "type": "fight",
+                    "enemyId": "royalAncestor",
+                    "offset": 0,
+                    "strength": 2,
+                    "deadly": true,
+                    "sequel": {"won": "prPlunderWon", "lost": "prPlunderLost"}
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "prCalm",
+        "name": "很清的潮水",
+        "locations": ["harbor"],
+        "minStage": 9,
+        "flags": ["prSealed"],
+        "reminder": "沉淵合上了。日後路過望潮港，可以去看看潮水。",
+        "text": "望潮港的潮水清得看得見底。漁人說這幾年網網都滿，是託了一位貴人的福，至於是哪一位，沒有人說得上來。碼頭邊新立了一座小祠，裡頭沒有像，只供著一頂帷帽。",
+        "retellings": [
+          {
+            "flags": ["prSlain"],
+            "text": "望潮港的潮水清得看得見底。漁人說這幾年網網都滿，是託了一位貴人的福，至於是哪一位，沒有人說得上來。碼頭邊新立了一座小祠，裡頭沒有像，只供著一截裁下來的衣袖。"
+          }
+        ],
+        "choices": [
+          {
+            "label": "問漁人，祠裡供的是誰",
+            "hint": "聽聽外頭的人怎麼說",
+            "outcomes": [
+              {
+                "text": "老漁人想了一會兒：官家只說是貴人。我猜年紀不大，送來的東西都小小一件。他又說，祠裡的規矩是夜裡不熄燈，也不知道是誰定的。",
+                "effects": [
+                  {"type": "cultivation", "months": 10},
+                  {"type": "attribute", "id": "insight", "value": 1}
+                ]
+              }
+            ]
+          },
+          {
+            "label": "替祠裡的燈添一點油",
+            "hint": "坐一會兒再走",
+            "outcomes": [
+              {
+                "text": "你坐到天黑。潮水漲上來，又退下去，很守時。你替她算了算，還有九十幾年。",
+                "effects": [{"type": "cultivation", "months": 10}, {"type": "attribute", "id": "mood", "value": 1}]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "prWater",
+        "name": "請你喝水",
+        "locations": ["voidPost"],
+        "minStage": 12,
+        "flags": ["prComrade"],
+        "speaker": "皇族之女",
+        "reminder": "化神之後到古域驛站歇歇腳，她說過要請你喝水。",
+        "text": "驛站最裡頭那張桌子，有人把一碗水推到對面，抬頭看你：等你半天了。天外的水一碗要三枚靈石，比西漠還貴。她的靴子磨得很薄，看來這些年走了不少路。",
+        "choices": [
+          {
+            "label": "坐下來，聽她說這些年",
+            "hint": "喝完這一碗",
+            "outcomes": [
+              {
+                "text": "她去過的地方，有一半是走錯了路才到的。說到第三碗水，她忽然停下來：我算過，我本來活不到今天。然後把碗裡的水喝完，接著說下一個地方。",
+                "effects": [{"type": "cultivation", "months": 12}, {"type": "attribute", "id": "mood", "value": 1}]
+              }
+            ]
+          },
+          {
+            "label": "問她妹妹可好",
+            "hint": "替她高興",
+            "outcomes": [
+              {
+                "text": "拜了宗門，劍練得比我好。只是新衣裳的袖子都要改短，改成了習慣，改得太短了，冬天凍得直搓手。她說這話的時候，笑得很得意。",
+                "effects": [
+                  {"type": "cultivation", "months": 12},
+                  {"type": "attribute", "id": "insight", "value": 1}
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "prReckon",
+        "name": "望潮港的燈",
+        "locations": ["voidPost", "dryAbyss", "starRift"],
+        "minStage": 12,
+        "flags": ["prPlundered"],
+        "without": ["prSlain"],
+        "speaker": "皇族之女",
+        "reminder": "望潮港的燈熄了，她不會就這樣算了。化神之後走進天外古域，留意路中央的人。",
+        "text": "路中央坐著一個人，膝上橫著劍。你認了一會兒才認出來，她沒有戴帷帽。望潮港原本有一千四百三十二盞燈，她說，我數了三年，每一盞都對上了名字。我不是來聽你解釋的。",
+        "choices": [
+          {
+            "label": "拔劍",
+            "hint": "死鬥，落敗則此世終結",
+            "outcomes": [
+              {
+                "text": "她點點頭，把一本小冊子收進懷裡，收得很仔細，然後才站起來。",
+                "effects": [
+                  {
+                    "type": "fight",
+                    "enemyId": "royalHeir",
+                    "offset": 0,
+                    "strength": 1.7,
+                    "deadly": true,
+                    "sequel": {"won": "prReckonWon"}
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "label": "把淵底本源還給她",
+            "hint": "損失四成修為，她拿去填沉淵",
+            "outcomes": [
+              {
+                "text": "那團光離開你的時候，比來的時候重得多。她用帷帽的紗把它包了三層，轉身就走，走出很遠才停了一下，沒有回頭：一千四百三十二。你也記著。",
+                "effects": [
+                  {"type": "loseCultivation", "ratio": 0.4},
+                  {"type": "flag", "id": "prReturned"},
+                  {"type": "clearFlag", "id": "prWanted"},
+                  {"type": "attribute", "id": "mood", "value": 1}
+                ]
+              }
+            ]
+          }
+        ]
       }
     ],
     "sequels": [
@@ -523,7 +859,7 @@
               {
                 "text": "她說要去西漠，那裡有一座沉在沙裡的古國，藏書比皇宮還老。她從髮間取下一枚玉扣，塞進你手裡：拿著，日後換了臉我也認得你。我欠你一次，不算在靈石裡。",
                 "effects": [
-                  {"type": "gear", "id": "dragonClasp"},
+                  {"type": "gear", "id": "dragonClasp"}, {"type": "flag", "id": "prClasp"},
                   {"type": "page", "id": "prAnchor"},
                   {"type": "flag", "id": "prMet"},
                   {"type": "flag", "id": "prSaved"},
@@ -562,7 +898,7 @@
               {
                 "text": "她擰著袖子上的髒水，半天才說：我推過你一次了。她把一枚玉扣塞給你，又告訴你：東海底下鎖著一樣東西，鎖了很多年。鎖要拿人去餵，百年一個，都是我家的人。這一回輪到她。她要去西漠的沉沙古國找別的法子。你要是還願意認得我，她說，就拿著這個。",
                 "effects": [
-                  {"type": "gear", "id": "dragonClasp"},
+                  {"type": "gear", "id": "dragonClasp"}, {"type": "flag", "id": "prClasp"},
                   {"type": "page", "id": "prAnchor"},
                   {"type": "flag", "id": "prMet"},
                   {"type": "flag", "id": "prSaved"}
@@ -803,6 +1139,198 @@
               {
                 "text": "天亮時你在靴子裡找到一張字條，不知是什麼時候放進去的，上頭只有三個字：先記著。",
                 "effects": [{"type": "flag", "id": "prHunted"}, {"type": "cultivation", "months": 3}]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "prSlayWon",
+        "name": "淵底天亮",
+        "speaker": "皇族之女",
+        "text": "魔蛟斷成三截，最大的一截還在動，動了很久才停。四周的紅水慢慢變清，抬頭能看見船底，還有一點日光。她找到了那塊當作陣眼的石頭，石面被人坐出一道淺淺的凹痕。她坐上去試了試：剛剛好。然後站了起來。",
+        "asides": [
+          {"flags": ["prSeized"], "text": "她從袖子裡摸出那張寫著你名字的禮單，撕成兩半，一半替你裹了手上的傷，一半替自己裹。"},
+          {
+            "flags": ["prBetrayed"],
+            "without": ["prReconciled", "prReleased"],
+            "text": "你袖口那一點青色，不知什麼時候沒有了。帳清了，她說。"
+          },
+          {"flags": ["prReleased"], "text": "她說：我想明白了，你那天放我走，是因為你也不知道為什麼。這樣很好。"},
+          {"flags": ["prMethod"], "text": "與之相搏，她擰著頭髮裡的水說，這四個字寫得真輕巧。"}
+        ],
+        "choices": [
+          {
+            "label": "問她往後要去哪裡",
+            "hint": "她從此與你同道，往後可以請她助戰",
+            "outcomes": [
+              {
+                "text": "她想了很久：不知道，沒有人教過我這個。古玉裂成了兩半，她把刻著龍首的那一半丟回海裡，另一半鑽了個孔，吹了一聲，難聽得要命，兩個人都笑了。她把玉哨拋給你：要打架的時候吹。過了一會兒又說：沒事也可以吹。",
+                "effects": [
+                  {"type": "flag", "id": "prJiaoSlain"},
+                  {"type": "flag", "id": "prComrade"},
+                  {"type": "clearFlag", "id": "prWanted"},
+                  {"type": "page", "id": "prRoster"},
+                  {"type": "attribute", "id": "mood", "value": 1},
+                  {"type": "cultivation", "months": 24}
+                ]
+              }
+            ]
+          },
+          {
+            "label": "「先上去吧，有人在等。」",
+            "hint": "她從此與你同道，往後可以請她助戰",
+            "outcomes": [
+              {
+                "text": "船頭的供奉還跪著，沒有人敢先站起來。她把禮服、封號與半塊刻著龍首的玉一併放在老祖腳邊。老祖問了三遍：真的斬了？她沒有答，把剩下的半塊玉做成哨子拋給你：我不認路，往後你吹一聲，我好知道往哪裡走。",
+                "effects": [
+                  {"type": "flag", "id": "prJiaoSlain"},
+                  {"type": "flag", "id": "prComrade"},
+                  {"type": "clearFlag", "id": "prWanted"},
+                  {"type": "page", "id": "prRoster"},
+                  {"type": "cultivation", "months": 36}
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "prSlayLost",
+        "name": "背對著你的人",
+        "speaker": "皇族之女",
+        "text": "一股力氣把你推出了裂口。推你的人手勁很大，和天衍城那條巷子裡一樣。等你浮上水面回頭看，裂口已經合攏了一半。她坐在淵底那塊石頭上，背對著你，把衣領理了理。",
+        "choices": [
+          {
+            "label": "喊她",
+            "hint": "她留在了淵底",
+            "outcomes": [
+              {
+                "text": "海水蓋過了聲音。她沒有回頭，只抬起手擺了兩下，像是嫌你游得太慢。天一點一點藍了回來。老祖站在船頭，把名冊翻到最後一頁，很久沒有落筆。",
+                "effects": [
+                  {"type": "flag", "id": "prSealed"},
+                  {"type": "flag", "id": "prPushedOut"},
+                  {"type": "clearFlag", "id": "prWanted"},
+                  {"type": "cultivation", "months": 12}
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "prSlayAlone",
+        "name": "折了三折的袖子",
+        "speaker": "皇族之女的妹妹",
+        "text": "你爬上船時，那姑娘還坐在圈裡，禮服沒有脫。你說：不用坐了。她低頭看著自己的袖子，把長出來的那一截慢慢折起來，折了三折。",
+        "choices": [
+          {
+            "label": "把裂成兩半的古玉交給她",
+            "hint": "世代活祭就此終結",
+            "outcomes": [
+              {
+                "text": "她把兩半都收進懷裡，問你認不認得她姊姊。你說見過。她等了一會兒，沒有等到下一句，便向你行了一禮。你袖口那一點青色，過了很多年才淡。",
+                "effects": [
+                  {"type": "flag", "id": "prJiaoSlain"},
+                  {"type": "clearFlag", "id": "prWanted"},
+                  {"type": "page", "id": "prRoster"},
+                  {"type": "cultivation", "months": 36}
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "prSlayAloneLost",
+        "name": "空了的圈子",
+        "speaker": "皇室老祖",
+        "text": "你從裂口裡爬上來時，船頭的圈子已經空了。一條繫禮服用的帶子掛在欄杆上，被風吹得一下一下地拍。老祖說：她沒有等你。她說你看起來很累。",
+        "choices": [
+          {
+            "label": "在甲板上坐到天黑",
+            "hint": "裂口合上了",
+            "outcomes": [
+              {
+                "text": "沒有人來趕你。天黑以後，有個供奉在你身旁放了一盞燈，又把它挪到了船頭，朝著海。",
+                "effects": [
+                  {"type": "flag", "id": "prSealed"},
+                  {"type": "flag", "id": "prPushedOut"},
+                  {"type": "clearFlag", "id": "prWanted"},
+                  {"type": "cultivation", "months": 12}
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "prPlunderWon",
+        "name": "沒有主人的光",
+        "speaker": "皇室老祖",
+        "text": "老祖倒在陣圖上，古玉滾到你腳邊。裂口底下有一團光，沒有主人，像在等人伸手。她在船的另一頭喊你，喊了兩聲，第三聲沒有喊出來。",
+        "retellings": [
+          {"flags": ["prSlain"], "text": "老祖倒在陣圖上，古玉滾到你腳邊。裂口底下有一團光，沒有主人，像在等人伸手。那姑娘抓著欄杆看你，從頭到尾沒有出聲。"}
+        ],
+        "choices": [
+          {
+            "label": "收起古玉，取走本源",
+            "hint": "修為大進，得鎮淵龍珏；望潮港坊市就此關閉多年",
+            "outcomes": [
+              {
+                "text": "海水在你身後立了起來。望潮港的燈一盞接一盞熄了，比上燈的時候快得多。你的修為也漲得很快。你沒有回頭，所以不知道船沉下去之前，船上的人看的是港口，還是你。",
+                "effects": [
+                  {"type": "gear", "id": "abyssJue"},
+                  {"type": "cultivation", "months": 90},
+                  {"type": "flag", "id": "prPlundered"},
+                  {"type": "flag", "id": "prWanted"},
+                  {"type": "deed", "id": "ruined:harbor"},
+                  {"type": "infamy", "value": 20}
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "prPlunderLost",
+        "name": "亂了的儀式",
+        "speaker": "皇室老祖",
+        "text": "你翻過船舷跳進海裡，沒有人追你。儀式已經亂了，裂口張到最大。有人走過去坐了下來，像是順手去關一扇窗。海面合攏了。",
+        "choices": [
+          {
+            "label": "躲在礁石後面，等船走遠",
+            "hint": "空手而回，從此遭皇室通緝",
+            "outcomes": [
+              {
+                "text": "皇榜第二天就貼了出來。這一回只畫了一個人，畫得很像。",
+                "effects": [
+                  {"type": "flag", "id": "prSealed"},
+                  {"type": "flag", "id": "prWanted"},
+                  {"type": "cultivation", "months": 3}
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "prReckonWon",
+        "name": "沒有數完",
+        "speaker": "皇族之女",
+        "text": "她倒下去的時候還在數，聲音很輕，數到一半停了。那本小冊子從她懷裡滑出來，被風翻過一頁，又一頁。",
+        "choices": [
+          {
+            "label": "把冊子收起來",
+            "hint": "從此再無此人",
+            "outcomes": [
+              {
+                "text": "每一行都是一個名字，寫得很小，怕紙不夠。你從頭看到尾，花了一整夜。最後一頁還空著幾行，不知道是留給誰的。",
+                "effects": [
+                  {"type": "flag", "id": "prSlain"},
+                  {"type": "page", "id": "prLampNames"},
+                  {"type": "cultivation", "months": 15}
+                ]
               }
             ]
           }

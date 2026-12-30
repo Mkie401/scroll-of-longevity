@@ -2,6 +2,7 @@ import { burnCost } from '../core/breakthrough';
 import { boonSum } from '../core/boons';
 import { balance, byId, domains, endings, laws, mainClues, tribulation, type TribulationStep } from '../core/data';
 import { isComplete } from '../core/clues';
+import { canCall } from '../core/comrade';
 import { hasScroll, unfoldScroll } from '../core/companion';
 import { isAtCap } from '../core/life';
 import { offerCost } from '../core/physique';
@@ -109,6 +110,7 @@ export function tribulationButtons(context: AppContext, life: Life, run: Run): R
     { id: 'fight', label: `迎戰${ordinal(delve.step)}`, note: '敗則道消劫下', primary: true, onClick: run({ type: 'advanceTribulation' }) },
     ...(boonSum(life, 'burnLifespan') ? [{ id: 'burn', label: '燃壽迎戰', note: `耗壽元${duration(burnCost(life))}，全屬性 +${percent(balance.burnLifespan.stats)}`, onClick: run({ type: 'advanceTribulation', burn: true }) }] : []),
     ...(offered === null ? [] : [{ id: 'offer', label: '燃命決戰', note: `獻壽元${duration(offered)}，勝算約 ${percent(estimateWinRate(life, tribulationEncounter(life), undefined, true))}`, onClick: run({ type: 'advanceTribulation', offer: true }) }]),
+    ...(canCall(life, tribulationEncounter(life)) ? [{ id: 'call', label: '請她助戰', note: `吹響玉哨，此大境界一次，勝算約 ${percent(estimateWinRate(life, tribulationEncounter(life), undefined, false, true))}`, onClick: run({ type: 'advanceTribulation', call: true }) }] : []),
     ...(life.heaven.breaches || delve.breach ? [{ id: 'breach', label: '用破綻', note: breachUsed(life) ? `這一劫已用「${breachUsed(life)}」` : `看出 ${life.heaven.breaches} 處`, disabled: Boolean(delve.breach), onClick: () => openBreach(context) }] : []),
     ...(canWithdraw(delve) ? [{ id: 'withdraw', label: '收劍退回人間', note: `自斬修為，以《${retreatName(life)}》作結`, onClick: () => confirmWithdraw(life, run) }] : []),
   ];

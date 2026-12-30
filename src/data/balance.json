@@ -146,6 +146,19 @@
       "junior": "一名提劍的修士先你一步上了陣。你認得他出劍時往左偏的那一下。"
     }
   },
+  "abyss": {
+    "enemy": "abyssJiao", "most": 0.9,
+    "shelters": [
+      {"flag": "prMethod", "ratio": 0.25, "text": "整卷《血脈鎖淵》"},
+      {"flag": "prBroke", "without": "prMethod", "ratio": 0.1, "text": "半頁《血脈鎖淵》"},
+      {"gear": "dragonClasp", "ratio": 0.2, "text": "佩著龍紋玉扣"},
+      {"beside": true, "ratio": 0.3, "text": "她在身旁，煞氣認得她的血"}
+    ],
+    "texts": {
+      "beside": "皇族之女走在你前面半步，沒有回頭。",
+      "called": "玉哨響了一聲，難聽得很。皇族之女提著劍走過來，說她剛好在附近。"
+    }
+  },
   "chengyun": {
     "noteChance": 0.4
   }

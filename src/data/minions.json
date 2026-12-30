@@ -5,5 +5,6 @@
   {"id": "ninefoldSpirit", "name": "九轉丹靈", "unit": "個", "cap": 1, "inherit": 0.3, "mend": 0.015, "reform": 4, "attackText": "噴出一口丹火"},
   {"id": "lampSpirit", "name": "燈靈", "unit": "盞", "cap": 1, "inherit": 0.15, "reform": 6, "attackText": "吐出一星冷焰"},
   {"id": "guWorm", "name": "蠱蟲", "unit": "隻", "cap": 3, "inherit": 0.12, "ethereal": true, "attackText": "振翅撲上去咬了一口"},
-  {"id": "urnSoul", "name": "甕中之魂", "unit": "縷", "cap": 1, "inherit": 0.3, "ethereal": true, "sense": true, "attackText": "低低喊著自己的名字，穿身而過"}
+  {"id": "urnSoul", "name": "甕中之魂", "unit": "縷", "cap": 1, "inherit": 0.3, "ethereal": true, "sense": true, "attackText": "低低喊著自己的名字，穿身而過"},
+  {"id": "royalAlly", "name": "同伴", "unit": "位", "cap": 1, "inherit": 0.35, "ethereal": true, "seal": {"every": 3, "rounds": 2}, "attackText": "從旁遞出一劍"}
 ]
