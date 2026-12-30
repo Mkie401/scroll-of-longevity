@@ -4,7 +4,7 @@ import { underRule } from '../src/core/assembly-rules';
 import { PIECES, awardPiece, isComplete, pieceLimit, sectFormationOf } from '../src/core/formation';
 import type { ArrayRule } from '../src/core/formation-rules';
 import { simulateBattle } from '../src/core/battle';
-import { byId, expeditions, formations, plates, ranks, sectTrials, sects, type Passive } from '../src/core/data';
+import { byId, enemies, expeditions, formations, plates, ranks, sectTrials, sects, type Passive } from '../src/core/data';
 import type { Fighter } from '../src/core/battle';
 import { playerFighter } from '../src/core/fighter';
 import { act } from '../src/core/game';
@@ -165,6 +165,18 @@ describe('陣法的機制', () => {
           return JSON.stringify(own!.rounds.map(({ lines }) => lines)) !== JSON.stringify(bare!.rounds.map(({ lines }) => lines));
         };
         expect(Array.from({ length: 12 }, (_, seed) => seed).some(fires), `${name} ${array.description}`).toBe(true);
+      }
+    }
+  });
+
+  it('每一套完整陣法對上三座秘境的 BOSS 都打得完', () => {
+    const bosses = enemies.filter(({ warden }) => warden);
+    expect(bosses).toHaveLength(3);
+    for (const { sect, name, levels } of formations) {
+      for (const { warden } of bosses) {
+        const { winner, rounds } = simulateBattle({ ...fighter(sect, levels[2]), light: 0.5 }, { ...fighter('gengjin'), warden }, new Rng(5));
+        expect(['player', 'enemy', 'draw'], name).toContain(winner);
+        expect(JSON.stringify(rounds)).not.toContain('NaN');
       }
     }
   });

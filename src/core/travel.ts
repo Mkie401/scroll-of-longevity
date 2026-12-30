@@ -13,6 +13,7 @@ import { underRule } from './assembly-rules';
 import { carryWounds } from './sect-trial';
 import { canLay, passTrial } from './heirloom';
 import { retreatInRealm, winInRealm } from './expedition';
+import { lamplight } from './voyage';
 import { meetEnemy } from './foes';
 import { offerCost, offerLifespan, physiqueOf } from './physique';
 import { whyRefusesElixir } from './toxicity';
@@ -88,12 +89,14 @@ export function enemyFighter({ enemyId, stage, strength, foeHealth, domain, laws
     ...(lawCycle && { lawCycle }),
     ...(prologue && { prologue }),
     ...(enemy.asking && { asking: enemy.asking }),
+    ...(enemy.warden && { warden: enemy.warden }),
   }, rule);
 }
 
 /** 敵人就位；帶著《定界殘圖》時，他的領域或一條法則開場就被抹去，記在玩家的開場戰報。預估勝算也走這裡，所以不動存檔 */
 function faceEnemy(life: Life, encounter: Encounter, player: Fighter): { enemy: Fighter; unfolded: boolean } {
   const enemy = armLegend(life, encounter, enemyFighter(encounter));
+  if (enemy.warden?.snuff) player.light = lamplight(life);
   // 交出去的那門技法，這一場不能用
   if (encounter.lent) player.skills = player.skills.filter(({ id }) => id !== encounter.lent);
   if (powerOf(life, 'borrowedForm')) {

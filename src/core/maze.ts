@@ -125,9 +125,9 @@ export function crossMaze(save: LivingSave, rng: Rng, delve: MazeDelve, target: 
   delve.at = target;
   delve.water -= route.steps;
   cell.visited = true;
-  const battle = (foe: { offset: number; strength: number }, fight: Omit<NonNullable<MazeDelve['fight']>, 'from'>) => {
+  const battle = (foe: { offset: number; strength: number; enemyId?: string }, fight: Omit<NonNullable<MazeDelve['fight']>, 'from'>) => {
     delve.fight = { ...fight, from: route.from };
-    meetEnemy(life, rng, foe.offset, foe.strength, false);
+    meetEnemy(life, rng, foe.offset, foe.strength, false, foe.enemyId);
   };
 
   if (real && kind === 'palace') {

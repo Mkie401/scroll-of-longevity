@@ -50,6 +50,7 @@ import hearsayJson from '../data/hearsay.json';
 import tribulationJson from '../data/tribulation.json';
 import type { ArtPassive } from './art-rules';
 import type { LegendPassive } from './legend-rules';
+import type { Warden } from './warden-rules';
 import type { SignaturePassive } from './signature-rules';
 import type { ArrayPassive, ArrayRule } from './formation-rules';
 import type { RelicPassive, RelicRules } from './relic-rules';
@@ -1005,6 +1006,7 @@ export interface Enemy {
   /** 宗門弟子：技法與功法依宗門與境界決定 */
   sect?: string;
   asking?: Asking;
+  warden?: Warden;
 }
 
 /** 問天人的打法：每隔幾回合停手問天，下一次出手便是重擊；氣血跌破門檻後不再問，愈打愈快 */
@@ -1619,10 +1621,10 @@ export interface SectFormation {
   levels: ArrayRule[];
 }
 
-export interface RealmFloor {
+export interface RealmFloor extends Foe {
   name: string;
-  offset: number;
-  strength: number;
+  /** 遇上守關者時的說法，省略則說誰守在路中央 */
+  text?: string;
   deadly: boolean;
   rewards: Effect[];
 }
@@ -2520,7 +2522,7 @@ export const asInnate = ({ id, name, element, effects }: Asking['answer']): Skil
 export const innateSkills: Skill[] = [...physiques.flatMap(({ innate, vow }) => innate ?? vow?.innate ?? []), ...origins.flatMap(({ innate }) => innate ?? [])].map((innate) =>
   asInnate({ ...innate, element: innate.element ?? 'none' }));
 /** 特定敵人獨有的招式，玩家學不到 */
-const signatureSkills: Skill[] = enemies.flatMap(({ asking }) => (asking ? [asInnate(asking.answer)] : []));
+const signatureSkills: Skill[] = enemies.flatMap(({ asking, warden }) => [asking?.answer, warden?.slumber?.blow].flatMap((skill) => (skill ? [asInnate(skill)] : [])));
 const lastSkills: Skill[] = legends.flatMap(({ rule }) => (rule.lastStand ? [asInnate(rule.lastStand)] : []));
 export const elixirRules = elixirsJson as unknown as {
   toxicity: {

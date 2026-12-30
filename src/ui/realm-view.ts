@@ -218,7 +218,7 @@ function voyageScene(life: Life, delve: VoyageDelve, run: Run): Node[] {
   const back = returnCost(delve);
   const stranded = back > delve.lamp;
   const ways = arrived
-    ? [wayCard({ name: '登上燈臺', text: '守燈者站在臺階上，看著你手裡的燈。', tag: '死鬥', tone: 'deadly', final: true, facts: [['對手', '比你高一階'], ['代價', '戰敗即身死'], ['收穫', '飾品，並平安返航']] }, run({ type: 'explore', index: 0 }), 0)]
+    ? [wayCard({ name: '登上燈臺', text: '滅燈人站在臺階上，看著你手裡的燈。', tag: '死鬥', tone: 'deadly', final: true, facts: [['對手', '比你高一階'], ['代價', '戰敗即身死'], ['收穫', '飾品，並平安返航']] }, run({ type: 'explore', index: 0 }), 0)]
     : delve.options.map((id, index) => wayCard(danger(id), run({ type: 'explore', index }), index));
   return [h('div', { class: 'choices' },
     h('h2', {}, arrived ? '海的盡頭' : `無燈海，還有 ${distance - delve.leagues} 程`),
@@ -237,7 +237,7 @@ function caveScene({ floor, cleared }: CaveDelve): Node[] {
   const state = (index: number): [string, string, string] => {
     const deadly = floors[index]!.deadly;
     if (index < floor || (index === floor && cleared)) return ['cleared', index === floor ? '你在這裡' : '已走過', '守關者已敗'];
-    if (index === floor) return ['now', '你在這裡', '守關者攔在路中央'];
+    if (index === floor) return ['now', '你在這裡', floors[index]!.enemyId ? '洞底睡著一個人，敗則葬身' : '守關者攔在路中央'];
     return [`ahead${deadly ? ' deadly' : ''}`, index === floors.length - 1 ? '最深處' : '下一層', deadly ? '守關者強橫，敗則葬身' : '守關者在前，敗則受傷退出'];
   };
   return [h('div', { class: 'choices' },
@@ -395,6 +395,7 @@ const rulesOf = (life: Life): Record<GreatRealm['kind'] | 'palace', string[]> =>
   maze: [
     `在水用盡之前，找出${chineseNumber(expeditions.maze.palaces)}座宮殿裡唯一真的那一座。每走一步耗去一份水，你帶了 ${fullWater(life)} 份。`,
     '綠洲、寶光與宮殿都可能是海市蜃樓。悟性愈高，愈容易看破；殘碑會指出一座假的宮殿。',
+    '真宮裡坐著無影城主。他時而是幻影，時而是真身，重招要留到真身現形才打得中。',
     `水用盡會昏倒，受傷，行囊遺落${lostShare(life)}。隨時可以帶著所得離開。`,
   ],
   voyage: [
@@ -435,7 +436,7 @@ export function openRealmEntry(save: LivingSave, { dispatch }: AppContext): void
       h('div', { class: 'entry-head' }, realmEmblem(realm), h('p', {}, location.description)),
       h('ol', { class: 'entry-rules' }, ...rulesOf(life)[realm].map((rule) => h('li', {}, rule.replace('{years}', chineseNumber(burnYears(life)))))),
       ...(realm === 'voyage' ? [
-        h('div', { class: 'entry-danger' }, h('b', {}, '死'), h('p', { class: 'warning' }, '燈火耗盡就會死，這一世直接結束。盡頭的守燈者也是死鬥。')),
+        h('div', { class: 'entry-danger' }, h('b', {}, '死'), h('p', { class: 'warning' }, '燈火耗盡就會死，這一世直接結束。盡頭的滅燈人也是死鬥，剩下的燈火愈多，愈看得清他。')),
         h('div', { class: 'entry-oil' }, h('b', {}, '添購燈油'), store),
       ] : []),
       ...(life.town.intel.includes(location.id) ? [h('p', { class: 'note' }, `沙驛城問來的消息：${townRules.intel.realms[realm]!.text}。`)] : []),

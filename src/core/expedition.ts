@@ -23,8 +23,8 @@ const caveFloor = ({ floor }: CaveDelve) => map.secretRealm.floors[floor]!;
 
 function meetWarden({ life }: LivingSave, rng: Rng, delve: CaveDelve): void {
   const floor = caveFloor(delve);
-  const enemy = meetEnemy(life, rng, floor.offset, floor.strength, floor.deadly);
-  addLog(life, `${locationOf(life).name}，${floor.name}。${enemy.name}守在路中央。`, floor.deadly ? 'bad' : 'normal');
+  const enemy = meetEnemy(life, rng, floor.offset, floor.strength, floor.deadly, floor.enemyId);
+  addLog(life, `${locationOf(life).name}，${floor.name}。${floor.text ?? `${enemy.name}守在路中央。`}`, floor.deadly ? 'bad' : 'normal');
 }
 
 /** 每個秘境一世只能去一次；塵緣未盡能挑一座再去 */

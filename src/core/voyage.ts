@@ -39,6 +39,9 @@ export const oilPrice = (life: Life): number => priceOf(life, rules.oil.price);
 /** 不另外帶油時的燈火 */
 export const fullLamp = (life: Life): number => rules.lamp + boonSum(life, 'realmSupply');
 
+/** 剩餘燈火佔滿燈的比例；不在海上就沒有燈 */
+export const lamplight = (life: Life): number => (life.delve?.kind === 'voyage' ? Math.min(1, life.delve.lamp / fullLamp(life)) : 0);
+
 export function embark(life: Life, rng: Rng, oil: number): VoyageDelve {
   const price = oilPrice(life) * oil;
   if (!Number.isInteger(oil) || oil < 0 || oil > rules.oil.max) throw new Error('帶不了這麼多燈油');
@@ -65,7 +68,7 @@ export function sail(save: LivingSave, rng: Rng, delve: VoyageDelve, index: numb
   const { life } = save;
   if (hasArrived(delve)) {
     delve.fight = { loot: rules.boss.loot, boss: true };
-    const { name } = meetEnemy(life, rng, rules.boss.offset, rules.boss.strength, true);
+    const { name } = meetEnemy(life, rng, rules.boss.offset, rules.boss.strength, true, rules.boss.enemyId);
     addLog(life, `${rules.texts.arrive}${name}守在臺階上。`, 'bad');
     return false;
   }
