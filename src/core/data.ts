@@ -36,6 +36,7 @@ import trialsJson from '../data/sect-trials.json';
 import groundsJson from '../data/sect-grounds.json';
 import sectsJson from '../data/sects.json';
 import factionsJson from '../data/factions.json';
+import vaultJson from '../data/vault.json';
 import shopJson from '../data/shop.json';
 import conditionsJson from '../data/conditions.json';
 import skillsJson from '../data/skills.json';
@@ -45,6 +46,7 @@ import hearsayJson from '../data/hearsay.json';
 import tribulationJson from '../data/tribulation.json';
 import type { ArtPassive } from './art-rules';
 import type { LegendPassive } from './legend-rules';
+import type { SignaturePassive } from './signature-rules';
 import type { RelicPassive, RelicRules } from './relic-rules';
 import type { ImmortalPassive } from './immortal-rules';
 import type { WayPassive } from './way-rules';
@@ -651,7 +653,7 @@ export interface Formation {
   power: number;
 }
 
-export interface Passive extends PhysiquePassive, ArtPassive, RelicPassive, WayPassive, LegendPassive, ImmortalPassive {
+export interface Passive extends PhysiquePassive, ArtPassive, RelicPassive, WayPassive, LegendPassive, ImmortalPassive, SignaturePassive {
   stats?: Partial<Record<CombatId, number>>;
   /** 每回合回復的最大氣血比例 */
   regen?: number;
@@ -752,7 +754,7 @@ export interface Passive extends PhysiquePassive, ArtPassive, RelicPassive, WayP
 
 export type TreasureShape =
   | 'ring' | 'gourd' | 'mirror' | 'bell' | 'orb' | 'banner' | 'paper' | 'seal' | 'lamp'
-  | 'flame' | 'array' | 'hourglass' | 'scale' | 'tassel' | 'coin' | 'compass' | 'pouch' | 'slip';
+  | 'flame' | 'array' | 'hourglass' | 'scale' | 'tassel' | 'coin' | 'compass' | 'pouch' | 'slip' | 'cauldron' | 'gate' | 'bowl';
 
 export interface GearItem {
   id: string;
@@ -767,6 +769,8 @@ export interface GearItem {
   passive: Passive;
   look: { color: string; shape?: TreasureShape };
   lore: string;
+  /** 宗門寶庫裡一宗一件的獨特寶物 */
+  signature?: boolean;
 }
 
 /** 飾品：秘境最深處的獎勵，跨世保留，每一世選幾件帶上 */
@@ -1726,7 +1730,7 @@ export interface Sect {
 }
 
 /** 宗門地圖上的一處：共用設施、住處，或該宗專屬的設施 */
-export type PlaceKind = 'gate' | 'hall' | 'missions' | 'library' | 'pills' | 'arena' | 'ancestral' | 'lecture' | 'mentor' | 'vein' | 'room' | 'facility';
+export type PlaceKind = 'gate' | 'hall' | 'missions' | 'library' | 'vault' | 'pills' | 'arena' | 'ancestral' | 'lecture' | 'mentor' | 'vein' | 'room' | 'facility';
 
 export type FacilityEffect =
   /** 暫時放大一件裝備的效果 */
@@ -1747,6 +1751,8 @@ export type FacilityEffect =
   | { type: 'comprehend'; chance: number }
   /** 在核心靈脈打坐 */
   | { type: 'vein'; sitFactor: number }
+  /** 長老在祖地閉關，並提高這個大境界的沉澱上限 */
+  | { type: 'retreat'; sitFactor: number; settle: number }
   | { type: 'sacrifice'; hp?: number; years?: number; merit: number };
 
 export interface FacilityOption {
@@ -1760,6 +1766,8 @@ export interface FacilityOption {
   limit?: { count: number; per: 'realm' | 'life' };
   /** 須付出的貢獻 */
   merit?: number;
+  /** 費時與貢獻依大境界而定，取代上面的固定值 */
+  byRealm?: { months: number[]; merit: number[] };
   minRank?: number;
   effect: FacilityEffect;
 }
@@ -2027,6 +2035,55 @@ export const { places: sectPlaces, facilities, commons, customs, grounds } = gro
   commons: CommonOption[];
   customs: SectCustom[];
   grounds: SectGround[];
+};
+export interface VaultWare {
+  id: string;
+  name: string;
+  merit: number;
+  description: string;
+  effects: Effect[];
+}
+
+/** 每批一件的珍品。沒有寫 merit 的，價格依裝備品階（forge 倍）或丹房的價格（pill 成）計算 */
+export interface VaultRare extends Omit<VaultWare, 'merit' | 'effects'> {
+  minRank: number;
+  merit?: number;
+  effects?: Effect[];
+  /** 一世只能換一次 */
+  once?: boolean;
+  forge?: number;
+  pass?: boolean;
+  pill?: number;
+}
+
+export interface Regalia {
+  id: string;
+  name: string;
+  description: string;
+  text: string;
+  passive: Passive;
+  /** 到這個大境界才用得上 */
+  minRealm?: number;
+}
+
+export const vaultRules = vaultJson as unknown as {
+  names: Record<Sect['faction'], { name: string; text: string }>;
+  periodMonths: number;
+  gearSlots: number;
+  wareSlots: number;
+  reshuffle: { merit: number; text: string };
+  gearMerit: number[];
+  plateMerit: number;
+  recipeMerit: number;
+  demonic: { discount: number; feudChance: number };
+  signature: { merit: number; minRank: number };
+  wares: VaultWare[];
+  rares: VaultRare[];
+  elder: {
+    dues: { perYear: number; capMonths: number; text: string };
+    regalia: { merit: number[]; perRealm: number; kinds: string[]; items: Regalia[] };
+    bequest: { steps: number[]; share: number; text: string; heirText: string };
+  };
 };
 export const gearRules = gearJson as unknown as {
   slots: { id: GearSlot; name: string }[];

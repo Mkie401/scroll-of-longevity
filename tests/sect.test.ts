@@ -48,7 +48,7 @@ describe('宗門資料', () => {
 describe('入門與晉升', () => {
   it('築基且靈根相合才能拜入，並學得外門技法', () => {
     const joined = living(act(at('lieyang', { knownSkills: ['skySword'], loadout: { art: null, second: null, formation: null, domain: null, skills: [], conditions: {} } }), { type: 'joinSect', id: 'lieyang' }).save);
-    expect(joined.life.sect).toEqual(membership('lieyang', { joinedAge: joined.life.ageMonths }));
+    expect(joined.life.sect).toEqual(membership('lieyang', { joinedAge: joined.life.ageMonths, vault: joined.life.sect!.vault }));
     expect(joined.life.knownSkills).toContain('fireball');
     expect(joined.meta.sectsJoined).toEqual(['lieyang']);
     expect(() => act(at('lieyang', { stage: 2 }), { type: 'joinSect', id: 'lieyang' })).toThrow('築基後');

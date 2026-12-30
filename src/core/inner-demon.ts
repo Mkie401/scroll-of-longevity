@@ -3,6 +3,7 @@ import { boonFactor } from './boons';
 import { balance, texts } from './data';
 import { payFate, payStones, playerFighter, profileOf, type BattleResult } from './fighter';
 import { practise } from './mastery';
+import { regaliaPassive, spendRegalia } from './regalia';
 import { relicSum } from './relic-effects';
 import { Rng } from './rng';
 import { customOf } from './training';
@@ -21,11 +22,11 @@ export function demonFighter(life: Life): Fighter {
   return { ...self, imprint: undefined, name: '心魔', stats, luck: 5 };
 }
 
-/** 迎戰心魔的自己；宗風只助本人，心魔學不去 */
+/** 迎戰心魔的自己；宗風與請來的鎮宗之寶只助本人，心魔學不去 */
 function challenger(life: Life): Fighter {
   const self = playerFighter(life);
   const onset = customOf(life)?.demonOnset;
-  return onset ? { ...self, passives: [...self.passives, { onset }] } : self;
+  return { ...self, passives: [...self.passives, ...(onset ? [{ onset }] : []), ...regaliaPassive(life)] };
 }
 
 /** 打完一場心魔戰。僵持到最後不分高下，就是守住了道心 */
@@ -78,6 +79,7 @@ export interface DemonBattle {
 
 export function fightDemon(life: Life, rng: Rng): DemonBattle {
   const [player, demon] = [challenger(life), demonFighter(life)];
+  const returned = spendRegalia(life);
   const first = duel(player, demon, rng);
   const retried = first.winner !== 'player' && canRetry(life);
   if (retried) life.relicState.demonRetried = true;
@@ -86,7 +88,7 @@ export function fightDemon(life: Life, rng: Rng): DemonBattle {
   const battle: BattleResult = {
     report, deadly: false, enemyId: null, enemyStage: life.stage, playerName: life.name, playerStage: life.stage, notes: [], ...profileOf(life),
   };
-  battle.notes.push(...early, ...practise(life, report), ...payFate(life, report), ...payStones(life, report));
+  battle.notes.push(...returned, ...early, ...practise(life, report), ...payFate(life, report), ...payStones(life, report));
   const left = remaining(report);
   const won = report.winner === 'player';
   // 久戰不下只是略遜一籌，談不上大敗

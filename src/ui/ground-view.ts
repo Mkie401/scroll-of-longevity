@@ -1,5 +1,6 @@
 import { byId, facilities, grounds, sectPlaces, type PlaceKind, type SectGround } from '../core/data';
 import { sectOf } from '../core/sect';
+import { vaultName } from '../core/vault';
 import type { LivingSave } from '../core/types';
 import { h, svg } from './dom';
 import { groundScene } from './ground-icons';
@@ -47,7 +48,7 @@ export function createGround(onEnter: (place: PlaceKind) => void): GroundView {
     const facility = facilities.find(({ sect }) => sect === id);
     const focused = spots.querySelector(':focus')?.getAttribute('data-place');
     spots.replaceChildren(...(Object.entries(ground.at) as [PlaceKind, [number, number]][]).map(([kind, [x, y]]) => {
-      const name = kind === 'room' ? ground.room.name : kind === 'facility' ? facility!.name : byId(sectPlaces, kind).name;
+      const name = kind === 'room' ? ground.room.name : kind === 'facility' ? facility!.name : kind === 'vault' ? vaultName(save.life).name : byId(sectPlaces, kind).name;
       const { text, urgent } = placeNote(save, kind);
       const node = h('button', {
         type: 'button', 'data-place': kind, class: `ground-spot${kind === 'facility' ? ' special' : ''}${urgent ? ' urgent' : ''}`,

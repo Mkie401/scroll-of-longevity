@@ -372,17 +372,24 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
 
   interface Detail { title: string; lines: string[]; controls: (Node | false)[]; extra?: Node }
 
+  /** 收魂甕裡住著誰 */
+  const urnLines = ({ urn: { held, found } }: Life, { passive }: GearItem): string[] =>
+    (passive.signature?.type !== 'urn' ? [] : [held ? `甕裡住著${stageName(held.stage)}的${held.name}。${found ? `${stageName(found.stage)}的${found.name}在甕口徘徊，換進來會放走原本那一縷。` : ''}` : '甕裡還沒有人。']);
+
   function gearDetail(life: Life, item: GearItem): Detail {
     const slot: GearSlot = item.slot;
     const worn = life.gear.worn[slot] === item.id;
     const set = life.legends.cores[item.id];
     return {
       title: `${item.name}（${slotName(slot)}）`,
-      lines: [describePassive(item.passive), ...(set ? [`已嵌${byId(legends, set).core!.name}：${byId(legends, set).core!.description}。`] : []), item.lore],
+      lines: [describePassive(item.passive), ...(set ? [`已嵌${byId(legends, set).core!.name}：${byId(legends, set).core!.description}。`] : []), ...urnLines(life, item), item.lore],
       controls: traitsOf(life).noGear ? [h('p', { class: 'note' }, '體質留不住外物，不能裝備')] : [button(worn ? '卸下' : '裝備', () => {
         dispatch({ type: 'wear', slot, id: worn ? null : item.id });
         refresh('.item-detail .button:not(:disabled)');
-      }, { primary: !worn }), ...(set ? [] : life.legends.spare.map((id) => button(`嵌入${byId(legends, id).core!.name}`, () => {
+      }, { primary: !worn }), ...(item.passive.signature?.type === 'urn' && life.urn.found ? [button(`換成${life.urn.found.name}`, () => {
+        dispatch({ type: 'swapSoul' });
+        refresh('.item-detail .button:not(:disabled)');
+      })] : []), ...(set ? [] : life.legends.spare.map((id) => button(`嵌入${byId(legends, id).core!.name}`, () => {
         dispatch({ type: 'embedCore', core: id, gear: item.id });
         refresh('.item-detail .button:not(:disabled)');
       })))],

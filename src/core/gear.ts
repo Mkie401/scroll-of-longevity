@@ -1,3 +1,4 @@
+import { STATUS_NAMES } from './battle-status';
 import { byId, elementName, gearItems, gearRules, minions, type GearItem, type Passive } from './data';
 import { scalePassive } from './passive';
 import { describeWay } from './way-rules';
@@ -81,8 +82,17 @@ export function describePassive(passive: Passive): string {
   if (passive.lawWard) parts.push(`殘界法則的傷害 -${signed(passive.lawWard).slice(1)}`);
   if (passive.clashSense) parts.push(`領域對撞時神識 ${signed(passive.clashSense)}`);
   if (passive.reversed) parts.push(`五行受制時不減傷；受剋制的技法所傷時，反彈 ${signed(passive.reversed.reflect).slice(1)} 傷害並回復 ${signed(passive.reversed.qi).slice(1)} 靈力`);
+  add(passive.extraHit, (v) => `連擊技法 ${v.slice(1)} 機率多打一段`);
+  add(passive.onset, (v) => `開戰第一回合的傷害 ${v}`);
+  add(passive.firstStrike, (v) => `先出手的回合傷害 ${v}`);
+  add(passive.poisonDamage, (v) => `毒傷 ${v}`);
+  add(passive.fury, (v) => `氣血每少一成，攻擊 ${v}`);
+  add(passive.leech, (v) => `攻擊造成傷害後，回復其中的 ${v.slice(1)}`);
+  add(passive.soulDrain, (v) => `神識攻擊命中後，對方神識 -${v.slice(1)}，可累積`);
+  if (passive.retaliate) parts.push(`受到攻擊時 ${signed(passive.retaliate.chance).slice(1)} 機率令對方${STATUS_NAMES[passive.retaliate.status]}`);
   if (passive.steadfast) parts.push(`${signed(passive.steadfast).slice(1)} 機率抵抗控制與迷亂`);
   if (passive.ward) parts.push('開戰時抵擋對方第一次攻擊');
+  if (passive.signature) parts.push(passive.signature.description);
   parts.push(...describeBody(passive), ...describeWay(passive));
   return parts.join('，');
 }

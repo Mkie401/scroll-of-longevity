@@ -1,6 +1,6 @@
 import { pastCause, sectlessStart, startingKit, wanderingStart } from './birth';
 import {
-  abodeRules, adventures, arts, assembly, balance, bosses, byId, clueEntries, consequences, domains, elements, elixirs, endings, enemies, expeditions, factionRules, gearItems, gearRules, heaven, heirlooms, immortal, immortalForms, laws, legacyPerks, legacyPhysiques, legends, locations, map, origins, pages, perks, physiques, pills, plates, ranks, realms, relicRules, relics, renamedPhysiques, routes, scenarios, sectRules, sects, sectTrials, skillConditions, skills, spoils, treasures, tribulation, type BoonEffects, type LegacyPerk,
+  abodeRules, adventures, arts, assembly, balance, bosses, byId, clueEntries, consequences, domains, elements, elixirs, endings, enemies, expeditions, factionRules, gearItems, gearRules, heaven, heirlooms, immortal, immortalForms, laws, legacyPerks, legacyPhysiques, legends, locations, map, origins, pages, perks, physiques, pills, plates, ranks, realms, relicRules, relics, renamedPhysiques, routes, scenarios, sectRules, sects, sectTrials, skillConditions, skills, spoils, treasures, tribulation, vaultRules, type BoonEffects, type LegacyPerk,
 } from './data';
 import { freshHeaven, freshLegends } from './heaven-rules';
 import { bareHands } from './gear';
@@ -368,7 +368,7 @@ function checkCircle(sect: Json): void {
   if (sect.duty === null) return;
   const duty = requireObject(sect.duty, 'duty');
   const { dispatches = [] } = byId(sectRules.duties.halls, String(duty.hall));
-  requireNumbers(duty, ['since', 'countedAt', 'stock']);
+  requireNumbers(duty, ['since', 'countedAt', 'stock', 'paidAt']);
   if (duty.dispatch === null) return;
   const dispatch = requireObject(duty.dispatch, 'duty');
   byId(dispatches, String(dispatch.id));
@@ -763,6 +763,7 @@ function checkSect(life: Json): void {
     requireNumbers(sect, ['merit', 'totalMerit', 'joinedAge']);
     if (!ranks[sect.rank as number]) throw new Error('存檔欄位有誤：sect');
     checkCircle(sect);
+    checkVault(sect);
   }
   if (life.pursuit !== null) {
     const pursuit = requireObject(life.pursuit, 'pursuit');
@@ -901,6 +902,55 @@ function upgradeFromV37(save: Json): void {
   save.version = 38;
 }
 
+/** 第 39 版：宗門寶庫與長老的用度。堂口的貢獻從現在起算 */
+function upgradeFromV38(save: Json): void {
+  requireObject(save.meta, 'meta').bequest ??= null;
+  if (save.phase === 'life') {
+    const life = requireObject(save.life, 'life');
+    life.urn ??= { held: null, found: null };
+    if (life.sect !== null) {
+      const sect = requireObject(life.sect, 'sect');
+      life.sect = { ...freshStanding(), ...sect };
+      if (sect.duty) requireObject(sect.duty, 'duty').paidAt ??= Number(life.ageMonths);
+    }
+  }
+  save.version = 39;
+}
+
+function checkBequest(value: unknown): void {
+  if (value === null) return;
+  const bequest = requireObject(value, 'bequest');
+  requireNumbers(bequest, ['merit']);
+  if (bequest.gear !== null) byId(gearItems, String(bequest.gear));
+}
+
+function checkVault(sect: Json): void {
+  checkBequest(sect.bequest);
+  if (sect.inherited !== null) byId(gearItems, String(sect.inherited));
+  if (sect.regalia !== null) byId(vaultRules.elder.regalia.items, String(sect.regalia));
+  if (sect.vault === null) return;
+  const vault = requireObject(sect.vault, 'vault');
+  requireNumbers(vault, ['edition']);
+  requireArrays(vault, ['items']);
+  const shelves: Record<string, { id: string }[]> = { gear: gearItems, ware: vaultRules.wares, rare: vaultRules.rares, plate: plates, recipe: abodeRules.recipes };
+  for (const entry of vault.items as unknown[]) {
+    const item = requireObject(entry, 'vault');
+    const shelf = shelves[String(item.kind)];
+    if (!shelf) throw new Error('存檔欄位有誤：vault');
+    byId(shelf, String(item.id));
+  }
+}
+
+function checkUrn(value: unknown): void {
+  const urn = requireObject(value, 'urn');
+  for (const key of ['held', 'found']) {
+    if (urn[key] === null) continue;
+    const soul = requireObject(urn[key], 'urn');
+    if (typeof soul.name !== 'string') throw new Error('存檔欄位有誤：urn');
+    requireNumbers(soul, ['stage', 'might']);
+  }
+}
+
 function checkFallen(value: unknown): void {
   const past = requireObject(value, 'past');
   requireArrays(past, ['roots', 'skills']);
@@ -997,7 +1047,8 @@ export function parseSave(text: string): Save {
   if (save.version === 35) upgradeFromV35(save);
   if (save.version === 36) upgradeFromV36(save);
   if (save.version === 37) upgradeFromV37(save);
-  if (save.version !== 38) throw new Error('不支援這個存檔版本');
+  if (save.version === 38) upgradeFromV38(save);
+  if (save.version !== 39) throw new Error('不支援這個存檔版本');
   requireNumbers(save, ['rng', 'worldMonths']);
 
   const meta = requireObject(save.meta, 'meta');
@@ -1018,6 +1069,8 @@ export function parseSave(text: string): Save {
   checkPastLife(meta);
   checkLegacy(meta);
   if (meta.past !== null) checkFallen(meta.past);
+  checkBequest(meta.bequest);
+  if (meta.bequest) byId(sects, String(requireObject(meta.bequest, 'bequest').sect));
   checkCollection(requireObject(meta.collection, 'collection'));
   checkClues(meta);
   checkAbode(meta);
@@ -1048,6 +1101,7 @@ export function parseSave(text: string): Save {
     checkTreasures(life);
     checkClues(life);
     checkLegends(life);
+    checkUrn(life.urn);
     checkHeirlooms(life);
     checkAbode(life);
     leavePaused(life);

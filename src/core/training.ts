@@ -1,4 +1,5 @@
-import { byId, customs, facilities, sects, type FacilityEffect, type Passive, type SectCustom } from './data';
+import { byId, commons, customs, facilities, sects, type FacilityEffect, type Passive, type SectCustom } from './data';
+import { realmIndex } from './stages';
 import type { Life, Training } from './types';
 import { signedPercent as share } from './numbers';
 
@@ -13,6 +14,7 @@ function effectOf<T extends FacilityEffect['type']>(type: T): EffectOf<T> {
 
 const tomb = effectOf('swordInsight');
 const temper = effectOf('temper');
+const retreat = commons.find(({ effect }) => effect.type === 'retreat')!;
 /** 劍塚裡能悟得的天賦 */
 export const swordInsights = tomb.talents;
 
@@ -23,6 +25,12 @@ export const untrained = (): Training =>
 export const customOf = (life: Life): SectCustom | undefined => customs.find(({ sect }) => sect === life.sect?.id);
 
 export const isHome = (life: Life): boolean => life.sect !== null && byId(sects, life.sect.id).location === life.location;
+
+/** 祖地閉關過的大境界，沉澱上限多出的成功率 */
+export function retreatSettle({ stage, training }: Life): number {
+  const { id, effect } = retreat;
+  return effect.type === 'retreat' && training.uses[`${id}:${realmIndex(stage)}`] ? effect.settle : 0;
+}
 
 /** 開過鋒的裝備，效果的倍率 */
 export const temperFactor = (life: Life, gear: string): number =>

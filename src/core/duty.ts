@@ -1,6 +1,6 @@
 import { meetAdventure, type Story } from './adventure';
 import { TRUSTED, USURPED, addRenown, hallOf } from './circle';
-import { byId, pills, sectRules, type Dispatch, type Hall, type Share } from './data';
+import { byId, pills, sectRules, vaultRules, type Dispatch, type Hall, type Share } from './data';
 import { addChronicle, addLog } from './life';
 import { isPillUseful } from './pills';
 import { applyEffects, whyUseless } from './rewards';
@@ -43,7 +43,8 @@ export function takeHall(life: Life, id: string): void {
   if (life.sect!.duty?.hall === hall.id) throw new Error('你已執掌這處堂口');
   if (termLeft(life)) throw new Error('任期未滿');
   if (life.sect!.duty?.dispatch) throw new Error('派出去的弟子還沒回來');
-  life.sect!.duty = { hall: hall.id, since: life.ageMonths, countedAt: life.ageMonths, stock: 0, dispatch: null };
+  const paidAt = life.sect!.duty?.paidAt ?? life.ageMonths;
+  life.sect!.duty = { hall: hall.id, since: life.ageMonths, countedAt: life.ageMonths, stock: 0, dispatch: null, paidAt };
   addLog(life, `你從執事手中接過${hall.name}的印信。`, 'good');
   addChronicle(life, `執掌${name}${hall.name}。`, 'milestone');
 }
@@ -54,6 +55,21 @@ function spend(life: Life, duty: Duty, cost: number): void {
   const { seasonMonths } = duties;
   duty.countedAt += Math.floor((life.ageMonths - duty.countedAt) / seasonMonths) * seasonMonths;
   duty.stock = stock - cost;
+}
+
+/** 執掌堂口積下、還沒領的貢獻；太久沒回來的部分不補 */
+export function duesOf(life: Life): { months: number; merit: number } {
+  const { perYear, capMonths } = vaultRules.elder.dues;
+  const months = life.sect?.duty ? Math.min(capMonths, life.ageMonths - life.sect.duty.paidAt) : 0;
+  return { months, merit: Math.floor((months * perYear) / 12) };
+}
+
+export function collectDues(life: Life): void {
+  requireHall(life);
+  const { merit } = duesOf(life);
+  if (!merit) throw new Error('還沒有可折的功勞');
+  life.sect!.duty!.paidAt = life.ageMonths;
+  addLog(life, `${vaultRules.elder.dues.text}${addMerit(life, merit) ?? ''}。`, 'good');
 }
 
 export function whyCannotDraw(life: Life, { cost, effects }: Share): string | null {
