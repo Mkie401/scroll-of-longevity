@@ -1,8 +1,8 @@
 /** 以固定策略自動玩大量輪迴，檢查數值平衡：npm run simulate */
 import { openChoices, whyCannotAfford } from '../src/core/adventure';
-import { abodeRules, adventures, arts, assembly, balance, bosses, byId, commons, legends, elixirs, endings, expeditions, factionRules, raidRules, formations, gearItems, heirlooms, plates, locations, missions, origins, perkBranches, perks, gradedPhysiques, physiqueGrades, physiques, rootGrades, routes, scenarios, sects, sectTrials, skills, townRules, treasures, ranks, vaultRules, type Location, type GearItem, type Passive } from '../src/core/data';
+import { abodeRules, adventures, arts, assembly, balance, bosses, byId, commons, legends, elixirs, endings, expeditions, factionRules, raidRules, formations, gearItems, heirlooms, plates, locations, missions, origins, perkBranches, perks, realms, gradedPhysiques, physiqueGrades, physiques, rootGrades, routes, scenarios, sects, sectTrials, skills, townRules, treasures, ranks, vaultRules, type Location, type GearItem, type Passive } from '../src/core/data';
 import { wornItem } from '../src/core/gear';
-import { simulateBattle } from '../src/core/battle';
+import { simulateBattle, type Fighter } from '../src/core/battle';
 import { createLife } from '../src/core/birth';
 import { playerFighter, readyInnate } from '../src/core/fighter';
 import { Rng } from '../src/core/rng';
@@ -1088,6 +1088,60 @@ function duelFormations(): void {
 // 各宗專屬陣法的對戰：npm run simulate -- --formations，可加 =gengjin,taibai 只看幾宗、--each= 每個對手打幾場、--foes=1.15 讓對手強一些
 if (process.argv.some((arg) => arg.startsWith('--formations'))) {
   duelFormations();
+  process.exit();
+}
+
+/** 兩門後期體修：同階對十八宗的勝率，與負山樁、金剛寺和各宗的平均相比 */
+function duelBodies(): void {
+  const tough = Number(option('foes') ?? 1);
+  const each = Number(option('each') ?? 4);
+  const build = (stage: number, art: string, known: string[], second: string | null = null, element = 'earth'): Life => {
+    const life = createLife(new Rng(stage * 31 + 7), newSave(1).meta);
+    const usable = known.filter((id) => (byId(skills, id).minStage ?? 0) <= stage).slice(0, realms[Math.floor(stage / 3)]!.skillSlots);
+    Object.assign(life, {
+      originId: 'orphan', roots: [element], stage, maxStage: stage, physiqueDraw: null, attributes: { insight: 5, mood: 5, luck: 5 },
+      knownArts: second ? [art, second] : [art], knownSkills: usable, mastery: Object.fromEntries(usable.map((id) => [id, 200])), lifespanMonths: 6000,
+      loadout: { ...life.loadout, art, second: stage >= 9 ? second : null, formation: null, skills: usable },
+    });
+    return life;
+  };
+  const ofSect = (sect: (typeof sects)[number], stage: number) => {
+    const known = sect.skills.slice(0, 1 + Math.min(3, Math.floor(stage / 3)));
+    return playerFighter(build(stage, sect.art, [...known].reverse(), null, sect.element ?? 'fire'));
+  };
+  const rate = (own: Fighter, stage: number) => {
+    const rng = new Rng(77);
+    let [wins, rounds, total] = [0, 0, 0];
+    for (const other of sects) {
+      const foe = ofSect(other, stage);
+      for (const key of Object.keys(foe.stats) as (keyof typeof foe.stats)[]) foe.stats[key] *= tough;
+      for (let i = 0; i < each; i++) {
+        const report = simulateBattle(own, foe, rng);
+        if (report.winner === 'player') wins += 1;
+        rounds += report.rounds.length;
+        total += 1;
+      }
+    }
+    return `${Math.round((wins / total) * 100)}%（${Math.round(rounds / total)}回合）`;
+  };
+  const [old, blood, giant] = [['crushingFist', 'ironWall', 'tyrantBody'], ['lastEmber', 'recklessRam', 'crushingFist', 'ironWall'], ['titanFold', 'mountainTread', 'crushingFist', 'ironWall']];
+  const builds: [string, number, string, string[], (string | null)?][] = [
+    ['負山樁', 0, 'piledriving', old], ['金剛不壞功', 0, 'jingangArt', old],
+    ['沸血訣', 6, 'boilingBlood', blood], ['巨靈真身', 12, 'colossusArt', giant],
+    ['沸血訣（沒有大招）', 18, 'boilingBlood', blood.slice(1)],
+    ['沸血訣輔巨靈', 12, 'boilingBlood', ['lastEmber', 'recklessRam', 'mountainTread', 'crushingFist'], 'colossusArt'],
+    ['巨靈輔負山樁', 12, 'colossusArt', giant, 'piledriving'], ['負山樁輔金剛', 12, 'piledriving', old, 'jingangArt'],
+  ];
+  const stages = [7, 10, 13, 16, 19, 22];
+  console.table([
+    ...builds.map(([name, from, art, known, second]) => ({ 打法: name, ...Object.fromEntries(stages.map((stage) => [stage, stage < from ? '' : rate(playerFighter(build(stage, art, known, second)), stage)])) })),
+    ...(process.argv.includes('--sects') ? sects.map((sect) => ({ 打法: sect.name, ...Object.fromEntries(stages.map((stage) => [stage, rate(ofSect(sect, stage), stage)])) })) : []),
+  ]);
+}
+
+// 後期體修：npm run simulate -- --bodies，可加 --each= 每個對手打幾場、--foes=1.15 讓對手強一些、--sects 一併列出十八宗
+if (process.argv.includes('--bodies')) {
+  duelBodies();
   process.exit();
 }
 

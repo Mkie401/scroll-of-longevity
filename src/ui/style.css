@@ -1380,6 +1380,8 @@ button:disabled { cursor: not-allowed; }
 .field-rules li { position: relative; padding: 0 8px; border-bottom: 1px solid var(--battle-line); cursor: help; white-space: nowrap; }
 .field-rules .law { color: var(--hud-bad); }
 .field-rules .resting { opacity: 0.45; }
+/* 被巨靈真身撐破的領域 */
+.field-rules .torn { opacity: 0.55; text-decoration: line-through; }
 .field-rules .status-tip { left: 50%; translate: -50%; letter-spacing: 0; white-space: normal; }
 .field-rules li:is(:hover, :focus-visible) { z-index: 2; outline: 0; }
 .field-rules li:is(:hover, :focus-visible) .status-tip { display: flex; }

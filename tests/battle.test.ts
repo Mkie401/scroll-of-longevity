@@ -65,7 +65,7 @@ describe('戰鬥規則', () => {
         }
         const damaging = ['attack', 'ailment', 'minion'].includes(action.type) || (action.type === 'skill' && action.hits > 0);
         expect(hit !== undefined).toBe(damaging);
-        expect(side === null).toBe(action.type === 'ailment' || action.type === 'recover');
+        expect(side === null).toBe(['ailment', 'recover', 'spent'].includes(action.type));
         if (action.type === 'skill') expect(text).toContain(skill(action.skillId).name);
       }
     }

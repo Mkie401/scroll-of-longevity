@@ -13,6 +13,7 @@ function describeEffect(effect: SkillEffect): string {
       const kind = effect.element === 'random' ? '隨機五行屬性，' : effect.element === 'counter' ? '自動化為剋制對方的屬性，' : '';
       const pierce = effect.ignoreDefense ? `，無視 ${percent(effect.ignoreDefense)} 防禦` : '';
       const extra = [
+        effect.perTier && `巨靈身形每一重再 +${percent(effect.perTier)}`,
         effect.bodyPower && `外加最大氣血 ${percent(effect.bodyPower)}`,
         effect.defensePower && `外加自身防禦 ${percent(effect.defensePower)}`,
         effect.sense && '神識高於對方時無視防禦',
@@ -26,6 +27,10 @@ function describeEffect(effect: SkillEffect): string {
       ].filter(Boolean).map((text) => `，${text}`).join('');
       return `${kind}${effect.hits > 1 ? `${effect.hits}段，每段 ` : ''}${percent(effect.power)} ${effect.sense ? '神識' : ''}傷害${pierce}${extra}`;
     }
+    case 'burnout':
+      return `把剩下的氣血一次燒到 1 點，攻擊 +${percent(effect.attack)}，燒掉的血愈多再加愈多，最多 +${percent(effect.blood)}。接下來${effect.rounds}回合誰也傷不了你，期滿還沒分出勝負便當場落敗。沒有另外設定施放條件時，等自己氣血低於 ${percent(balance.battle.burnout.own)} 或對方低於 ${percent(balance.battle.burnout.foe)} 才施展`;
+    case 'collapse':
+      return `用掉全部身形，每一重化為 ${percent(effect.power)} 傷害，無視 ${percent(effect.ignoreDefense)} 防禦。沒有另外設定施放條件時，等身形長滿或對方氣血低於 ${percent(balance.battle.collapseUnder)} 才施展`;
     case 'detonate':
       return `引爆毒層，每層 ${percent(effect.power)} 傷害，之後層數${effect.keep ? `保留 ${percent(effect.keep)}` : '減半'}。毒滿${balance.battle.detonateStacks}層才會施展`;
     case 'burst':

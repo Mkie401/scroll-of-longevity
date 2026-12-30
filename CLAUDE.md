@@ -12,7 +12,7 @@
 - `npm test`：測試；單檔用 `npx vitest run tests/game.test.ts`
 - `npm run typecheck`：型別檢查
 - `npm run build`：產生單一檔案 `dist/index.html`，雙擊即可玩
-- `npm run simulate`：自動玩數千世，改數值後用它檢查平衡；加 `-- --origins` 只跑無靈根與六個特殊出身，加 `-- --physiques` 比較各體質的戰力，加 `-- --relics` 比較飾品，加 `-- --signatures` 比較各宗獨特寶物，加 `-- --formations` 比較各宗專屬陣法（可加 `=gengjin,taibai`、`--each=`、`--foes=1.15`），加 `-- --vault=off` 不用寶庫來比較，加 `-- --without=trades,ways,demonic` 從滿級輪迴樹拿掉幾頁來比較
+- `npm run simulate`：自動玩數千世，改數值後用它檢查平衡；加 `-- --origins` 只跑無靈根與六個特殊出身，加 `-- --physiques` 比較各體質的戰力，加 `-- --relics` 比較飾品，加 `-- --signatures` 比較各宗獨特寶物，加 `-- --formations` 比較各宗專屬陣法（可加 `=gengjin,taibai`、`--each=`、`--foes=1.15`），加 `-- --bodies` 比較後期體修，加 `-- --vault=off` 不用寶庫來比較，加 `-- --without=trades,ways,demonic` 從滿級輪迴樹拿掉幾頁來比較
 
 ## 結構
 
@@ -59,6 +59,7 @@
 - 失傳功法（`arts.json` 有 `lost` 的六門）：不屬宗門、不看靈根，只由秘境與奇遇取得，帶著秘卷的出身也抽不到。學過的再遇上會化為修為
 - 道統、共鳴與失傳功法專用的戰鬥被動在 `art-rules.ts`，說明寫在 JSON 的 `description`，改數值要連說明一起改。門檻用 `under`，輔修折算時不縮放（`passive.ts` 的 `COUNTS`）。負面狀態落定的地方都要呼叫 `battle.ts` 的 `reflect`，鑑心鏡法才映得回去
 - 會花靈石的技法（散財陣雨）：戰鬥只回報 `stonesSpent`，由 `fighter.ts` 的 `payStones` 在戰後扣
+- 後期體修（`body-rules.ts`、`arts.json` 的 `boilingBlood`、`colossusArt`）：使用者要解決後期體修無趣，方向（沸血訣燒血搶攻、巨靈真身長身）經使用者選定，名稱以外的數值與奇遇文字是 Claude 先定。功法用 `from` 寫從第幾個大境界起每境一層，沸血訣金丹起六層、巨靈真身化神起四層；一律不吸血（與血煞宗區隔）、技法不耗靈力。`boil` 是沸血、連打、拆段（`split`）、血焰，`colossus` 是身形（第一重掃召喚物、第二重不受控制、第三重撐破領域，`Unit.tier`）；`burnout`（燃盡此身）期間 `hurt` 一律為 0，期滿未勝即敗，不能被模仿或拓印；`collapse`（收身）用掉全部身形。領域可能中途被撐破，讀領域規則要當場讀，不要先存起來。技法寫 `minStage`，投胎帶不走。取得：跟鐵屠練過體的人（`met: "severedRelief"`）必定再遇見他，其他人靠遊歷奇遇，`leans` 讓主修體修的人容易遇上；奇遇條件 `knows`、`unlearned` 看功法或技法會不會。改數值要連 `description` 一起改，並跑 `npm run simulate -- --bodies`（可加 `--foes=1.2`、`--sects`）。畫面上人物隨身形放大（`stage.ts` 的 `grow`）
 - 內門與真傳技法只由宗門傳授，`rank: "wander"` 的技法只由奇遇與秘境取得
 - 宗門秘傳（`heirlooms.json`、`heirloom.ts`）：每宗一件，取得條件寫在 `requires` 與 `trial`，物品本身依 `kind` 沿用陣法、技法（`rank: "secret"`）、功法或被動。只留這一世（`life.heirlooms`）。目前只有五宗有，其餘等使用者決定，不要自行補
 - 特殊出身（`origins.json` 有 `special` 的六種、`origins.ts`）：使用者寫定種類與代價，不要自行增減，也不放肉身詞條。投胎時以 `balance.specialOriginChance` 隨機，或用輪迴點指定下一世（`meta.destined`，投胎前可退）。長處與代價寫在 `effects`，與輪迴樹共用 `BoonEffects`；天生神通是 `innate`，與體質神通並存（`Fighter.innates`）；專屬奇遇用 `origins` 限定。`pending` 是尚未開放的部分（白尾）

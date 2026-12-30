@@ -1,4 +1,4 @@
-import { arts, balance, byId, elements, resonances, schools, sects, skills, type Art, type ArtBranch, type Passive, type Resonance, type Skill } from './data';
+import { arts, balance, byId, elements, realms, resonances, schools, sects, skills, type Art, type ArtBranch, type Passive, type Resonance, type Skill } from './data';
 import { boonBest, boonSum } from './boons';
 import { bodyAllowsArt, bodyAllowsSkill } from './crippled';
 import { heldTreasures } from './treasure';
@@ -18,19 +18,22 @@ export function artElement(art: Art): string | null {
 /** 殘軀還修不修得了這門功法 */
 export const canStudy = (life: Life, art: Art): boolean => bodyAllowsArt(life, artElement(art));
 
-/** 鎮派功法目前修到第幾層，0 為尚未築基、還修不動。一般功法固定為 1。 */
+/** 從第幾個大境界起修得動第一層 */
+const artStart = ({ from, basic }: Art): number => from ?? (basic ? 0 : 1);
+
+/** 分層的功法目前修到第幾層，0 為境界未到、還修不動。一般功法固定為 1。 */
 export function artLayer(life: Life, art: Art): number {
   if (!art.layers) return 1;
-  return Math.min(realmIndex(life.stage) + (art.basic ? 1 : 0), art.layers.length, life.artLimits[art.id] ?? Infinity);
+  return Math.min(Math.max(0, realmIndex(life.stage) - artStart(art) + 1), art.layers.length, life.artLimits[art.id] ?? Infinity);
 }
 
 export function describeArt(life: Life, art: Art): string {
   if (!art.layers) return art.description ?? '';
   const layer = artLayer(life, art);
-  if (layer === 0) return '築基後方可修習第一層';
+  if (layer === 0) return `${realms[artStart(art)]!.name}後方可修習第一層`;
   const branch = artBranch(life, art);
   if (branch) return `第三層「${branch.name}」：${branch.description}`;
-  return `第${['一', '二', '三', '四'][layer - 1]}層：${art.layers.slice(0, layer).map((l) => l.description).join('；')}`;
+  return `第${['一', '二', '三', '四', '五', '六'][layer - 1]}層：${art.layers.slice(0, layer).map((l) => l.description).join('；')}`;
 }
 
 /** 這門功法此刻所在的那一層有沒有道統可選；離宗後被壓回低層的不算 */
