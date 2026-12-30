@@ -77,7 +77,7 @@ export function settle(life: Life, meta: Meta, cause: DeathCause): Settlement {
   if (life.sect?.bequest) meta.bequest = { ...life.sect.bequest, sect: life.sect.id };
   meta.lastRecipes = [...life.recipes];
   meta.pastNames = [...life.metNames];
-  if (cause === 'beast' || cause === 'human' || cause === 'secretRealm' || cause === 'sectWar' || cause === 'tribulation') meta.timesSlain += 1;
+  if (cause === 'beast' || cause === 'human' || cause === 'secretRealm' || cause === 'sectWar' || cause === 'tribulation' || cause === 'thunder') meta.timesSlain += 1;
   const [skill] = Object.entries(life.mastery).sort(([, a], [, b]) => b - a);
   if (skill) [meta.lastSkill] = skill;
   meta.originCounts[life.originId] = (meta.originCounts[life.originId] ?? 0) + 1;

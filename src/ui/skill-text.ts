@@ -130,10 +130,6 @@ function describeEffect(effect: SkillEffect): string {
       return `隨機${effect.least ?? 1}到${effect.max}段，每段 ${percent(effect.power)} 傷害，運氣愈高段數愈多${effect.reroll ? '，擲滿時再擲一次' : ''}${(effect.least ?? 1) === 1 ? '；只擲出一段時，退還靈力並重置冷卻' : ''}`;
     case 'scatterStones':
       return `灑出靈石 ${effect.stones} 枚，境界愈高灑得愈多，靈石不足時不會施展${effect.refund ? `，取勝後撿回 ${percent(effect.refund)}` : ''}`;
-    case 'tribulationStrike': {
-      const { vsHigherOrEqual: fierce, vsLower } = effect;
-      return `引下劫雷，無視防禦：對手境界不低於自己時造成 ${percent(fierce.enemyPower)} 傷害，每高一個小階段再 +${percent(fierce.bonusPowerPerStageGap)}，${percent(fierce.stunChance)} 機率暈眩${fierce.stunRounds}回合；對手較弱時先自損 ${percent(vsLower.selfMaxHpRatio)} 氣血，再造成 ${percent(vsLower.enemyPower)} 傷害`;
-    }
   }
 }
 

@@ -6,9 +6,10 @@ import { canStudy, canStudySecond, canUseSkill, skillSlots } from './arts';
 import { adventures, arts, assembly, balance, byId, domains, enemies, factionRules, gearRules, goods, heaven, immortal, legendRules, raidRules, sects, skillConditions, skills, talents, texts, type Art, type Good, type Passive, type Skill } from './data';
 import { payFate, payStones, playerFighter, profileOf, readyInnate, spareFate, type BattleResult } from './fighter';
 import { addTrace, meetThunder } from './heaven';
-import { hasForgotten } from './heaven-rules';
+import { ALLY, allied } from './heaven-rules';
+import { bringStorm, cheatDeath, moveOn, settleBolt } from './storm';
 import { humble, misled } from './late';
-import { hasBeast, isTame, ruinedMonths, spendBeast, spendDecoy } from './late-rules';
+import { closedMonths, hasBeast, isTame, ruinedMonths, spendBeast, spendDecoy } from './late-rules';
 import { armLegend, closeLegend, isParted, loseStake, partHunt, winLegend, winsHunt } from './legends';
 import { addChronicle, addLog, remainingMonths, stageStats, traitsOf } from './life';
 import { carryBout } from './assembly';
@@ -55,11 +56,6 @@ import type { Encounter, Life, LivingSave, Loadout } from './types';
 import { catchSoul } from './urn';
 import { allowsRegalia, regaliaPassive, spendRegalia } from './regalia';
 import { whole } from './numbers';
-
-/** 救下柳青禾後得到的信符 */
-export const ALLY = 'ally';
-/** 信符還在，她也還記得你 */
-export const allied = (life: Life): boolean => life.flags.includes(ALLY) && !hasForgotten(life, 'ally');
 
 export function enemyFighter({ enemyId, kind, name, stage, strength, foeHealth, domain, laws, lawCycle, prologue, rule }: Encounter): Fighter {
   const enemy = byId(enemies, enemyId);
@@ -122,8 +118,13 @@ function carryOver(player: Fighter, { ownHealth, ownQi }: Encounter): void {
   if (ownQi !== undefined) player.energy = ownQi;
 }
 
+/** 試打的結果：勝算，以及頭上的雷劈中誰的機會 */
+export interface Forecast { win: number; bolt: { enemy: number; player: number } }
+
+export const estimateWinRate = (life: Life, encounter: Encounter, trials = 200, offer = false): number => forecast(life, encounter, trials, offer).win;
+
 /** 以固定種子試打多場估算勝算，不動用存檔的亂數，因此不會洩漏這一戰的結果。 */
-export function estimateWinRate(life: Life, encounter: Encounter, trials = 200, offer = false): number {
+export function forecast(life: Life, encounter: Encounter, trials = 200, offer = false): Forecast {
   const rng = new Rng(20261222);
   const player = humble(life, encounter, encounter.deadly ? playerFighter(life) : spareFate(playerFighter(life)));
   const vow = physiqueOf(life)?.vow;
@@ -131,13 +132,20 @@ export function estimateWinRate(life: Life, encounter: Encounter, trials = 200, 
   if (allowsRegalia(encounter)) player.passives.push(...regaliaPassive(life));
   const { enemy } = faceEnemy(life, encounter, player);
   carryOver(player, encounter);
+  const calm = { ...player };
+  bringStorm(player, life, encounter);
   let wins = 0;
+  const bolt = { enemy: 0, player: 0 };
   // 兇獸要連著打到分出勝負才算
   const foeAt = (bout: number, foeHealth: number) => armLegend(life, { ...encounter, bout }, enemyFighter({ ...encounter, foeHealth }));
   for (let i = 0; i < trials; i++) {
-    if (encounter.kind === 'hunt' ? winsHunt(player, foeAt, encounter, rng) : simulateBattle(player, enemy, rng).winner === 'player') wins += 1;
+    const hunting = encounter.kind === 'hunt';
+    const report = hunting && !player.storm ? null : simulateBattle(player, enemy, rng);
+    if (report?.bolt) bolt[report.bolt.target] += 1;
+    // 兇獸要連打幾場，雷只落在頭一場，勝算照沒有雷的算
+    if (hunting ? winsHunt(calm, foeAt, encounter, rng) : report!.winner === 'player') wins += 1;
   }
-  return wins / trials;
+  return { win: wins / trials, bolt: { enemy: bolt.enemy / trials, player: bolt.player / trials } };
 }
 
 export function luckFactor(life: Life): number {
@@ -225,10 +233,12 @@ export function moveTo(save: LivingSave, rng: Rng, to: string): boolean {
   const { life } = save;
   const months = to === life.location ? null : journeyMonths(life, to);
   if (months === null) throw new Error('無法前往這個地點');
+  moveOn(life);
   for (let i = 0; i < months; i++) {
     if (advanceMonth(save, rng, 'travel')) return true;
   }
   life.location = to;
+  moveOn(life);
   life.relicState.satMonths = 0;
   addLog(life, `你來到${locationOf(life).name}。${locationOf(life).description}`);
   return false;
@@ -258,7 +268,7 @@ const boughtFlag = (id: string) => `bought:${id}`;
 /** 不能購買的原因，可以購買時為 null。避免玩家花錢買到沒有作用的東西。 */
 export function whyCannotBuy(life: Life, id: string): string | null {
   const good = byId(goods, id);
-  if (ruinedMonths(life, life.location)) return '坊市還沒重開';
+  if (closedMonths(life, life.location)) return ruinedMonths(life, life.location) ? '坊市還沒重開' : '城裡不讓你進';
   if (life.flags.includes(boughtFlag(id))) return '已經用過';
   if (good.perEdition && stockHere(life)?.bought.includes(id)) return '等下一批貨';
   const useless = (good.elixir && whyRefusesElixir(life, good.elixir.effects)) || whyUseless(life, good.effects);
@@ -437,7 +447,7 @@ const burst = (): Passive => ({ stats: Object.fromEntries(Object.keys(balance.co
 
 /** 取勝之後體質得到的好處 */
 function feed(life: Life, rng: Rng, encounter: Encounter): string[] {
-  const { hungerMonthsLimit, deadlyWinPermanentAllStats: growth, deadlyWinMaxStats: most = Infinity, winStealSkillChance = 0, overcomeClearsBreakthroughPenalty } = traitsOf(life);
+  const { hungerMonthsLimit, deadlyWinPermanentAllStats: growth, deadlyWinMaxStats: most = Infinity, winStealSkillChance = 0 } = traitsOf(life);
   const { bodyState } = life;
   const notes: string[] = [];
   if (hungerMonthsLimit) bodyState.hungry = 0;
@@ -448,10 +458,6 @@ function feed(life: Life, rng: Rng, encounter: Encounter): string[] {
   if (rng.chance(winStealSkillChance)) {
     const stolen = enemyFighter(encounter).skills.filter(({ id }) => !life.knownSkills.includes(id) && canUseSkill(life, byId(skills, id)));
     if (stolen.length) notes.push(learnSkill(life, byId(skills, rng.pick(stolen).id)));
-  }
-  if (overcomeClearsBreakthroughPenalty && encounter.stage > life.stage && !bodyState.overcame) {
-    bodyState.overcame = true;
-    notes.push('劫氣暫散，下一次大境界突破不受體質拖累');
   }
   return notes;
 }
@@ -486,7 +492,7 @@ function resolveFight(save: LivingSave, rng: Rng, burning: boolean, offering: bo
   const { life } = save;
   const encounter = requireEncounter(life);
   const enemy = byId(enemies, encounter.enemyId);
-  const { deadly } = encounter;
+  let { deadly } = encounter;
   const player = humble(life, encounter, encounter.deadly ? playerFighter(life) : spareFate(playerFighter(life)));
   if (burning) {
     if (!deadly) throw new Error('只有死鬥才能燃壽');
@@ -499,6 +505,7 @@ function resolveFight(save: LivingSave, rng: Rng, burning: boolean, offering: bo
   const { enemy: foeUnit, unfolded } = faceEnemy(life, encounter, player);
   if (unfolded) spendScroll(life);
   if (allowsRegalia(encounter)) player.passives.push(...regaliaPassive(life));
+  bringStorm(player, life, encounter);
   const report = simulateBattle(player, foeUnit, rng);
   const result: BattleResult = {
     report, deadly, enemyId: enemy.id, enemyStage: encounter.stage,
@@ -515,7 +522,7 @@ function resolveFight(save: LivingSave, rng: Rng, burning: boolean, offering: bo
   carryBout(life.delve, remaining);
   if (burning) notes.push('燃去兩成餘壽');
   if (offered) notes.push(`獻去壽元 ${Math.round(offered / 12)} 年`);
-  notes.push(...practise(life, report));
+  notes.push(...practise(life, report), ...settleBolt(life, report));
   if (allowsRegalia(encounter)) notes.push(...spendRegalia(life));
   notes.push(...payFate(life, report), ...payStones(life, report));
   if (encounter.kind === 'tribulation') {
@@ -539,12 +546,11 @@ function resolveFight(save: LivingSave, rng: Rng, burning: boolean, offering: bo
     const arena = encounter.kind === 'arena';
     // 血擂的所得都在碗裡，收手時才到手
     const worth = arena ? 0 : gapReward(life, encounter.stage);
-    const { overcomeRewardFactor = 1, winExtraCultivationFactor = 0 } = traitsOf(life);
-    const daring = encounter.stage > life.stage ? overcomeRewardFactor : 1;
-    const gained = gainCultivation(life, reward.gainMonths * worth * boonFactor(life, 'winGainFactor') * (GRUDGES.includes(encounter.kind) ? boonFactor(life, 'feudFactor') : 1) * daring * (1 + winExtraCultivationFactor));
+    const { winExtraCultivationFactor = 0 } = traitsOf(life);
+    const gained = gainCultivation(life, reward.gainMonths * worth * boonFactor(life, 'winGainFactor') * (GRUDGES.includes(encounter.kind) ? boonFactor(life, 'feudFactor') : 1) * (1 + winExtraCultivationFactor));
     if (whole(gained)) notes.push(`修為增加 ${whole(gained)}`);
     const [fewest, most] = balance.stones.win[tier];
-    notes.push(...applyEffects(save, rng, [{ type: 'stones', value: rng.int(fewest!, most!) * worth * infamyReward(life) * daring }]).notes);
+    notes.push(...applyEffects(save, rng, [{ type: 'stones', value: rng.int(fewest!, most!) * worth * infamyReward(life) }]).notes);
     if (prison) notes.push(...seizeSkill(life, rng, encounter));
     else if (rng.chance(reward.lootChance * worth * luckFactor(life) * boonFactor(life, 'lootFactor'))) {
       const learned = learnSomething(life, rng, reward.innerWeight);
@@ -606,6 +612,13 @@ function resolveFight(save: LivingSave, rng: Rng, burning: boolean, offering: bo
     return result;
   }
 
+  const fatal = report.bolt?.fatal;
+  if (fatal && !deadly) {
+    // 點到為止的場合，雷不認這個規矩；有人替你受下，這一場仍照落敗了結
+    const saved = cheatDeath(life);
+    if (saved) notes.push(saved.replace(/。$/, ''));
+    else deadly = true;
+  }
   if (encounter.kind === 'scourge') {
     // 衝著這副身子來的，誰也替不了
     fallToScourge(life, enemy.name);
@@ -624,7 +637,7 @@ function resolveFight(save: LivingSave, rng: Rng, burning: boolean, offering: bo
     return result;
   }
   closeLegend(life, encounter.enemyId);
-  if (encounter.kind === 'elder') {
+  if (encounter.kind === 'elder' && !deadly) {
     // 點到為止，輸的只有押上的東西
     notes.push(...loseStake(life, encounter));
     addLog(life, `${legendRules.texts.lost}${notes.join('，')}。`, 'bad');
@@ -716,8 +729,8 @@ function resolveFight(save: LivingSave, rng: Rng, burning: boolean, offering: bo
   }
   if (deadly) {
     if (encounter.who === 'mentor') life.flags.push(VESSEL);
-    addChronicle(life, `${inRealm ? `在${locationOf(life).name}中` : '死鬥中'}敗於${foe}。`, 'bad');
-    result.slainBy = inRealm ? 'secretRealm' : encounter.kind === 'war' ? 'sectWar' : enemy.kind;
+    addChronicle(life, `${inRealm ? `在${locationOf(life).name}中` : '死鬥中'}敗於${foe}${fatal ? '，雷落三痕之身' : ''}。`, 'bad');
+    result.slainBy = fatal ? 'thunder' : inRealm ? 'secretRealm' : encounter.kind === 'war' ? 'sectWar' : enemy.kind;
     return result;
   }
 
@@ -776,10 +789,11 @@ export function equip(life: Life, loadout: Loadout): void {
   if (loadout.domain !== life.loadout.domain && !canUnfold(life)) throw new Error('煉虛之後才能展開領域');
   if (loadout.domain !== null) byId(domains, loadout.domain);
   if (loadout.domain !== null && loadout.domain !== life.loadout.domain && !openDomains(life, loadout).some(({ id }) => id === loadout.domain)) throw new Error('主修功法撐不起這種領域');
+  if (loadout.holds?.some((id) => !life.knownSkills.includes(id))) throw new Error('尚未習得這門技法');
   const conditions = Object.entries(loadout.conditions);
   if (conditions.some(([id, condition]) => !life.knownSkills.includes(id) || !skillConditions.some((c) => c.id === condition))) throw new Error('施放條件不合法');
   life.loadout = {
-    art: loadout.art, second: loadout.second, formation: loadout.formation, domain: loadout.domain, skills: [...loadout.skills], ...(loadout.vow !== undefined && { vow: loadout.vow }),
+    art: loadout.art, second: loadout.second, formation: loadout.formation, domain: loadout.domain, skills: [...loadout.skills], ...(loadout.vow !== undefined && { vow: loadout.vow }), ...(loadout.holds?.length && { holds: [...new Set(loadout.holds)] }),
     conditions: Object.fromEntries(conditions.filter(([, condition]) => condition !== 'always')),
   };
 }

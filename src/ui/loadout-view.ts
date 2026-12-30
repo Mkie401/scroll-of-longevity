@@ -256,6 +256,19 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
     return h('label', { class: current === 'always' ? 'condition' : 'condition set' }, h('span', { 'aria-hidden': 'true' }, order), picker);
   }
 
+  /** 天忌劫體專用：落雷前一回合不施放這門技法，免得出手太重或氣血壓得不是時候 */
+  function holdToggle(life: Life, id: string): HTMLElement {
+    const held = life.loadout.holds?.includes(id) ?? false;
+    return h('button', {
+      type: 'button', class: 'hold', 'data-hold': id, 'aria-pressed': String(held), title: '落雷前一回合不施放這門技法',
+      onClick: () => {
+        const holds = (life.loadout.holds ?? []).filter((each) => each !== id);
+        dispatch({ type: 'equip', loadout: { ...life.loadout, holds: held ? holds : [...holds, id] } });
+        refresh(`[data-hold="${id}"]`);
+      },
+    }, '雷前收招');
+  }
+
   function slotView(life: Life, slot: Slot): HTMLElement {
     const cell = slot.item && !slot.locked
       ? tile(slot.item, () => select(slot.item!.id), slot.label)
@@ -267,7 +280,7 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
           refresh('.bag .tile[data-item]');
         },
       }, h('span', {}, slot.locked ?? '空'));
-    return h('div', { class: 'slot' }, cell, slot.item && !slot.locked && slot.order ? conditionPicker(life, slot.item.id, slot.order) : h('span', {}, slot.label), slot.note && h('em', {}, slot.note));
+    return h('div', { class: 'slot' }, cell, slot.item && !slot.locked && slot.order ? conditionPicker(life, slot.item.id, slot.order) : h('span', {}, slot.label), life.storm && slot.item && !slot.locked && slot.order && holdToggle(life, slot.item.id), slot.note && h('em', {}, slot.note));
   }
 
   function figure(life: Life): HTMLCanvasElement {

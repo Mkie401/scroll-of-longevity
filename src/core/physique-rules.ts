@@ -4,14 +4,10 @@ import type { AttributeId } from './types';
 /** 體質帶來的規則：只影響修行、不進戰鬥的部分 */
 export interface PhysiqueTraits {
   initAttributes?: Partial<Record<AttributeId, number>>;
-  /** 運氣鎖定在這個值 */
-  luckLock?: number;
   /** 打坐所得的倍率 */
   sitFactor?: number;
   /** 沉澱累積突破成功率的倍率 */
   settleFactor?: number;
-  /** 打坐不吃靈氣，到哪裡都一樣 */
-  ignoreAura?: boolean;
   /** 靈根的修練倍率鎖定在這個值 */
   lockRootMultiplier?: number;
   /** 每一階所需修為的倍率 */
@@ -51,12 +47,10 @@ export interface PhysiqueTraits {
   tribulationFactor?: number;
   /** 遊歷遇上死鬥的機率倍率 */
   deadlyFactor?: number;
-  /** 越階取勝時，修為與靈石的倍率 */
-  overcomeRewardFactor?: number;
-  /** 地點的境界門檻放寬幾階；秘境不在此列 */
+  /** 頭上跟著一片劫雲 */
+  storm?: boolean;
+  /** 雲夠厚時，地點的境界門檻放寬幾階；秘境不在此列 */
   trespassStages?: number;
-  /** 越階取勝後，下一次大境界突破不受體質拖累 */
-  overcomeClearsBreakthroughPenalty?: boolean;
   /** 魔道的功法與技法不犯正派門規，正魔雙修也不會被識破 */
   ignoreAlignmentSkillLimit?: boolean;
   extraSkillSlots?: number;
@@ -80,7 +74,7 @@ export interface PhysiqueTraits {
 
 /** 直接搬進戰鬥被動的規則，名稱與 Passive 相同 */
 const COMBAT_TRAITS = [
-  'elementVulnerability', 'selfBleedPerRound', 'healingReceivedFactor', 'leechFactor', 'noShield', 'noWoodHeal', 'qiCostFactor', 'noNaturalQiRegen', 'castWithHpWhenOom', 'reverseSuppression',
+  'elementVulnerability', 'selfBleedPerRound', 'healingReceivedFactor', 'leechFactor', 'noShield', 'noWoodHeal', 'qiCostFactor', 'noNaturalQiRegen', 'castWithHpWhenOom', 'realmGuard',
 ] as const;
 
 type RawEffect =
@@ -207,13 +201,7 @@ export type InnateEffect =
   /** 不耗靈力施展一次對方最強的技法 */
   | { type: 'copyEnemyStrongestSkill'; freeCast: boolean }
   /** 奪走對方一項功法或天賦的效果 */
-  | { type: 'stealEnemyBuffAura'; chance: number }
-  /** 天劫落雷：對手不弱於自己時劈對手，否則先劈自己 */
-  | {
-    type: 'tribulationStrike'; ignoreDefense: number;
-    vsHigherOrEqual: { enemyPower: number; bonusPowerPerStageGap: number; stunChance: number; stunRounds: number };
-    vsLower: { selfMaxHpRatio: number; enemyPower: number };
-  };
+  | { type: 'stealEnemyBuffAura'; chance: number };
 
 /** 體質才有的戰鬥被動 */
 export interface PhysiquePassive {
@@ -254,8 +242,6 @@ export interface PhysiquePassive {
   noNaturalQiRegen?: boolean;
   /** 靈力不足時以氣血補上 */
   castWithHpWhenOom?: boolean;
-  /** 對手的小階段比自己高時，每高一階的增傷與減傷，也不受境界壓制 */
-  reverseSuppression?: { damagePerStage: number; guardPerStage: number; maxStages: number };
   /** 重生時震暈對手的回合數，與 undying 一起使用 */
   quake?: number;
 }

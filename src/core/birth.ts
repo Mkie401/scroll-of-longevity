@@ -62,10 +62,10 @@ export function startingKit(
 /** 地圖、奇遇與秘境的起始狀態 */
 export function wanderingStart(
   location: string,
-): Pick<Life, 'location' | 'stones' | 'town' | 'adventure' | 'adventures' | 'flags' | 'pills' | 'medicines' | 'toxicity' | 'antidoteAge' | 'superb' | 'recipes' | 'ingredients' | 'abode' | 'delve' | 'realmsVisited' | 'defeatedBosses' | 'rhymes' | 'legends' | 'heaven'> {
+): Pick<Life, 'location' | 'stones' | 'town' | 'adventure' | 'adventures' | 'flags' | 'pills' | 'medicines' | 'toxicity' | 'antidoteAge' | 'superb' | 'recipes' | 'ingredients' | 'abode' | 'delve' | 'realmsVisited' | 'defeatedBosses' | 'rhymes' | 'legends' | 'heaven' | 'storm'> {
   return {
     location, stones: 0, town: freshTown(), adventure: null, adventures: [], flags: [], pills: [], medicines: [], toxicity: 0, antidoteAge: 0, superb: [], recipes: [], ingredients: 0, abode: null, delve: null, realmsVisited: [], defeatedBosses: [], rhymes: [],
-    legends: freshLegends(), heaven: freshHeaven(),
+    legends: freshLegends(), heaven: freshHeaven(), storm: null,
   };
 }
 

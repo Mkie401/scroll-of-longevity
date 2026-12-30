@@ -1,3 +1,4 @@
+import type { Storm } from './storm-rules';
 import type { Soul } from './signature-rules';
 import type { BoonEffects, DomainId, LawId, MazeContent, SkillConditionId } from './data';
 
@@ -5,7 +6,7 @@ export type AttributeId = 'insight' | 'mood' | 'luck';
 export type CombatId = 'hp' | 'qi' | 'attack' | 'defense' | 'speed' | 'spirit';
 export type Tier = 'light' | 'medium' | 'severe';
 export type EnemyKind = 'beast' | 'human';
-export type DeathCause = 'lifespan' | 'daoDeath' | 'retire' | 'secretRealm' | 'sectWar' | 'tribulation' | FinalChoice | EnemyKind;
+export type DeathCause = 'lifespan' | 'daoDeath' | 'retire' | 'secretRealm' | 'sectWar' | 'tribulation' | 'thunder' | FinalChoice | EnemyKind;
 /** 擊碎處決陣靈後，在斷橋前的抉擇 */
 export type FinalChoice = 'breakBound' | 'carveNight';
 /** 大乘期籌備護道的兩條路 */
@@ -591,6 +592,8 @@ export interface Loadout {
   conditions: Record<string, SkillConditionId>;
   /** 三刻斬天劍立下的誓：第幾種時限，沒選就是中間那一種 */
   vow?: number;
+  /** 雷前收招：落雷前一回合按住不放的技法 */
+  holds?: string[];
 }
 
 export type GearSlot = 'sword' | 'robe' | 'treasure';
@@ -613,8 +616,6 @@ export interface BodyState {
   devoured: number;
   /** 回溯過幾次死劫 */
   rewound: number;
-  /** 越階取勝過，下一次大境界突破不受體質拖累 */
-  overcame: boolean;
   /** 從上一世帶來的技法，不拘靈根都能施展 */
   inherited: string | null;
   /** 仙體解開了幾道封印，與還封著的天生靈根 */
@@ -735,6 +736,8 @@ export interface Life {
   defeatedBosses: string[];
   legends: LegendState;
   heaven: Heaven;
+  /** 天忌劫體頭上的劫雲；別的體質為 null */
+  storm: Storm | null;
   /** 從強敵身上得來、還沒用掉的道韻（強敵 id），下一次衝擊大境界時用掉 */
   rhymes: string[];
   sect: Membership | null;
@@ -920,7 +923,7 @@ export interface Meta {
 }
 
 interface SaveBase {
-  version: 42;
+  version: 43;
   /** 亂數狀態一併存檔，重新整理也無法改變結果 */
   rng: number;
   worldMonths: number;

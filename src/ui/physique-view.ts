@@ -3,6 +3,7 @@ import { describePassive } from '../core/gear';
 import { freeRedrawsLeft, gradeName, isMatched, physiqueOdds, physiqueOf, physiquePassive, redrawCost } from '../core/physique';
 import { IMMORTAL, powersOf, sealsLeft } from '../core/immortal';
 import { devouredBonus } from '../core/life';
+import { storms } from '../core/storm-rules';
 import type { Life } from '../core/types';
 import type { AppContext } from './app';
 import { h } from './dom';
@@ -28,7 +29,6 @@ function traitTexts({ id, traits: t, fixed }: Physique): { gains: string; costs:
   for (const [id, value] of Object.entries(t.initAttributes ?? {})) (value > 0 ? gains : costs).push(`${ATTRIBUTES[id as keyof typeof ATTRIBUTES]} ${value > 0 ? '+' : ''}${value}`);
   factor('打坐所得', t.sitFactor);
   factor('沉澱效果', t.settleFactor);
-  factor('越階取勝的修為與靈石', t.overcomeRewardFactor);
   factor('突破時想通線索的機率', t.clueBreakthroughFactor);
   factor('丹毒累積', t.toxicityGainFactor, (t.toxicityGainFactor ?? 1) < 1);
   factor('每一階所需修為', t.cultivationReqFactor, false);
@@ -38,7 +38,8 @@ function traitTexts({ id, traits: t, fixed }: Physique): { gains: string; costs:
   factor('遊歷遇上死鬥的機率', t.deadlyFactor, false);
   gains.push(
     !!t.lockRootMultiplier && isSealed && `修練不看靈根，倍率固定為 ${percent(t.lockRootMultiplier)}`,
-    !!t.trespassStages && `可提早 ${t.trespassStages} 個小階段前往高境界的地點，秘境除外`,
+    !!t.trespassStages && `頭上的雲滿 ${storms.trespass} 層時，可提早 ${t.trespassStages} 個小階段前往高境界的地點，秘境除外`,
+    !!t.storm && `落過雷的 ${storms.clear.steps} 步之內是天青，不聚雲，打坐所得 ${change(storms.clear.sit - 1)}，突破成功率 ${change(storms.clear.breakthrough)}`,
     !!t.breakthroughBonus && `突破成功率 ${change(t.breakthroughBonus)}`,
     !!t.immuneInnerDemon && '突破大境界不必打心魔戰，也不會走火入魔',
     !!t.immuneBreakthroughBodyConsequence && `突破失敗不會${bodyConsequences.map((id) => byId(consequences, id).name).join('、')}`,
@@ -54,10 +55,10 @@ function traitTexts({ id, traits: t, fixed }: Physique): { gains: string; costs:
     !!t.rootsSealed && '天生的靈根封著，只能用不拘靈根的技法，也只能拜入不挑靈根的宗門',
     !!t.talentsSealed && '靈根天賦與出身的神通都不生效',
     !!t.tribulationFactor && `渡劫時的敵人全屬性 ${change(t.tribulationFactor - 1)}`,
-    !!t.luckLock && `運氣鎖定為 ${t.luckLock}`,
     !!t.lockRootMultiplier && !isSealed && `靈根的修練倍率固定為 ${percent(t.lockRootMultiplier)}`,
-    !!t.ignoreAura && '聚不住靈氣，到哪裡打坐都一樣',
-    !!t.majorBreakthroughBonus && `突破大境界成功率 ${change(t.majorBreakthroughBonus)}${t.overcomeClearsBreakthroughPenalty ? '，越階取勝後的下一次不受此限' : ''}`,
+    !!t.storm && `每道焦痕最大氣血 -${percent(storms.scars.hp)}，丹藥治不好，靜養才會消退`,
+    !!t.storm && '頂著雲衝擊大境界，雷必定落在關中',
+    !!t.majorBreakthroughBonus && `突破大境界成功率 ${change(t.majorBreakthroughBonus)}`,
     !!t.majorBreakthroughNemesis && '每次突破大境界，前世仇家都會找上門',
     !!t.noPills && '服用任何丹藥都沒有作用',
     !!t.noHealPills && '療傷的丹藥沒有作用',
@@ -72,7 +73,7 @@ function traitTexts({ id, traits: t, fixed }: Physique): { gains: string; costs:
 }
 
 /** 不隨路線放大的戰鬥效果中，算得上好處的 */
-const isBoon = ({ reverseSuppression }: Passive): boolean => reverseSuppression !== undefined;
+const isBoon = ({ realmGuard }: Passive): boolean => realmGuard !== undefined;
 
 export function innateText({ innate, trait, vow }: Physique): string {
   if (vow) return `${innateNote(vow.innate).replace('開戰時', `可在開戰前獻出 ${percent(vow.ratio)} 餘壽（至少 ${vow.minYears} 年）：`)}`;

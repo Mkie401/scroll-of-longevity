@@ -120,12 +120,9 @@
         { "type": "stealEnemyBuffAura", "chance": 0.5 }] } },
     { "id": "heavenScorned", "name": "天忌劫體", "grade": "chaos", "lore": "傳聞此人出生那夜，方圓百里無雲，卻憑空落了一道雷。此後他每到一地，當地修士便收拾行囊，避出三十里。",
       "passive": {},
-      "traits": { "luckLock": 1, "ignoreAura": true, "deadlyFactor": 2.0, "majorBreakthroughBonus": -0.05, "overcomeRewardFactor": 2.0,
-      "trespassStages": 3, "overcomeClearsBreakthroughPenalty": true, "clueBreakthroughFactor": 1.5,
-        "reverseSuppression": { "damagePerStage": 0.15, "guardPerStage": 0.12, "maxStages": 4 },
+      "traits": { "storm": true, "realmGuard": 1, "trespassStages": 3, "clueBreakthroughFactor": 1.5,
         "breakthroughOmenText": "靈氣不曾聚攏，窗外倒無端壓下一層低雲，像是什麼東西順著氣機找來了，又在關隘落成前散去。" },
-      "innate": { "id": "heavenScornedInnate", "name": "引劫落雷", "when": "everyNRounds", "interval": 4, "element": "thunder", "effects": [
-        { "type": "tribulationStrike", "ignoreDefense": 1, "vsHigherOrEqual": { "enemyPower": 2.2, "bonusPowerPerStageGap": 0.35, "stunChance": 0.5, "stunRounds": 1 }, "vsLower": { "selfMaxHpRatio": 0.22, "enemyPower": 1.1 } }] } }
+      "innate": { "id": "heavenScornedInnate", "name": "頭頂那片雲", "when": "passive", "element": "thunder", "summary": "頭上跟著一片劫雲，走一步壓低一層，最多六層，滿了必定落雷。三層以上時，開戰會把雷引進戰場，依雲裡那一種雷的規則挑人：引到對手身上是殺招，落到自己身上留一道焦痕。身上三道焦痕時再中雷，這一世就結束" } }
   ],
   "bodyConsequences": ["meridian", "paralysis", "severed"],
   "legacy": {

@@ -6,11 +6,11 @@ import { simulateBattle, type BattleLine, type Fighter } from '../src/core/battl
 import { bodyConsequences, byId, locations, gearItems, innateSkills, legacyPhysiques, origins, physiqueGrades, physiqueRules, physiques, renamedPhysiques, routes, sects, skills, talents, type Passive } from '../src/core/data';
 import { act, newSave } from '../src/core/game';
 import { describePassive } from '../src/core/gear';
-import { auraOf, devouredBonus, requirementOf, rootMultiplier, stageStats } from '../src/core/life';
+import { devouredBonus, requirementOf, rootMultiplier, stageStats } from '../src/core/life';
 import { foesMet, isOpenTo, travelMonths } from '../src/core/map';
 import { masteryLevel } from '../src/core/mastery';
 import { drawPhysiques, freshBody, isMatched, physiquePassive } from '../src/core/physique';
-import { applyEffects, inflict } from '../src/core/rewards';
+import { inflict } from '../src/core/rewards';
 import { Rng } from '../src/core/rng';
 import { parseSave } from '../src/core/save';
 import { requiredCultivation } from '../src/core/stages';
@@ -121,18 +121,14 @@ describe('體質的效果', () => {
     }
   });
 
-  it('修練倍率、靈氣與運氣可以被體質鎖定', () => {
+  it('修練倍率可以被體質鎖定', () => {
     const locked = byId(physiques, 'primordialImmaculate').traits.lockRootMultiplier;
     expect([['fire'], ['fire', 'wood', 'water']].map((roots) => rootMultiplier(life('primordialImmaculate', { roots })))).toEqual([locked, locked]);
-    expect(auraOf(life('heavenScorned', { location: 'qixia' }))).toBe(1);
-    const scorned = living(run(offered('heavenScorned'), { type: 'choosePhysique', id: 'heavenScorned' }));
-    expect(scorned.life.attributes.luck).toBe(1);
-    applyEffects(scorned, new Rng(1), [{ type: 'attribute', id: 'luck', value: 3 }]);
-    expect(scorned.life.attributes.luck).toBe(1);
   });
 
-  it('天忌劫體可越境一個大境界，秘境仍照門檻', () => {
-    const at = (stage: number, physique: string | null = 'heavenScorned') => life(physique, { stage, location: stage < 3 ? 'village' : 'city', sect: null });
+  it('天忌劫體雲滿三層時可越境一個大境界，秘境仍照門檻', () => {
+    const storm = { cloud: 3, clear: 0, drift: 0, stayed: 0, kind: 'white' as const, scars: 0, falling: false, shunned: {} };
+    const at = (stage: number, physique: string | null = 'heavenScorned') => life(physique, { stage, location: stage < 3 ? 'village' : 'city', sect: null, storm });
     expect([travelMonths(at(2, null), 'city'), travelMonths(at(5, null), 'quicksand')]).toEqual([null, null]);
     expect([travelMonths(at(0), 'city'), travelMonths(at(3), 'quicksand'), travelMonths(at(5), 'quicksand')]).not.toContain(null);
     // 每次只跨一個大境界
@@ -143,7 +139,7 @@ describe('體質的效果', () => {
     }
     // 對手照當地的境界，不會遷就來者
     expect(foesMet(at(5), byId(locations, 'quicksand'))![0]).toBe(6);
-    const moved = living(run(born(1, { physique: 'heavenScorned', stage: 5, location: 'city' }), { type: 'move', to: 'sandCity' }));
+    const moved = living(run(born(1, { physique: 'heavenScorned', stage: 5, location: 'city', storm }), { type: 'move', to: 'sandCity' }));
     expect(moved.life.location).toBe('sandCity');
   });
 
@@ -303,10 +299,7 @@ describe('體質的神通', () => {
     expect(lines[at + 1]!.hit!.amount).toBeGreaterThan(0);
   });
 
-  it('引劫落雷：對手不弱於自己時劈對手，較弱時先劈自己；逆壓免去境界壓制', () => {
-    const thunder = (stage: number) => linesOf(embody('heavenScorned'), dummy({ stage, realm: Math.floor(stage / 3), stats: stageStats(6, { hp: 5 }) })).filter(({ text }) => text.includes('引劫落雷') || text.includes('劈在自己身上'));
-    expect(thunder(7)[0]!.text).toContain('引劫落雷');
-    expect(thunder(5)[0]!.text).toContain('劈在自己身上');
+  it('天忌劫體不受境界壓制', () => {
     expect(fight(embody('heavenScorned', { realm: 1, stage: 5 }), dummy({ stage: 8 })).maxHp.player).toBe(stageStats(6).hp);
   });
 

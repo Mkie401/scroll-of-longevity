@@ -1,6 +1,6 @@
 import { addBond, addRenown, circleOf } from './circle';
 import { balance, type Price } from './data';
-import { addChronicle, clampAttribute, remainingMonths, traitsOf } from './life';
+import { addChronicle, clampAttribute, remainingMonths } from './life';
 import { addMerit } from './sect';
 import type { CircleRole, Life } from './types';
 
@@ -32,7 +32,6 @@ export const describePrice = ({ years, luck, renown }: Price): string =>
 /** 付不起這個價碼的原因 */
 export function whyCannotPay(life: Life, { years = 0, luck = 0, renown = 0 }: Price): string | null {
   if (years && remainingMonths(life) <= years * 12) return '壽元不足';
-  if (luck && traitsOf(life).luckLock) return '氣數鎖死，當不掉';
   if (luck && clampAttribute(life.attributes.luck - luck) !== life.attributes.luck - luck) return '運氣不足';
   if (renown && (life.sect?.renown ?? 0) < renown) return `聲望須滿 ${renown}`;
   return null;

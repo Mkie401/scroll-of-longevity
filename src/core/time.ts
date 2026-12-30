@@ -1,6 +1,7 @@
 import { boonFactor } from './boons';
 import { passMonth } from './heaven';
 import { balance, texts } from './data';
+import { gatherCloud } from './storm';
 import { customOf, isHome } from './training';
 import { relicSum } from './relic-effects';
 import { addChronicle, addLog, addCultivation, cultivationMultiplier, isFull, remainingMonths, sittingGain, traitsOf } from './life';
@@ -51,6 +52,7 @@ export function advanceMonth(save: LivingSave, rng: Rng, activity: Activity, sit
   if (activity === 'travel') life.relicState.satMonths = 0;
   starve(life, activity);
   passMonth(life, rng, activity === 'sit' || activity === 'burden');
+  gatherCloud(life, rng, activity);
 
   const { art } = life.loadout;
   if (art) life.artMonths[art] = (life.artMonths[art] ?? 0) + boonFactor(life, 'masteryFactor');

@@ -43,7 +43,10 @@ import { whyCannotVisit } from '../src/core/circle-story';
 import { dispatchLeft, duesOf, stockOf, whyCannotDraw } from '../src/core/duty';
 import { hallOf } from '../src/core/circle';
 import { offersFor, tournamentSchedule, whyCannotContend } from '../src/core/sect-hall';
-import { canIntimidate, estimateWinRate, isCornered, whyCannotBuy } from '../src/core/travel';
+import { closedMonths } from '../src/core/late-rules';
+import { mustShelter, outlook, scarRest, sheltersFor, townFee } from '../src/core/storm';
+import { isClear, isShrouded, storms } from '../src/core/storm-rules';
+import { canIntimidate, estimateWinRate, forecast, isCornered, whyCannotBuy } from '../src/core/travel';
 import { approachCost, canAscend, duelWait, holderOf, preyOf, whyNoWrit, writTask, writTasks } from '../src/core/demonic';
 import { canSeekRefuge, refugeCost, stipendOf } from '../src/core/discipline';
 import { arenaFoe, arenaPause, whyNoArena } from '../src/core/blood-arena';
@@ -75,8 +78,8 @@ const ATTACKING = ['damage', 'summon', 'poison', 'detonate', 'burst'];
 
 /** 還合適就留在原地，否則挑走得到、敵人與自己相當的野外，路近的優先 */
 function hunt(life: Life): string {
-  // 能越境的體質，有把握就去找高一階的對手
-  if (traitsOf(life).trespassStages) {
+  // 能越境的體質，雲夠厚又有把握就去找高一階的對手
+  if (isShrouded(life)) {
     const bold = (place: Location) => place.kind === 'wild' && threatOf(life, place) === 'hard' && travelMonths(life, place.id) !== null &&
       estimateWinRate(life, { enemyId: place.enemies[0]!, stage: life.stage + 1, strength: 1, deadly: false }, 10) >= 0.6;
     const prey = [locationOf(life), ...locations].find(bold);
@@ -135,12 +138,50 @@ function errands(save: LivingSave, go: (to: string) => Action | undefined): Acti
   }
   const errand = life.town.bounties.find(({ done, stage }) => done || stage <= life.stage + 1);
   if (errand) return go(errand.done ? errand.town : errand.target);
-  const rumor = life.town.rumors[0];
+  // 越境時聽來的消息，雲散了就去不了，先放著
+  const rumor = life.town.rumors.find(({ location }) => travelMonths(life, location) !== null);
   if (rumor) return go(rumor.location) ?? { type: 'travel' };
   // 每隔幾年才特地進城一趟
   if (Math.floor(save.worldMonths / 12) % 5) return undefined;
   const town = locations.filter((place) => place.kind === 'market' && realmIndex(place.minStage) === realmIndex(life.stage) && travelMonths(life, place.id) !== null && hasFreshBoard(save, place.id))[0];
   return town && go(town.id);
+}
+
+/** 天忌劫體：雷到了頭上怎麼收場，雲厚了往哪裡走 */
+const thunder = { 引到對手: 0, 戰中劈己: 0, 硬接: 0, 躲坊市: 0, 躲宗門: 0, 再拖: 0, 關中: 0, 雷下身亡: 0 };
+function weather(save: LivingSave): Action | undefined {
+  const { life } = save;
+  const { storm } = life;
+  if (!storm) return undefined;
+  const { most } = storms.scars;
+  if (mustShelter(life)) {
+    const open = sheltersFor(life).filter(({ barred }) => !barred).map(({ way }) => way);
+    const wish = storm.scars >= most ? ['town', 'sect', 'strain', 'face'] as const : storm.scars >= 2 ? ['strain', 'sect', 'town', 'face'] as const : ['strain', 'face'] as const;
+    return { type: 'shelter', way: wish.find((way) => open.includes(way))! };
+  }
+  if (life.delve || life.adventure || life.encounter || life.treasureOffer) return undefined;
+  const resting = outlook(life, Math.max(balance.rest.months, scarRest(life)));
+  if (storm.scars >= 2 && resting.chance === 0) return { type: 'rest' };
+  if (storm.scars && isClear(life)) return { type: 'rest' };
+  // 天青的幾步：修為滿了就突破，沒滿就坐下
+  if (isClear(life) && !life.afflictions.some((a) => a.id === 'meridian')) {
+    if (isFull(life) && !isAtCap(life)) return advance(life);
+    // 光打坐會欠缺歷練，一半的時候照常在外走動
+    if (!isFull(life) && Math.floor(life.ageMonths / 48) % 2) return { type: 'sit', months: Math.min(storm.clear, 12) };
+  }
+  if (storm.scars >= most) {
+    // 再中一道就沒命：先躲進挨得住雷的地方
+    const refuge = [...(life.sect ? [byId(sects, life.sect.id).location] : []), ...locations.filter((place) => place.kind === 'market' && !closedMonths(life, place.id) && life.stones >= townFee(life)).map(({ id }) => id)];
+    if (refuge.includes(life.location)) return { type: 'rest' };
+    const near = refuge.flatMap((id) => { const months = travelMonths(life, id); return months === null ? [] : [{ id, months }]; }).sort((a, b) => a.months - b.months)[0];
+    return near ? { type: 'move', to: near.id } : { type: 'rest' };
+  }
+  // 雲厚了就去野外，把雷引到對手身上
+  if (storm.cloud >= 4 && !life.afflictions.some((a) => a.id === 'meridian')) {
+    const ground = hunt(life);
+    return life.location === ground || travelMonths(life, ground) === null ? locationOf(life).kind === 'wild' ? { type: 'travel' } : undefined : { type: 'move', to: ground };
+  }
+  return undefined;
 }
 
 /** 靈石夠就去坊市補給，築基中期去探秘境，平時待在境界容許的好地方 */
@@ -157,7 +198,7 @@ function roaming(save: LivingSave): Action | undefined {
   // 一世只有一次，等到大境界的中期再去，才打得過高一階的守關者
   // 倒懸古宮的守關者是同階的，到煉虛才有領域可以應付
   const unexplored = locations.find(({ id, realm, minStage }) =>
-    realm && life.stage >= (realm === 'palace' ? 15 : Math.max(4, minStage + 1)) && canEnterRealm(life, id) && travelMonths(life, id) !== null);
+    realm && life.stage >= (realm === 'palace' ? 15 : Math.max(4, minStage + (life.storm ? 2 : 1))) && !life.storm?.scars && canEnterRealm(life, id) && travelMonths(life, id) !== null);
   if (unexplored) {
     const oil = unexplored.realm === 'voyage' ? Math.min(expeditions.voyage.oil.max, Math.floor(life.stones / oilPrice(life))) : 0;
     return go(unexplored.id) ?? { type: 'delve', oil };
@@ -435,6 +476,12 @@ function choose(save: LivingSave, wander: boolean): Action {
     if (canIntimidate(life, life.encounter)) return { type: 'intimidate' };
     // 挑戰之前估過勝算；暫退不花時間，在這裡重估會來回不停
     if (life.encounter.kind === 'boss' || life.encounter.kind === 'scourge' || life.encounter.kind === 'elder' || life.encounter.kind === 'hunt' || life.encounter.kind === 'remnant') return { type: 'fight' };
+    if (life.storm && life.storm.cloud >= storms.battle.from) {
+      const { win, bolt } = forecast(life, life.encounter, 30);
+      const risky = bolt.player > (life.storm.scars >= storms.scars.most ? 0.03 : life.storm.scars === 2 ? 0.3 : 0.6);
+      if (risky && !isCornered(life)) return { type: 'avoid' };
+      if (win >= (life.encounter.deadly ? 0.75 : 0.5)) return { type: 'fight' };
+    }
     // 提審俘虜隨時可以重來，勝算不高就換一個
     const threshold = life.encounter.kind === 'prison' ? 0.92 : life.encounter.kind === 'assembly' ? 0 : life.encounter.deadly ? 0.75 : 0.5;
     if (estimateWinRate(life, life.encounter, 10) >= threshold || isCornered(life)) return { type: 'fight' };
@@ -448,6 +495,8 @@ function choose(save: LivingSave, wander: boolean): Action {
     return tuneDomain(life, tribulationEncounter(life)) ?? { type: 'advanceTribulation' };
   }
   if (life.delve) return inRealm(save, life.delve as Exclude<Delve, { kind: 'tribulation' }>);
+  const omen = weather(save);
+  if (omen) return omen;
   // 有把握就引下天罰；修為已滿而別無長進時，賭上這一世
   const seal = dueSeal(life);
   if (seal) {
@@ -632,6 +681,13 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
       if (deed) spent[deed] = (spent[deed] ?? 0) + 1;
       standing = life.sect ?? standing;
       const result = act(save, action);
+      if (life.storm) {
+        const { battle, outcome } = result;
+        if (battle?.report.bolt) thunder[battle.report.bolt.target === 'enemy' ? '引到對手' : '戰中劈己'] += 1;
+        if (outcome?.bolt) thunder.關中 += 1;
+        if (action.type === 'shelter') thunder[({ face: '硬接', strain: '再拖', town: '躲坊市', sect: '躲宗門' } as const)[action.way]] += 1;
+        if (result.save.phase === 'settlement' && result.save.settlement.endingId === 'cloudBound') thunder.雷下身亡 += 1;
+      }
       if (action.type === 'takeBounty') townTally.揭榜 += 1;
       if (action.type === 'gossip') townTally.打聽 += 1;
       if (action.type === 'buyCurio') townTally.舊貨 += 1;
@@ -769,7 +825,7 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
   if (forced !== undefined || wearing) {
     const all = [...rows.values()];
     const sum = (key: keyof Row) => all.reduce((acc, row) => acc + row[key], 0);
-    console.log(JSON.stringify({ id: forced ?? wearing, lives: total, golden: sum('golden'), nascent: sum('nascent'), cap: sum('cap'), slain: sum('slain'), fights: sum('fights'), wins: sum('wins'), points: Math.round(sum('points') / total), demon: demons, cores: Object.fromEntries(cores), assemblies, masks }));
+    console.log(JSON.stringify({ id: forced ?? wearing, lives: total, foundation: sum('foundation'), golden: sum('golden'), nascent: sum('nascent'), cap: sum('cap'), slain: sum('slain'), fights: sum('fights'), wins: sum('wins'), points: Math.round(sum('points') / total), demon: demons, cores: Object.fromEntries(cores), assemblies, masks }));
     return;
   }
   const percent = (n: number, d: number) => (d ? `${((n / d) * 100).toFixed(0)}%` : '-');
@@ -1168,6 +1224,7 @@ if (forced !== undefined || wearing) {
   const total = Number(process.argv.find((arg) => arg.startsWith('--lives='))?.slice(8) ?? 80);
   simulate(true, total);
   console.table([townTally]);
+  if (Object.values(thunder).some(Boolean)) console.log(JSON.stringify(thunder));
   process.exit();
 }
 /** `--only=2` 只跑其中一項，可同時開幾個行程分頭跑 */

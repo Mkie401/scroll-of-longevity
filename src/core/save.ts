@@ -8,7 +8,9 @@ import { freshRaids } from './raid-rules';
 import { freshRelicState } from './relic-effects';
 import { COMPASS } from './relics';
 import { newSave } from './game';
-import { naturalRoots, rootGrade } from './life';
+import { naturalRoots, rootGrade, traitsOf } from './life';
+import { freshStorm } from './storm';
+import { storms } from './storm-rules';
 import { pillFor } from './pills';
 import { drawPhysiques, freshBody } from './physique';
 import { swordInsights, untrained } from './training';
@@ -109,6 +111,8 @@ function checkCombat(life: Json): void {
   }
   const loadout = requireObject(life.loadout, 'loadout');
   requireArrays(loadout, ['skills']);
+  if (loadout.holds !== undefined) requireArrays(loadout, ['holds']);
+  if ((loadout.holds as string[] | undefined)?.some((id) => !knownSkills.includes(id))) throw new Error('存檔欄位有誤：holds');
   for (const [id, condition] of Object.entries(requireObject(loadout.conditions, 'conditions'))) {
     if (!knownSkills.includes(id) || !skillConditions.some((c) => c.id === condition)) throw new Error('存檔欄位有誤：conditions');
   }
@@ -740,6 +744,30 @@ function upgradeFromV41(save: Json): void {
   save.version = 42;
 }
 
+/** 第 43 版：天忌劫體改為頭上跟著一片劫雲；正在玩的人從一層雲開始，鎖住的運氣也放開 */
+function upgradeFromV42(save: Json): void {
+  if (save.phase === 'life') {
+    const life = requireObject(save.life, 'life');
+    if (life.storm === undefined) {
+      life.storm = freshStorm(life as unknown as Life);
+      const attributes = requireObject(life.attributes, 'attributes');
+      if (life.storm && attributes.luck === 1) attributes.luck = 5;
+    }
+    delete requireObject(life.bodyState, 'bodyState').overcame;
+  }
+  save.version = 43;
+}
+
+function checkStorm(life: Json): void {
+  if (life.storm === null) return;
+  const storm = requireObject(life.storm, 'storm');
+  requireNumbers(storm, ['cloud', 'clear', 'drift', 'stayed', 'scars']);
+  requireNumbers(requireObject(storm.shunned, 'storm'), Object.keys(storm.shunned as Json));
+  const inRange = (key: string, most: number) => Number.isInteger(storm[key]) && Number(storm[key]) >= 0 && Number(storm[key]) <= most;
+  if (typeof storm.falling !== 'boolean' || !inRange('cloud', storms.layers) || !inRange('scars', storms.scars.most) || !storms.kinds.some(({ id }) => id === storm.kind)) throw new Error('存檔欄位有誤：storm');
+  if (!traitsOf(life as unknown as Life).storm) throw new Error('存檔欄位有誤：storm');
+}
+
 function checkFormations(value: unknown): void {
   for (const [id, pieces] of Object.entries(requireObject(value, 'formations'))) {
     byId(formations, id);
@@ -749,6 +777,7 @@ function checkFormations(value: unknown): void {
 
 function checkHeirlooms(life: Json): void {
   checkFormations(life.formations);
+  checkStorm(life);
   requireArrays(life, ['heirlooms', 'plates']);
   requireNumbers(life, ['fragments']);
   (life.plates as string[]).forEach((id) => byId(plates, id));
@@ -768,7 +797,6 @@ function checkRelics(value: Json): void {
 function checkPhysique(life: Json): void {
   const state = requireObject(life.bodyState, 'bodyState');
   requireNumbers(state, ['hungry', 'devoured', 'rewound', 'unsealed']);
-  if (typeof state.overcame !== 'boolean') throw new Error('存檔欄位有誤：bodyState');
   if (state.inherited !== null) byId(skills, String(state.inherited));
   if (life.physique !== null) byId(physiques, String(life.physique));
   requireArrays(state, ['sealedRoots']);
@@ -1172,7 +1200,8 @@ export function parseSave(text: string): Save {
   if (save.version === 41) upgradeFromV41(save);
   // 專屬陣法的試玩檔已是第 42 版，但還沒有坊市
   if (save.version === 42 && save.phase === 'life') requireObject(save.life, 'life').town ??= freshTown();
-  if (save.version !== 42) throw new Error('不支援這個存檔版本');
+  if (save.version === 42) upgradeFromV42(save);
+  if (save.version !== 43) throw new Error('不支援這個存檔版本');
   requireNumbers(save, ['rng', 'worldMonths']);
 
   const meta = requireObject(save.meta, 'meta');
