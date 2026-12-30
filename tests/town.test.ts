@@ -205,11 +205,11 @@ describe('各城特色', () => {
   });
 });
 
-it('城鎮的狀態存得進讀得回，第 38 版補上空白的，壞掉的會被拒絕', () => {
+it('城鎮的狀態存得進讀得回，第 40 版補上空白的，壞掉的會被拒絕', () => {
   const save = living(run(inTown('market', 2), { type: 'gossip' }, { type: 'takeBounty', index: 0 }));
   expect(parseSave(JSON.stringify(save))).toEqual(save);
   const old = JSON.parse(JSON.stringify(save));
-  old.version = 38;
+  old.version = 40;
   delete old.life.town;
   expect(living(parseSave(JSON.stringify(old))).life.town).toEqual({ bounties: [], rumors: [], intel: [], stocks: {} });
   const broken = JSON.parse(JSON.stringify(save));

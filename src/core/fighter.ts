@@ -123,11 +123,14 @@ export function playerFighter(life: Life): Fighter {
   if (crippled) passives.push(crippled.boon.passive);
   passives.push(...activeArts(life).map(({ passive }) => passive), ...activeResonances(life).flatMap(({ passive }) => passive ?? []), ...possessions(life), ...trainingPassives(life), ...toxicPassives(life));
   passives.push(...legendGifts(life, wornGear(life).map(({ id }) => id)).map(({ passive }) => passive), ...breachPassives(life));
+  const [main] = activeArts(life);
   return underRule({
+    ...(main && !main.second && { mainArt: { name: main.art.name, passive: main.passive } }),
+    ...(life.urn.held && { soul: life.urn.held }),
     name: life.name,
     // 演武時帶著上一場的傷
     ...(life.delve?.kind === 'arena' && { health: life.delve.vigor }),
-    ...(life.delve?.kind === 'assembly' && { health: life.delve.health }),
+    ...((life.delve?.kind === 'assembly' || life.delve?.kind === 'disguise') && { health: life.delve.health }),
     // 渡劫時帶著上一劫剩下的氣血與靈力
     ...(life.delve?.kind === 'tribulation' && { health: life.delve.health, energy: life.delve.qi }),
     stats: combatStats(life),

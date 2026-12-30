@@ -32,10 +32,13 @@ import relicsJson from '../data/relics.json';
 import treasuresJson from '../data/treasures.json';
 import rootsJson from '../data/roots.json';
 import assemblyJson from '../data/assembly.json';
+import disguiseJson from '../data/disguise.json';
 import trialsJson from '../data/sect-trials.json';
 import groundsJson from '../data/sect-grounds.json';
+import raidsJson from '../data/raids.json';
 import sectsJson from '../data/sects.json';
 import factionsJson from '../data/factions.json';
+import vaultJson from '../data/vault.json';
 import shopJson from '../data/shop.json';
 import townsJson from '../data/towns.json';
 import conditionsJson from '../data/conditions.json';
@@ -46,6 +49,7 @@ import hearsayJson from '../data/hearsay.json';
 import tribulationJson from '../data/tribulation.json';
 import type { ArtPassive } from './art-rules';
 import type { LegendPassive } from './legend-rules';
+import type { SignaturePassive } from './signature-rules';
 import type { RelicPassive, RelicRules } from './relic-rules';
 import type { ImmortalPassive } from './immortal-rules';
 import type { WayPassive } from './way-rules';
@@ -652,7 +656,7 @@ export interface Formation {
   power: number;
 }
 
-export interface Passive extends PhysiquePassive, ArtPassive, RelicPassive, WayPassive, LegendPassive, ImmortalPassive {
+export interface Passive extends PhysiquePassive, ArtPassive, RelicPassive, WayPassive, LegendPassive, ImmortalPassive, SignaturePassive {
   stats?: Partial<Record<CombatId, number>>;
   /** 每回合回復的最大氣血比例 */
   regen?: number;
@@ -753,7 +757,7 @@ export interface Passive extends PhysiquePassive, ArtPassive, RelicPassive, WayP
 
 export type TreasureShape =
   | 'ring' | 'gourd' | 'mirror' | 'bell' | 'orb' | 'banner' | 'paper' | 'seal' | 'lamp'
-  | 'flame' | 'array' | 'hourglass' | 'scale' | 'tassel' | 'coin' | 'compass' | 'pouch' | 'slip';
+  | 'flame' | 'array' | 'hourglass' | 'scale' | 'tassel' | 'coin' | 'compass' | 'pouch' | 'slip' | 'cauldron' | 'gate' | 'bowl';
 
 export interface GearItem {
   id: string;
@@ -768,6 +772,8 @@ export interface GearItem {
   passive: Passive;
   look: { color: string; shape?: TreasureShape };
   lore: string;
+  /** 宗門寶庫裡一宗一件的獨特寶物 */
+  signature?: boolean;
 }
 
 /** 飾品：秘境最深處的獎勵，跨世保留，每一世選幾件帶上 */
@@ -1079,6 +1085,16 @@ export type Effect =
   | { type: 'atone' }
   /** 論道會上回復氣血的比例 */
   | { type: 'mend'; value: number }
+  | { type: 'infamy'; value: number }
+  /** 血洗山門時再往裡打一場 */
+  | { type: 'siege' }
+  /** 眼前任你處置的人可能記住了你，結下仇家 */
+  | { type: 'feud'; chance: number }
+  /** 易容潛入時旁人的疑心，與某一樁勾當的把握（沒寫 job 就三樁都算） */
+  | { type: 'suspicion'; value: number }
+  | { type: 'prep'; value: number; job?: string }
+  /** 從論道會偷出來的那件獎品 */
+  | { type: 'prize' }
   /** 叛出宗門 */
   | { type: 'leaveSect' }
   /** 天痕加深或變淡 */
@@ -1141,6 +1157,10 @@ export interface Aside extends Condition {
 export type Occasion =
   | 'travel' | 'sit' | 'settle' | 'story' | 'crisis' | 'keepsake' | 'kin' | 'delve' | 'fate'
   | 'circle' | 'court' | 'writ' | 'cliff' | 'sequel' | 'assembly' | 'aftermath'
+  /** 魔宗弟子打贏正派之後，決定怎麼處置 */
+  | 'captive'
+  /** 長老血洗山門，每打贏一場之後 */
+  | 'siege'
   /** 勝過後期強敵之後，與無雲之日的試雷 */
   | 'legend' | 'thunder';
 
@@ -1731,7 +1751,7 @@ export interface Sect {
 }
 
 /** 宗門地圖上的一處：共用設施、住處，或該宗專屬的設施 */
-export type PlaceKind = 'gate' | 'hall' | 'missions' | 'library' | 'pills' | 'arena' | 'ancestral' | 'lecture' | 'mentor' | 'vein' | 'room' | 'facility';
+export type PlaceKind = 'gate' | 'hall' | 'missions' | 'library' | 'vault' | 'pills' | 'arena' | 'ancestral' | 'lecture' | 'mentor' | 'vein' | 'room' | 'facility';
 
 export type FacilityEffect =
   /** 暫時放大一件裝備的效果 */
@@ -1752,6 +1772,8 @@ export type FacilityEffect =
   | { type: 'comprehend'; chance: number }
   /** 在核心靈脈打坐 */
   | { type: 'vein'; sitFactor: number }
+  /** 長老在祖地閉關，並提高這個大境界的沉澱上限 */
+  | { type: 'retreat'; sitFactor: number; settle: number }
   | { type: 'sacrifice'; hp?: number; years?: number; merit: number };
 
 export interface FacilityOption {
@@ -1765,6 +1787,8 @@ export interface FacilityOption {
   limit?: { count: number; per: 'realm' | 'life' };
   /** 須付出的貢獻 */
   merit?: number;
+  /** 費時與貢獻依大境界而定，取代上面的固定值 */
+  byRealm?: { months: number[]; merit: number[] };
   minRank?: number;
   effect: FacilityEffect;
 }
@@ -1879,9 +1903,61 @@ export interface Approach {
   claimed?: number;
 }
 
+/** 魔宗弟子在各地主動犯下的事 */
+export interface Crime {
+  id: string;
+  name: string;
+  locations: string[];
+  months: number;
+  /** 同一處要隔幾年才能再犯 */
+  cooldownYears: number;
+  infamy: number;
+  /** 被正派弟子撞見的機率、對手的強弱與結仇的機率 */
+  trouble: number;
+  strength: number;
+  deadly?: boolean;
+  feudChance: number;
+  spoils: string;
+  description: string;
+  gain: string;
+  /** 無人攔阻時的經過；trouble 為 1 的不會用到 */
+  texts: string[];
+  guard: string;
+}
+
+/** 獵名榜上的一等；better 為身上的裝備較好，finer 再高一階 */
+export interface MarkTier {
+  id: string;
+  name: string;
+  strength: number;
+  months: number;
+  stones: number;
+  infamy: number;
+  better?: boolean;
+  finer?: boolean;
+  pill?: boolean;
+}
+export interface HuntWay {
+  id: string;
+  name: string;
+  description: string;
+  renown?: number;
+  stones?: number;
+  /** 得手時對手剩下的氣血，或實力的倍率 */
+  foeHealth?: number;
+  foeStrength?: number;
+  /** 失手的機率，與那時自己剩下的氣血 */
+  spotted?: number;
+  ownHealth?: number;
+  text: string;
+  spottedText?: string;
+}
+
 /** 正派與魔道各自的規矩 */
 export interface FactionRules {
-  infamy: { max: number; tiers: { at: number; name: string }[]; huntPerPoint: number; strengthPerPoint: number; rewardPerPoint: number };
+  infamy: { max: number; tiers: { at: number; name: string }[]; huntPerPoint: number; strengthPerPoint: number; rewardPerPoint: number; /** 這幾種對手死在手上時多添的惡名 */ kills: Partial<Record<EncounterKind, number>> };
+  /** 在各地主動作惡 */
+  crimes: Crime[];
   feuds: { max: number; chance: number; strength: number; text: string; settledText: string };
   /** strengths 與 texts 依目前的階級 */
   bloodDuel: { cooldownMonths: number; strengths: number[]; renown: number; spoils: string; texts: string[]; winText: string };
@@ -2025,6 +2101,16 @@ export const sectRules = sectsJson as unknown as {
   sects: Sect[];
 };
 export const { sects, ranks, missions } = sectRules;
+/** 魔宗長老親自動手的兩件事：獵名榜與血洗山門 */
+export const raidRules = raidsJson as {
+  list: { refreshYears: number; months: number; openText: string; marks: MarkTier[]; titles: string[]; ways: HuntWay[]; winText: string; goneText: string };
+  siege: {
+    cooldownYears: number; months: number; recover: number; openText: string; retreatText: string; raidedText: string;
+    bouts: { name: string; strength: number; text: string }[];
+    /** 打過之後，那一宗在幾年內更常找上門 */
+    aftermathYears: number; extraChance: number;
+  };
+};
 export const factionRules = factionsJson as unknown as FactionRules;
 export const { places: sectPlaces, facilities, commons, customs, grounds } = groundsJson as unknown as {
   places: { id: PlaceKind; name: string; text: string }[];
@@ -2032,6 +2118,55 @@ export const { places: sectPlaces, facilities, commons, customs, grounds } = gro
   commons: CommonOption[];
   customs: SectCustom[];
   grounds: SectGround[];
+};
+export interface VaultWare {
+  id: string;
+  name: string;
+  merit: number;
+  description: string;
+  effects: Effect[];
+}
+
+/** 每批一件的珍品。沒有寫 merit 的，價格依裝備品階（forge 倍）或丹房的價格（pill 成）計算 */
+export interface VaultRare extends Omit<VaultWare, 'merit' | 'effects'> {
+  minRank: number;
+  merit?: number;
+  effects?: Effect[];
+  /** 一世只能換一次 */
+  once?: boolean;
+  forge?: number;
+  pass?: boolean;
+  pill?: number;
+}
+
+export interface Regalia {
+  id: string;
+  name: string;
+  description: string;
+  text: string;
+  passive: Passive;
+  /** 到這個大境界才用得上 */
+  minRealm?: number;
+}
+
+export const vaultRules = vaultJson as unknown as {
+  names: Record<Sect['faction'], { name: string; text: string }>;
+  periodMonths: number;
+  gearSlots: number;
+  wareSlots: number;
+  reshuffle: { merit: number; text: string };
+  gearMerit: number[];
+  plateMerit: number;
+  recipeMerit: number;
+  demonic: { discount: number; feudChance: number };
+  signature: { merit: number; minRank: number };
+  wares: VaultWare[];
+  rares: VaultRare[];
+  elder: {
+    dues: { perYear: number; capMonths: number; text: string };
+    regalia: { merit: number[]; perRealm: number; kinds: string[]; items: Regalia[] };
+    bequest: { steps: number[]; share: number; text: string; heirText: string };
+  };
 };
 export const gearRules = gearJson as unknown as {
   slots: { id: GearSlot; name: string }[];
@@ -2242,6 +2377,21 @@ export interface AssemblyScene extends Adventure {
   /** 夜裡選擇時看到的一句話 */
   teaser: string;
 }
+/** 魔修易容潛入論道會時遇到的事；prowl 是夜裡走動，spoils 是帶著東西出城之後 */
+export interface DisguiseScene extends Adventure {
+  when: ('prowl' | 'spoils')[];
+  /** 每晚都能再做一次 */
+  nightly?: boolean;
+  group?: number;
+  job?: string;
+  teaser: string;
+}
+
+export const disguise = {
+  ...disguiseJson,
+  scenes: disguiseJson.scenes.map((scene) => ({ ...scene, category: 'assembly', during: 'assembly', sect: 'demonic', weight: 1 })),
+} as unknown as Omit<typeof disguiseJson, 'scenes'> & { scenes: DisguiseScene[] };
+
 export const assembly = {
   ...assemblyJson,
   scenes: assemblyJson.scenes.map((scene) => ({ ...scene, category: 'assembly', during: 'assembly', weight: 1 })),
@@ -2297,7 +2447,7 @@ const legendStories: Adventure[] = legends.flatMap(({ id, story, page }) => {
   return [{ id: `legend_${id}`, name, category, weight: 1, during: 'legend' as const, speaker, text, choices }];
 });
 /** 人物劇情也是奇遇，共用選項、存檔與圖鑑的規則 */
-export const adventures = [...adventuresJson.adventures as Adventure[], ...characters.flatMap(({ beats, sequels = [] }) => [...beats, ...sequels]), ...assembly.scenes, ...legendStories, ...heaven.stories.map((story): Adventure => ({ ...story, weight: 1, during: 'thunder' }))];
+export const adventures = [...adventuresJson.adventures as Adventure[], ...characters.flatMap(({ beats, sequels = [] }) => [...beats, ...sequels]), ...assembly.scenes, ...disguise.scenes, ...legendStories, ...heaven.stories.map((story): Adventure => ({ ...story, weight: 1, during: 'thunder' }))];
 export const adventureCategories: { id: string; name: string }[] = adventuresJson.categories;
 export const spoils = adventuresJson.spoils as { id: string; effects: Effect[] }[];
 /** 見聞書架：線索、人物與祖師遺刻三冊的說明，以及奇遇文案裡人名的通用稱呼 */

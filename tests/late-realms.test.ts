@@ -29,7 +29,7 @@ describe('化神與煉虛', () => {
       expect(values).toHaveLength(realms.length);
     }
     expect(Object.keys(balance.points.firstRealmByRoot)).toEqual(realms.slice(1).map(({ id }) => id));
-    for (const tier of [4, 5]) for (const { id } of gearRules.slots) expect(gearItems.filter((item) => item.tier === tier && item.slot === id && !item.unique)).toHaveLength(3);
+    for (const tier of [4, 5]) for (const { id } of gearRules.slots) expect(gearItems.filter((item) => item.tier === tier && item.slot === id && !item.unique && !item.signature)).toHaveLength(3);
   });
 
   it('服下對症的丹藥，衝得過化神與煉虛，壽元隨之增長', () => {
@@ -165,7 +165,7 @@ describe('第 22 版存檔', () => {
     expect(parseSave(JSON.stringify({ ...save, version: 21 }))).toEqual(save);
     const capped = at(11, { location: 'sea', cultivation: requiredCultivation(11) });
     const upgraded = living(parseSave(JSON.stringify({ ...capped, version: 21 })));
-    expect(upgraded.version).toBe(39);
+    expect(upgraded.version).toBe(41);
     expect(upgraded.life.log.at(-1)!.text).toContain('化神');
     expect(() => act(upgraded, { type: 'breakthrough' })).not.toThrow();
   });

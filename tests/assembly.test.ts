@@ -61,13 +61,13 @@ describe('賽程與名額', () => {
     expect(whyNoAssembly({ ...save, worldMonths: 1080 })).toBeNull();
   });
 
-  it('築基與金丹下場，元嬰以上坐貴賓席，練氣隨宗門觀禮；魔修不得入', () => {
+  it('築基與金丹下場，元嬰以上坐貴賓席，練氣隨宗門觀禮；魔修只能易容潛入', () => {
     expect([3, 8, 9].map((stage) => attendance(inCity(stage).life))).toEqual(['contest', 'contest', 'guest']);
     expect(attendance(inCity(1).life)).toBeNull();
     expect(attendance(inCity(1, { sect: member('taibai'), location: byId(sects, 'taibai').location }).life)).toBe('escort');
     const demon = sects.find(({ faction }) => faction === 'demonic')!.id;
-    expect(whyNoAssembly(inCity(4, { sect: member(demon) }))).toBe('正派之會，不收魔修');
-    expect(() => act(inCity(4, { sect: member(demon) }), { type: 'assembly' })).toThrow();
+    expect(attendance(inCity(4, { sect: member(demon) }).life)).toBe('disguise');
+    expect(whyNoAssembly(inCity(10, { sect: member(demon) }))).toContain('藏不住氣息');
     const guest = enter(inCity(10));
     expect(guest.life).toMatchObject({ adventure: 'asmGuest', delve: null });
     expect(pick(guest, '那面碑').meta.pages).toContain('asmRoster');

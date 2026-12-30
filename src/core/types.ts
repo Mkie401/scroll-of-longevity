@@ -1,3 +1,4 @@
+import type { Soul } from './signature-rules';
 import type { BoonEffects, DomainId, LawId, MazeContent, SkillConditionId } from './data';
 
 export type AttributeId = 'insight' | 'mood' | 'luck';
@@ -36,7 +37,7 @@ export interface Sequel {
 
 /** 遊歷遇上、尚未決定迎戰或避開的敵人 */
 /** 宗門帶來的戰鬥：戰爭、大比、離宗比試與追殺 */
-export type EncounterKind = 'war' | 'tournament' | 'leaving' | 'pursuit' | 'heirloom' | 'prison' | 'quota' | 'blood' | 'usurper' | 'writ' | 'writClaim' | 'feud' | 'boss' | 'tribulation' | 'arena' | 'tithe' | 'enforcer' | 'scourge' | 'assembly'
+export type EncounterKind = 'war' | 'tournament' | 'leaving' | 'pursuit' | 'heirloom' | 'prison' | 'quota' | 'blood' | 'usurper' | 'writ' | 'writClaim' | 'feud' | 'boss' | 'tribulation' | 'arena' | 'tithe' | 'enforcer' | 'scourge' | 'assembly' | 'breakout' | 'crime' | 'quarry' | 'siege'
   /** 後期強敵：隱世老祖、上古兇獸、渡劫殘魂 */
   | 'elder' | 'hunt' | 'remnant'
   /** 懸賞榜上的妖獸、逃犯，與盯上貨箱的劫修 */
@@ -108,6 +109,30 @@ export interface Fallen {
   roots: string[];
   art: string | null;
   skills: { id: string; level: number; branch?: string }[];
+}
+
+/** 獵名榜上的人；tier 為 raids.json 的 marks，gear 是他身上的裝備，沒有就換成靈石 */
+export interface Mark {
+  tier: string;
+  sect: string;
+  name: string;
+  gear: string | null;
+  /** 已經死了，或躲了起來 */
+  gone: boolean;
+}
+
+/** 魔宗長老的獵名榜與血洗山門 */
+export interface Raids {
+  /** 揭榜時的年紀，還沒揭過是 -1 */
+  listedAt: number;
+  marks: Mark[];
+  /** 正在對付榜上的第幾人，與所用的手法 */
+  chasing: { index: number; way: string } | null;
+  siege: { sect: string; wins: number; health: number } | null;
+  /** 上一次攻打山門的年紀，沒有過是 -1 */
+  lastSiege: number;
+  /** 正在尋仇的那一宗，與到幾歲為止 */
+  grudge: { sect: string; until: number } | null;
 }
 
 /** 後期強敵在這一世的紀錄 */
@@ -191,6 +216,30 @@ export interface Duty {
   /** 丹堂的份例，或執法堂積下的案子 */
   stock: number;
   dispatch: { id: string; sentAt: number } | null;
+  /** 上次把功勞折成貢獻時的年齡（月） */
+  paidAt: number;
+}
+
+/** 寶庫架上的一件東西；兌換後留著空位 */
+export interface VaultItem {
+  kind: 'gear' | 'ware' | 'plate' | 'recipe' | 'rare';
+  id: string;
+  sold: boolean;
+}
+
+/** 寶庫目前擺出的一批，還沒看過為 null */
+export interface Vault {
+  /** 第幾批 */
+  edition: number;
+  items: VaultItem[];
+  /** 這一批已請執事換過 */
+  reshuffled: boolean;
+}
+
+/** 刻在祖師堂、留給下一世的貢獻與裝備 */
+export interface Bequest {
+  merit: number;
+  gear: string | null;
 }
 
 export interface Membership {
@@ -226,6 +275,12 @@ export interface Membership {
   /** 魔道：最近一次繳清血稅（長老為收帳）與收到帳紙時的年齡（月，沒有過為 -1） */
   lastTithe: number;
   titheNoted: number;
+  vault: Vault | null;
+  /** 長老：請出來、還沒用掉的鎮宗之寶，與這一世刻下的功勞 */
+  regalia: string | null;
+  bequest: Bequest | null;
+  /** 前世刻下、還沒取回的裝備 */
+  inherited: string | null;
 }
 
 /** 一趟血擂：碗裡的彩頭在收手時才到手，落敗則歸對手 */
@@ -458,6 +513,28 @@ export interface Entrant {
 }
 
 /** 天衍論道會：五天的賽程，白天上臺、夜裡見人 */
+/** 魔修易容潛入論道會 */
+export interface DisguiseDelve {
+  kind: 'disguise';
+  group: number;
+  day: number;
+  /** 今晚還能做幾件事 */
+  acts: number;
+  /** 旁人的疑心，0 到 100 */
+  suspicion: number;
+  /** 各樁勾當多出來的把握 */
+  prep: Record<string, number>;
+  seen: string[];
+  health: number;
+  prize: string;
+  /** 已經得手的那一樁 */
+  job: string | null;
+  /** 被識破之後，眼前是第幾道關卡 */
+  gate: number | null;
+  /** 事情已經了結，只剩離開 */
+  over: boolean;
+}
+
 export interface AssemblyDelve {
   kind: 'assembly';
   /** 0 為築基組，1 為金丹組 */
@@ -486,7 +563,7 @@ export interface AssemblyDelve {
   prize: string;
 }
 
-export type Delve = CaveDelve | TowerDelve | MazeDelve | VoyageDelve | PalaceDelve | TrialDelve | TribulationDelve | AssemblyDelve;
+export type Delve = CaveDelve | TowerDelve | MazeDelve | VoyageDelve | PalaceDelve | TrialDelve | TribulationDelve | AssemblyDelve | DisguiseDelve;
 
 export interface Loadout {
   art: string | null;
@@ -596,6 +673,8 @@ export interface Life {
   stolenTalents: string[];
   loadout: Loadout;
   gear: Gear;
+  /** 收魂甕裡的魂，與在甕口等著換進去的 */
+  urn: { held: Soul | null; found: Soul | null };
   /** 體質，尚未覺醒為 null */
   physique: string | null;
   bodyState: BodyState;
@@ -649,6 +728,11 @@ export interface Life {
   /** 魔道行事累積的惡名，離宗後仍在 */
   infamy: number;
   feuds: Feud[];
+  /** 剛敗在手下、還沒決定怎麼處置的正派弟子 */
+  captive: Feud | null;
+  /** 在各處作惡時的年紀，以月計，鍵為「惡行:地點」 */
+  crimes: Record<string, number>;
+  raids: Raids;
   /** 做下日後會有餘波的事時的年紀，以月計 */
   deeds: Record<string, number>;
   /** 用過的人名，由舊到新，含自己與前幾世見過的 */
@@ -809,10 +893,12 @@ export interface Meta {
   collection: Collection;
   /** 最近一次敗在天劫下的那一世，沒有過為 null */
   past: Fallen | null;
+  /** 刻在某一宗祖師堂的功勞，再拜入同一宗時取回 */
+  bequest: (Bequest & { sect: string }) | null;
 }
 
 interface SaveBase {
-  version: 39;
+  version: 41;
   /** 亂數狀態一併存檔，重新整理也無法改變結果 */
   rng: number;
   worldMonths: number;

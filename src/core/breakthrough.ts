@@ -38,6 +38,7 @@ import {
   stageName,
 } from './stages';
 import { advanceMonth } from './time';
+import { retreatSettle } from './training';
 import { efficacyOf, potencyOf, toxicDeviation, toxicMajorPenalty } from './toxicity';
 import type { Life, LivingSave, Meta, Tier } from './types';
 import { whole } from './numbers';
@@ -101,7 +102,7 @@ export const settlingRate = (life: Life): number => balance.breakthrough.settlin
 
 /** 最多能沉澱幾個月 */
 const settlingLimit = (life: Life): number =>
-  balance.breakthrough.settling.maxMonths + Math.round(boonSum(life, 'settleCap') / balance.breakthrough.settling.perMonth);
+  balance.breakthrough.settling.maxMonths + Math.round((boonSum(life, 'settleCap') + retreatSettle(life)) / balance.breakthrough.settling.perMonth);
 
 /** 還能再沉澱幾個月；累積到上限，或成功率已達上限時為 0 */
 export function settlingMonthsLeft(life: Life): number {

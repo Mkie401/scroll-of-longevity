@@ -1,4 +1,5 @@
 import { endBout, exploreAssembly, inAssembly, leaveAssembly } from './assembly';
+import { dropLoot, exploreDisguise, inDisguise, leaveDisguise, passGate } from './disguise';
 import { begin, isEligible, type Story } from './adventure';
 import { boonSum } from './boons';
 import { adventures, byId, expeditions, locations, map, texts, townRules } from './data';
@@ -82,6 +83,7 @@ export function explore(save: LivingSave, rng: Rng, index: number): { died: bool
   const { life } = save;
   const { delve } = life;
   if (inAssembly(delve)) return { died: false, story: exploreAssembly(save, rng, delve, index) };
+  if (inDisguise(delve)) return { died: false, story: exploreDisguise(save, rng, delve, index) };
   if (isTrial(delve)) return { died: false, story: tryWay(save, rng, delve, index, (offset, strength) => meetEnemy(life, rng, offset, strength, false)) };
   return { died: advance(save, rng, index) };
 }
@@ -123,6 +125,10 @@ export function leaveRealm(save: LivingSave, rng: Rng): void {
     leaveAssembly(life);
     return;
   }
+  if (inDisguise(delve)) {
+    leaveDisguise(life);
+    return;
+  }
   if (isTrial(delve)) {
     leaveTrial(save, rng, delve);
     return;
@@ -157,6 +163,7 @@ export function winInRealm(save: LivingSave, rng: Rng): string[] {
   const { life } = save;
   const { delve } = life;
   if (inAssembly(delve)) return endBout(save, rng, delve, 'won');
+  if (inDisguise(delve)) return passGate(save, rng, delve);
   if (isTrial(delve)) return winInTrial(save, rng, delve);
   switch (delve?.kind) {
     case 'cave': {
@@ -183,6 +190,7 @@ export function retreatInRealm(save: LivingSave, rng: Rng, fled: boolean): { not
   const { life } = save;
   const { delve } = life;
   if (inAssembly(delve)) return { notes: endBout(save, rng, delve, fled ? 'yielded' : 'beaten'), died: false };
+  if (inDisguise(delve)) return { notes: dropLoot(save, rng), died: false };
   if (isTrial(delve)) return { notes: retreatInTrial(save, rng, delve, fled), died: false };
   switch (delve?.kind) {
     case 'tower': return { notes: retreatInTower(save, rng, delve, fled), died: false };

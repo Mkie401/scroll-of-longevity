@@ -1,0 +1,49 @@
+{
+  "names": {
+    "righteous": {"name": "宗門寶庫", "text": "庫門三道鎖，管庫的人把鑰匙掛在腰間，走路時叮噹作響。每十年開一次箱，擺出來的都是歷代弟子帶回來的東西。"},
+    "demonic": {"name": "贓庫", "text": "架上的東西都沒有寫來歷。管庫的人只提醒你一句：出了這道門，別在大路上拿出來看。"}
+  },
+  "periodMonths": 120,
+  "gearSlots": 2,
+  "wareSlots": 2,
+  "reshuffle": {"merit": 30, "text": "執事嘆了口氣，把架上的東西收回箱中，又搬出另外幾只箱子。"},
+  "gearMerit": [30, 60, 150, 350, 800, 1600],
+  "plateMerit": 120,
+  "recipeMerit": 100,
+  "demonic": {"discount": 0.8, "feudChance": 0.1},
+  "signature": {"merit": 800, "minRank": 2},
+  "wares": [
+    {"id": "herb", "name": "一束靈草", "merit": 15, "description": "煉丹用的靈材一份", "effects": [{"type": "ingredient", "value": 1}]},
+    {"id": "rareHerb", "name": "極品靈材", "merit": 40, "description": "抵三份靈材", "effects": [{"type": "ingredient", "value": 3}]},
+    {"id": "essence", "name": "培元丹", "merit": 45, "description": "練氣時約抵十四個月打坐，境界愈高藥效愈長，收在整備的物品欄", "effects": [{"type": "elixir", "id": "essence"}]},
+    {"id": "antidote", "name": "清毒散", "merit": 25, "description": "可化去丹毒，收在整備的物品欄", "effects": [{"type": "antidote"}]},
+    {"id": "practice", "name": "演武心得", "merit": 40, "description": "裝備中的每門技法熟練度 +15", "effects": [{"type": "mastery", "points": 15}]}
+  ],
+  "rares": [
+    {"id": "forge", "name": "鑄器帖", "minRank": 1, "description": "自選劍、衣服或靈寶，得到一件比境界高一階的裝備，最高到古寶", "forge": 2},
+    {"id": "pass", "name": "秘境玉牌", "merit": 150, "minRank": 1, "description": "保送下一次宗門秘境", "pass": true},
+    {"id": "peach", "name": "延壽果", "merit": 200, "minRank": 1, "once": true, "description": "壽元 +5 年，一世只能換一次", "effects": [{"type": "lifespan", "years": 5}]},
+    {"id": "splendor", "name": "凝華丹", "merit": 120, "minRank": 1, "description": "練氣時約抵二十二個月打坐，境界愈高藥效愈長，收在整備的物品欄", "effects": [{"type": "elixir", "id": "splendor"}]},
+    {"id": "notes", "name": "祖師手札", "merit": 400, "minRank": 2, "once": true, "description": "悟性 +1，一世只能換一次", "effects": [{"type": "attribute", "id": "insight", "value": 1}]},
+    {"id": "pillBox", "name": "金紋丹匣", "minRank": 2, "description": "一枚衝擊下一個大境界的丹藥，只收丹房八成的貢獻", "pill": 0.8}
+  ],
+  "elder": {
+    "dues": {"perYear": 60, "capMonths": 120, "text": "執事捧來一本簿子，上頭記著你執掌堂口以來的功勞，一筆一筆，都折成了貢獻。"},
+    "regalia": {
+      "merit": [0, 0, 0, 600, 1000, 1400, 1800, 2200],
+      "perRealm": 2,
+      "kinds": ["boss", "elder", "hunt", "remnant"],
+      "items": [
+        {"id": "sword", "name": "鎮宗劍", "description": "所有傷害 +20%", "passive": {"damage": 0.2}, "text": "劍從匣中取出時，殿上的燭火齊齊矮了一截。"},
+        {"id": "bell", "name": "護山鐘", "description": "氣血耗盡時擋下一次，回復 30% 氣血", "passive": {"undying": 0.3}, "text": "鐘不大，捧在手裡卻像捧著一整座山。"},
+        {"id": "lamp", "name": "祖師燈", "minRealm": 4, "description": "領域對撞時神識 +50%，殘界法則的傷害 -30%", "passive": {"clashSense": 0.5, "lawWard": 0.3}, "text": "燈油是新添的，燈芯卻是開宗那一年的。"}
+      ]
+    },
+    "bequest": {
+      "steps": [1000, 1500],
+      "share": 0.2,
+      "text": "你把名字刻進祖師堂的石壁，刻得很淺。往後若有人來尋，總會摸得到。",
+      "heirText": "祖師堂的石壁上有一行很淺的字，你摸到時，手停了一下。"
+    }
+  }
+}

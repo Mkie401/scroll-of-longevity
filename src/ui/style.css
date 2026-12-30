@@ -1186,6 +1186,10 @@ button:disabled { cursor: not-allowed; }
 .town .offers { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 0; }
 .town .counter .dose .button { padding: 4px 18px; }
 .loadout li div .lore { font-size: 0.86rem; opacity: 0.8; }
+/* 宗門寶庫 */
+.loadout .wares li { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; }
+.wares .icon { width: 48px; height: 48px; }
+.loadout .wares li > span { flex-wrap: wrap; justify-content: flex-end; max-width: 210px; }
 /* 宗門秘傳 */
 .heirloom { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 16px; align-items: start; padding: 8px 0; }
 .heirloom .icon { width: 56px; height: 56px; }

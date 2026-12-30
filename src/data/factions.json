@@ -9,7 +9,8 @@
     ],
     "huntPerPoint": 0.002,
     "strengthPerPoint": 0.001,
-    "rewardPerPoint": 0.004
+    "rewardPerPoint": 0.004,
+    "kills": { "blood": 5, "feud": 4, "pursuit": 3 }
   },
   "feuds": {
     "max": 3,
@@ -151,5 +152,12 @@
     "elderPerMonth": 1.2,
     "noticeText": "門縫底下塞進來一張帳紙。上頭只有你的名字和一個數目，沒有寫期限。",
     "elderText": "從這一天起，帳紙由你來寫。"
-  }
+  },
+  "crimes": [
+    {"id": "extort", "name": "勒索商號", "locations": ["market", "city", "coldPass", "miasma", "harbor", "sandCity", "voidPost"], "months": 3, "cooldownYears": 5, "infamy": 2, "trouble": 0.3, "strength": 1, "feudChance": 0.1, "spoils": "crimeExtort", "description": "挑一家生意好的，進去坐著不走", "gain": "靈石", "texts": ["你在鋪子裡坐了三天，一句話也沒說。第四天，掌櫃把帳本和鑰匙一起推了過來。", "你問掌櫃，最近夜裡睡得好不好。他看了看你的衣飾，說不好，然後打開了錢箱。"], "guard": "掌櫃低著頭撥算盤，撥得很慢。後堂的簾子一掀，走出來的卻是{prey}的弟子。"},
+    {"id": "vault", "name": "夜劫貨棧", "locations": ["market", "city", "coldPass", "miasma", "harbor", "sandCity", "voidPost"], "months": 6, "cooldownYears": 10, "infamy": 5, "trouble": 1, "strength": 1.05, "feudChance": 0.2, "spoils": "crimeVault", "description": "摸清換班的時辰，搬空一座貨棧", "gain": "大筆靈石", "texts": [], "guard": "你數過了，三更換班，中間空出半盞茶。門推開時，{prey}的弟子坐在貨箱上，說他也數過了。"},
+    {"id": "road", "name": "攔路劫道", "locations": ["reedFerry", "ridge", "qixia", "marsh", "snowfield", "pineHunt", "quicksand", "halfMoon", "whiteSand", "mirage", "starRift", "dryAbyss"], "months": 3, "cooldownYears": 5, "infamy": 3, "trouble": 0.5, "strength": 1, "feudChance": 0.1, "spoils": "crimeRoad", "description": "守在必經之路上，等一個落單的人", "gain": "靈石與修為", "texts": ["來的是一對趕路的師徒。做師父的把行囊放在地上，牽著徒弟退到路邊，叫他把眼睛閉上。", "你等了十一天，等來一個揹著藥箱的散修。他把藥箱放下，問你能不能只拿靈石。你沒有答應。"], "guard": "遠遠走來一個挑擔的老人，走近了，腰背慢慢直起來。擔子裡沒有貨，只有{prey}的劍。"},
+    {"id": "tomb", "name": "盜掘祖墳", "locations": ["temple", "steles", "graves", "caves", "thunderMarsh", "shipGrave", "plain", "fallenTerrace", "silentHall"], "months": 6, "cooldownYears": 15, "infamy": 4, "trouble": 0.35, "strength": 1.03, "feudChance": 0.25, "spoils": "crimeTomb", "description": "挖開別人家的祖墳，取走陪葬的東西", "gain": "一件裝備與少許靈石", "texts": ["棺中人的手交疊在胸前，底下壓著你要的東西。你掰了很久，才掰開第一根手指。", "碑上的字被香火燻得發黑，前幾天還有人來上過供。你把供桌上的果子挪開，從那裡挖了下去。"], "guard": "你剛撬開封土，身後有人點起一炷香。{prey}的弟子說，這裡埋的是他的祖師。"},
+    {"id": "raze", "name": "血洗村寨", "locations": ["village", "vineVillage", "fireHills", "merfolkBay"], "months": 6, "cooldownYears": 30, "infamy": 10, "trouble": 1, "strength": 1, "deadly": true, "feudChance": 0.5, "spoils": "crimeRaze", "description": "取一整個寨子的血氣來練功，必定有人趕來攔你", "gain": "大段修為", "texts": [], "guard": "黃昏時你數過炊煙，一共二十三戶。你還沒走下山坡，{prey}的弟子已經站在寨門前，身後的門一扇一扇關上了。"}
+  ]
 }
