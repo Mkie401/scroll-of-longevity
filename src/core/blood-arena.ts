@@ -103,7 +103,7 @@ export function leaveArena(save: LivingSave, rng: Rng): void {
   if (fallen !== null) throw new Error('先處置倒下的人');
   life.sect!.arena = null;
   const champion = wins === rules.strengths.length;
-  const { notes } = applyEffects(save, rng, [{ type: 'stones', value: stones }, { type: 'cultivation', months }, ...(champion ? rules.championEffects : [])]);
+  const { notes } = applyEffects(save, rng, [{ type: 'stones', value: stones }, { type: 'cultivation', months }, ...(champion ? rules.championEffects : [])], true);
   addLog(life, `${rules.leaveText}${join([addMerit(life, merit), ...notes, ...expose(life, rng)])}`, 'good');
   if (champion) addChronicle(life, `${sectOf(life)!.name}血擂連勝 ${wins} 場，全勝下臺。`, 'milestone');
 }

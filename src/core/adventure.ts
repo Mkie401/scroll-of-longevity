@@ -1,7 +1,7 @@
 import { adventures, arts, balance, byId, clueEntries, clues, pages, sects, skills, type Adventure, type Choice, type Condition, type Occasion, type Outcome } from './data';
 import { canStudy } from './arts';
 import { bodyAllowsSkill, crippledOf } from './crippled';
-import { addChronicle, addLog } from './life';
+import { addChronicle, addLog, isRootless } from './life';
 import { locationOf } from './map';
 import { fitsSect, sectOf, whyCannotJoin } from './sect';
 import { inAbode } from './abode';
@@ -61,6 +61,8 @@ export function isEligible({ life, meta }: LivingSave, adventure: Adventure, { d
     life.ageMonths >= (adventure.minAge ?? 0) * 12 &&
     meta.lives >= (adventure.minLives ?? 0) &&
     isDue(life, adventure) &&
+    // 只得修為的感悟，無靈根的人留不住
+    !(isRootless(life) && adventure.outcomes?.every(({ effects }) => effects.length > 0 && effects.every(({ type }) => type === 'cultivation'))) &&
     (adventure.flags ?? []).every(has) &&
     !(adventure.without ?? []).some(has) &&
     (!adventure.met || life.adventures.includes(adventure.met)) &&

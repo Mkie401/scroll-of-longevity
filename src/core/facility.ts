@@ -41,6 +41,9 @@ const captives = (life: Life) => {
 export const costOf = (life: Life, { months, merit = 0, byRealm }: FacilityOption): { months: number; merit: number } =>
   (byRealm ? { months: byRealm.months[realmIndex(life.stage)]!, merit: byRealm.merit[realmIndex(life.stage)]! } : { months, merit });
 
+/** 只給修為的設施，對無靈根沒有用處 */
+const ROOTLESS = '沒有靈根，修為只能從對戰得來';
+
 /** 現在不能這麼做的原因，可以時為 null */
 export function whyCannotUse(life: Life, option: FacilityOption): string | null {
   const facility = facilityOf(life);
@@ -57,21 +60,24 @@ export function whyCannotUse(life: Life, option: FacilityOption): string | null 
     case 'antidote': return training.antidotes >= effect.max ? `最多收著 ${effect.max} 份` : null;
     case 'mastery': return life.loadout.skills.some((id) => masteryLevel(life, id) < MASTERY_MAX) ? null : '裝備的技法都已練至極致';
     case 'fire':
+      if (isRootless(life)) return ROOTLESS;
       if (isFull(life)) return '修為已滿';
       return life.afflictions.some(({ id }) => id === 'meridian') ? '經脈未癒' : null;
     case 'vein':
       if (isRootless(life)) return '沒有靈根，引不動靈脈';
       return isFull(life) ? '修為已滿' : null;
-    case 'burden':
-    case 'lecture': return isFull(life) ? '修為已滿' : null;
+    case 'lecture':
+      if (isRootless(life)) return ROOTLESS;
+      return isFull(life) ? '修為已滿' : null;
+    case 'burden': return isFull(life) ? '修為已滿' : null;
     case 'comprehend': return clampAttribute(life.attributes.insight + 1) === life.attributes.insight ? '悟性已至極致' : null;
     case 'swordInsight':
       return training.insights.length === effect.talents.length && training.pursuit >= effect.maxPursuit ? '殘劍已盡數悟透' : null;
     case 'prison': return captives(life).length ? null : '牢中已無可奪之技';
     case 'sacrifice':
       return effect.years && remainingMonths(life) <= (effect.years + 1) * 12 ? '壽元已不足以獻祭' : null;
-    case 'herb':
-    case 'retreat': return null;
+    case 'retreat': return isRootless(life) ? ROOTLESS : null;
+    case 'herb': return null;
   }
 }
 

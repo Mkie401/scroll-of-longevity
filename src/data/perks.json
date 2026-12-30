@@ -469,6 +469,7 @@
     {
       "id": "scn_mortal_body", "name": "凡軀求道", "category": "origin_build", "unlockCost": 20, "pointBonusPct": 0.15, "mutuallyExclusiveWith": ["scn_heavenly_talent", "scn_five_elements"],
       "description": "開局鎖定為無靈根，免費自帶體修基礎功法，專走凡人證道路線。",
+      "note": "無靈根的修為只能從對戰得來，打坐、丹藥與奇遇都不增長修為。",
       "modifiers": [
         { "type": "force_root_pool", "value": "none" },
         { "type": "grant_starting_manual", "value": "manual_body_basic" }
@@ -485,6 +486,7 @@
     {
       "id": "scn_battle_cultivation", "name": "以戰養道", "category": "cultivation_pace", "unlockCost": 25, "pointBonusPct": 0, "mutuallyExclusiveWith": [],
       "description": "打坐修為 -60%，但所有戰鬥獲勝取得的修為翻倍。",
+      "note": "無靈根沒有打坐的修為可換，戰勝所得只加五成。",
       "modifiers": [
         { "type": "meditate_exp_pct", "value": -0.6 },
         { "type": "combat_win_exp_pct", "value": 1.0 }

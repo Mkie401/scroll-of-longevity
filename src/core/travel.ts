@@ -10,7 +10,7 @@ import { hasForgotten } from './heaven-rules';
 import { humble, misled } from './late';
 import { hasBeast, isTame, ruinedMonths, spendBeast, spendDecoy } from './late-rules';
 import { armLegend, closeLegend, isParted, loseStake, partHunt, winLegend, winsHunt } from './legends';
-import { addChronicle, addLog, remainingMonths, stageStats, traitsOf } from './life';
+import { addChronicle, addLog, isFull, isRootless, remainingMonths, stageStats, traitsOf } from './life';
 import { carryBout } from './assembly';
 import { underRule } from './assembly-rules';
 import { carryWounds } from './sect-trial';
@@ -29,7 +29,7 @@ import { boonFactor, boonSum } from './boons';
 import { hasDoll, pawnedFate, spendDoll } from './pawn';
 import { applyEffects, gainCultivation, inflict, learnArt, learnSkill, learnableArts, learnableSkills, priceOf, spoilEffects, whyUseless } from './rewards';
 import { Rng } from './rng';
-import { burnLifespan } from './breakthrough';
+import { burnLifespan, settlingMonthsLeft } from './breakthrough';
 import { newcomer } from './names';
 import { breachGate, claimMark, loseMark } from './raids';
 import { addFeud, addInfamy, isDemonic, failWrit, feudText, holdSeat, infamyReward, decideFate, loseSeat, settleFeud, winDuel, winWrit, yieldSeat } from './demonic';
@@ -541,7 +541,12 @@ function resolveFight(save: LivingSave, rng: Rng, burning: boolean, offering: bo
     const worth = arena ? 0 : gapReward(life, encounter.stage);
     const { overcomeRewardFactor = 1, winExtraCultivationFactor = 0 } = traitsOf(life);
     const daring = encounter.stage > life.stage ? overcomeRewardFactor : 1;
-    const gained = gainCultivation(life, reward.gainMonths * worth * boonFactor(life, 'winGainFactor') * (GRUDGES.includes(encounter.kind) ? boonFactor(life, 'feudFactor') : 1) * daring * (1 + winExtraCultivationFactor));
+    const rootless = isRootless(life);
+    // 無靈根沒有打坐的修為可以拿去換，以戰養道的加成也就打折
+    const path = 1 + (boonFactor(life, 'winGainFactor') - 1) * (rootless ? balance.rootless.battlePathShare : 1);
+    // 修為已滿時，每勝一場抵幾個月的沉澱
+    if (rootless && isFull(life)) life.settledMonths += Math.min(balance.rootless.settlePerWin, settlingMonthsLeft(life));
+    const gained = gainCultivation(life, reward.gainMonths * worth * path * (GRUDGES.includes(encounter.kind) ? boonFactor(life, 'feudFactor') : 1) * daring * (1 + winExtraCultivationFactor), true);
     if (whole(gained)) notes.push(`修為增加 ${whole(gained)}`);
     const [fewest, most] = balance.stones.win[tier];
     notes.push(...applyEffects(save, rng, [{ type: 'stones', value: rng.int(fewest!, most!) * worth * infamyReward(life) * daring }]).notes);
@@ -562,7 +567,7 @@ function resolveFight(save: LivingSave, rng: Rng, burning: boolean, offering: bo
       addChronicle(life, `死鬥中擊敗${foe}。`, 'milestone');
     }
     if (encounter.gearChance && rng.chance(encounter.gearChance * worth * luckFactor(life) * boonFactor(life, 'gearFactor'))) notes.push(...applyEffects(save, rng, [{ type: 'gear' }]).notes);
-    if (encounter.spoils) notes.push(...applyEffects(save, rng, spoilEffects(encounter.spoils)).notes);
+    if (encounter.spoils) notes.push(...applyEffects(save, rng, spoilEffects(encounter.spoils), true).notes);
     const earned = encounter.merit && addMerit(life, encounter.merit);
     if (earned) notes.push(earned);
     if (encounter.kind === 'elder' || encounter.kind === 'hunt' || encounter.kind === 'remnant') notes.push(...winLegend(save, rng, encounter));

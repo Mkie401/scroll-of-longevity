@@ -688,19 +688,23 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
       if (!canSitThrough(life)) throw new Error('練氣期須點滿「一點靈明」才能坐至瓶頸');
       return sit(save, rng, Infinity);
     case 'rest': {
+      const stories: Story[] = [];
       const wasFull = isFull(life);
       for (let i = 0; i < balance.rest.months; i++) {
         if (advanceMonth(save, rng, 'rest')) return end(save, 'lifespan');
+        if (isRootless(life) && stirRest(save, rng, i + 1, stories)) break;
       }
       const cap = clampAttribute(life.birthMood + balance.rest.moodCapAboveBirth);
       life.attributes.mood = Math.max(
         life.attributes.mood,
         Math.min(cap, life.attributes.mood + balance.rest.moodGain),
       );
-      addLog(life, pickFresh(life, rng, texts.rest));
+      addLog(life, pickFresh(life, rng, isRootless(life) ? texts.temper : texts.rest));
       // 築基後靜養也會自動增長修為，可能在此時圓滿
       if (!wasFull) announceFull(life);
-      return { save, story: stirCircle(save, rng, balance.rest.months) };
+      if (life.adventure || life.encounter) return { save, story: gather(stories) };
+      const visit = stirCircle(save, rng, balance.rest.months);
+      return { save, story: gather(visit ? [...stories, visit] : stories) };
     }
     case 'breakthrough': {
       const outcome = attemptBreakthrough(save, rng, action.pill, action.burn);
@@ -744,8 +748,23 @@ function greetMentor(save: LivingSave, rng: Rng): void {
 /** 一口氣坐到瓶頸：築基後人人都會，練氣期要輪迴樹點滿一點靈明；沉澱不受限 */
 export const canSitThrough = (life: Life): boolean => realmIndex(life.stage) > 0 || isFull(life) || life.carried !== undefined || boonSum(life, 'batchSit') > 0;
 
+/** 無靈根不打坐，打坐途中會遇到的事改在靜養時發生；後期一次打坐很久，機會照比例放大。傳回是否該停下來 */
+function stirRest(save: LivingSave, rng: Rng, elapsed: number, stories: Story[]): boolean {
+  const { life } = save;
+  const settling = isFull(life);
+  const pace = Math.max(1, paceOf(life).sit[0]!.months / balance.rest.months);
+  const { eventChance, settleChance } = balance.sitting;
+  const chance = (settling ? settleChance : eventChance[realmIndex(life.stage)]! * pace) * luckFactor(life) * boonFactor(life, 'adventureFactor');
+  if (heraldAssembly(save) || meetFate(save, rng, balance.fate.perMonth) || meetThunder(save, rng, 1)) return true;
+  if (!rng.chance(chance)) return false;
+  const story = meetAdventure(save, rng, undefined, { during: settling ? 'settle' : 'sit', satMonths: elapsed * pace });
+  if (story) stories.push(story);
+  return life.adventure !== null || life.encounter !== null;
+}
+
 function sit(save: LivingSave, rng: Rng, months: number): ActionResult {
   const { life } = save;
+  if (isRootless(life)) throw new Error('沒有靈根，打坐無益');
   if (!(months > 0)) throw new Error('打坐時間不合法');
   // 修為圓滿後再打坐是沉澱，累積的是下一次突破的成功率
   const settling = isFull(life);
@@ -786,8 +805,7 @@ function sit(save: LivingSave, rng: Rng, months: number): ActionResult {
     addLog(life, pickFresh(life, rng, texts.settle));
     return { save, story: gather(stories) };
   }
-  const lines = isRootless(life) ? texts.temper : texts;
-  addLog(life, pickFresh(life, rng, elapsed >= 12 ? lines.sitLong : lines.sit));
+  addLog(life, pickFresh(life, rng, elapsed >= 12 ? texts.sitLong : texts.sit));
   // 一口氣坐得夠久，出關時人間已換了模樣；道侶來過的話，看見的是道侶留的字
   if (elapsed >= balance.worldlyMonths && !life.adventure && !life.encounter) {
     const note = seclusionNote(life, rng);

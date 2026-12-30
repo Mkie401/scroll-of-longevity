@@ -10,12 +10,12 @@ import { coreParts } from '../src/core/golden-core';
 import { demonFighter } from '../src/core/inner-demon';
 import { auraOf, monthlyGain, requirementOf, rootGrade, rootMultiplier, rootName } from '../src/core/life';
 import { originPrice, specialChance, specialOrigins } from '../src/core/origins';
-import { inflict, learnableSkills, whyUseless } from '../src/core/rewards';
+import { applyEffects, inflict, learnableSkills, whyUseless } from '../src/core/rewards';
 import { Rng } from '../src/core/rng';
 import { parseSave } from '../src/core/save';
 import { whyCannotUse } from '../src/core/facility';
 import { canPromote, fitsSect, freshStanding, rankMerit, rankStage, whyCannotJoin } from '../src/core/sect';
-import { avoidEncounter, travel } from '../src/core/travel';
+import { avoidEncounter, fightEncounter, travel } from '../src/core/travel';
 import type { Life, LivingSave, Save } from '../src/core/types';
 import { born, living, run, search } from './helpers';
 
@@ -24,9 +24,9 @@ const calm = { insight: 5, mood: 5, luck: 5 };
 const as = (originId: string, change: Partial<Life> = {}, seed = 1): LivingSave =>
   born(seed, { originId, attributes: { ...calm }, lifespanMonths: 9000, ...change });
 /** 沒有靈根的一世 */
-const mortal = (change: Partial<Life> = {}): LivingSave => as('farmer', {
+const mortal = (change: Partial<Life> = {}, seed = 1): LivingSave => as('farmer', {
   roots: [], knownArts: ['piledriving'], knownSkills: ['crushingFist'], loadout: { art: 'piledriving', second: null, formation: null, domain: null, skills: ['crushingFist'], conditions: {} }, ...change,
-});
+}, seed);
 const birth = (save: Save): LivingSave => living(run(save, { type: 'reincarnate' }));
 const destined = (id: string, seed = 1): LivingSave => {
   const save = newSave(seed);
@@ -284,14 +284,53 @@ describe('無靈根', () => {
     }
   });
 
-  it('修練走固定曲線：哪裡都一樣快，也吃不到宗門靈脈', () => {
-    const gain = (location: string, change: Partial<Life> = {}) => monthlyGain(mortal({ stage: 9, location, ...change }).life);
-    expect(gain('mirage')).toBe(gain('village'));
-    expect(gain('jingang', { sect: { id: 'jingang', rank: 3, merit: 0, totalMerit: 0, joinedAge: 200, ...freshStanding() } })).toBe(gain('village'));
-    expect(auraOf(mortal({ location: 'seaEye', stage: 10 }).life)).toBe(1);
-    const inside = mortal({ stage: 9, location: 'jingang', sect: { id: 'jingang', rank: 3, merit: 900, totalMerit: 900, joinedAge: 200, ...freshStanding() } });
-    expect(whyCannotUse(inside.life, commons.find(({ effect }) => effect.type === 'vein')!)).toContain('沒有靈根');
-    expect([0, 3, 6, 9, 12, 15, 18, 21].map((stage) => rootMultiplier(mortal({ stage }).life))).toEqual(balance.tempering);
+  it('打坐、丹藥、奇遇與設施都不增長修為，築基後也不會自己增長', () => {
+    const save = mortal({ stage: 9 });
+    expect(() => act(save, { type: 'sit', months: 12 })).toThrow('打坐無益');
+    expect(() => act(save, { type: 'sitUntilFull' })).toThrow('打坐無益');
+    expect(living(act(save, { type: 'rest' }).save).life.cultivation).toBe(0);
+    const { notes } = applyEffects(save, new Rng(1), [{ type: 'cultivation', months: 8 }]);
+    expect(save.life.cultivation).toBe(0);
+    expect(notes).toEqual(['沒有靈根，留不住這份修為']);
+    expect(whyUseless(save.life, [{ type: 'cultivation', months: 8 }])).toContain('沒有靈根');
+    const inside = mortal({ stage: 9, location: 'jingang', stones: 9999, sect: { id: 'jingang', rank: 3, merit: 9000, totalMerit: 9000, joinedAge: 200, ...freshStanding() } });
+    expect(auraOf(inside.life)).toBe(1);
+    for (const option of commons.filter(({ effect }) => ['vein', 'lecture', 'retreat'].includes(effect.type))) expect(whyCannotUse(inside.life, option), option.label).toContain('沒有靈根');
+  });
+
+  it('打贏才有修為，以戰養道的加成打折；修為滿後勝場抵沉澱', () => {
+    const win = (change: Partial<Life> = {}, scenarios: string[] = []) => {
+      const save = mortal({ stage: 3, scenarios, ...change });
+      save.life.encounter = { enemyId: 'bandit', stage: 3, strength: 0.05, deadly: false };
+      expect(fightEncounter(save, new Rng(2)).report.winner).toBe('player');
+      return save.life;
+    };
+    const plain = win().cultivation;
+    expect(plain).toBeGreaterThan(0);
+    expect(win({}, ['scn_battle_cultivation']).cultivation / plain).toBeCloseTo(1 + balance.rootless.battlePathShare);
+    const full = requirementOf(mortal({ stage: 3 }).life);
+    expect(win().settledMonths).toBe(0);
+    expect(win({ cultivation: full }).settledMonths).toBe(balance.rootless.settlePerWin);
+    expect([0, 3, 6, 9, 12, 15, 18, 21].map((stage) => rootMultiplier(mortal({ stage }).life))).toEqual(balance.rootless.winGain);
+  });
+
+  it('打坐途中的事改在靜養時遇到，只得修為的感悟不會出現', () => {
+    let met = 0;
+    for (let seed = 0; seed < 300; seed++) {
+      const { save, story } = act(mortal({ stage: 0 }, seed), { type: 'rest' });
+      if (story || living(save).life.adventure) met += 1;
+    }
+    expect(met).toBeGreaterThan(5);
+    const idle = adventures.filter(({ outcomes }) => outcomes?.every(({ effects }) => effects.length && effects.every(({ type }) => type === 'cultivation')));
+    expect(idle.length).toBeGreaterThan(0);
+    for (const a of idle) expect(isEligible(mortal({ stage: a.minStage ?? 0 }), a, { during: a.during, satMonths: 999 }), a.name).toBe(false);
+  });
+
+  it('癱瘓與筋脈俱損的人仍有靈根，照常打坐', () => {
+    for (const id of ['paralysis', 'severed']) {
+      const save = as('farmer', { roots: ['fire'], afflictions: [{ id }] });
+      expect(living(act(save, { type: 'sit', months: 1 }).save).life.cultivation).toBeGreaterThan(0);
+    }
   });
 
   it('只能學不拘靈根與流派的技法，只能拜入不挑靈根的宗門', () => {
