@@ -1,3 +1,4 @@
+import { addressed } from '../core/seniority';
 import type { Crime } from '../core/data';
 import { crimesAt, crimeWait, guardOf, isBeneath, whyNoCrime } from '../core/crime';
 import { infamyName, isDemonic } from '../core/demonic';
@@ -19,7 +20,8 @@ export function crimeAction(context: AppContext, life: Life) {
 
 function describe(life: Life, crime: Crime): string {
   const { months, description, gain, infamy, trouble, deadly, feudChance, cooldownYears } = crime;
-  const risk = `${trouble < 1 ? `${percent(trouble)} 機率被正派弟子撞見` : '必定有正派弟子攔阻'}，勝算約 ${percent(estimateWinRate(life, guardOf(life, crime)))}，${deadly ? '死鬥，敗則身死' : '敗則受傷'}，勝後 ${percent(feudChance)} 機率結仇`;
+  const guard = addressed('正派弟子', life.stage);
+  const risk = `${trouble < 1 ? `${percent(trouble)} 機率被${guard}撞見` : `必定有${guard}攔阻`}，勝算約 ${percent(estimateWinRate(life, guardOf(life, crime)))}，${deadly ? '死鬥，敗則身死' : '敗則受傷'}，勝後 ${percent(feudChance)} 機率結仇`;
   return `${description}。費時${duration(months)}，得${gain}，惡名 +${infamy}。${risk}。同一處${duration(cooldownYears * 12)}內不能再犯`;
 }
 

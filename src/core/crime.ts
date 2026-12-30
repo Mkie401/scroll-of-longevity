@@ -1,3 +1,4 @@
+import { addressed } from './seniority';
 import type { Story } from './adventure';
 import { byId, factionRules, sects, type Crime } from './data';
 import { addInfamy, isDemonic } from './demonic';
@@ -55,7 +56,7 @@ export function commit(save: LivingSave, rng: Rng, id: string): { died: boolean;
   if (rng.chance(crime.trouble)) {
     const { id: sect } = rng.pick(rivalsOf(sectOf(life)!));
     life.encounter = guardOf(life, crime, sect);
-    addLog(life, crime.guard.replace('{prey}', byId(sects, sect).name), 'bad');
+    addLog(life, addressed(crime.guard, life.stage).replace('{prey}', byId(sects, sect).name), 'bad');
     return { died: false };
   }
   const text = rng.pick(crime.texts);

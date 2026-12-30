@@ -1,3 +1,4 @@
+import { addressed } from './seniority';
 import { boonSum } from './boons';
 import { addBond, addRenown, isAround, nameOf, RIVAL_GONE, TRUSTED } from './circle';
 import type { Story } from './adventure';
@@ -198,7 +199,7 @@ export function tryWay(save: LivingSave, rng: Rng, delve: TrialDelve, index: num
     // 靈脈裡是護著機緣的妖獸，演武則是同門
     if (delve.kind === 'vein') meet(fight.offset, fight.strength);
     else life.encounter = spar(life, fight.offset, fight.strength);
-    addLog(life, `${way.name}。${way.text}`);
+    addLog(life, `${addressed(way.name, life.stage)}。${way.text}`);
     return undefined;
   }
   const last = isTrialFinal(delve);
