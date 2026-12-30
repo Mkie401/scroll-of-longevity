@@ -2,7 +2,8 @@ import { artElement } from '../core/arts';
 import { describeRelic } from '../core/relic-effects';
 import { pairHints } from './relic-view';
 import { isCollected } from '../core/collection';
-import { arts, elementName, elements, elixirs, gearItems, gearRules, heirlooms, pills, plates, relics, schools, skills, treasures, type Art, type Skill } from '../core/data';
+import { PIECES as WHOLE, assembled } from '../core/formation';
+import { arts, elementName, elements, elixirs, formations, gearItems, gearRules, heirlooms, pills, plates, relics, schools, skills, treasures, type Art, type Skill } from '../core/data';
 import { describePassive } from '../core/gear';
 import { describePill } from '../core/pills';
 import type { Collection, Meta } from '../core/types';
@@ -56,6 +57,10 @@ const PIECES: Piece[] = [
   ...skills.map((skill): Piece => ({ kind: 'skills', id: skill.id, name: skill.name, type: 'skill', ...inArts(RANK_GRADES[skill.rank]), element: skill.element, icon: () => skillIcon(skill), lines: () => skillLines(skill) })),
   ...gearItems.map((item): Piece => ({ kind: 'gear', id: item.id, name: item.name, type: item.slot, ...inGear(item.tier), icon: () => gearIcon(item), lines: () => [describePassive(item.passive), item.lore] })),
   ...plates.map((item): Piece => ({ kind: 'plates', id: item.id, name: item.name, type: 'formation', ...inArts(1), icon: () => relicIcon(item), lines: () => [describePassive(item.passive), item.lore] })),
+  ...formations.map((item): Piece => ({
+    kind: 'formations', id: item.id, name: item.name, type: 'formation', ...inArts(WHOLE), icon: () => relicIcon(assembled(item, WHOLE)),
+    lines: () => [...item.levels.map(({ description }, i) => `${i + 1 < WHOLE ? `殘陣${chineseNumber(i + 1)}片` : '三片合一'}：${description}`), item.lore],
+  })),
   ...heirlooms.flatMap((item): Piece[] => item.passive ? [{
     kind: 'heirlooms', id: item.id, name: item.name, type: item.kind === 'formation' ? 'formation' : 'heirloom', ...inArts(RANK_GRADES.secret),
     icon: () => relicIcon(item), lines: () => [describePassive(item.passive!), item.lore],

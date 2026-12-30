@@ -159,6 +159,7 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
     .map((item) => chip(item.name, `${slotName(item.slot)}，${describePassive(item.passive)}`));
   const secrets = result.heirlooms.map((id) => byId([...heirlooms, ...plates, ...treasures], id)).map((item) =>
     'body' in item && item.body ? chip(item.body.name, item.body.description) : chip(item.name, describePassive(item.passive!)));
+  if (result.array) secrets.push(chip(result.array.name, result.array.description));
   const charms = result.relics.map(({ name, description }) => chip(name, description));
   const dialog = h(
     'dialog',

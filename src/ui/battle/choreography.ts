@@ -49,6 +49,28 @@ async function act(stage: Stage, line: BattleLine, index: number, onProgress: On
     await stage.wait(320);
     return;
   }
+  if (action.type === 'array') {
+    // 宗門陣法不屬於哪一方的身手：地上亮一圈陣紋，該落在誰身上就落在誰身上
+    const target = line.hit && stage.actors[line.hit.target];
+    const style = styleOf(action.element);
+    for (const actor of target ? [target] : Object.values(stage.actors)) stage.fx.sigil({ x: actor.x, y: 414 }, style, 84, 700);
+    await stage.wait(200);
+    onProgress(1);
+    stage.muster(line);
+    if (!target) {
+      await stage.wait(300);
+      return;
+    }
+    if (line.hit!.amount > 0) strike(stage, target, style, 'light');
+    stage.damage(target, line.hit!.amount, false);
+    if (line.hp[target.side] <= 0) {
+      await knockOut(stage, target);
+      return;
+    }
+    await stage.wait(260);
+    await Promise.all([stage.pose(target, 'idle', 180), stage.move(target, target.home, 200)]);
+    return;
+  }
   if (action.type === 'thunder') {
     // 殘缺劫雷自天頂劈下，不屬於任何一方
     const target = stage.actors[line.hit!.target];

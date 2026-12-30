@@ -102,6 +102,8 @@
     "wounded": 0.5,
     "maxExploit": 0.16,
     "heavyCooldown": 5,
+    "seaPrice": 0.3,
+    "arrayBoost": 0.25,
     "maxWards": 2,
     "minionCover": 0.5,
     "maxGuard": 0.75,

@@ -311,6 +311,7 @@
     {
       "id": "arrayHeart", "name": "陣心通明", "branch": "forge", "tier": 2, "prerequisites": ["bladeAffinity"], "prereqMode": "all", "maxLevel": 2, "costs": [30, 45],
       "description": "佈下的陣盤與陣法，效果每級 +20%。",
+      "note": "宗門專屬陣法的機制不放大，改為每級傷害 +5%。",
       "effects": [{ "type": "formation_power_pct", "valuesByLevel": [0.2, 0.4] }]
     },
     {

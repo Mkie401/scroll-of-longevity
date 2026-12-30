@@ -1,6 +1,6 @@
 /** 以固定策略自動玩大量輪迴，檢查數值平衡：npm run simulate */
 import { openChoices, whyCannotAfford } from '../src/core/adventure';
-import { abodeRules, adventures, arts, assembly, balance, bosses, byId, commons, legends, elixirs, endings, expeditions, factionRules, raidRules, gearItems, heirlooms, locations, missions, origins, perkBranches, perks, gradedPhysiques, physiqueGrades, physiques, rootGrades, routes, scenarios, sects, sectTrials, skills, treasures, ranks, vaultRules, type Location, type GearItem } from '../src/core/data';
+import { abodeRules, adventures, arts, assembly, balance, bosses, byId, commons, legends, elixirs, endings, expeditions, factionRules, raidRules, formations, gearItems, heirlooms, plates, locations, missions, origins, perkBranches, perks, gradedPhysiques, physiqueGrades, physiques, rootGrades, routes, scenarios, sects, sectTrials, skills, treasures, ranks, vaultRules, type Location, type GearItem, type Passive } from '../src/core/data';
 import { wornItem } from '../src/core/gear';
 import { simulateBattle } from '../src/core/battle';
 import { createLife } from '../src/core/birth';
@@ -972,6 +972,52 @@ function duelSignatures(): void {
 // 宗門獨特寶物的對戰：npm run simulate -- --signatures，可加 =gengjin,taibai 只看幾宗、--each= 每個對手打幾場、--foes=1.15 讓對手強一些
 if (process.argv.some((arg) => arg.startsWith('--signatures'))) {
   duelSignatures();
+  process.exit();
+}
+
+/** 各宗專屬陣法：同階對打的勝率，與不佈陣、四種舊陣盤的平均、周天劍陣相比 */
+function duelFormations(): void {
+  const chosen = option('formations')?.split(',');
+  const each = Number(option('each') ?? 4);
+  const make = (sect: (typeof sects)[number], stage: number): Life => {
+    const life = createLife(new Rng(stage * 31 + 7), newSave(1).meta);
+    const known = sect.skills.slice(0, 1 + Math.min(3, Math.floor(stage / 3)));
+    Object.assign(life, {
+      originId: 'orphan', roots: sect.element ? [sect.element] : ['fire'], stage, maxStage: stage, physiqueDraw: null, attributes: { insight: 5, mood: 5, luck: 5 },
+      knownArts: [sect.art], knownSkills: known, mastery: Object.fromEntries(known.map((skill) => [skill, 200])), lifespanMonths: 6000,
+      loadout: { ...life.loadout, art: sect.art, second: null, formation: null, skills: [...known].reverse() },
+    });
+    return life;
+  };
+  const tough = Number(option('foes') ?? 1);
+  const foes = (sect: (typeof sects)[number], stage: number) => {
+    const foe = playerFighter(make(sect, stage));
+    for (const key of Object.keys(foe.stats) as (keyof typeof foe.stats)[]) foe.stats[key] *= tough;
+    return foe;
+  };
+  const rate = (sect: (typeof sects)[number], stage: number, passive?: Passive) => {
+    const base = playerFighter(make(sect, stage));
+    const own = passive ? { ...base, passives: [...base.passives, passive] } : base;
+    const rng = new Rng(77);
+    let wins = 0;
+    for (const other of sects) for (let i = 0; i < each; i++) if (simulateBattle(own, foes(other, stage), rng).winner === 'player') wins += 1;
+    return wins / sects.length / each;
+  };
+  const share = (value: number) => Math.round(value * 100);
+  console.table(sects.filter(({ id }) => !chosen || chosen.includes(id)).map((sect) => {
+    const { name, levels } = formations.find((item) => item.sect === sect.id)!;
+    return { 宗門: sect.name, 陣法: name, ...Object.fromEntries([5, 7, 10, 16].flatMap((stage) => [
+      [`${stage}無`, share(rate(sect, stage))],
+      [`${stage}舊盤`, share(plates.filter(({ unique }) => !unique).reduce((sum, { passive }) => sum + rate(sect, stage, passive), 0) / 4)],
+      ...(stage === 10 ? [[`${stage}周天`, share(rate(sect, stage, heirlooms.find(({ id }) => id === 'swordArray')!.passive))]] : []),
+      ...levels.map((array, i) => [`${stage}殘${i + 1}`, share(rate(sect, stage, { array }))]).slice(0, stage < 6 ? 1 : stage < 9 ? 2 : 3),
+    ])) };
+  }));
+}
+
+// 各宗專屬陣法的對戰：npm run simulate -- --formations，可加 =gengjin,taibai 只看幾宗、--each= 每個對手打幾場、--foes=1.15 讓對手強一些
+if (process.argv.some((arg) => arg.startsWith('--formations'))) {
+  duelFormations();
   process.exit();
 }
 

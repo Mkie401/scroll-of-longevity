@@ -12,11 +12,11 @@
 - `npm test`：測試；單檔用 `npx vitest run tests/game.test.ts`
 - `npm run typecheck`：型別檢查
 - `npm run build`：產生單一檔案 `dist/index.html`，雙擊即可玩
-- `npm run simulate`：自動玩數千世，改數值後用它檢查平衡；加 `-- --origins` 只跑無靈根與六個特殊出身，加 `-- --physiques` 比較各體質的戰力，加 `-- --relics` 比較飾品，加 `-- --signatures` 比較各宗獨特寶物，加 `-- --vault=off` 不用寶庫來比較，加 `-- --without=trades,ways,demonic` 從滿級輪迴樹拿掉幾頁來比較
+- `npm run simulate`：自動玩數千世，改數值後用它檢查平衡；加 `-- --origins` 只跑無靈根與六個特殊出身，加 `-- --physiques` 比較各體質的戰力，加 `-- --relics` 比較飾品，加 `-- --signatures` 比較各宗獨特寶物，加 `-- --formations` 比較各宗專屬陣法（可加 `=gengjin,taibai`、`--each=`、`--foes=1.15`），加 `-- --vault=off` 不用寶庫來比較，加 `-- --without=trades,ways,demonic` 從滿級輪迴樹拿掉幾頁來比較
 
 ## 結構
 
-- `src/data/*.json`：所有內容與數值（境界、出身、靈根、後果、技法、功法、靈根天賦、體質、輪迴樹、地圖、奇遇、秘境、坊市、破境丹藥、丹藥與丹毒、洞府與丹方、宗門、宗門秘傳、宗門內部地圖與設施、宗門秘境、論道會、潛入論道會、陣盤、主輔共鳴、正魔規矩、主線線索、劇情人物、召喚物、敵人、施放條件、裝備、飾品、結局、成就、文案）
+- `src/data/*.json`：所有內容與數值（境界、出身、靈根、後果、技法、功法、靈根天賦、體質、輪迴樹、地圖、奇遇、秘境、坊市、破境丹藥、丹藥與丹毒、洞府與丹方、宗門、宗門秘傳、宗門內部地圖與設施、宗門秘境、宗門專屬陣法、論道會、潛入論道會、陣盤、主輔共鳴、正魔規矩、主線線索、劇情人物、召喚物、敵人、施放條件、裝備、飾品、結局、成就、文案）
 - `src/core/`：遊戲規則，不碰 DOM。`game.ts` 的 `act(save, action)` 是改變狀態的唯一入口；`battle.ts` 是不碰存檔的戰鬥模擬，`fighter.ts` 把角色整理成戰鬥單位，`travel.ts` 處理移動、遊歷、遇敵與坊市；`expedition.ts` 是秘境的入口；`adventure.ts` 處理奇遇的觸發與選擇；`rewards.ts` 的 `applyEffects` 統一套用奇遇、商品與戰利品的效果
 - 宗門（`sects.json`）：`sect.ts` 是身份、入門、晉升與離開，`sect-hall.ts` 是差事、兌換、大比與敵宗。鎮派功法用 `layers`，每層寫當時的完整效果；`arts.ts` 決定目前生效的功法與能用的技法。十八宗都已開放。新增宗門只加資料：宗門、地點、功法、三門技法、弟子、內部地圖，圖示在 `place-icons.ts`，景色在 `sect-scenery.ts` 與 `landmarks.ts`
 - 宗門內部（`sect-grounds.json`）：`places` 是各宗共用的設施，`facilities` 是專屬設施，`customs` 是宗風，`grounds` 是十八宗的內部地圖。設施由 `facility.ts` 的 `applyFacility`（action `useFacility`）使用，宗風用 `training.ts` 的 `customOf` 讀取，成果記在 `life.training`，不跨世保留。目前只有七宗有專屬設施與宗風，其餘十一宗等使用者決定，不要自行補。畫面在 `ground-view.ts`，各宗景色是同一套山水：`sect-scenery.ts` 是地勢與構圖，`landmarks.ts` 是一宗一座的巨大主景，`ink-land.ts` 是共用筆法（遠峰、浮岩、石柱、山崖、霧），太白劍宮的巨劍插山另在 `sword-peak.ts`（使用者決定的風格，不要飛劍、不要像十字架）；深淺兩套顏色是 `style.css` 的 `--t-*`，不用濾鏡壓暗。建築的樣子在 `ground-icons.ts`（住處各宗不同），建築避開畫面中央的主景，高度在六成以上的會自動墊浮岩或石柱，由 `life-view.ts` 與各州地圖切換，對話框在 `sect-view.ts`
@@ -32,7 +32,8 @@
 - 惡名的來源（`factions.json` 的 `infamy.kills` 與 `crimes`、`crime.ts`、`ui/crime-view.ts`）：使用者要遊歷也能得惡名，只對魔宗弟子生效，數值與文案是 Claude 先定。`kills` 是血鬥、仇家、追兵死在手上時多添的；奇遇用 `infamy` 效果。遊歷時尋常交手打贏正派弟子（`travel.ts` 的 `isAtMercy`），接一則 `during: "captive"` 的奇遇決定洗劫、下殺手或放走，那人記在 `life.captive`，文案用 `{captive}`、`{prey}`，放走一定什麼都得不到。作惡（action `crime`）只在 `locations` 列的地點，得手的東西寫在 `spoils`，同一處的間隔記在 `life.crimes`（鍵為「惡行:地點」）；境界高過當地就看不上（`isBeneath`），每個大境界都要留得有地方下手
 - 魔宗長老的獵名榜與血洗山門（`raids.json`、`raids.ts`、`raid-rules.ts`）：玩法經使用者同意，數值與文案是 Claude 先定。進度在 `life.raids`，`raid-rules.ts` 供投胎與奇遇效果使用，不能引用其他規則模組。獵名榜（action `postList`、`pursueMark`）一批三人，身上的裝備揭榜時就定下，都是死鬥，得手必定結仇，失手或逃離那人就作廢。血洗山門（action `siege`）連打三場不致死，傷勢記在 `siege.health`；每勝一場接 `siege1` 到 `siege3` 的奇遇，選項沒有 `siege` 效果就是帶著東西離開。打贏第一場後那一宗十年內更常找上門（`grudge`，由 `rollSectEnemy` 讀）
 - 宗主（`sects.json` 的 `leader`）：目前只有六個魔宗、太白劍宮、烈陽谷、凌霜閣、金剛寺、庚金宗、太清神宮、丹鼎閣與鎮嶽門有，文案由使用者寫定，不要改字，也不要自行替其他正派補。大殿依階級漸進揭露（`sect-view.ts` 的 `leaderLine`）：外門與內門只見傳聞，真傳知其名，長老才見理念與語錄。晉升、離宗與立護道大陣時各有一句寫進日誌（`acquainted` 讓經歷過某則奇遇的人晉升時改看另一句）；護道那句與花費同一則，因為大殿只顯示最後一則。各宗一則元嬰奇遇，id 為 `leader宗門`
-- 陣盤（`plates.json`）：通用陣法系統完成前的暫行做法，只留這一世（`life.plates`），與陣法類秘傳共用 `loadout.formation`，能不能佈下一律用 `canLay`
+- 宗門專屬陣法（`formations.json`、`formation.ts`、`formation-rules.ts`）：十八宗各一套，取得規則是使用者決定，名稱與機制經使用者同意，數值與文字是 Claude 先定。走完自家宗門秘境全程由 `awardPiece` 給一片殘陣，從缺的最低一片補起，內門至多一片、真傳兩片、長老三片（`pieceLimit`），拿滿或外門改給貢獻（`sparePiece`）；記在 `life.formations`（片數），只留這一世，換宗門帶得走但不能再補，三片合成才列入圖鑑。佔 `loadout.formation`，一片就能佈，`levels` 依片數各寫一份完整規則，`full` 是三片才有的效果。機制由 `battle.ts` 用 `arrayRule` 讀，進展在 `Unit.array`；不隨陣法加成放大，改為添傷害（`balance.battle.arrayBoost`）。改數值要連 `description` 一起改，並跑 `--formations`
+- 陣盤（`plates.json`）：只留這一世（`life.plates`），與專屬陣法、陣法類秘傳共用 `loadout.formation`，能不能佈下一律用 `canLay`。寫了 `retired` 的四種已停止產出，留著給舊存檔用
 - 宗門寶庫（`vault.json`、`vault.ts`，畫面在 `sect-view.ts`）：貢獻的主要用途，內容經使用者同意，價格是 Claude 先定。正派叫宗門寶庫，魔道叫贓庫（八折，換裝備可能結仇）。每十年換一批六件，由 `act` 之後的 `stockVault` 在人回到自家山門時擺出，另起亂數，不影響這一世的走向；存在 `life.sect.vault`，離宗就沒了。一世一次的用 `once`，記在 `life.training.uses`
 - 各宗獨特寶物（`gear.json` 寫了 `signature` 的十八件、`signature-rules.ts`）：名稱與機制由使用者定案，一件一個改變打法的機制，不要做成加屬性，也不要改名；數值以 `npm run simulate -- --signatures` 校準，要高過同部位的地階裝備。規則是 `Passive.signature`，由 `battle.ts` 用 `signatureRule` 讀，進展在 `Unit.trove`，不隨開鋒與出身縮放，說明寫在 `description`，改數值要一起改（測試會比對）。直接傷害走 `bear`、回復走 `mend`、行動後的檢查在 `stirSignature`、回合初在 `openSignature`、回合末在 `closeSignature`。收魂甕的魂在 `life.urn`（`urn.ts`）。要開戰時就知道對方主修功法的，讀 `Fighter.mainArt`
 - 長老的貢獻用途（`vault.json` 的 `elder`）：堂口每年積貢獻（`duty.ts` 的 `duesOf`）；鎮宗之寶（`regalia.ts`）只在道標強敵、後期強敵與心魔戰用得上，打完歸還，渡劫與天罰不行；祖地閉關是 `sect-grounds.json` 的 `ancestralRetreat`，每個大境界一次，花費用 `costOf` 讀；留功後世記在 `meta.bequest`，再拜入同一宗才取回。親傳弟子還沒做，劇情要先給使用者看

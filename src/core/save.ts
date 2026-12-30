@@ -1,6 +1,6 @@
 import { pastCause, sectlessStart, startingKit, wanderingStart } from './birth';
 import {
-  abodeRules, adventures, arts, assembly, balance, bosses, byId, clueEntries, consequences, disguise, domains, elements, elixirs, endings, enemies, expeditions, factionRules, gearItems, gearRules, heaven, heirlooms, immortal, immortalForms, laws, legacyPerks, legacyPhysiques, legends, locations, map, origins, pages, perks, physiques, pills, plates, raidRules, ranks, realms, relicRules, relics, renamedPhysiques, routes, scenarios, sectRules, sects, sectTrials, skillConditions, skills, spoils, treasures, tribulation, vaultRules, type BoonEffects, type LegacyPerk,
+  abodeRules, adventures, arts, assembly, balance, bosses, byId, clueEntries, consequences, disguise, domains, elements, elixirs, endings, enemies, expeditions, factionRules, formations, gearItems, gearRules, heaven, heirlooms, immortal, immortalForms, laws, legacyPerks, legacyPhysiques, legends, locations, map, origins, pages, perks, physiques, pills, plates, raidRules, ranks, realms, relicRules, relics, renamedPhysiques, routes, scenarios, sectRules, sects, sectTrials, skillConditions, skills, spoils, treasures, tribulation, vaultRules, type BoonEffects, type LegacyPerk,
 } from './data';
 import { freshHeaven, freshLegends } from './heaven-rules';
 import { bareHands } from './gear';
@@ -567,7 +567,7 @@ function upgradeFromV27(save: Json): void {
     const life = requireObject(save.life, 'life');
     requireArrays(life, ['knownArts', 'knownSkills', 'heirlooms', 'plates', 'pills', 'medicines']);
     requireArrays(requireObject(life.gear, 'gear'), ['owned']);
-    recordCollection(old, { ...(life as unknown as Life), treasures: [] });
+    recordCollection(old, { ...(life as unknown as Life), treasures: [], formations: {} });
   }
   save.version = 28;
 }
@@ -733,7 +733,22 @@ function checkClues(value: Json): void {
   (value.clues as string[]).forEach((id) => byId(clueEntries, id));
 }
 
+/** 第 42 版：各宗專屬陣法。第 41 版留給坊市改版，兩邊合併後第 41 版照樣走到這裡 */
+function upgradeFromV41(save: Json): void {
+  requireObject(requireObject(save.meta, 'meta').collection, 'collection').formations ??= [];
+  if (save.phase === 'life') requireObject(save.life, 'life').formations ??= {};
+  save.version = 42;
+}
+
+function checkFormations(value: unknown): void {
+  for (const [id, pieces] of Object.entries(requireObject(value, 'formations'))) {
+    byId(formations, id);
+    if (![1, 2, 3].includes(pieces as number)) throw new Error('存檔欄位有誤：formations');
+  }
+}
+
 function checkHeirlooms(life: Json): void {
+  checkFormations(life.formations);
   requireArrays(life, ['heirlooms', 'plates']);
   requireNumbers(life, ['fragments']);
   (life.plates as string[]).forEach((id) => byId(plates, id));
@@ -1099,7 +1114,8 @@ export function parseSave(text: string): Save {
   if (save.version === 37) upgradeFromV37(save);
   if (save.version === 38) upgradeFromV38(save);
   if (save.version === 39) upgradeFromV39(save);
-  if (save.version !== 40) throw new Error('不支援這個存檔版本');
+  if (save.version === 40 || save.version === 41) upgradeFromV41(save);
+  if (save.version !== 42) throw new Error('不支援這個存檔版本');
   requireNumbers(save, ['rng', 'worldMonths']);
 
   const meta = requireObject(save.meta, 'meta');

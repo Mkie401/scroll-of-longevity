@@ -1,6 +1,7 @@
 import { readClue, type Story } from './adventure';
 import { gainClue } from './clues';
 import { arts, byId, heirlooms, pills, plates, ranks, sectTrials, skills, type Heirloom, type HeirloomRequirement, type Plate } from './data';
+import { assembled, heldFormations, piecesOf } from './formation';
 import { addChronicle, addLog } from './life';
 import { masteryLevel, masteryName } from './mastery';
 import { applyEffects, learnArt, learnSkill, scaleStones } from './rewards';
@@ -18,12 +19,14 @@ export const heirloomOf = (life: Life): Heirloom | null => heirlooms.find(({ sec
 export const activeHeirlooms = (life: Life): (Heirloom | Plate)[] => [
   ...life.heirlooms.map((id) => byId(heirlooms, id)).filter(({ id, kind }) => kind === 'flame' || kind === 'spirit' || life.loadout.formation === id),
   ...plates.filter(({ id }) => life.loadout.formation === id),
+  ...heldFormations(life).filter(({ id }) => life.loadout.formation === id).map((item) => assembled(item, piecesOf(life, item.id))),
 ];
 
-/** 佔陣法欄位的東西：陣法類的秘傳與陣盤 */
-export const formationOf = (id: string): Heirloom | Plate => byId([...heirlooms.filter(({ kind }) => kind === 'formation'), ...plates], id);
-export const canLay = (life: Pick<Life, 'heirlooms' | 'plates'>, id: string): boolean =>
-  life.plates.includes(id) || (life.heirlooms.includes(id) && byId(heirlooms, id).kind === 'formation');
+/** 佔陣法欄位的東西：陣法類的秘傳、陣盤與宗門專屬陣法 */
+export const formationOf = (life: Pick<Life, 'formations'>, id: string): Heirloom | Plate =>
+  byId([...heirlooms.filter(({ kind }) => kind === 'formation'), ...plates, ...heldFormations(life).map((item) => assembled(item, piecesOf(life, item.id)))], id);
+export const canLay = (life: Pick<Life, 'heirlooms' | 'plates' | 'formations'>, id: string): boolean =>
+  life.plates.includes(id) || piecesOf(life, id) > 0 || (life.heirlooms.includes(id) && byId(heirlooms, id).kind === 'formation');
 
 export interface Condition {
   text: string;

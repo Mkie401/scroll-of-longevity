@@ -216,7 +216,7 @@ export const NAME_MAX = 8;
 
 export function newSave(seed: number): Save {
   return {
-    version: 40,
+    version: 42,
     rng: seed | 0,
     worldMonths: 0,
     phase: 'birth',

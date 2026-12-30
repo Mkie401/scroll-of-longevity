@@ -22,6 +22,7 @@ import minionsJson from '../data/minions.json';
 import names from '../data/names.json';
 import originsJson from '../data/origins.json';
 import platesJson from '../data/plates.json';
+import formationsJson from '../data/formations.json';
 import perksJson from '../data/perks.json';
 import legacyPerksJson from '../data/perks-v13.json';
 import immortalJson from '../data/immortal.json';
@@ -49,6 +50,7 @@ import tribulationJson from '../data/tribulation.json';
 import type { ArtPassive } from './art-rules';
 import type { LegendPassive } from './legend-rules';
 import type { SignaturePassive } from './signature-rules';
+import type { ArrayPassive, ArrayRule } from './formation-rules';
 import type { RelicPassive, RelicRules } from './relic-rules';
 import type { ImmortalPassive } from './immortal-rules';
 import type { WayPassive } from './way-rules';
@@ -655,7 +657,7 @@ export interface Formation {
   power: number;
 }
 
-export interface Passive extends PhysiquePassive, ArtPassive, RelicPassive, WayPassive, LegendPassive, ImmortalPassive, SignaturePassive {
+export interface Passive extends PhysiquePassive, ArtPassive, RelicPassive, WayPassive, LegendPassive, ImmortalPassive, SignaturePassive, ArrayPassive {
   stats?: Partial<Record<CombatId, number>>;
   /** 每回合回復的最大氣血比例 */
   regen?: number;
@@ -1597,9 +1599,23 @@ export interface Plate {
   name: string;
   /** 另有來歷，不會隨機得到 */
   unique?: boolean;
+  /** 已由宗門專屬陣法取代，不再產出；先前得到的照樣能用 */
+  retired?: boolean;
   look: { color: string; shape: TreasureShape };
   lore: string;
   passive: Passive;
+}
+
+/** 宗門專屬陣法：走完自家宗門秘境一次得一片殘陣，levels 依手上的片數取用 */
+export interface SectFormation {
+  id: string;
+  name: string;
+  sect: string;
+  look: { color: string; shape: TreasureShape };
+  lore: string;
+  /** 得到殘陣那一刻的文字 */
+  gain: string;
+  levels: ArrayRule[];
 }
 
 export interface RealmFloor {
@@ -2201,12 +2217,15 @@ export const clueEntries: ClueEntry[] = clues.flatMap((clue) => clue.fragments ?
 export const mainClues = clues.filter(({ side }) => !side);
 export const heirlooms = heirloomsJson as unknown as Heirloom[];
 export const plates = platesJson as unknown as Plate[];
+export const formations = (formationsJson as unknown as SectFormation[]).map((item) => ({ ...item, levels: item.levels.map((rule) => ({ ...rule, name: item.name })) }));
 export const sectTrials = trialsJson as unknown as {
   schedule: { periodMonths: number; openMonths: number; offsetMonths: number };
   months: number;
   minRank: number;
   /** 各階換取名額所需的貢獻 */
   prices: number[];
+  /** 走完全程卻沒有殘陣可拿時改給的貢獻 */
+  sparePiece: number;
   /** 單屆大比勝幾場可保送 */
   passBouts: number;
   /** 抵一項秘傳條件所需的印記，與沒有秘傳可求時改給的貢獻 */
