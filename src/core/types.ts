@@ -36,7 +36,7 @@ export interface Sequel {
 
 /** 遊歷遇上、尚未決定迎戰或避開的敵人 */
 /** 宗門帶來的戰鬥：戰爭、大比、離宗比試與追殺 */
-export type EncounterKind = 'war' | 'tournament' | 'leaving' | 'pursuit' | 'heirloom' | 'prison' | 'quota' | 'blood' | 'usurper' | 'writ' | 'writClaim' | 'feud' | 'boss' | 'tribulation' | 'arena' | 'tithe' | 'enforcer' | 'scourge' | 'assembly'
+export type EncounterKind = 'war' | 'tournament' | 'leaving' | 'pursuit' | 'heirloom' | 'prison' | 'quota' | 'blood' | 'usurper' | 'writ' | 'writClaim' | 'feud' | 'boss' | 'tribulation' | 'arena' | 'tithe' | 'enforcer' | 'scourge' | 'assembly' | 'crime' | 'quarry' | 'siege'
   /** 後期強敵：隱世老祖、上古兇獸、渡劫殘魂 */
   | 'elder' | 'hunt' | 'remnant';
 
@@ -106,6 +106,30 @@ export interface Fallen {
   roots: string[];
   art: string | null;
   skills: { id: string; level: number; branch?: string }[];
+}
+
+/** 獵名榜上的人；tier 為 raids.json 的 marks，gear 是他身上的裝備，沒有就換成靈石 */
+export interface Mark {
+  tier: string;
+  sect: string;
+  name: string;
+  gear: string | null;
+  /** 已經死了，或躲了起來 */
+  gone: boolean;
+}
+
+/** 魔宗長老的獵名榜與血洗山門 */
+export interface Raids {
+  /** 揭榜時的年紀，還沒揭過是 -1 */
+  listedAt: number;
+  marks: Mark[];
+  /** 正在對付榜上的第幾人，與所用的手法 */
+  chasing: { index: number; way: string } | null;
+  siege: { sect: string; wins: number; health: number } | null;
+  /** 上一次攻打山門的年紀，沒有過是 -1 */
+  lastSiege: number;
+  /** 正在尋仇的那一宗，與到幾歲為止 */
+  grudge: { sect: string; until: number } | null;
 }
 
 /** 後期強敵在這一世的紀錄 */
@@ -587,6 +611,11 @@ export interface Life {
   /** 魔道行事累積的惡名，離宗後仍在 */
   infamy: number;
   feuds: Feud[];
+  /** 剛敗在手下、還沒決定怎麼處置的正派弟子 */
+  captive: Feud | null;
+  /** 在各處作惡時的年紀，以月計，鍵為「惡行:地點」 */
+  crimes: Record<string, number>;
+  raids: Raids;
   /** 做下日後會有餘波的事時的年紀，以月計 */
   deeds: Record<string, number>;
   /** 用過的人名，由舊到新，含自己與前幾世見過的 */
@@ -750,7 +779,7 @@ export interface Meta {
 }
 
 interface SaveBase {
-  version: 38;
+  version: 40;
   /** 亂數狀態一併存檔，重新整理也無法改變結果 */
   rng: number;
   worldMonths: number;

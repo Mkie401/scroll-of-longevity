@@ -1,6 +1,6 @@
 /** 以固定策略自動玩大量輪迴，檢查數值平衡：npm run simulate */
 import { openChoices, whyCannotAfford } from '../src/core/adventure';
-import { abodeRules, adventures, arts, assembly, balance, bosses, byId, commons, legends, elixirs, endings, expeditions, factionRules, gearItems, heirlooms, locations, missions, origins, perkBranches, perks, gradedPhysiques, physiqueGrades, physiques, rootGrades, routes, scenarios, sects, sectTrials, skills, treasures, type Location } from '../src/core/data';
+import { abodeRules, adventures, arts, assembly, balance, bosses, byId, commons, legends, elixirs, endings, expeditions, factionRules, raidRules, gearItems, heirlooms, locations, missions, origins, perkBranches, perks, gradedPhysiques, physiqueGrades, physiques, rootGrades, routes, scenarios, sects, sectTrials, skills, treasures, type Location } from '../src/core/data';
 import { wornItem } from '../src/core/gear';
 import { simulateBattle } from '../src/core/battle';
 import { createLife } from '../src/core/birth';
@@ -29,6 +29,9 @@ import { LAST_STAGE } from '../src/core/stages';
 import { canSettleArt, canStudy, canStudySecond, canUseSkill, resonancesOf, skillSlots } from '../src/core/arts';
 import { crippledOf } from '../src/core/crippled';
 import { conditionsOf, heirloomOf, trialEncounter } from '../src/core/heirloom';
+import { crimesAt, guardOf, whyNoCrime } from '../src/core/crime';
+import { gatekeeper } from '../src/core/raid-rules';
+import { canRaid, listWait, quarryOf, siegeWait, wayCost } from '../src/core/raids';
 import { canPromote, sectOf, whyCannotJoin } from '../src/core/sect';
 import { facilityOf, whyCannotUse } from '../src/core/facility';
 import { whyCannotVisit } from '../src/core/circle-story';
@@ -175,6 +178,13 @@ function roaming(save: LivingSave): Action | undefined {
         const guardian = trialEncounter(life, heirloom);
         if (!guardian || estimateWinRate(life, guardian, 10) >= 0.6) return { type: 'seekHeirloom' };
       }
+      if (canRaid(life) && !life.afflictions.some((a) => a.id === 'meridian')) {
+        if (!listWait(life)) return { type: 'postList' };
+        const quarry = Math.floor(save.worldMonths / 12) % 3 !== 0 ? undefined : life.raids.marks.flatMap((mark, index) => (mark.gone ? [] : raidRules.list.ways.filter((way) => wayCost(life, way) <= life.stones)
+          .map((way) => ({ index, way: way.id, rate: estimateWinRate(life, quarryOf(life, mark, way, Boolean(way.spotted)), 12) })))).find(({ rate }) => rate >= 0.8);
+        if (quarry) return { type: 'pursueMark', index: quarry.index, way: quarry.way };
+        if (!siegeWait(life) && estimateWinRate(life, gatekeeper(life, { sect: 'taibai', wins: 0, health: 1 }), 12) >= 0.7) return { type: 'siege' };
+      }
       const duty = elderDuty(life);
       if (duty) return duty;
       const company = (['mentor', 'rival', 'elder'] as CircleRole[]).find((who) => whyCannotVisit(save, who) === null);
@@ -195,6 +205,9 @@ function roaming(save: LivingSave): Action | undefined {
       return undefined;
     }
   }
+  // 下山時順手作惡，有把握才動手
+  const crime = life.afflictions.some((a) => a.id === 'meridian') ? undefined : crimesAt(life.location).find((c) => whyNoCrime(life, c) === null && estimateWinRate(life, guardOf(life, c), 12) >= (c.deadly ? 0.85 : 0.6));
+  if (crime) return { type: 'crime', id: crime.id };
   if (life.stage >= 3 && life.stones >= 300) return go('city');
   return go(hunt(life));
 }
@@ -462,6 +475,7 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
   const assemblies = Object.fromEntries(assembly.groups.map(({ name }) => [name, { 赴會: 0, 上籤表: 0, 勝場: 0, 進決賽: 0, 奪魁: 0 }]));
   const palace = { 進入: 0, 走完: 0, 敗退: 0, 自行離開: 0 };
   const chosen = new Map<string, number>();
+  const deeds = { 處置: 0, 作惡: 0, 獵名: 0, 得手: 0, 攻山: 0, 攻破: 0 };
   const paths = Object.fromEntries((['righteous', 'demonic'] as const).map((id) => [id, { 世數: 0, 圓滿: 0, 死鬥身亡: 0, 內門: 0, 真傳: 0, 長老: 0, 惡名: 0, 血鬥勝: 0, 血鬥敗: 0, 魔令勝: 0, 魔令敗: 0, 尋仇: 0, 奪位: 0, 避禍: 0 }]));
   const blood = { 登臺: 0, 勝場: 0, 收手: 0, 落敗: 0, 棄戰: 0, 全勝: 0, 繳靈石: 0, 繳氣血: 0, 繳壽元: 0, 抓人勝: 0, 抓人敗: 0, 抗稅勝: 0, 抗稅敗: 0, 收帳: 0 };
   /** 收割與餘波各遇到幾次，以及遇上時的年紀 */
@@ -540,6 +554,12 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
         if (met === 'writ') paths[faction]![won ? '魔令勝' : '魔令敗'] += 1;
         if (met === 'feud') paths[faction]!.尋仇 += 1;
       }
+      if (life.adventure?.startsWith('captive')) deeds.處置 += 1;
+      if (life.adventure === 'siege3') deeds.攻破 += 1;
+      if (action.type === 'crime') deeds.作惡 += 1;
+      if (action.type === 'siege') deeds.攻山 += 1;
+      if (action.type === 'pursueMark') deeds.獵名 += 1;
+      if (met === 'quarry' && action.type === 'fight' && result.battle!.report.winner === 'player') deeds.得手 += 1;
       if (met === 'usurper') paths[faction]!.奪位 += 1;
       if (action.type === 'arena') blood.登臺 += 1;
       if (action.type === 'arenaLeave') blood.收手 += 1;
@@ -668,6 +688,7 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
     console.log('宗門秘境');
     console.table(trials);
     console.log('正派與魔道');
+    console.log('魔宗作惡的總次數', deeds);
     console.table(Object.fromEntries(Object.entries(paths).map(([id, path]) => [id === 'righteous' ? '正派' : '魔道', { ...path, 惡名: path.世數 ? Math.round(path.惡名 / path.世數) : 0 }])));
     console.log('血擂與血稅');
     console.table([blood]);
@@ -865,12 +886,14 @@ if (forced !== undefined || wearing) {
 /** 連續輪迴很花時間，可用 --players=12 減少人數 */
 const players = Number(process.argv.find((arg) => arg.startsWith('--players='))?.slice(10)) || undefined;
 const only = process.argv.find((arg) => arg.startsWith('--only='))?.slice(7);
+/** 想快點看到結果，可用 --only=3 --lives=12 只跑幾世 */
+const few = Number(option('lives')) || undefined;
 const runs = [
-  () => simulate(false, quick ? 200 : 1500),
-  () => simulate(false, quick ? 80 : 500, fullTree),
-  () => simulate(true, quick ? 80 : 150),
-  () => simulate(true, quick ? 40 : 80, fullTree),
-  () => simulate(true, quick ? 40 : 80, nothing, [], { array: 5, furnace: 5, chamber: 5 }),
+  () => simulate(false, few ?? (quick ? 200 : 1500)),
+  () => simulate(false, few ?? (quick ? 80 : 500), fullTree),
+  () => simulate(true, few ?? (quick ? 80 : 150)),
+  () => simulate(true, few ?? (quick ? 40 : 80), fullTree),
+  () => simulate(true, few ?? (quick ? 40 : 80), nothing, [], { array: 5, furnace: 5, chamber: 5 }),
   ...(quick ? [] : [() => growTree(false, players ?? 200, 40), () => growTree(true, players ?? 20, 30)]),
 ];
 runs.forEach((run, index) => { if (!only || only === String(index)) run(); });

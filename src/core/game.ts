@@ -41,6 +41,8 @@ import { challenge, dropWrit, pursueWrit, takeWrit } from './demonic';
 import { drawStipend, seekRefuge } from './discipline';
 import { arenaPause, continueArena, decideFallen, enterArena, leaveArena, type ArenaFate } from './blood-arena';
 import { collectTithe, payTithe, type TitheWay } from './tithe';
+import { commit } from './crime';
+import { postList, pursueMark, startSiege } from './raids';
 import { settle } from './settlement';
 import { realmIndex, realmOf } from './stages';
 import type { BattleResult } from './fighter';
@@ -125,6 +127,12 @@ export type Action =
   /** 魔道：繳血稅或抗稅；長老改為收帳 */
   | { type: 'tithe'; way: TitheWay }
   | { type: 'collectTithe' }
+  /** 魔道：在所在地作惡 */
+  | { type: 'crime'; id: string }
+  /** 魔宗長老：揭獵名榜、下手，以及攻打山門 */
+  | { type: 'postList' }
+  | { type: 'pursueMark'; index: number; way: string }
+  | { type: 'siege' }
   | { type: 'refuge' }
   | { type: 'openAbode' }
   | { type: 'improveAbode'; facility: AbodeFacilityId }
@@ -194,7 +202,7 @@ export const NAME_MAX = 8;
 
 export function newSave(seed: number): Save {
   return {
-    version: 38,
+    version: 40,
     rng: seed | 0,
     worldMonths: 0,
     phase: 'birth',
@@ -524,6 +532,23 @@ function apply(save: Save, rng: Rng, action: Action): ActionResult {
     case 'collectTithe':
       collectTithe(life);
       return { save };
+    case 'postList':
+      postList(life, rng);
+      return { save };
+    case 'pursueMark':
+    case 'siege': {
+      const wasFull = isFull(life);
+      if (action.type === 'siege' ? startSiege(save, rng) : pursueMark(save, rng, action.index, action.way)) return end(save, 'lifespan');
+      if (!wasFull) announceFull(life);
+      return { save };
+    }
+    case 'crime': {
+      const wasFull = isFull(life);
+      const { died, story } = commit(save, rng, action.id);
+      if (died) return end(save, 'lifespan');
+      if (!wasFull) announceFull(life);
+      return { save, story };
+    }
     case 'refuge':
       seekRefuge(life);
       return { save };

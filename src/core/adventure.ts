@@ -189,8 +189,13 @@ export function chooseOption(save: LivingSave, rng: Rng, index: number): { story
   life.stones -= cost;
   const paid = [...(cost ? [`靈石 -${cost}`] : []), ...payPrice(life, choice.price ?? {})];
   life.adventure = null;
-  addChronicle(life, `${locationOf(life).name}，${adventure.name}：${fillNames(life, choice.label)}。`);
-  return resolve(save, rng, adventure, choice.outcomes, paid);
+  // 處置俘虜是常有的事，不寫進年譜
+  if (adventure.during !== 'captive' && adventure.during !== 'siege') addChronicle(life, `${locationOf(life).name}，${adventure.name}：${fillNames(life, choice.label)}。`);
+  const result = resolve(save, rng, adventure, choice.outcomes, paid);
+  life.captive = null;
+  // 沒有再往裡打，便是帶著東西走了
+  if (!life.encounter) life.raids.siege = null;
+  return result;
 }
 
 function resolve(

@@ -7,7 +7,7 @@
   ],
   "names": {
     "mentor": "師父", "hermit": "長老", "magnate": "長老", "strict": "長老", "weary": "師叔",
-    "rival": "那位同門", "elder": "長老", "target": "那人", "prey": "敵宗"
+    "rival": "那位同門", "elder": "長老", "target": "那人", "prey": "敵宗", "captive": "敗在你手下的弟子"
   },
   "fits": {
     "seniorProvoke": { "rival": "一位同門" },

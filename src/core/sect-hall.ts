@@ -4,7 +4,7 @@ import { bodyAllowsSkill } from './crippled';
 import { meetAdventure, type Story } from './adventure';
 import { fillNames, isAround } from './circle';
 import { infamyReward, rollFeud } from './demonic';
-import { arts, balance, byId, enemies, factionRules, gearRules, goods, heaven, missions, pills as breakPills, ranks, sectRules, sectTrials, skills, texts, type Contest, type Mission } from './data';
+import { arts, balance, byId, enemies, factionRules, gearRules, goods, heaven, missions, pills as breakPills, raidRules, ranks, sects, sectRules, sectTrials, skills, texts, type Contest, type Mission } from './data';
 import { isNameless } from './heaven-rules';
 import { addChronicle, addLog } from './life';
 import { locationOf } from './map';
@@ -282,8 +282,12 @@ export function rollSectEnemy(life: Life, rng: Rng): Encounter | null {
   // 惡名愈響，找上門的正派愈多，也愈難對付
   const { huntPerPoint, strengthPerPoint } = factionRules.infamy;
   const sect = sectOf(life);
-  if (!sect || !rng.chance(enemyChance[sect.faction] + (sect.faction === 'demonic' ? life.infamy * huntPerPoint : 0))) return null;
+  const { grudge } = life.raids;
+  const avenging = sect?.faction === 'demonic' && grudge && life.ageMonths < grudge.until ? grudge.sect : null;
+  if (!sect || !rng.chance(enemyChance[sect.faction] + (sect.faction === 'demonic' ? life.infamy * huntPerPoint : 0) + (avenging ? raidRules.siege.extraChance : 0))) return null;
   const fame = sect.faction === 'demonic' ? life.infamy * strengthPerPoint : 0;
   const [weakest, strongest] = balance.travel.enemyStrength.normal;
-  return { enemyId: rng.pick(rivalsOf(sect)).disciple, stage: life.stage, strength: rng.range(weakest!, strongest!) + fame, deadly: false };
+  // 被攻打過的那一宗，來的人佔一半
+  const from = avenging && rng.chance(0.5) ? byId(sects, avenging) : rng.pick(rivalsOf(sect));
+  return { enemyId: from.disciple, stage: life.stage, strength: rng.range(weakest!, strongest!) + fame, deadly: false };
 }
