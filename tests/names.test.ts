@@ -70,7 +70,7 @@ describe('人名', () => {
     delete old.meta.pastNames;
     delete old.life.metNames;
     const loaded = living(parseSave(JSON.stringify(old)));
-    expect(loaded).toMatchObject({ version: 39, meta: { pastNames: [] }, life: { metNames: [save.life.name, '沈長生'] } });
+    expect(loaded).toMatchObject({ version: 40, meta: { pastNames: [] }, life: { metNames: [save.life.name, '沈長生'] } });
     loaded.life.metNames = [3 as unknown as string];
     expect(() => parseSave(JSON.stringify(loaded))).toThrow('names');
     expect(parseSave(JSON.stringify(newSave(1))).meta.pastNames).toEqual([]);

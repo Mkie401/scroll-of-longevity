@@ -58,6 +58,9 @@ export function fillNames(life: Life, text: string): string {
   if (!text.includes('{')) return text;
   const writ = life.sect?.writ;
   if (writ) text = text.replaceAll('{target}', writ.name).replaceAll('{prey}', byId(sects, writ.sect).name);
+  const { captive, raids } = life;
+  if (captive) text = text.replaceAll('{captive}', captive.name).replaceAll('{prey}', byId(sects, captive.sect).name);
+  if (raids.siege) text = text.replaceAll('{prey}', byId(sects, raids.siege.sect).name);
   const circle = circleOf(life);
   return text.replace(PLACEHOLDER, (_, key: Mentor | CircleRole) => {
     if (key === 'mentor' || key === 'rival' || key === 'elder') return nameOf(life, key);

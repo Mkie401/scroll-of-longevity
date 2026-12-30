@@ -7,6 +7,7 @@ import { describePassive, slotName } from '../core/gear';
 import { stageName } from '../core/stages';
 import { enemyFighter, estimateWinRate } from '../core/travel';
 import type { AssemblyDelve, Entrant, Life, LivingSave } from '../core/types';
+import { openDisguise } from './disguise-view';
 import type { AppContext } from './app';
 import { openDialog } from './dialog';
 import { h } from './dom';
@@ -124,6 +125,7 @@ const ROLES = {
   contest: { label: '赴論道會', note: '五天，兩組比試' },
   guest: { label: '赴論道會', note: '坐貴賓席' },
   escort: { label: '隨隊觀禮', note: '隨飛舟去天衍城' },
+  disguise: { label: '易容進城', note: '潛入論道會' },
 } as const;
 
 /** 開鑼期間，天衍城與自家山門多出來的一個行動 */
@@ -131,7 +133,7 @@ export function assemblyAction(save: LivingSave, context: AppContext): RealmButt
   const role = attendance(save.life);
   if (!role || !assemblySchedule(save.worldMonths).open) return [];
   const barred = whyNoAssembly(save);
-  return [{ id: 'assembly', label: ROLES[role].label, note: barred ?? ROLES[role].note, disabled: barred !== null, onClick: () => (role === 'contest' ? openEntry(save, context) : context.dispatch({ type: 'assembly' })) }];
+  return [{ id: 'assembly', label: ROLES[role].label, note: barred ?? ROLES[role].note, disabled: barred !== null, onClick: () => (role === 'contest' ? openEntry(save, context) : role === 'disguise' ? openDisguise(save, context) : context.dispatch({ type: 'assembly' })) }];
 }
 
 export function assemblyNews({ life, worldMonths }: LivingSave): string {

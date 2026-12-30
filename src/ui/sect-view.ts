@@ -1,14 +1,16 @@
 import { boonFactor } from '../core/boons';
-import { arts, balance, byId, clueEntries, commons, elements, elixirRules, elixirs, factionRules, gearItems, gearRules, goods, grounds, heirlooms, missions, pills, plates, ranks, sectPlaces, sectRules, skills, tribulation, vaultRules, type FacilityEffect, type FacilityOption, type GearItem, type Heirloom, type PlaceKind, type Sect } from '../core/data';
+import { arts, balance, byId, clueEntries, commons, elements, elixirRules, elixirs, factionRules, gearItems, goods, grounds, heirlooms, missions, pills, raidRules, ranks, sectPlaces, sectRules, skills, tribulation, gearRules, plates, vaultRules, type FacilityEffect, type FacilityOption, type Heirloom, type PlaceKind, type Sect, type GearItem } from '../core/data';
 import type { Action } from '../core/game';
 import { TRUSTED, USURPED, circleOf, hallOf, isAround, isGuarded, mentorBookOf, mentorOf, nameOf, stanceOf, visitWait } from '../core/circle';
 import { ELDER, duesOf, dispatchLeft, dispatchOf, stockOf, termLeft, whyCannotDraw, influence } from '../core/duty';
 import { approachCost, canAscend, duelWait, holderOf, infamyName, preyOf, whyNoWrit, writTask, writTasks } from '../core/demonic';
 import { arenaPause, whyNoArena } from '../core/blood-arena';
 import { billOf, captiveOf, collects, cutOf, enforcerOf, owesTithe, titheWait, whyCannotPay, type TitheWay } from '../core/tithe';
+import { gatekeeper } from '../core/raid-rules';
+import { canRaid, listWait, markTier, quarryOf, siegeWait, wayCost } from '../core/raids';
 import { offenseOf, refugeCost, stipendOf } from '../core/discipline';
 import { describeArt } from '../core/arts';
-import { costOf, facilityOf, insightChance, usesLeft, whyCannotUse } from '../core/facility';
+import { facilityOf, insightChance, usesLeft, whyCannotUse, costOf } from '../core/facility';
 import { describePassive, slotName, tierName, wornItem } from '../core/gear';
 import { auraOf, isFull, isRootless, monthlyGain } from '../core/life';
 import { hasForgotten } from '../core/heaven-rules';
@@ -98,6 +100,9 @@ function dutyNote(life: Life): { text: string; urgent?: boolean } | null {
   const ready = duty.hall === 'affairs' ? !dispatchLeft(life) : stockOf(life, duty) >= hallOf(duty.hall).cap;
   return ready ? { text: `${hallOf(duty.hall).name}有事`, urgent: true } : null;
 }
+
+/** 獵名榜要一次估十幾種勝算，場數少些才不會卡住 */
+const ODDS_TRIALS = 60;
 
 const sectName = (id: string): string => byId(sectRules.sects, id).name;
 
@@ -206,6 +211,7 @@ export function openGround(context: AppContext, place: PlaceKind): void {
           row('上繳靈石', `繳 ${cost} 靈石，貢獻 +${sectRules.donation.merit}。現有 ${life.stones}`, button('上繳', stayWith({ type: 'donate' }), life.stones < cost)),
           ...(custom?.sacrifices ?? []).map((option) => optionRow(life, option))),
         ...(sect.faction === 'demonic' ? [...titheSection(life), ...ascentSection(life)] : ruleSection(life)),
+        ...(canRaid(life) ? raidSection(life) : []),
         ...(life.sect!.rank >= ELDER ? dutySection(life) : []),
       ];
     },
@@ -487,6 +493,39 @@ export function openGround(context: AppContext, place: PlaceKind): void {
           row('退還魔令', `貢獻 -${writs.dropMerit}，可以另領一道，換個目標`, button('退還', stayWith({ type: 'dropWrit' })))),
       ] : []),
       ...fame,
+    ];
+  }
+
+  /** 魔宗長老親自動手的事：獵名榜與血洗山門 */
+  function raidSection(life: Life): Node[] {
+    const { list, siege } = raidRules;
+    const { marks } = life.raids;
+    const wait = listWait(life);
+    const rest = siegeWait(life);
+    const first = siege.bouts[0]!;
+    const rate = estimateWinRate(life, gatekeeper(life, { sect: rivalsOf(sectOf(life)!)[0]!.id, wins: 0, health: 1 }));
+    return [
+      h('h3', {}, '獵名榜'),
+      h('p', { class: 'note' }, `榜上三名正派高手，由弱到強，每${chineseNumber(list.refreshYears)}年換一批。下手費時${duration(list.months)}，都是死鬥，敗則身死；得手必定結仇。${marks.length && wait ? `${duration(wait)}後換榜。` : ''}`),
+      h('ul', {},
+        ...(wait ? marks.flatMap((mark, index) => {
+          const { name, months, stones, infamy, pill } = markTier(mark);
+          const gear = mark.gear && byId(gearItems, mark.gear);
+          const title = `${name}．${mark.name}`;
+          if (mark.gone) return [row(title, `${sectName(mark.sect)}。名字已經劃去`)];
+          return [
+            row(title, `${sectName(mark.sect)}，${stageName(life.stage)}。得手得約${chineseNumber(months)}個月打坐的修為、${scaleStones(life, stones)} 靈石${gear ? `、${tierName(gear)}${slotName(gear.slot)}「${gear.name}」` : ''}${pill ? '、任何大境界都能用的破境丹藥一枚' : ''}，惡名 +${infamy}`),
+            ...list.ways.map((way) => {
+              const cost = wayCost(life, way);
+              const odds = (spotted: boolean) => `約 ${percent(estimateWinRate(life, quarryOf(life, mark, way, spotted), ODDS_TRIALS))}`;
+              return row(`　${way.name}`, `${cost ? `${cost} 靈石。` : ''}${way.description}。勝算${odds(false)}${way.spotted ? `；${percent(way.spotted)} 機率失手，那時${odds(true)}` : ''}`,
+                button(cost > life.stones ? '靈石不足' : '下手', leaveWith({ type: 'pursueMark', index, way: way.id }), cost > life.stones));
+            }),
+          ];
+        }) : [row('揭榜', '看看這十年，外頭有哪些名字值得劃掉', button('揭榜', stayWith({ type: 'postList' })))])),
+      h('h3', {}, '血洗山門'),
+      h('ul', {}, row('攻打正派別院', `費時${duration(siege.months)}，連打${chineseNumber(siege.bouts.length)}場，傷勢帶到下一場，每場之間回復 ${percent(siege.recover)} 氣血。打贏一場後可以帶著東西撤走，落敗則空手而回。打穿之後可選搬空庫房、奪走藏書或雞犬不留，惡名 +5 到 +22。那一宗十年內會更常找你。首戰${first.name}，勝算約 ${percent(rate)}`,
+        button(rest ? `${duration(rest)}後可再去` : '點齊人手', leaveWith({ type: 'siege' }), rest > 0))),
     ];
   }
 

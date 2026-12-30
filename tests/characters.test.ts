@@ -3,7 +3,7 @@ import { freshStanding } from '../src/core/sect';
 import { describeAdventure, isEligible, readClue } from '../src/core/adventure';
 import { beatAt, isAwaited, nextBeat } from '../src/core/characters';
 import { isComplete } from '../src/core/clues';
-import { assembly, adventures, balance, byId, characters, clueEntries, clues, locations, mainClues, pages } from '../src/core/data';
+import { assembly, disguise, adventures, balance, byId, characters, clueEntries, clues, locations, mainClues, pages } from '../src/core/data';
 import { act } from '../src/core/game';
 import { inflict } from '../src/core/rewards';
 import { Rng } from '../src/core/rng';
@@ -41,7 +41,7 @@ describe('人物劇情的架構', () => {
       for (const { id } of written) expect(effects, id).toContainEqual({ type: 'page', id });
       for (const id of echoes) expect(flags).toContain(id);
       // 論道會上的來往也會留到人物的劇情裡
-      const assemblyFlags = ['asmVeil', ...assembly.scenes.flatMap(({ choices = [] }) => choices).flatMap(({ outcomes }) => outcomes).flatMap(({ effects: gained }) => gained).flatMap((e) => (e.type === 'flag' ? [e.id] : []))];
+      const assemblyFlags = ['asmVeil', ...[...assembly.scenes, ...disguise.scenes].flatMap(({ choices = [] }) => choices).flatMap(({ outcomes }) => outcomes).flatMap(({ effects: gained }) => gained).flatMap((e) => (e.type === 'flag' ? [e.id] : []))];
       for (const beat of beats) {
         beat.locations.forEach((id) => byId(locations, id));
         for (const aside of beat.asides ?? []) {
@@ -181,7 +181,7 @@ describe('主線線索', () => {
     delete old.meta.pages;
     delete old.meta.echoes;
     const save = living(parseSave(JSON.stringify(old)));
-    expect(save).toMatchObject({ version: 39, meta: { clues: ['taibai', 'danding'], pages: [], echoes: [] }, life: { clues: ['danding'] } });
+    expect(save).toMatchObject({ version: 40, meta: { clues: ['taibai', 'danding'], pages: [], echoes: [] }, life: { clues: ['danding'] } });
     expect(save.meta.clues.map((id) => byId(clueEntries, id).name)).toEqual(['正派秘辛．其一', '正派秘辛．其五']);
     expect(pages.length).toBeGreaterThan(0);
   });

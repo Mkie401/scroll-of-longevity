@@ -2,7 +2,7 @@ import { simulateBattle, type Fighter } from './battle';
 import { begin, meetAdventure, meetAftermath, meetFate, type Story } from './adventure';
 import { beatAt } from './characters';
 import { canStudy, canStudySecond, canUseSkill, skillSlots } from './arts';
-import { adventures, arts, assembly, balance, byId, domains, enemies, gearRules, goods, heaven, immortal, legendRules, sects, skillConditions, skills, talents, texts, type Art, type Passive, type Skill } from './data';
+import { adventures, arts, assembly, balance, byId, domains, enemies, factionRules, gearRules, goods, heaven, immortal, legendRules, raidRules, sects, skillConditions, skills, talents, texts, type Art, type Passive, type Skill } from './data';
 import { payFate, payStones, playerFighter, profileOf, readyInnate, spareFate, type BattleResult } from './fighter';
 import { addTrace, meetThunder } from './heaven';
 import { hasForgotten } from './heaven-rules';
@@ -26,7 +26,9 @@ import { hasDoll, pawnedFate, spendDoll } from './pawn';
 import { applyEffects, gainCultivation, inflict, learnArt, learnSkill, learnableArts, learnableSkills, priceOf, spoilEffects, whyUseless } from './rewards';
 import { Rng } from './rng';
 import { burnLifespan } from './breakthrough';
-import { addFeud, addInfamy, failWrit, feudText, holdSeat, infamyReward, decideFate, loseSeat, settleFeud, winDuel, winWrit, yieldSeat } from './demonic';
+import { newcomer } from './names';
+import { breachGate, claimMark, loseMark } from './raids';
+import { addFeud, addInfamy, isDemonic, failWrit, feudText, holdSeat, infamyReward, decideFate, loseSeat, settleFeud, winDuel, winWrit, yieldSeat } from './demonic';
 import { BASE_PACE, paceOf } from './pace';
 import { chargesLeft, spendCharge } from './relic-effects';
 import { studyFoe } from './relics';
@@ -289,7 +291,7 @@ function leaveMentor(life: Life, encounter: Encounter): string[] {
 }
 
 /** 收手或讓出就能了結的場合，不必真的跑得掉；道標強敵動手前也隨時能退；同門比試不算，不能逃的體質得打完 */
-const CONCEDABLE: Encounter['kind'][] = ['prison', 'usurper', 'writClaim', 'boss', 'enforcer', 'scourge', 'assembly', 'elder', 'hunt', 'remnant'];
+const CONCEDABLE: Encounter['kind'][] = ['prison', 'siege', 'usurper', 'writClaim', 'boss', 'enforcer', 'scourge', 'assembly', 'breakout', 'elder', 'hunt', 'remnant'];
 /** 守在原處、動手前隨時能退的強敵 */
 const WAITING: Encounter['kind'][] = ['boss', 'elder', 'hunt', 'remnant'];
 export const isWaiting = ({ kind }: Encounter): boolean => WAITING.includes(kind);
@@ -324,6 +326,7 @@ function withdraw(save: LivingSave, rng: Rng): boolean {
   if (isCornered(life)) throw new Error('躲不開眼前的敵人');
   const chimed = hearsBell(life);
   life.encounter = null;
+  if (kind === 'quarry') addLog(life, `${loseMark(life)}。`);
   const cost = life.delve && retreatInRealm(save, rng, true);
   if (cost) {
     addLog(life, `${kind === 'assembly' ? assembly.texts.yielded : texts.travelAvoid}${cost.notes.join('，')}。`);
@@ -352,6 +355,11 @@ function withdraw(save: LivingSave, rng: Rng): boolean {
   }
   if (kind === 'quota') {
     addLog(life, `你把名額讓了出去。${finishQuota(save, rng, false).join('，')}。`);
+    return false;
+  }
+  if (kind === 'siege') {
+    life.raids.siege = null;
+    addLog(life, raidRules.siege.retreatText);
     return false;
   }
   if (kind === 'prison') {
@@ -420,6 +428,10 @@ function feed(life: Life, rng: Rng, encounter: Encounter): string[] {
   }
   return notes;
 }
+
+/** 遊歷時遇上、尋常交手落敗的正派弟子，任憑魔宗弟子處置；差事、恩怨與劇情各有自己的了結 */
+const isAtMercy = (life: Life, { kind, deadly, infamy, spoils, sequel, merit, who, name }: Encounter, sect: string): boolean =>
+  isDemonic(life) && byId(sects, sect).faction === 'righteous' && !deadly && !kind && !infamy && !spoils && !sequel && !merit && !who && !name && !life.delve;
 
 const canRewind = (life: Life): boolean => (traitsOf(life).fatalRewindPerLife ?? 0) > life.bodyState.rewound;
 
@@ -539,6 +551,9 @@ function resolveFight(save: LivingSave, rng: Rng, burning: boolean, offering: bo
         addChronicle(life, '擊退最後一批追兵，追殺令就此作罷。', 'milestone');
       }
     }
+    // 死在魔宗弟子手上的人，也會算進他的名聲
+    const kill = encounter.kind && isDemonic(life) ? factionRules.infamy.kills[encounter.kind] : undefined;
+    if (kill) notes.push(...[addInfamy(life, kill)].filter((note) => note !== undefined));
     if (encounter.infamy) notes.push(...[addInfamy(life, encounter.infamy)].filter((note) => note !== undefined));
     if (encounter.feudChance && rng.chance(encounter.feudChance)) notes.push(...[addFeud(life, rng, enemy.sect!)].filter((note) => note !== undefined));
     if (encounter.kind === 'feud') notes.push(settleFeud(life, encounter.name!));
@@ -546,12 +561,18 @@ function resolveFight(save: LivingSave, rng: Rng, burning: boolean, offering: bo
     if (encounter.kind === 'usurper') notes.push(...holdSeat(life));
     if (encounter.kind === 'writ') notes.push(...winWrit(save, rng));
     if (encounter.kind === 'writClaim') decideFate(save, rng);
+    if (encounter.kind === 'quarry') notes.push(...claimMark(save, rng));
+    if (encounter.kind === 'siege') notes.push(...breachGate(save, rng, remaining));
     if (encounter.kind === 'heirloom') notes.push(...passTrial(save));
     if (encounter.kind === 'tournament') notes.push(...finishBout(save, rng, true));
     if (encounter.kind === 'quota') notes.push(...finishQuota(save, rng, true));
     if (arena) notes.push(...winArena(life, encounter.name!, remaining));
     if (encounter.kind === 'tithe' || encounter.kind === 'enforcer') notes.push(settleTithe(life));
     notes.push(...winInRealm(save, rng));
+    if (enemy.sect && isAtMercy(life, encounter, enemy.sect)) {
+      life.captive = { sect: enemy.sect, name: newcomer(life, rng) };
+      meetAdventure(save, rng, undefined, { during: 'captive' });
+    }
     addLog(life, `${arena ? '你贏下了這一場。' : rng.pick(texts.travelWin)}${notes.length ? `${notes.join('，')}。` : ''}`, 'good');
     return result;
   }
@@ -593,6 +614,8 @@ function resolveFight(save: LivingSave, rng: Rng, burning: boolean, offering: bo
   // 被人救下也好，僥倖走脫也好，位子與魔令都保不住
   if (encounter.kind === 'usurper') notes.push(loseSeat(life));
   if (encounter.kind === 'writ' || encounter.kind === 'writClaim') notes.push(...failWrit(life, rng, encounter.kind));
+  if (encounter.kind === 'quarry') notes.push(loseMark(life));
+  if (encounter.kind === 'siege') life.raids.siege = null;
   if (deadly && canShed(life)) {
     // 每個大境界都能再用，排在只能用一次的前面
     life.bodyState.shedRealm = realmIndex(life.stage);

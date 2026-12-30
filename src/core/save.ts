@@ -1,9 +1,10 @@
 import { pastCause, sectlessStart, startingKit, wanderingStart } from './birth';
 import {
-  abodeRules, adventures, arts, assembly, balance, bosses, byId, clueEntries, consequences, domains, elements, elixirs, endings, enemies, expeditions, factionRules, gearItems, gearRules, heaven, heirlooms, immortal, immortalForms, laws, legacyPerks, legacyPhysiques, legends, locations, map, origins, pages, perks, physiques, pills, plates, ranks, realms, relicRules, relics, renamedPhysiques, routes, scenarios, sectRules, sects, sectTrials, skillConditions, skills, spoils, treasures, tribulation, vaultRules, type BoonEffects, type LegacyPerk,
+  abodeRules, adventures, arts, assembly, balance, bosses, byId, clueEntries, consequences, disguise, domains, elements, elixirs, endings, enemies, expeditions, factionRules, gearItems, gearRules, heaven, heirlooms, immortal, immortalForms, laws, legacyPerks, legacyPhysiques, legends, locations, map, origins, pages, perks, physiques, pills, plates, raidRules, ranks, realms, relicRules, relics, renamedPhysiques, routes, scenarios, sectRules, sects, sectTrials, skillConditions, skills, spoils, treasures, tribulation, vaultRules, type BoonEffects, type LegacyPerk,
 } from './data';
 import { freshHeaven, freshLegends } from './heaven-rules';
 import { bareHands } from './gear';
+import { freshRaids } from './raid-rules';
 import { freshRelicState } from './relic-effects';
 import { COMPASS } from './relics';
 import { newSave } from './game';
@@ -21,7 +22,7 @@ import { championFlag, freshStanding } from './sect';
 import { canLay } from './heirloom';
 import { wayOf } from './sect-trial';
 import { isWildArt, isWildSkill } from './wild';
-import type { AssemblyDelve, Entry, Life, Meta, Save, TrialDelve } from './types';
+import type { AssemblyDelve, DisguiseDelve, Entry, Life, Meta, Save, TrialDelve } from './types';
 
 export const SAVE_KEY = 'scroll-of-longevity.save';
 
@@ -325,11 +326,43 @@ function checkFaction(life: Json): void {
   checkNames(life.metNames);
   const deeds = requireObject(life.deeds, 'deeds');
   requireNumbers(deeds, Object.keys(deeds));
+  const crimes = requireObject(life.crimes, 'crimes');
+  requireNumbers(crimes, Object.keys(crimes));
+  checkRaids(life.raids);
   requireArrays(life, ['feuds']);
-  for (const entry of life.feuds as unknown[]) {
+  for (const entry of [...life.feuds as unknown[], ...(life.captive === null ? [] : [life.captive])]) {
     const feud = requireObject(entry, 'feuds');
     byId(sects, String(feud.sect));
     if (typeof feud.name !== 'string') throw new Error('存檔欄位有誤：feuds');
+  }
+}
+
+function checkRaids(value: unknown): void {
+  const raids = requireObject(value, 'raids');
+  const { marks: tiers, ways } = raidRules.list;
+  requireNumbers(raids, ['listedAt', 'lastSiege']);
+  requireArrays(raids, ['marks']);
+  for (const entry of raids.marks as unknown[]) {
+    const mark = requireObject(entry, 'raids');
+    byId(tiers, String(mark.tier));
+    byId(sects, String(mark.sect));
+    if (mark.gear !== null) byId(gearItems, String(mark.gear));
+    if (typeof mark.name !== 'string' || typeof mark.gone !== 'boolean') throw new Error('存檔欄位有誤：raids');
+  }
+  if (raids.chasing !== null) {
+    const chasing = requireObject(raids.chasing, 'raids');
+    if (!(raids.marks as unknown[])[chasing.index as number]) throw new Error('存檔欄位有誤：raids');
+    byId(ways, String(chasing.way));
+  }
+  if (raids.siege !== null) {
+    const siege = requireObject(raids.siege, 'raids');
+    byId(sects, String(siege.sect));
+    requireNumbers(siege, ['wins', 'health']);
+  }
+  if (raids.grudge !== null) {
+    const grudge = requireObject(raids.grudge, 'raids');
+    byId(sects, String(grudge.sect));
+    requireNumbers(grudge, ['until']);
   }
 }
 
@@ -816,6 +849,17 @@ function checkDelve(delve: Json, life: Json): void {
     seen.forEach((id) => byId(assembly.scenes, id));
     return;
   }
+  if (delve.kind === 'disguise') {
+    requireNumbers(delve, ['group', 'day', 'acts', 'suspicion', 'health']);
+    requireArrays(delve, ['seen']);
+    const { group, prep, seen, prize, job, gate, over } = delve as unknown as DisguiseDelve;
+    requireNumbers(requireObject(prep, 'delve'), Object.keys(prep));
+    if (!assembly.groups[group] || (gate !== null && !over && !disguise.gates[gate]) || typeof over !== 'boolean') throw wrong();
+    byId(gearItems, prize);
+    if (job !== null) byId(disguise.jobs, job);
+    seen.forEach((id) => byId(disguise.scenes, id));
+    return;
+  }
   if (delve.kind === 'tribulation') {
     requireNumbers(delve, ['step', 'health', 'qi']);
     const ratios = [delve.health, delve.qi] as number[];
@@ -951,6 +995,12 @@ function checkUrn(value: unknown): void {
   }
 }
 
+/** 第 40 版：處置敗在手下的正派弟子、在各處作惡的年紀，與長老的獵名榜、血洗山門 */
+function upgradeFromV39(save: Json): void {
+  if (save.phase === 'life') Object.assign(requireObject(save.life, 'life'), { captive: null, crimes: {}, raids: freshRaids() });
+  save.version = 40;
+}
+
 function checkFallen(value: unknown): void {
   const past = requireObject(value, 'past');
   requireArrays(past, ['roots', 'skills']);
@@ -1048,7 +1098,8 @@ export function parseSave(text: string): Save {
   if (save.version === 36) upgradeFromV36(save);
   if (save.version === 37) upgradeFromV37(save);
   if (save.version === 38) upgradeFromV38(save);
-  if (save.version !== 39) throw new Error('不支援這個存檔版本');
+  if (save.version === 39) upgradeFromV39(save);
+  if (save.version !== 40) throw new Error('不支援這個存檔版本');
   requireNumbers(save, ['rng', 'worldMonths']);
 
   const meta = requireObject(save.meta, 'meta');

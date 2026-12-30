@@ -1,0 +1,35 @@
+{
+  "list": {
+    "refreshYears": 10,
+    "months": 12,
+    "openText": "長老堂的牆上換了一張新榜。墨還沒乾，三個名字底下，都留了一格空白，等著人去劃掉。",
+    "marks": [
+      { "id": "heir", "name": "真傳", "strength": 0.92, "months": 14, "stones": 20, "infamy": 8 },
+      { "id": "elder", "name": "長老", "strength": 1.02, "months": 20, "stones": 35, "infamy": 10, "better": true },
+      { "id": "master", "name": "名宿", "strength": 1.15, "months": 28, "stones": 60, "infamy": 14, "finer": true, "pill": true }
+    ],
+    "titles": ["聽濤客", "照夜燈", "不歸舟", "洗劍翁", "半山雨", "鐵算盤", "白頭鶴", "守井人", "三更鐘", "掃雪僧", "一線天", "補天手", "枯榮筆", "斷橋客", "養花人", "無鞘劍", "過江風", "書中仙"],
+    "ways": [
+      { "id": "force", "name": "正面強殺", "renown": 15, "description": "遞上戰帖，堂堂正正地打。對手全力應戰，得手後聲望較高", "text": "你把戰帖釘在他的門上，在階前坐了一夜。天亮時，{target}推開門，說茶還熱著，喝完再打。" },
+      { "id": "ambush", "name": "暗中偷襲", "foeHealth": 0.75, "spotted": 0.3, "ownHealth": 0.8, "description": "得手時對手先折去兩成半氣血；被察覺則反過來先傷了自己", "text": "{target}每月初七獨自去祭一座無名墳。你在墳後等到第四個初七。", "spottedText": "他把香插好，沒有回頭：前三個月你也在，今日總算肯出來了。" },
+      { "id": "scheme", "name": "下毒設局", "stones": 60, "foeStrength": 0.88, "spotted": 0.3, "description": "花靈石布置，對手實力大減；走漏風聲則白費工夫，得與全盛的他交手", "text": "你買通了替{target}煎藥的童子。藥裡只多了一味，喝上一年，才看得出來。", "spottedText": "動手那天，那碗藥原封不動擺在桌上。童子跪在一旁，已經全說了。" }
+    ],
+    "winText": "你回到長老堂，提筆把{target}的名字劃去。旁邊的人看了一眼，把椅子往後挪了半寸。",
+    "goneText": "{target}從此閉門不出，榜上的名字作廢了"
+  },
+  "siege": {
+    "cooldownYears": 30,
+    "months": 12,
+    "recover": 0.25,
+    "aftermathYears": 10,
+    "extraChance": 0.15,
+    "openText": "你點了三十名弟子，走了大半年，在{prey}的一處別院外停下。山門的燈一盞接一盞亮起來，有人開始敲鐘。",
+    "retreatText": "你帶著人連夜退走，什麼也沒有帶回來。",
+    "bouts": [
+      { "name": "守門弟子", "strength": 0.8, "text": "" },
+      { "name": "院中執事", "strength": 0.88, "text": "內院的門從裡頭打開。{prey}的執事走出來，反手把門帶上，說院裡還有孩子，在外頭打。" },
+      { "name": "鎮守長老", "strength": 0.98, "text": "最後一進只有一個老人，坐在燈下補一件舊道袍。他咬斷線頭，把道袍穿上，才站起來。" }
+    ],
+    "raidedText": "{prey}從此記下了這筆帳，往後十年會常派人來找你"
+  }
+}
