@@ -40,7 +40,7 @@ const ELEMENT_STYLES: Record<string, EffectStyle> = {
   body: 'spike', alchemy: 'fire', mind: 'mind', soul: 'soul', blood: 'blood', charm: 'charm', corpse: 'corpse',
 };
 const MINION_STYLES: Record<string, EffectStyle> = { pillSpirit: 'fire', ninefoldSpirit: 'fire', corpse: 'corpse', wraith: 'soul', lampSpirit: 'ice', guWorm: 'poison', urnSoul: 'soul' };
-const AILMENT_STYLES: Record<string, EffectStyle> = { burn: 'fire', chill: 'ice', poison: 'poison', sha: 'blood', tribulation: 'spark', drought: 'spark', decay: 'corpse' };
+const AILMENT_STYLES: Record<string, EffectStyle> = { burn: 'fire', chill: 'ice', poison: 'poison', sha: 'blood', blood: 'blood', tribulation: 'spark', drought: 'spark', decay: 'corpse' };
 
 /** 沒有專屬演出的屬性、召喚物與狀態，一律用水墨氣勁 */
 export const styleOf = (element: string): EffectStyle => ELEMENT_STYLES[element] ?? 'spark';

@@ -1,4 +1,6 @@
-import { adventures, balance, byId, clueEntries, clues, pages, sects, type Adventure, type Choice, type Condition, type Occasion, type Outcome } from './data';
+import { adventures, arts, balance, byId, clueEntries, clues, pages, sects, skills, type Adventure, type Choice, type Condition, type Occasion, type Outcome } from './data';
+import { canStudy } from './arts';
+import { bodyAllowsSkill, crippledOf } from './crippled';
 import { addChronicle, addLog } from './life';
 import { locationOf } from './map';
 import { fitsSect, sectOf, whyCannotJoin } from './sect';
@@ -62,9 +64,25 @@ export function isEligible({ life, meta }: LivingSave, adventure: Adventure, { d
     (adventure.flags ?? []).every(has) &&
     !(adventure.without ?? []).some(has) &&
     (!adventure.met || life.adventures.includes(adventure.met)) &&
+    (!adventure.knows || knows(life, adventure.knows)) &&
+    (!adventure.unlearned || canLearn(life, adventure.unlearned)) &&
     (!adventure.anyFlags || adventure.anyFlags.some(has))
   );
 }
+
+const knows = ({ knownArts, knownSkills }: LivingSave['life'], id: string): boolean => knownArts.includes(id) || knownSkills.includes(id);
+
+/** 還沒學會，而且這副身體學得來 */
+function canLearn(life: LivingSave['life'], id: string): boolean {
+  if (knows(life, id)) return false;
+  const art = arts.find((item) => item.id === id);
+  // 癱瘓的人看得懂體修功法，手腳卻使不出來
+  return art ? canStudy(life, art) && !(art.school === 'body' && crippledOf(life)?.bodiless) : bodyAllowsSkill(life, byId(skills, id));
+}
+
+/** 主修功法帶著這個標籤 */
+const leansOn = ({ loadout }: LivingSave['life'], { leans }: Adventure): boolean =>
+  leans !== undefined && loadout.art !== null && byId(arts, loadout.art).tags.includes(leans);
 
 /** 做下的那件事，過的年月正好 */
 function isDue({ deeds, ageMonths }: LivingSave['life'], { after }: Adventure): boolean {
@@ -97,6 +115,7 @@ export function meetAdventure(save: LivingSave, rng: Rng, category?: string, set
   const { life } = save;
   const favor = (a: Adventure) => (a.demonic ? boonFactor(life, 'demonicFactor') : 1) *
     (a.category === life.relicState.compass ? 1 + relicSum(life, 'compassWeight') : 1) *
+    (leansOn(life, a) ? balance.adventure.leanFactor : 1) *
     (LORE.has(a) ? boonFactor(life, 'loreFactor') : 1) *
     (ROGUE.includes(a.category) ? boonFactor(life, 'rogueFactor') : 1) * (a.category === 'peril' ? boonFactor(life, 'dangerFactor') : 1);
   const pool = adventures.filter((a) => (!category || a.category === category) && isEligible(save, a, setting) && isWelcome(life, a));

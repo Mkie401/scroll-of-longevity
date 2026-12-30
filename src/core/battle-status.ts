@@ -1,5 +1,6 @@
 import type { ArrayRule, ArrayState } from './formation-rules';
 import type { Unit } from './battle';
+import { STEADY_TIER } from './body-rules';
 import { STAT_NAMES } from './gear';
 import type { SignatureRule } from './signature-rules';
 import type { CombatId } from './types';
@@ -133,6 +134,10 @@ export function statusesOf(unit: Unit): BattleStatus[] {
   add(dream === 'waking', () => ({ id: 'waking', good: true, name: '夢醒', detail: `下一次出手是重擊「${warden!.slumber!.blow.name}」，不耗靈力` }));
   add(dimmed, () => ({ id: 'dimmed', good: false, name: '燈滅', detail: `這回合的攻擊有 ${percent(dimmed)} 會落空，以神識施展的不受影響`, rounds: 1 }));
   const { trove } = unit;
+  const [boil, colossus] = [passives.find((passive) => passive.boil)?.boil, passives.find((passive) => passive.colossus)?.colossus];
+  add(unit.burnout, () => ({ id: 'burnout', good: true, name: '燃盡此身', detail: `攻擊 ${signed(unit.burnout!.attack)}，誰也傷不了；期滿還沒分出勝負便落敗`, rounds: unit.burnout!.until - Math.max(1, history.length) + 1 }));
+  add(boil && unit.boil, () => ({ id: 'boil', good: true, name: unit.boil >= boil!.max ? '沸騰' : `沸血 x${unit.boil}`, detail: `攻擊 ${signed(unit.boil * boil!.attack)}${unit.boil >= boil!.max ? '，普通攻擊多打一下' : ''}`, count: unit.boil }));
+  add(colossus && (unit.tier || unit.growth), () => ({ id: 'colossus', good: true, name: unit.tier ? `身形 x${unit.tier}` : '身形漸長', detail: [unit.tier && `攻擊 ${signed(unit.tier * colossus!.attack)}，減傷 ${percent(unit.tier * colossus!.guard)}，不能閃避`, unit.tier >= STEADY_TIER && '不受控制', unit.tier < colossus!.tiers && `再積 ${Math.max(0, colossus!.grown - unit.growth)} 分長高一重`].filter(Boolean).join('；'), ...(unit.tier > 0 && { count: unit.tier }) }));
   // 劍、衣服與靈寶可能各有一種機制
   const holds = <T extends SignatureRule['type']>(type: T) => passives.find(({ signature }) => signature?.type === type)?.signature as Extract<SignatureRule, { type: T }> | undefined;
   add(holds('anvil') && trove.blows, () => ({ id: 'anvil', good: true, name: `鍛印 x${trove.blows}`, detail: '挨滿次數後，鐵印砸向對方並打碎他的護持', count: trove.blows }));

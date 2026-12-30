@@ -331,6 +331,50 @@ const crushingFist: Show = async (cue) => {
   await stage.wait(720);
 };
 
+/** 一口血噴在自己拳上，低頭整個人撞過去；血燒滾時一撞分成幾記 */
+const recklessRam: Show = async (cue) => {
+  const { stage, fx, actor, target, land, hits } = cue;
+  const { facing } = actor;
+  const count = Math.max(1, hits);
+  fx.spray('drop', 'blood', actor.chest, 12, { direction: facing > 0 ? -0.5 : Math.PI + 0.5, spread: 1.1, speed: [0.12, 0.36], gravity: 0.0009, size: [2, 5], life: [360, 640] });
+  stage.flash(actor);
+  await closeQuarters(cue, 300, async () => {
+    for (let i = 0; i < count; i++) {
+      await stage.pose(actor, cue.beast ? 'pounce' : i % 2 ? 'cross' : 'smash', 70, 'snap');
+      forms.shockwave(fx, { x: target.x - facing * 30, y: target.chest.y + i * 12 }, facing, count > 1 ? 130 : 200);
+      stage.shake(count > 1 ? 5 : 9, { x: facing, y: 0.2 });
+      land((i + 1) / count);
+      if (i < count - 1) {
+        await stage.wait(110);
+        await stage.pose(actor, 'draw', 90);
+      }
+    }
+    void stage.move(target, target.x + facing * 84, 280);
+  });
+  await stage.wait(420);
+};
+
+/** 一腳抬起，落下時地面一路裂到對手腳下；身形愈高裂得愈寬 */
+const mountainTread: Show = async (cue) => {
+  const { stage, fx, actor, target, land, hits } = cue;
+  const { facing, stature } = actor;
+  const count = Math.max(1, hits);
+  await stage.pose(actor, cue.beast ? 'raise' : 'kick', 300, 'gather');
+  await stage.wait(120);
+  for (let i = 0; i < count; i++) {
+    void stage.pose(actor, cue.beast ? 'slam' : 'brace', 70, 'snap');
+    fx.decal('crack', feet(actor), 'spike', 90 + stature * 26);
+    fx.ring(feet(actor), 'spike', 120 + stature * 50, { flat: 0.24, layer: 'ground', life: 480 });
+    forms.rupture(fx, actor.x + facing * 30, target.x + facing * (20 + stature * 30), 230);
+    stage.shake(6 + stature * 2, { x: 0, y: 1 });
+    await stage.wait(230);
+    fx.lift('rock', 'spike', feet(target), 6 + stature * 2, 90, 6);
+    void stage.leap(target, 20 + stature * 12, 300);
+    land((i + 1) / count);
+    await stage.wait(i < count - 1 ? 200 : 460);
+  }
+};
+
 /** 三根降魔杵接連釘進身前的地裡，排成一道鐵壁 */
 const ironWall: Show = async (cue) => {
   const { stage, fx, actor } = cue;
@@ -610,7 +654,7 @@ export const REPERTOIRE: Partial<Record<string, Show>> = {
   fiveElements, heavenlyForm,
   palmThunder, thunderStep,
   iceSeal,
-  crushingFist, ironWall,
+  crushingFist, ironWall, recklessRam, mountainTread,
   callPillSpirit, temperedFlame,
   mindSpike, soulSeize,
   boneVenom, venomSwarm,

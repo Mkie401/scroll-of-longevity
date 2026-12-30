@@ -6,7 +6,7 @@ import { ailmentStyle, minionStyle, styleOf, type EffectStyle } from './palette'
 import { REPERTOIRE } from './repertoire';
 import type { PoseName } from './rig';
 import * as schools from './schools';
-import { dusk } from './spectacle';
+import { crackle, dusk } from './spectacle';
 import type { Actor, Stage } from './stage';
 
 const other = (side: Side): Side => (side === 'player' ? 'enemy' : 'player');
@@ -18,15 +18,17 @@ const FINISHER_HITS = 3;
 type Weight = 'light' | 'finisher' | 'critical';
 type OnProgress = Land;
 
-/** 真傳、秘傳與神通是大招 */
-const isGrand = ({ id, rank }: Skill): boolean => rank === 'true' || rank === 'secret' || innateSkills.some((innate) => innate.id === id);
+/** 真傳、秘傳與神通是大招，燃盡此身與收身也是 */
+const isGrand = ({ id, rank, effects }: Skill): boolean => rank === 'true' || rank === 'secret' || effects.some(({ type }) => type === 'burnout' || type === 'collapse') || innateSkills.some((innate) => innate.id === id);
 
 /** 本該造成傷害的技法 */
-const isStrike = ({ effects }: Skill): boolean => effects.some(({ type }) => type === 'damage' || type === 'detonate' || type === 'burst');
+const isStrike = ({ effects }: Skill): boolean => effects.some(({ type }) => type === 'damage' || type === 'detonate' || type === 'burst' || type === 'collapse');
 
 /** 演完一行戰報；反震一類的旁生傷害也可能讓人倒下，補上倒地的動作 */
 export async function perform(stage: Stage, line: BattleLine, index: number, onProgress: OnProgress): Promise<void> {
   await act(stage, line, index, onProgress);
+  // 開戰就有的身形，或散去之後，以當下的狀態為準
+  for (const actor of Object.values(stage.actors)) void stage.grow(actor, line.statuses[actor.side].find(({ id }) => id === 'colossus')?.count ?? 0);
   for (const actor of Object.values(stage.actors)) if (line.hp[actor.side] <= 0 && actor.breathing) await knockOut(stage, actor);
 }
 
@@ -123,6 +125,31 @@ async function act(stage: Stage, line: BattleLine, index: number, onProgress: On
   if (action.type === 'guise') {
     await transform(stage, stage.actors[action.side], action.change);
     onProgress(1);
+    return;
+  }
+  if (action.type === 'grow') {
+    const actor = stage.actors[action.side];
+    stage.callout(actor, `身形${['一', '二', '三'][action.tier - 1]}重`);
+    stage.fx.ring({ x: actor.x, y: 418 }, 'spike', 90 + action.tier * 40, { flat: 0.24, layer: 'ground', life: 520 });
+    stage.fx.lift('rock', 'spike', { x: actor.x, y: 418 }, 4 + action.tier * 2, 90, 5);
+    if (action.torn.length) {
+      dusk(stage.fx, '#1d2024', 0.6, 1500);
+      crackle(stage.fx, { x: actor.x, y: 170 }, 330, 9, stage.fx.palette.line);
+    }
+    void stage.pose(actor, isBeast(actor) ? 'raise' : 'brace', 260, 'gather');
+    await stage.grow(actor, action.tier, 460);
+    stage.shake(action.torn.length ? 11 : 4 + action.tier, { x: 0, y: 1 });
+    onProgress(1);
+    await stage.wait(action.torn.length ? 620 : 180);
+    await stage.pose(actor, 'idle', 220);
+    return;
+  }
+  if (action.type === 'spent') {
+    const actor = stage.actors[action.side];
+    stage.fx.lift('smoke', 'corpse', { x: actor.x, y: 414 }, 8, 60, 90);
+    onProgress(1);
+    await stage.wait(480);
+    await knockOut(stage, actor);
     return;
   }
   if (action.type === 'omen') {

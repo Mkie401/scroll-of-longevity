@@ -24,6 +24,8 @@ const BLADE_SLOTS: [ahead: number, y: number][] = [
 const BLADE_AIM = 250;
 /** 人物先畫在自己的圖層，才能整體罩上天色與留下殘影 */
 const FRAME = { width: 560, height: 470, x: 280, y: 430 };
+/** 巨靈真身每一重放大多少；三重時還在 FRAME 之內 */
+const STATURE = 0.12;
 const GHOST_LIFE = 200;
 /** 滑步時最多留下的淡墨殘影 */
 const MAX_GHOSTS = 2;
@@ -46,6 +48,8 @@ interface Ghost { image: CanvasRenderingContext2D; x: number; age: number }
 export interface Actor extends Figure {
   side: Side;
   home: number;
+  /** 巨靈真身長到第幾重，人物跟著放大 */
+  stature: number;
   /** 待機時的呼吸起伏；出招與倒地時關閉 */
   breathing: boolean;
   /** 滑步掠進時在身後留下殘影 */
@@ -119,7 +123,7 @@ export class Stage {
     const actor = (side: Side): Actor => {
       const at = () => ({ x: HOME[side], y: 270 });
       return {
-        side, look: looks[side], home: HOME[side], x: HOME[side], lift: 0, facing: side === 'player' ? 1 : -1,
+        side, look: { ...looks[side] }, stature: 0, home: HOME[side], x: HOME[side], lift: 0, facing: side === 'player' ? 1 : -1,
         pose: POSES.idle as Pose, flash: 0, opacity: 1, breathing: true, dashing: false, weapon: looks[side].weapon, shadow: false,
         chest: at(), hand: at(), sign: at(), tip: at(), ...(!this.calm && { cloth: new Cloth() }),
       };
@@ -172,6 +176,18 @@ export class Stage {
   async sacrifice(side: Side, duration: number): Promise<void> {
     await this.tween(duration, (t) => {
       this.sally[side] = easeIn(t);
+    });
+  }
+
+  /** 身形長高或收回；每重放大一成二，衣角與出招的距離跟著變 */
+  async grow(actor: Actor, tier: number, duration = 420): Promise<void> {
+    if (tier === actor.stature) return;
+    const base = actor.look.scale / (1 + actor.stature * STATURE);
+    const from = actor.look.scale;
+    const to = base * (1 + tier * STATURE);
+    actor.stature = tier;
+    await this.tween(duration, (t) => {
+      actor.look = { ...actor.look, scale: from + (to - from) * easeOut(t) };
     });
   }
 

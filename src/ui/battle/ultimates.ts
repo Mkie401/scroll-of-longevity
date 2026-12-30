@@ -443,3 +443,53 @@ export const corpseTide: Show = async (cue) => {
   fx.lift('smoke', 'corpse', { x: actor.x, y: GROUND }, 10, 330, 14);
   await stage.wait(1560);
 };
+
+/** 沸血訣：天色燒成焦紅，一身的血化作火沖上去，最後只剩胸口一點 */
+export const lastEmber: Show = async (cue) => {
+  const { stage, fx, actor } = cue;
+  const BURN = 1250;
+  spectacle.dusk(fx, SKY.blood, 0.62, 2700);
+  void stage.billow(actor, 1, 260);
+  await stage.pose(actor, cue.beast ? 'raise' : 'invoke', 300, 'gather');
+  forms.closeIn(fx, actor.chest, 'blood', 190, 4);
+  await stage.wait(420);
+  forms.flames(fx, actor.x, 210, 330, BURN, 11);
+  fx.lift('flame', 'fire', feet(actor), 9, 150, 10);
+  fx.decal('scorch', feet(actor), 'fire', 120);
+  stage.shake(9, quake);
+  void stage.pose(actor, cue.beast ? 'slam' : 'brace', 110, 'snap');
+  spectacle.groundBlast(fx, actor.x, 'fire');
+  await stage.wait(BURN - 200);
+  // 火盡，人還站著
+  void stage.billow(actor, 0, 300);
+  fx.lift('smoke', 'corpse', feet(actor), 5, 80, 90);
+  fx.bleed(actor.chest, 'blood', 70);
+  await stage.wait(420);
+};
+
+/** 巨靈真身：頂天的身影一寸寸收回來，全收進一隻拳頭。那一拳沒有聲音，隔了一息，整片場地才裂開 */
+export const titanFold: Show = async (cue) => {
+  const { stage, fx, actor, target, land } = cue;
+  const { facing } = actor;
+  spectacle.dusk(fx, SKY.ink, 0.66, 3000);
+  stage.avatar(actor, 900);
+  await stage.pose(actor, cue.beast ? 'raise' : 'loom', 320, 'gather');
+  await stage.wait(420);
+  forms.closeIn(fx, actor.chest, 'spike', 230, 5);
+  void stage.pose(actor, cue.beast ? 'coil' : 'draw', 420, 'gather');
+  await stage.grow(actor, 0, 460);
+  await stage.move(actor, target.x - facing * 104, 170, true);
+  await stage.pose(actor, cue.beast ? 'pounce' : 'jab', 80, 'snap');
+  // 停一息
+  await stage.wait(260);
+  const fist = { x: target.x - facing * 22, y: target.chest.y };
+  spectacle.crackle(fx, fist, 300, 11, fx.palette.line);
+  forms.shockwave(fx, fist, facing, 330);
+  forms.rupture(fx, target.x - facing * 10, target.x + facing * 330, 240);
+  spectacle.groundBlast(fx, target.x, 'spike');
+  stage.shake(13, { x: facing, y: 0.5 });
+  land(1);
+  void stage.move(target, target.x + facing * 126, 360);
+  void stage.leap(target, 40, 360);
+  await stage.wait(860);
+};

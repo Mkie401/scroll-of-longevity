@@ -20,6 +20,10 @@
       "other": "{place}近來不太尋常。說的人講不清楚，只勸你自己去看。"
     },
     "stories": {
+      "tietuKettle": "有個獨臂壯漢在{place}煮茶，伸手就往滾水裡提壺。",
+      "tietuClimb": "{place}來了個沒有靈力的老人，說自己是走上去的，沒有人信。",
+      "foldedGiant": "{place}有口枯井，井底有人敲牆，敲一下，桌上的茶就晃一下。",
+      "lastLamplight": "有人說{place}站著一個死人，舉著拳頭，好些年了都沒有倒。",
       "sealedGuest": "有人從{place}回來，說那裡坐著一位封山多年的客人，連影子都不動。",
       "healerMeet": "{place}巷尾有間醫館，大夫不問修為，只問哪裡疼。",
       "healerFarewell": "{place}那間醫館還開著，只是大夫抓藥的手已經不大穩了。",
