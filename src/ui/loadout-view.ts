@@ -237,7 +237,7 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
     return h('button', {
       type: 'button', class: item.worn ? 'tile worn' : 'tile', 'data-item': item.id, 'data-grade': item.grade,
       'aria-pressed': String(item.id === selected), 'aria-label': `${label ? `${label}：` : ''}${item.name}，${gradeNames(tab)[item.grade]}${item.worn ? '，使用中' : ''}`, onClick,
-    }, item.icon(), item.mark && h('i', { class: item.pending ? 'pending' : undefined }, item.mark), h('b', {}, item.name));
+    }, item.icon(), item.mark && h('i', { class: item.pending ? 'pending' : undefined }, item.mark), h('b', { class: item.name.length > 5 ? 'long' : undefined }, item.name));
   }
 
   /** 施放條件：平時只是格位下的一行小字，點開才是選單 */
@@ -458,9 +458,10 @@ export function openLoadout({ currentSave, dispatch }: AppContext): void {
 
   function formationDetail(life: Life, item: Heirloom | Plate): Detail {
     const laid = life.loadout.formation === item.id;
+    const grown = heldFormations(life).find(({ id }) => id === item.id)?.levels[piecesOf(life, item.id)];
     return {
       title: `${item.name}（${item.passive!.array && !isComplete(life, item.id) ? `殘陣 ${piecesOf(life, item.id)}/${PIECES}` : '陣法'}）`,
-      lines: [describePassive(item.passive!), item.lore],
+      lines: [describePassive(item.passive!), ...(grown ? [`再得一片：${grown.description}`] : []), item.lore],
       controls: [button(laid ? '收起' : '佈陣', () => change(life, { formation: laid ? null : item.id }), { primary: !laid })],
     };
   }

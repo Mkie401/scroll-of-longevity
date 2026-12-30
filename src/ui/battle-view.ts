@@ -159,7 +159,7 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
     .map((item) => chip(item.name, `${slotName(item.slot)}，${describePassive(item.passive)}`));
   const secrets = result.heirlooms.map((id) => byId([...heirlooms, ...plates, ...treasures], id)).map((item) =>
     'body' in item && item.body ? chip(item.body.name, item.body.description) : chip(item.name, describePassive(item.passive!)));
-  if (result.array) secrets.push(chip(result.array.name, result.array.description));
+  const formation = result.array ? [chip(result.array.name, result.array.description)] : [];
   const charms = result.relics.map(({ name, description }) => chip(name, description));
   const dialog = h(
     'dialog',
@@ -171,7 +171,7 @@ export function showBattle(result: BattleResult, onClose: () => void): void {
       h('div', { class: 'skill-cards', role: 'group', 'aria-label': '技能' }, ...(learned.length ? learned : [h('span', { class: 'none' }, '尚無技能')])),
       h('div', { class: 'battle-side' },
         h('div', { class: 'speeds', role: 'group', 'aria-label': '戰鬥倍速' }, ...speedButtons),
-        h('div', { class: 'chips' }, chipGroup('被動', passives), chipGroup('裝備', gear), secrets.length > 0 && chipGroup('秘傳', secrets), charms.length > 0 && chipGroup('飾品', charms)))),
+        h('div', { class: 'chips' }, chipGroup('被動', passives), chipGroup('裝備', gear), formation.length > 0 && chipGroup('陣法', formation), secrets.length > 0 && chipGroup('秘傳', secrets), charms.length > 0 && chipGroup('飾品', charms)))),
     h('div', { class: 'report' }, reportBox),
     h('div', { class: 'slip-choices' }, main, verdict, themeButton()),
   );

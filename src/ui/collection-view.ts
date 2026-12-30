@@ -16,6 +16,7 @@ import { describeSkill } from './skill-text';
 
 /** 圖鑑裡的一樣東西 */
 interface Piece {
+  retired?: boolean;
   kind: keyof Collection | 'relics';
   id: string;
   name: string;
@@ -56,10 +57,10 @@ const PIECES: Piece[] = [
   ...arts.map((art): Piece => ({ kind: 'arts', id: art.id, name: art.name, type: 'art', ...inArts(gradeOfArt(art)), element: artElement(art) ?? ANY, icon: () => artIcon(art), lines: () => artLines(art) })),
   ...skills.map((skill): Piece => ({ kind: 'skills', id: skill.id, name: skill.name, type: 'skill', ...inArts(RANK_GRADES[skill.rank]), element: skill.element, icon: () => skillIcon(skill), lines: () => skillLines(skill) })),
   ...gearItems.map((item): Piece => ({ kind: 'gear', id: item.id, name: item.name, type: item.slot, ...inGear(item.tier), icon: () => gearIcon(item), lines: () => [describePassive(item.passive), item.lore] })),
-  ...plates.map((item): Piece => ({ kind: 'plates', id: item.id, name: item.name, type: 'formation', ...inArts(1), icon: () => relicIcon(item), lines: () => [describePassive(item.passive), item.lore] })),
+  ...plates.map((item): Piece => ({ kind: 'plates', id: item.id, name: item.name, type: 'formation', retired: item.retired, ...inArts(1), icon: () => relicIcon(item), lines: () => [describePassive(item.passive), item.lore] })),
   ...formations.map((item): Piece => ({
     kind: 'formations', id: item.id, name: item.name, type: 'formation', ...inArts(WHOLE), icon: () => relicIcon(assembled(item, WHOLE)),
-    lines: () => [...item.levels.map(({ description }, i) => `${i + 1 < WHOLE ? `殘陣${chineseNumber(i + 1)}片` : '三片合一'}：${description}`), item.lore],
+    lines: () => [describePassive(assembled(item, WHOLE).passive), item.lore],
   })),
   ...heirlooms.flatMap((item): Piece[] => item.passive ? [{
     kind: 'heirlooms', id: item.id, name: item.name, type: item.kind === 'formation' ? 'formation' : 'heirloom', ...inArts(RANK_GRADES.secret),
@@ -81,6 +82,8 @@ export function collectionView(meta: Meta): HTMLElement {
   let owned: boolean | null = null;
   let selected: string | null = null;
   const has = (piece: Piece) => isCollected(meta, piece.kind, piece.id);
+  // 停止產出的只有得到過的人看得見
+  const pieces = PIECES.filter((piece) => !piece.retired || has(piece));
   const content = h('div', { class: 'collection' });
 
   /** 重繪後把焦點移回原處供鍵盤操作 */
@@ -106,13 +109,13 @@ export function collectionView(meta: Meta): HTMLElement {
   }
 
   function filters(): HTMLElement {
-    const inType = PIECES.filter((piece) => piece.type === type);
+    const inType = pieces.filter((piece) => piece.type === type);
     // 品階的稱呼依類型而異，選定類型後才能篩
     const grades = [...new Map(inType.map((piece) => [piece.grade, piece.gradeName]))].sort(([a], [b]) => a - b);
     const present = [...elements, ...schools, { id: ANY }].map(({ id }) => id).filter((id) => inType.some((piece) => piece.element === id));
     return h('div', { class: 'sieve' },
       group('類型', TYPES.map(({ id, name }) => {
-        const all = PIECES.filter((piece) => piece.type === id);
+        const all = pieces.filter((piece) => piece.type === id);
         return { value: id, label: `${name} ${all.filter(has).length}/${all.length}` };
       }), type, (value) => {
         type = value;
@@ -148,13 +151,13 @@ export function collectionView(meta: Meta): HTMLElement {
   }
 
   function render(): void {
-    const shown = PIECES.filter((piece) =>
+    const shown = pieces.filter((piece) =>
       (type === null || piece.type === type) && (grade === null || piece.grade === grade) &&
       (element === null || piece.element === element) && (owned === null || has(piece) === owned));
     const current = shown.find((piece) => keyOf(piece) === selected) ?? shown.find(has) ?? shown[0];
     selected = current ? keyOf(current) : null;
     content.replaceChildren(
-      h('p', { class: 'note' }, `歷世得到過的東西都記在這裡，用掉或失去後仍在。已收 ${PIECES.filter(has).length} / ${PIECES.length}，目前列出 ${shown.length} 件`),
+      h('p', { class: 'note' }, `歷世得到過的東西都記在這裡，用掉或失去後仍在。已收 ${pieces.filter(has).length} / ${pieces.length}，目前列出 ${shown.length} 件`),
       filters(),
       h('div', { class: 'cells' }, ...shown.map(tile)),
       detail(current));

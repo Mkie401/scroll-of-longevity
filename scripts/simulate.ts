@@ -61,7 +61,7 @@ const forced = process.argv.find((arg) => arg.startsWith('--physique='))?.slice(
 const wearing = process.argv.find((arg) => arg.startsWith('--wear='))?.slice(7).split(',').filter(Boolean);
 
 interface Row {
-  lives: number; foundation: number; golden: number; nascent: number; soulFormation: number; voidRefining: number; bodyIntegration: number; mahayana: number; intimidated: number; cap: number; actions: number; rank: number; daoDeath: number; slain: number;
+  lives: number; foundation: number; golden: number; nascent: number; soulFormation: number; voidRefining: number; bodyIntegration: number; mahayana: number; intimidated: number; cap: number; actions: number; rank: number; pieces: number; wholes: number; daoDeath: number; slain: number;
   ageAtFoundation: number; points: number; adventures: number; fights: number; wins: number; skills: number; gear: number; crippled: number; unbroken: number;
 }
 
@@ -537,7 +537,7 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
     if (forced === '') save.life.physiqueDraw = null;
     const grade = rootGrade(save.life.roots).id;
     const row = rows.get(grade) ?? {
-      lives: 0, foundation: 0, golden: 0, nascent: 0, soulFormation: 0, voidRefining: 0, bodyIntegration: 0, mahayana: 0, intimidated: 0, cap: 0, actions: 0, rank: 0, daoDeath: 0, slain: 0,
+      lives: 0, foundation: 0, golden: 0, nascent: 0, soulFormation: 0, voidRefining: 0, bodyIntegration: 0, mahayana: 0, intimidated: 0, cap: 0, actions: 0, rank: 0, pieces: 0, wholes: 0, daoDeath: 0, slain: 0,
       ageAtFoundation: 0, points: 0, adventures: 0, fights: 0, wins: 0, skills: 0, gear: 0, crippled: 0, unbroken: 0,
     };
     rows.set(grade, row);
@@ -546,6 +546,7 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
     let rank = -1;
     let capped = false;
     let known = 0;
+    let pieces = 0;
     let gear = 0;
     let sect = '';
     let faction = '';
@@ -557,6 +558,7 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
     while (save.phase === 'life') {
       const { life }: LivingSave = save;
       known = life.knownSkills.length + life.knownArts.length;
+      pieces = Math.max(0, ...Object.values(life.formations));
       gear = life.gear.owned.length;
       sect = sectOf(life)?.name ?? sect;
       faction = sectOf(life)?.faction ?? faction;
@@ -680,6 +682,8 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
     if (crippled && capped) row.unbroken += 1;
     row.gear += gear;
     row.rank += rank + 1;
+    row.pieces += pieces;
+    if (pieces >= 3) row.wholes += 1;
     if (faction) {
       const path = paths[faction]!;
       path.世數 += 1;
@@ -728,7 +732,7 @@ function simulate(wander: boolean, total: number, tree = nothing, active: string
       身死道消: percent(r.daoDeath, r.lives), 死鬥身亡: percent(r.slain, r.lives), 殘軀: r.crippled, 殘軀圓滿: r.unbroken,
       築基年齡: (r.ageAtFoundation / r.foundation).toFixed(0), 平均點數: (r.points / r.lives).toFixed(0),
       每世奇遇: (r.adventures / r.lives).toFixed(0), 每世戰鬥: (r.fights / r.lives).toFixed(0), 勝率: percent(r.wins, r.fights), 每世威壓: (r.intimidated / r.lives).toFixed(1), 所學: (r.skills / r.lives).toFixed(1), 裝備: (r.gear / r.lives).toFixed(1),
-      宗門階級: (r.rank / r.lives).toFixed(1), 每世行動: (r.actions / r.lives).toFixed(0),
+      宗門階級: (r.rank / r.lives).toFixed(1), 殘陣: (r.pieces / r.lives).toFixed(1), 陣法合成: percent(r.wholes, r.lives), 每世行動: (r.actions / r.lives).toFixed(0),
     }] : [];
   }));
   console.log(`心魔戰 勝 ${demons.player} 敗 ${demons.enemy}。金丹 ${balance.goldenCore.grades.map(({ id, name }) => `${name} ${cores.get(id) ?? 0}`).join('，')}`);

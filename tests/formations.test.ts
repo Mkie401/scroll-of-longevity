@@ -152,12 +152,12 @@ describe('陣法的機制', () => {
   it('每一套每一階都會在戰鬥中發動', () => {
     for (const { sect, name, levels } of formations) {
       for (const array of levels) {
-        const fired = Array.from({ length: 12 }, (_, seed) => {
-          const report = simulateBattle(fighter(sect, array), fighter(sects[(seed * 5) % sects.length]!.id), new Rng(seed));
-          const plain = simulateBattle(fighter(sect), fighter(sects[(seed * 5) % sects.length]!.id), new Rng(seed));
-          return JSON.stringify(report.rounds.map(({ lines }) => lines)) !== JSON.stringify(plain.rounds.map(({ lines }) => lines));
-        });
-        expect(fired.some(Boolean), `${name} ${array.description}`).toBe(true);
+        // 找到一場不同就夠了
+        const fires = (seed: number) => {
+          const [own, bare] = [fighter(sect, array), fighter(sect)].map((one) => simulateBattle(one, fighter(sects[(seed * 5) % sects.length]!.id), new Rng(seed)));
+          return JSON.stringify(own!.rounds.map(({ lines }) => lines)) !== JSON.stringify(bare!.rounds.map(({ lines }) => lines));
+        };
+        expect(Array.from({ length: 12 }, (_, seed) => seed).some(fires), `${name} ${array.description}`).toBe(true);
       }
     }
   });
