@@ -2464,7 +2464,7 @@ export const assembly = {
   /** 散會時清掉的旗標 */
   passing: string[];
   texts: Record<'herald' | 'opening' | 'drawer' | 'ruleText' | 'champion' | 'beaten' | 'yielded' | 'seatWon' | 'seatLost' | 'seatBought' | 'seatFree' | 'watch' | 'scout' | 'treat' | 'meditate' | 'dawn' | 'leave' | 'award' | 'awardSeat' | 'stele' | 'steleAgain' | 'steleQuiet' | 'closing' | 'closingChampion' | 'closingRest'
-    | 'openingHigh' | 'seatFreeHigh' | 'seatWonHigh' | 'dusk' | 'dawnHigh' | 'meditateHigh' | 'awardHigh' | 'championHigh' | 'bell' | 'bellAgain' | 'bellQuiet' | 'closingHigh' | 'taught' | 'stakeWon' | 'stakeLost' | 'cupDrunk' | 'cupLeft', string>;
+    | 'openingHigh' | 'seatFreeHigh' | 'seatWonHigh' | 'dawnFirst' | 'dusk' | 'dawnHigh' | 'meditateHigh' | 'awardHigh' | 'championHigh' | 'bell' | 'bellAgain' | 'bellQuiet' | 'closingHigh' | 'taught' | 'stakeWon' | 'stakeLost' | 'cupDrunk' | 'cupLeft', string>;
   pages: Page[];
   scenes: AssemblyScene[];
 };

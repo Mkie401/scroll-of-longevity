@@ -58,7 +58,7 @@ export const ALLY = 'ally';
 /** 信符還在，她也還記得你 */
 export const allied = (life: Life): boolean => life.flags.includes(ALLY) && !hasForgotten(life, 'ally');
 
-export function enemyFighter({ enemyId, stage, strength, foeHealth, domain, laws, lawCycle, prologue, rule }: Encounter): Fighter {
+export function enemyFighter({ enemyId, kind, name, stage, strength, foeHealth, domain, laws, lawCycle, prologue, rule }: Encounter): Fighter {
   const enemy = byId(enemies, enemyId);
   const passives = talents.filter((t) => t.root === enemy.element).map((t) => t.passive);
   let known = enemy.skills;
@@ -74,7 +74,7 @@ export function enemyFighter({ enemyId, stage, strength, foeHealth, domain, laws
   }
   return underRule({
     ...(mainArt && { mainArt }),
-    name: enemy.name,
+    name: (kind === 'assembly' && name) || enemy.name,
     stats: stageStats(stage, enemy.stats, strength * balance.travel.strengthByRealm[realmIndex(stage)]!),
     elements: [enemy.element],
     skills: known.map((id) => refineSkill(byId(skills, id), enemyMastery(realmIndex(stage)))),

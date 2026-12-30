@@ -318,7 +318,8 @@ function daybreak(save: LivingSave, rng: Rng, delve: AssemblyDelve): Story | und
   if (delve.day === 5) return close(save, rng, delve);
   if (isHigh(delve.group)) {
     nightfall(delve);
-    addLog(life, texts.dawnHigh);
+    // 前一夜有人上過臺，才看得到裂痕
+    addLog(life, delve.day > 2 ? texts.dawnHigh : texts.dawnFirst);
     return undefined;
   }
   const own = groups[delve.group]!.day === delve.day;
