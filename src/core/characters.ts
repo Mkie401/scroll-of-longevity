@@ -15,9 +15,10 @@ export const hasMet = ({ life }: LivingSave, { beats }: Character): boolean => b
 
 /** 接下來還等著發生的一段，不論現在的境界夠不夠 */
 export function nextBeat({ life }: LivingSave, { beats }: Character): Beat | undefined {
-  return beats.find(({ id, maxStage = Infinity, flags = [], without = [] }) =>
+  return beats.find(({ id, maxStage = Infinity, flags = [], anyFlags, without = [] }) =>
     !life.adventures.includes(id) && life.stage <= maxStage &&
-    flags.every((flag) => life.flags.includes(flag)) && !without.some((flag) => life.flags.includes(flag)));
+    flags.every((flag) => life.flags.includes(flag)) && !without.some((flag) => life.flags.includes(flag)) &&
+    (!anyFlags || anyFlags.some((flag) => life.flags.includes(flag))));
 }
 
 /** 相識的人在這裡等著；沒見過的不先透露 */

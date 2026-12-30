@@ -245,6 +245,8 @@ export interface Minion {
   mend?: number;
   /** 常伴的召喚物倒下後，隔幾回合重新凝聚 */
   reform?: number;
+  /** 每 every 回合出手時，封住對方一門技法 */
+  seal?: { every: number; rounds: number };
   attackText: string;
 }
 
@@ -598,7 +600,9 @@ export type WanderEffect =
   /** 隨機打出 1 到 max 段，運氣愈高段數愈多；只擲出一段時退還靈力與冷卻。reroll 為擲滿時再擲一次，least 為至少幾段 */
   | { type: 'diceSword'; power: number; max: number; reroll?: boolean; least?: number }
   /** 灑出靈石，數量依大境界放大；refund 為取勝後撿回的比例 */
-  | { type: 'scatterStones'; stones: number; refund?: number };
+  | { type: 'scatterStones'; stones: number; refund?: number }
+  /** 把排在最後的另一門技法餵掉，對方最近用過的那門也一起被吃，這一場都不能再用。blood 為改用自己氣血的比例去餵，keep 為吃下的那門換自己用 */
+  | { type: 'devour'; blood?: number; keep?: boolean };
 
 export type SkillEffectType = SkillEffect['type'];
 
@@ -656,6 +660,11 @@ export interface Skill {
   condition?: SkillConditionId;
 }
 
+/** 神通「半縷」：氣血低於 below 時由體內的魔接手 rounds 回合，技法不等冷卻，但不能回復氣血 */
+export interface WispPassive {
+  wisp?: { below: number; rounds: number };
+}
+
 /** 劍陣：每回合隨主人出手，劍數逐回合增加 */
 export interface Formation {
   name: string;
@@ -665,7 +674,7 @@ export interface Formation {
   power: number;
 }
 
-export interface Passive extends PhysiquePassive, ArtPassive, RelicPassive, WayPassive, LegendPassive, ImmortalPassive, SignaturePassive, ArrayPassive, BodyPassive {
+export interface Passive extends WispPassive, PhysiquePassive, ArtPassive, RelicPassive, WayPassive, LegendPassive, ImmortalPassive, SignaturePassive, ArrayPassive, BodyPassive {
   stats?: Partial<Record<CombatId, number>>;
   /** 每回合回復的最大氣血比例 */
   regen?: number;
@@ -754,6 +763,8 @@ export interface Passive extends PhysiquePassive, ArtPassive, RelicPassive, WayP
   ascend?: { from: number; step: number; layers: number };
   /** 開戰就在場上的召喚物 */
   companion?: string;
+  /** 蝕靈煞氣：對手每回合流失 drain 的靈力上限，回復的靈力少 thin；feed 是流失的靈力轉給自己的比例 */
+  murk?: { drain: number; thin: number; feed?: number };
   /** 氣血低於 below 時，傷害或神識的加成 */
   defiance?: { below: number; damage?: number; spirit?: number };
   /** 所有攻擊改以神識施展，普通攻擊的威力乘上這個倍率 */
@@ -1058,6 +1069,8 @@ export type Effect =
   | { type: 'clue'; id: string }
   | { type: 'flag'; id: string }
   | { type: 'clearFlag'; id: string }
+  /** 失去指定的裝備 */
+  | { type: 'loseGear'; id: string }
   /** 做下日後會有餘波的事，記住當時的年紀 */
   | { type: 'deed'; id: string }
   | { type: 'wait'; months: number }
@@ -1109,7 +1122,7 @@ export type Effect =
   /** 跨過裂隙，世上過了幾年而自己未老 */
   | { type: 'rift'; years: number }
   /** 接著發生的另一段奇遇 */
-  | { type: 'next'; id: string }
+  | { type: 'next'; id: string; /** 有其中一個旗標才接下去 */ anyFlags?: string[] }
   /** 易容潛入時旁人的疑心，與某一樁勾當的把握（沒寫 job 就三樁都算） */
   | { type: 'suspicion'; value: number }
   | { type: 'prep'; value: number; job?: string }
@@ -1129,6 +1142,8 @@ export type Effect =
 /** 依這一世的線頭與上一世的重大選擇，才會出現的選項或結果 */
 export interface Condition {
   flags?: string[];
+  /** 有其中一個就算符合 */
+  anyFlags?: string[];
   without?: string[];
   echoes?: string[];
   withoutEchoes?: string[];
@@ -1138,8 +1153,10 @@ export interface Condition {
   /** 修為在這兩個小階段之間 */
   minStage?: number;
   maxStage?: number;
-  /** 所在宗門是正派或魔道 */
-  sect?: 'righteous' | 'demonic';
+  /** 所在宗門是正派或魔道；other 為不在魔道的人，包括無門無派 */
+  sect?: 'righteous' | 'demonic' | 'other';
+  /** 身上還帶著這件裝備 */
+  holds?: string;
   /** 神識是否高到喝得住同階的人 */
   spirit?: 'over' | 'under';
   /** 須已開闢洞府 */

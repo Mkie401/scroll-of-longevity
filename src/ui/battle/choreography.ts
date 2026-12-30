@@ -422,7 +422,7 @@ async function castAttack(stage: Stage, actor: Actor, target: Actor, { style, hi
 }
 
 /** 作用在對方身上的效果，其餘算作自身的增益 */
-const HOSTILE: SkillEffect['type'][] = ['control', 'poison', 'weaken', 'confuse', 'seal', 'dot', 'expose', 'drainQi', 'forbidArts', 'shiftAilment', 'shatterWard', 'mirrorArt'];
+const HOSTILE: SkillEffect['type'][] = ['control', 'poison', 'weaken', 'confuse', 'seal', 'dot', 'expose', 'drainQi', 'forbidArts', 'shiftAilment', 'shatterWard', 'mirrorArt', 'devour'];
 
 /** 不造成傷害的技法：增益與回復作用在自己身上，控制與疊毒作用在對方身上 */
 async function castSupport(stage: Stage, actor: Actor, target: Actor, style: EffectStyle, skill: Skill): Promise<void> {

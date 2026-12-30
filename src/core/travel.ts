@@ -4,7 +4,7 @@ import { begin, meetAdventure, meetAftermath, meetFate, meetReturn, type Story }
 import { beatAt } from './characters';
 import { canStudy, canStudySecond, canUseSkill, skillSlots } from './arts';
 import { adventures, arts, assembly, balance, byId, domains, enemies, factionRules, gearRules, goods, heaven, immortal, legendRules, raidRules, sects, skillConditions, skills, talents, texts, type Art, type Good, type Passive, type Skill } from './data';
-import { payFate, payStones, playerFighter, profileOf, readyInnate, spareFate, type BattleResult } from './fighter';
+import { payBattle, playerFighter, profileOf, readyInnate, spareFate, type BattleResult } from './fighter';
 import { addTrace, meetThunder } from './heaven';
 import { hasForgotten } from './heaven-rules';
 import { humble, misled } from './late';
@@ -17,6 +17,8 @@ import { carryWounds } from './sect-trial';
 import { canLay, passTrial } from './heirloom';
 import { retreatInRealm, winInRealm } from './expedition';
 import { lamplight } from './voyage';
+import { canCall, spendCall, standBeside } from './comrade';
+import { stirAbyss } from './oarsman';
 import { meetEnemy } from './foes';
 import { offerCost, offerLifespan, physiqueOf } from './physique';
 import { whyRefusesElixir } from './toxicity';
@@ -75,6 +77,7 @@ export function enemyFighter({ enemyId, kind, name, stage, strength, foeHealth, 
     if (layer) passives.push(layer.passive);
     if (layer) mainArt = { name: byId(arts, sect.art).name, passive: layer.passive };
   }
+  if (enemy.warden?.murk) passives.push({ murk: enemy.warden.murk });
   return underRule({
     ...(mainArt && { mainArt }),
     name: (kind === 'assembly' && name) || addressed(enemy.name, stage),
@@ -97,7 +100,7 @@ export function enemyFighter({ enemyId, kind, name, stage, strength, foeHealth, 
 }
 
 /** 敵人就位；帶著《定界殘圖》時，他的領域或一條法則開場就被抹去，記在玩家的開場戰報。預估勝算也走這裡，所以不動存檔 */
-function faceEnemy(life: Life, encounter: Encounter, player: Fighter): { enemy: Fighter; unfolded: boolean } {
+function faceEnemy(life: Life, encounter: Encounter, player: Fighter, called: boolean): { enemy: Fighter; unfolded: boolean } {
   const enemy = armLegend(life, encounter, enemyFighter(encounter));
   if (enemy.warden?.snuff) player.light = lamplight(life);
   // 交出去的那門技法，這一場不能用
@@ -110,6 +113,8 @@ function faceEnemy(life: Life, encounter: Encounter, player: Fighter): { enemy: 
       player.prologue = `${player.name}照著${enemy.name}的樣子，借來了${borrowed.name}。`;
     }
   }
+  standBeside(life, encounter, player, called);
+  stirAbyss(life, encounter, player, enemy);
   const scroll = unfoldScroll(life, enemy);
   if (!scroll) return { enemy, unfolded: false };
   player.prologue = `${player.prologue ?? ''}${scroll.text}`;
@@ -123,13 +128,13 @@ function carryOver(player: Fighter, { ownHealth, ownQi }: Encounter): void {
 }
 
 /** 以固定種子試打多場估算勝算，不動用存檔的亂數，因此不會洩漏這一戰的結果。 */
-export function estimateWinRate(life: Life, encounter: Encounter, trials = 200, offer = false): number {
+export function estimateWinRate(life: Life, encounter: Encounter, trials = 200, offer = false, called = false): number {
   const rng = new Rng(20261222);
   const player = humble(life, encounter, encounter.deadly ? playerFighter(life) : spareFate(playerFighter(life)));
   const vow = physiqueOf(life)?.vow;
   if (offer && vow) player.innates!.push(readyInnate(vow.innate));
   if (allowsRegalia(encounter)) player.passives.push(...regaliaPassive(life));
-  const { enemy } = faceEnemy(life, encounter, player);
+  const { enemy } = faceEnemy(life, encounter, player, called);
   carryOver(player, encounter);
   let wins = 0;
   // 兇獸要連著打到分出勝負才算
@@ -475,19 +480,20 @@ function rewindDeath(life: Life): string[] {
 /** 衝著你來的人 */
 const GRUDGES: Encounter['kind'][] = ['feud', 'pursuit', 'usurper'];
 
-export function fightEncounter(save: LivingSave, rng: Rng, burning = false, offering = false): BattleResult {
+export function fightEncounter(save: LivingSave, rng: Rng, burning = false, offering = false, called = false): BattleResult {
   const sequel = save.life.encounter?.sequel;
-  const result = resolveFight(save, rng, burning, offering);
+  const result = resolveFight(save, rng, burning, offering, called);
   if (!result.slainBy && !result.rewound) followUp(save, rng, sequel, result.report.winner === 'player');
   return result;
 }
 
-function resolveFight(save: LivingSave, rng: Rng, burning: boolean, offering: boolean): BattleResult {
+function resolveFight(save: LivingSave, rng: Rng, burning: boolean, offering: boolean, called: boolean): BattleResult {
   const { life } = save;
   const encounter = requireEncounter(life);
   const enemy = byId(enemies, encounter.enemyId);
   const { deadly } = encounter;
   const player = humble(life, encounter, encounter.deadly ? playerFighter(life) : spareFate(playerFighter(life)));
+  if (called && !canCall(life, encounter)) throw new Error('這一戰請不到她');
   if (burning) {
     if (!deadly) throw new Error('只有死鬥才能燃壽');
     burnLifespan(life);
@@ -496,8 +502,9 @@ function resolveFight(save: LivingSave, rng: Rng, burning: boolean, offering: bo
   const offered = offering ? offerCost(life) : null;
   if (offering) player.innates!.push(readyInnate(offerLifespan(life)));
   carryOver(player, encounter);
-  const { enemy: foeUnit, unfolded } = faceEnemy(life, encounter, player);
+  const { enemy: foeUnit, unfolded } = faceEnemy(life, encounter, player, called);
   if (unfolded) spendScroll(life);
+  if (called) spendCall(life);
   if (allowsRegalia(encounter)) player.passives.push(...regaliaPassive(life));
   const report = simulateBattle(player, foeUnit, rng);
   const result: BattleResult = {
@@ -517,7 +524,7 @@ function resolveFight(save: LivingSave, rng: Rng, burning: boolean, offering: bo
   if (offered) notes.push(`獻去壽元 ${Math.round(offered / 12)} 年`);
   notes.push(...practise(life, report));
   if (allowsRegalia(encounter)) notes.push(...spendRegalia(life));
-  notes.push(...payFate(life, report), ...payStones(life, report));
+  notes.push(...payBattle(life, report));
   if (encounter.kind === 'tribulation') {
     // 劫雷之下沒有戰利品，也沒有人攔得住
     if (!passTribulation(life, report)) result.slainBy = 'tribulation';

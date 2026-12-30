@@ -8,6 +8,8 @@ export interface Warden {
   slumber?: { rounds: number; guard: number; stir: number; breath: string; wake: string; startle: string; blow: Asking['answer'] };
   /** 滅燈人：每 every 回合吹滅對手的燈，那一回合的攻擊會落空。燈火全滿時的機率是 miss[0]，見底時是 miss[1] */
   snuff?: { every: number; miss: [number, number]; text: string };
+  /** 魔蛟：淵底的蝕靈煞氣，開戰時換成同名的被動 */
+  murk?: { drain: number; thin: number };
 }
 
 /** 燈被吹滅時攻擊落空的機率；light 為剩餘燈火的比例 */

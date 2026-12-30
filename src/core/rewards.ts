@@ -15,7 +15,7 @@ import { atone } from './discipline';
 import { describeTraining, untrained } from './training';
 import { bodyAllowsSkill } from './crippled';
 import { meetEnemy } from './foes';
-import { gainGear, rollGear } from './gear';
+import { gainGear, rollGear, dropGear } from './gear';
 import { addCultivation, clampAttribute, embracesAll, isFull, isRootless, monthlyGain, traitsOf } from './life';
 import { gainMastery, MASTERY_MAX, masteryLevel, masteryName, masteryPoints, stakeable } from './mastery';
 import { gainPill, recipeName, rollPill } from './pills';
@@ -300,7 +300,7 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
         notes.push(...crossRift(save, rng, effect.years));
         break;
       case 'next':
-        begin(save, rng, byId(adventures, effect.id));
+        if (!effect.anyFlags || effect.anyFlags.some((id) => life.flags.includes(id))) begin(save, rng, byId(adventures, effect.id));
         break;
       case 'antidote':
         life.training.antidotes += 1;
@@ -357,6 +357,11 @@ export function applyEffects(save: LivingSave, rng: Rng, effects: Effect[]): Eff
         break;
       case 'deed':
         life.deeds[effect.id] = life.ageMonths;
+        break;
+      case 'loseGear':
+        if (!life.gear.owned.includes(effect.id)) break;
+        dropGear(life, effect.id);
+        notes.push(`失去${byId(gearItems, effect.id).name}`);
         break;
       case 'clearFlag':
         life.flags = life.flags.filter((id) => id !== effect.id);

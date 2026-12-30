@@ -1,5 +1,5 @@
 import type { BattleLine, Roster, Side } from '../../core/battle';
-import type { Look } from '../../core/data';
+import { byId, enemies, type Look } from '../../core/data';
 import { Rng } from '../../core/rng';
 import { h } from '../dom';
 import { Camera, type Point } from './camera';
@@ -651,6 +651,10 @@ export class Stage {
           const look = { robe: '#5d6142', trim: '#b9c48a', skin: '#93a08a', feature: 'masked', scale: 0.5, bulk: 1.05 } as const;
           const pose: Pose = { ...(POSES.charge as Pose), lean: 6 + sway * 3 };
           drawFigure(ctx, { look, x, lift: 0, facing, pose, flash: 0, opacity: 1, line: this.scene.palette.line }, STAGE.ground - (index % 2) * 10, this.time);
+        } else if (id === 'royalAlly' || id === 'stolenVoice') {
+          const { look } = byId(enemies, id === 'royalAlly' ? 'royalHeir' : 'voiceThief');
+          drawFigure(ctx, { look: { ...look, scale: 0.72 }, x: x - facing * 18, lift: 0, facing, pose: rush ? POSES.charge as Pose : POSES.idle as Pose, flash: 0, opacity: 1, line: this.scene.palette.line }, STAGE.ground - 8, this.time);
+          return;
         } else {
           this.renderSpirit(x, y - 18 + sway * 7, minionStyle(id), facing);
         }

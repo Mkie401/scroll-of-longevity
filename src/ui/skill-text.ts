@@ -124,6 +124,8 @@ function describeEffect(effect: SkillEffect): string {
       return `先擊碎對方的護盾、護身與防禦增益${effect.stunRounds ? `，成功時暈眩${effect.stunRounds}回合` : ''}`;
     case 'mirrorArt':
       return `照樣施展對方最近用過的技法${effect.boost ? `，威力 +${percent(effect.boost)}` : ''}${effect.seal ? `，並封住原技法${effect.seal}回合` : ''}；對方還沒用過時，改為 ${percent(effect.power)} 傷害`;
+    case 'devour':
+      return `${effect.blood ? `以 ${percent(effect.blood)} 最大氣血餵它` : '把排在最後的另一門技法餵給它，這一場不能再用'}；對方最近用過的那門技法也被它吃掉，這一場不能再用${effect.keep ? '，換你用到戰鬥結束' : ''}。對方還沒用過技法${effect.blood ? '，或自己氣血不夠' : '，或自己沒有別的技法可餵'}時不會施展`;
     case 'equalizeLife':
       return `雙方氣血比例拉向平均，對方最多失去 ${percent(effect.cap)} 最大氣血。自己的氣血比例低於對方 ${percent(balance.battle.equalizeGap)} 以上才會施展`;
     case 'diceSword':

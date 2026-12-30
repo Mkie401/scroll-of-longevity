@@ -1,7 +1,7 @@
 import { simulateBattle, type BattleReport, type Fighter } from './battle';
 import { boonFactor } from './boons';
 import { balance, texts } from './data';
-import { payFate, payStones, playerFighter, profileOf, type BattleResult } from './fighter';
+import { payBattle, playerFighter, profileOf, type BattleResult } from './fighter';
 import { practise } from './mastery';
 import { regaliaPassive, spendRegalia } from './regalia';
 import { relicSum } from './relic-effects';
@@ -84,11 +84,11 @@ export function fightDemon(life: Life, rng: Rng): DemonBattle {
   const retried = first.winner !== 'player' && canRetry(life);
   if (retried) life.relicState.demonRetried = true;
   const report = retried ? duel(...rematch(life, player, demon, first), rng) : first;
-  const early = retried ? [...practise(life, first), ...payFate(life, first), ...payStones(life, first)] : [];
+  const early = retried ? [...practise(life, first), ...payBattle(life, first)] : [];
   const battle: BattleResult = {
     report, deadly: false, enemyId: null, enemyStage: life.stage, playerName: life.name, playerStage: life.stage, notes: [], ...profileOf(life),
   };
-  battle.notes.push(...returned, ...early, ...practise(life, report), ...payFate(life, report), ...payStones(life, report));
+  battle.notes.push(...returned, ...early, ...practise(life, report), ...payBattle(life, report));
   const left = remaining(report);
   const won = report.winner === 'player';
   // 久戰不下只是略遜一籌，談不上大敗

@@ -19,6 +19,7 @@ import { realmIndex } from './stages';
 import { heldTreasures, treasurePassive } from './treasure';
 import { toxicPassives } from './toxicity';
 import { trainingPassives } from './training';
+import { feedWisp, wispPassives, wispProfile } from './wisp-rules';
 import type { DeathCause, Encounter, Life } from './types';
 
 export interface BattleResult {
@@ -131,7 +132,7 @@ export function playerFighter(life: Life): Fighter {
   const crippled = crippledOf(life);
   if (crippled) passives.push(crippled.boon.passive);
   passives.push(...activeArts(life).map(({ passive }) => passive), ...activeResonances(life).flatMap(({ passive }) => passive ?? []), ...possessions(life), ...trainingPassives(life), ...toxicPassives(life));
-  passives.push(...legendGifts(life, wornGear(life).map(({ id }) => id)).map(({ passive }) => passive), ...breachPassives(life));
+  passives.push(...legendGifts(life, wornGear(life).map(({ id }) => id)).map(({ passive }) => passive), ...breachPassives(life), ...wispPassives(life));
   const [main] = activeArts(life);
   return underRule({
     ...(main && !main.second && { mainArt: { name: main.art.name, passive: main.passive } }),
@@ -171,7 +172,7 @@ export const profileOf = (life: Life): Pick<BattleResult, 'arts' | 'talents' | '
     name: second ? `${art.name}（輔修）` : art.name, description: describeArt(life, art),
   })).concat(activeResonances(life).map(({ name, description }) => ({ name: `共鳴．${name}`, description })))),
   talents: [...activeTalents(life), ...(crippledOf(life) ? [crippledOf(life)!.boon] : [])].map(({ name, passive }) => ({ name, description: describePassive(passive) }))
-    .concat(powersOf(life).map(({ name, description }) => ({ name: `仙體．${name}`, description }))),
+    .concat(powersOf(life).map(({ name, description }) => ({ name: `仙體．${name}`, description })), wispProfile(life)),
   skills: usableSkills(life).map((id) => ({ id, mastery: masteryLevel(life, id), branch: activeBranch(life, id)?.id })),
   gear: wornGear(life).map((item) => item.id),
   array: activeHeirlooms(life).flatMap(({ passive }) => passive?.array ?? [])[0] ?? null,
@@ -182,18 +183,21 @@ export const profileOf = (life: Life): Pick<BattleResult, 'arts' | 'talents' | '
 });
 
 /** 戰鬥中灑出去的靈石 */
-export function payStones(life: Life, { stonesSpent }: BattleReport): string[] {
+function payStones(life: Life, { stonesSpent }: BattleReport): string[] {
   if (stonesSpent <= 0) return [];
   const paid = Math.min(life.stones, stonesSpent);
   life.stones -= paid;
   return [`灑出靈石 ${paid}`];
 }
 
+/** 戰鬥中付出去、由自己承擔的代價 */
+export const payBattle = (life: Life, report: BattleReport): string[] => [...payFate(life, report), ...payStones(life, report), ...feedWisp(life, report)];
+
 /** 點到為止的比試傷不了性命，要付出壽元的替死也就不會發動 */
 export const spareFate = (fighter: Fighter): Fighter => ({ ...fighter, passives: fighter.passives.filter(({ fated }) => !fated) });
 
 /** 靠付出代價的方式重生過一次，戰後折去壽元 */
-export function payFate(life: Life, report: BattleReport): string[] {
+function payFate(life: Life, report: BattleReport): string[] {
   if (!report.fated) return [];
   const { name, lifespanCost = 0 } = physiqueOf(life)!.trait!;
   const paid = Math.floor(remainingMonths(life) * lifespanCost);
